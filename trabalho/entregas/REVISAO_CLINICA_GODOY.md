@@ -4,11 +4,11 @@
 
 ## Como usar este documento
 
-Godoy, você é o único da equipe com olhar clínico, e o sistema só pode ir à banca com as regras revisadas por você. São **4 tabelas: em cada linha você só escolhe uma opção** (cerca de 40 minutos). Não precisa abrir código.
+Godoy, você é o único da equipe com olhar clínico, e o sistema só pode ir à banca com as regras revisadas por você. São **5 tabelas: em cada linha você só escolhe uma opção** (cerca de 45 minutos). Não precisa abrir código.
 
 1. Leia a seção "O que o sistema faz" (2 minutos).
 2. Em cada linha, preencha a coluna de decisão:
-   - **Blocos A, B e D:** Manter / Mudar / Discutir.
+   - **Blocos A, B, D e E:** Manter / Mudar / Discutir.
    - **Bloco C:** Sistema / Gabarito / Nenhum.
    - Se for mudar, escreva na última coluna.
 3. Se quiser explicar, um comentário curto já basta, por exemplo: "CAB 37 p.40 diz outra coisa".
@@ -120,6 +120,19 @@ Travas de segurança do rascunho de orientações pós-teleconsulta:
 | D6 | Um item com número (dose, dias, horário) que o médico **não falou** é bloqueado. Exemplo: a paciente perguntou "posso tomar **dois** de uma vez?", o médico respondeu "não, um por dia", e o item com "dois" foi bloqueado |  |  |
 | D7 | Trecho inaudível vira **[PENDENTE]**, e o médico não consegue aprovar enquanto houver pendência |  |  |
 | D8 | Se o médico aprovar **sem editar nada**, o sistema pede uma confirmação reforçada ("Li, revisei e confirmo o envio") |  |  |
+
+## Bloco E — "Não consigo ir à UBS" (novo, 03/12)
+
+Na tela final, o paciente pode tocar em **"Não consigo ir à UBS"** e escolher o motivo: trabalho, transporte, dificuldade para andar, cuida de outra pessoa ou outro. **A prioridade nunca baixa**; muda só como o cuidado chega até a pessoa.
+
+| # | Situação | O que o sistema faz | Base | Sua decisão | Se mudar, como fica? |
+| --- | --- | --- | --- | --- | --- |
+| E1 | Imediato (alarme) | Nada muda: "O SAMU vai até você. Ligue 192 agora." | Segurança |  |  |
+| E2 | Prioritário | Continua presencial. A enfermagem **liga hoje** e combina visita domiciliar ou outra forma. **Nunca vira teleconsulta** | Convenção nossa, a validar |  |  |
+| E3 | No dia (por exemplo, PA 165x100 sem sintoma) | **Sobe para prioritário** (contato hoje), com a mesma conduta de E2 | Convenção nossa, a validar |  |  |
+| E4 | Programado, última presencial ≤180 dias, não gestante | Vira **teleconsulta** | Res. CFM 2.314/2022, art. 6º |  |  |
+| E5 | Programado, última presencial >180 dias ou data desconhecida | Continua presencial; o **ACS** combina visita domiciliar ou horário alternativo | Res. CFM 2.314/2022, art. 6º |  |  |
+| E6 | Gestante | Nunca vira teleconsulta por esse caminho | CAB 37 p.72–73 |  |  |
 
 ## Testar o app (opcional, 10 minutos) e assinar
 

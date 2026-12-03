@@ -46,3 +46,29 @@ mensagens:
     a equipe vai avaliar o seu caso.
   fora_escopo: >-
     Este canal é para acompanhamento da pressão. Seu pedido foi encaminhado para a recepção da UBS.
+  pedido_humano: >-
+    Seu pedido de atendimento humano foi registrado. A equipe fará contato para ouvir você e confirmar as informações.
+
+# "Não consigo ir à UBS" (barreira de acesso). A regra de segurança NÃO muda: muda só COMO o cuidado chega.
+# Prioritário/no dia nunca vira teleconsulta; "no dia" sobe para prioritário (contato hoje) [convenção - validar com João Pedro].
+# Programado: teleconsulta só se última presencial ≤180 dias (Res. CFM 2.314/2022 art. 6º); senão visita/horário alternativo.
+barreira:
+  motivos:
+    trabalho: "Trabalho no horário da UBS"
+    transporte: "Não tenho transporte ou é longe"
+    mobilidade: "Tenho dificuldade para andar ou sair de casa"
+    cuidador: "Cuido de outra pessoa e não posso sair"
+    outro: "Outro motivo"
+  mensagens:
+    imediato: >-
+      O SAMU vai até você. Ligue 192 agora. Não espere a resposta da unidade.
+    prioritario: >-
+      Registramos que você não consegue ir à UBS. A enfermagem vai ligar para você hoje para combinar uma visita
+      em casa ou outra forma de atendimento. Se aparecer dor no peito, falta de ar, boca torta ou fraqueza, ligue 192.
+    teleconsulta: >-
+      Registramos que você não consegue ir à UBS. Como sua última consulta presencial foi há menos de 6 meses,
+      a equipe pode fazer seu acompanhamento por vídeo ou telefone e vai avisar o dia e a hora.
+    presencial_necessario: >-
+      Registramos que você não consegue ir à UBS. Faz mais de 6 meses da sua última consulta presencial, ou não sabemos
+      a data, e por isso precisamos ver você pessoalmente. O agente comunitário de saúde vai combinar com você uma visita
+      em casa ou um horário que dê certo.

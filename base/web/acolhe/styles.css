@@ -1198,4 +1198,6 @@ dialog::backdrop { background:#102a28bb }
 #orient-texto,#manual-texto { min-height:16rem }
 #trechos-status { margin-top:1.5rem }
 #transcricao-status:not(:empty) { padding:1rem; margin-top:1rem; background:var(--soft); border-radius:8px }
-@media (max-width:600px) { .fact-actions,.modal-actions { flex-direction:column } .fact-actions button,.modal-actions button { flex:auto; width:100% } .reason-chain .data-list div { display:block } }
+@media (max-width:600px) { .fact-actions,.modal-actions { flex-direction:column } .fact-actions button,.modal-actions button { flex:auto; width:100% } .reason-chain .data-list div { display:block } }.barrier { margin:1rem 0 }
+.barrier fieldset { border:0; padding:0; margin:0 }
+.barrier legend { font-weight:700; margin-bottom:.5rem }

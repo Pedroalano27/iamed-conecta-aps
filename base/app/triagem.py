@@ -178,3 +178,49 @@ def reclassificar(atual: str, nova: str, justificativa: str | None, papel: str) 
     if baixando and not (justificativa and len(justificativa.strip()) >= 10):
         raise ValueError("Baixar a prioridade exige justificativa (mín. 10 caracteres).")
     return {"de": atual, "para": nova, "baixou": baixando, "papel": papel, "justificativa": justificativa}
+
+
+def barreira_acesso(regras: dict, decisao: dict, motivo: str, dias_presencial: int | None,
+                    gestante: bool | None = None) -> dict:
+    """Paciente diz que não consegue ir à UBS. A prioridade só pode SUBIR; muda só COMO o cuidado chega.
+
+    - imediato: nada muda (SAMU vai até a pessoa);
+    - prioritário/no dia: nunca vira teleconsulta; "no dia" sobe para prioritário (contato hoje) e a
+      enfermagem combina visita domiciliar ou outra forma [convenção - validar];
+    - programado: teleconsulta se última presencial ≤180 dias e não gestante (CFM 2.314/2022 art. 6º);
+      senão segue presencial, com visita/horário alternativo combinado pelo ACS.
+    """
+    b = regras["barreira"]
+    if motivo not in b["motivos"]:
+        raise ValueError("motivo inválido")
+    prio, lim = decisao["prioridade"], regras["limiares"]["dias_max_sem_presencial"]
+    rotulo = b["motivos"][motivo]
+    nova = {"prioridade": prio, "local": decisao["local"], "tarefas": [], "motivos": []}
+    if prio == "imediato":
+        nova.update(caso="imediato", mensagem=b["mensagens"]["imediato"])
+        return nova
+    if prio in ("prioritario", "no_dia"):
+        if prio == "no_dia":
+            nova["prioridade"] = "prioritario"
+            nova["motivos"].append({"nivel": "prioritario", "regra": "barreira_acesso_no_dia",
+                                    "detalhe": f"Precisa ser visto hoje e não consegue ir à UBS: {rotulo}",
+                                    "fonte": "contato no mesmo dia [convenção - validar]"})
+        nova["local"] = "presencial_ubs"
+        nova["tarefas"].append({"para": "Enfermagem", "tarefa": "Ligar hoje: barreira de acesso",
+                                "detalhe": f"{rotulo}. Avaliar visita domiciliar ou outra forma. Não substituir por teleconsulta."})
+        nova.update(caso="prioritario", mensagem=b["mensagens"]["prioritario"])
+        return nova
+    elegivel = dias_presencial is not None and dias_presencial <= lim and not gestante
+    if elegivel:
+        nova["local"] = "teleconsulta"
+        nova["tarefas"].append({"para": "Recepção", "tarefa": "Agendar teleconsulta (barreira de acesso)", "detalhe": rotulo})
+        nova.update(caso="teleconsulta", mensagem=b["mensagens"]["teleconsulta"])
+    else:
+        nova["local"] = "presencial_ubs"
+        nova["tarefas"].append({"para": "ACS", "tarefa": "Combinar visita domiciliar ou horário alternativo",
+                                "detalhe": f"{rotulo}. Presencial obrigatória (>{lim} dias ou data desconhecida)."})
+        nova["motivos"].append({"nivel": prio, "regra": "barreira_presencial_180d",
+                                "detalhe": "Não consegue ir à UBS, mas a consulta presencial é obrigatória",
+                                "fonte": "Res. CFM 2.314/2022 art. 6º"})
+        nova.update(caso="presencial_necessario", mensagem=b["mensagens"]["presencial_necessario"])
+    return nova

@@ -143,7 +143,7 @@ def acolhe_entrada(a: Acolhimento):
              for c in (extr or {}).get("campos", []) if c["status"] in ("encontrado", "incerto") and c["valor"]
              and c["valor"] != "nao_informado"]
     return {"id": item["id"], "mensagem_paciente": dec["mensagem_paciente"], "ligar_192": dec["ligar_192"],
-            "avisos": dec["avisos"], "prioridade": dec["prioridade"], "erro_ia": erro_ia,
+            "avisos": dec["avisos"], "prioridade": dec["prioridade"], "local": dec["local"], "erro_ia": erro_ia,
             "fatos_para_confirmar": fatos, "lacunas": [l["texto"] for l in dec["lacunas"]]}
 
 
@@ -152,7 +152,8 @@ def acolhe_fila():
     ordem = {p: i for i, p in enumerate(triagem.ORDEM)}
     itens = sorted(FILA.values(), key=lambda x: (ordem[x["decisao"]["prioridade"]], x["criado"]))
     return [{"id": x["id"], "criado": x["criado"], "prioridade": x["decisao"]["prioridade"], "local": x["decisao"]["local"],
-             "status": x["status"], "motivos": x["decisao"]["motivos"][:3], "quem_preenche": x["quem_preenche"]} for x in itens]
+             "status": x["status"], "motivos": x["decisao"]["motivos"][:3], "quem_preenche": x["quem_preenche"],
+             "barreira": (x.get("barreira") or {}).get("rotulo")} for x in itens]
 
 
 @app.get("/api/acolhe/{item_id}")
@@ -193,6 +194,44 @@ def acolhe_checkin(item_id: str, c: CheckIn):
     item["historico"].append({"checkin": c.resposta, "acao": acao})
     audit.registrar("checkin", "paciente", {"id": item_id, "resposta": c.resposta, "acao": acao})
     return {"ok": True, "acao": acao}
+
+
+class Barreira(BaseModel):
+    motivo: str  # trabalho | transporte | mobilidade | cuidador | outro
+    quem: str = "paciente"
+
+
+@app.get("/api/acolhe/barreira/motivos")
+def acolhe_barreira_motivos():
+    return _regras_has()["barreira"]["motivos"]
+
+
+@app.post("/api/acolhe/{item_id}/barreira")
+def acolhe_barreira(item_id: str, b: Barreira):
+    """Paciente não consegue ir à UBS: muda COMO o cuidado chega; a prioridade só sobe."""
+    item = FILA.get(item_id)
+    if not item:
+        raise HTTPException(404, "não encontrado")
+    dec = item["decisao"]
+    try:
+        r = triagem.barreira_acesso(_regras_has(), dec, b.motivo, item["entrada"].get("dias_desde_presencial"),
+                                    item["entrada"].get("gestante"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if triagem.ORDEM.index(r["prioridade"]) < triagem.ORDEM.index(dec["prioridade"]):
+        dec["prioridade"] = r["prioridade"]
+        item["status"] = "aguardando_revisao"
+    dec["local"] = r["local"]
+    dec["elegivel_teleconsulta"] = r["local"] == "teleconsulta"
+    dec["motivos"].extend(r["motivos"])
+    dec.setdefault("tarefas", []).extend(r["tarefas"])
+    item["barreira"] = {"motivo": b.motivo, "rotulo": _regras_has()["barreira"]["motivos"][b.motivo],
+                        "caso": r["caso"], "quem": b.quem, "quando": datetime.now(timezone.utc).isoformat()}
+    item["historico"].append({"barreira": b.motivo, "caso": r["caso"]})
+    audit.registrar("barreira_acesso", b.quem, {"id": item_id, "motivo": b.motivo, "caso": r["caso"],
+                                                  "prioridade": dec["prioridade"], "local": dec["local"]})
+    return {"ok": True, "mensagem_paciente": r["mensagem"], "prioridade": dec["prioridade"], "local": dec["local"],
+            "ligar_192": dec["prioridade"] == "imediato", "caso": r["caso"]}
 
 
 # ---------- Confirmação de FATOS (doc v2 §5.3): confirma fato relatado, nunca a triagem ----------

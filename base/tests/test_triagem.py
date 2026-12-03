@@ -63,3 +63,46 @@ def test_so_humano_baixa_com_justificativa():
     with pytest.raises(ValueError):
         reclassificar("imediato", "programado", "", "enfermeiro")
     assert reclassificar("imediato", "programado", "Reavaliado por telefone, sem dor.", "enfermeiro")["baixou"]
+
+
+# ---------- "Não consigo ir à UBS" ----------
+from app.triagem import barreira_acesso  # noqa: E402
+
+
+def test_barreira_imediato_nao_muda():
+    d = decidir(R, {**NAO, "dor_peito": "sim"}, [], "120x80", 30)
+    b = barreira_acesso(R, d, "transporte", 30)
+    assert b["prioridade"] == "imediato" and b["local"] == "samu_upa" and "192" in b["mensagem"]
+
+
+def test_barreira_no_dia_sobe_e_nunca_vira_teleconsulta():
+    d = decidir(R, NAO, [], "165x100", 30)
+    assert d["prioridade"] == "no_dia"
+    b = barreira_acesso(R, d, "trabalho", 30)
+    assert b["prioridade"] == "prioritario" and b["local"] == "presencial_ubs"
+    assert b["tarefas"][0]["para"] == "Enfermagem"
+
+
+def test_barreira_programado_recente_vai_para_teleconsulta():
+    d = decidir(R, NAO, [], "130x80", 60)
+    b = barreira_acesso(R, d, "mobilidade", 60)
+    assert b["prioridade"] == "programado" and b["local"] == "teleconsulta"
+
+
+def test_barreira_programado_sem_presencial_recente_pede_visita():
+    for dias in (None, 200):
+        d = decidir(R, NAO, [], "130x80", dias)
+        b = barreira_acesso(R, d, "cuidador", dias)
+        assert b["local"] == "presencial_ubs" and b["tarefas"][0]["para"] == "ACS"
+
+
+def test_barreira_gestante_nao_vai_para_teleconsulta():
+    d = decidir(R, NAO, [], "130x80", 60)
+    b = barreira_acesso(R, d, "transporte", 60, gestante=True)
+    assert b["local"] == "presencial_ubs"
+
+
+def test_barreira_motivo_invalido():
+    d = decidir(R, NAO, [], "130x80", 60)
+    with pytest.raises(ValueError):
+        barreira_acesso(R, d, "qualquer", 60)

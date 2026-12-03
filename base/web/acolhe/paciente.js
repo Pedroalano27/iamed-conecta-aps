@@ -8,23 +8,39 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   let mode = "texto", result, recognition, recording = false;
   let alarmMessage = "Não espere pela unidade. Ligue para o SAMU 192 agora.";
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  function speak(text, forcar = false) {
-    if (!forcar && mode !== "voz") return;  // leitura automática só no modo voz; "Ouvir de novo" sempre lê
+  // Voz neural pré-gerada para as frases FIXAS (perguntas e mensagens das regras): sem custo por uso,
+  // funciona offline e nenhum dado do paciente vai para serviço de voz. Texto sem áudio usa a voz do navegador.
+  let audioMap = {}, player = null;
+  const norm = t => String(t || "").replace(/\s+/g, " ").trim();
+  fetch("audio/manifest.json").then(r => r.ok ? r.json() : {}).then(m => { audioMap = m || {}; }).catch(() => {});
+  function stopSpeech() {
+    if (player) { player.pause(); player = null; }
+    window.speechSynthesis?.cancel();
+  }
+  function speakBrowser(text) {
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
     try {
-      window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "pt-BR";
       utterance.onerror = (e) => { if (e?.error === "interrupted" || e?.error === "canceled") return; feedback("voz-status", "Não foi possível ler em voz alta. O texto continua disponível."); };
       window.speechSynthesis.speak(utterance);
     } catch { feedback("voz-status", "Áudio indisponível. Continue pelo texto."); }
   }
+  function speak(text, forcar = false) {
+    if (!forcar && mode !== "voz") return;  // leitura automática só no modo voz; "Ouvir de novo" sempre lê
+    stopSpeech();
+    const file = audioMap[norm(text)];
+    if (!file) { speakBrowser(text); return; }
+    const audio = new Audio(`audio/${file}`);
+    player = audio;
+    audio.play().catch(() => { if (player === audio) { player = null; speakBrowser(text); } });
+  }
   function stopVoice() {
     if (recording) { try { recognition.stop(); } catch { /* O serviço pode ter encerrado antes. */ } }
   }
   function showStep(name) {
     if (name !== "relato") stopVoice();
-    window.speechSynthesis?.cancel();
+    stopSpeech();
     panels.forEach(key => { $(`passo-${key}`).hidden = key !== name; });
     $("progresso").value = panels.indexOf(name) + 1;
     $("passo-texto").textContent = `Passo ${panels.indexOf(name) + 1} de 5 · ${names[panels.indexOf(name)]}`;
@@ -127,8 +143,37 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       showStep("resposta");
       // A autoria das próximas confirmações pode mudar sem apagar a entrada enviada.
       $("modos-persistentes").hidden = false;
-      $("ouvir-final").onclick = () => speak(finalText, true);
+      let spoken = finalText;
+      $("ouvir-final").onclick = () => speak(spoken, true);
       speak(finalText);
+      // "Não consigo ir à UBS": só quando o próximo passo depende de ir à unidade (nunca no 192).
+      const lead = $("resposta-conteudo").querySelector(".lead");
+      $("barreira").hidden = human || result.ligar_192 || emergencyShown || !["presencial_ubs", "agendamento"].includes(result.local);
+      $("barreira-abrir").onclick = async () => {
+        $("barreira-abrir").disabled = true;
+        try {
+          const motivos = await api("/api/acolhe/barreira/motivos");
+          $("barreira-opcoes").innerHTML = Object.entries(motivos).map(([k, v]) => `<button type="button" data-barreira="${esc(k)}" class="secondary">${esc(v)}</button>`).join("");
+          $("barreira-motivos").hidden = false; $("barreira-abrir").hidden = true;
+          $("barreira-opcoes").querySelector("button")?.focus();
+        } catch (error) { feedback("barreira-status", error.message, "error"); $("barreira-abrir").disabled = false; }
+      };
+      $("barreira-opcoes").onclick = async event => {
+        const b = event.target.closest("[data-barreira]");
+        if (!b) return;
+        $("barreira-opcoes").querySelectorAll("button").forEach(x => { x.disabled = true; });
+        feedback("barreira-status", "Registrando…");
+        try {
+          const r = await api(`/api/acolhe/${encodeURIComponent(result.id)}/barreira`, { motivo: b.dataset.barreira, quem: who() });
+          spoken = r.mensagem_paciente;
+          lead.textContent = r.mensagem_paciente;
+          $("barreira-motivos").hidden = true;
+          feedback("barreira-status", "Registrado. A equipe já vê isso na fila.", "success");
+          if (r.ligar_192) emergency(false);
+          lead.setAttribute("tabindex", "-1"); lead.focus();
+          speak(r.mensagem_paciente);
+        } catch (error) { feedback("barreira-status", error.message, "error"); $("barreira-opcoes").querySelectorAll("button").forEach(x => { x.disabled = false; }); }
+      };
     } catch (error) { feedback("paciente-erro", error.message, "error"); }
     finally { pending = false; document.querySelectorAll("#enviar-entrada, #humano, #enviar-alarme, #continuar-alarme").forEach(b => { b.disabled = submitted; }); }
   }
@@ -169,7 +214,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       feedback("voz-disponibilidade", "Não foi possível iniciar a voz. Continue pelo texto ou com ajuda.");
     }
   }
-  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) document.querySelectorAll("[data-tts]").forEach(b => { b.hidden = true; });
+  if (!window.speechSynthesis && !window.Audio) document.querySelectorAll("[data-tts]").forEach(b => { b.hidden = true; });
   $("ouvir-pergunta").onclick = () => speak(questions[index]?.[1] || "", true);
   $("consentir").onclick = () => {
     if (!$("consentimento").checked) { feedback("paciente-erro", "Leia os pontos e marque a caixa para continuar.", "error"); $("consentimento").focus(); return; }
@@ -186,7 +231,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     data.alarmes[questions[index][0]] = b.dataset.resposta; index++;
     if (b.dataset.resposta === "sim") emergency(); else question();
   }));
-  window.addEventListener("pagehide", () => { stopVoice(); window.speechSynthesis?.cancel(); });
+  window.addEventListener("pagehide", () => { stopVoice(); stopSpeech(); });
   async function load() {
     $("iniciar-perguntas").disabled = true;
     try {
