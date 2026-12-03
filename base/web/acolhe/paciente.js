@@ -48,8 +48,11 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   }
   function question() {
     if (index >= questions.length) { showStep("relato"); return; }
-    const [id, text] = questions[index];
+    const [id, text, level] = questions[index];
     $("pergunta-numero").textContent = `Pergunta ${index + 1} de ${questions.length}`;
+    $("pergunta-dica").textContent = level === "historico"
+      ? "Esta pergunta é sobre a sua saúde em geral, não só sobre hoje. Escolha Sim, Não ou Não sei."
+      : "Responda sobre o que está acontecendo agora. Escolha Sim, Não ou Não sei; o silêncio não conta como resposta.";
     $("pergunta-titulo").textContent = text;
     document.querySelectorAll("[data-resposta]").forEach(b => b.setAttribute("aria-pressed", String(data.alarmes[id] === b.dataset.resposta)));
     showStep("perguntas");
@@ -133,7 +136,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     document.querySelectorAll("#enviar-entrada, #humano, #enviar-alarme, #continuar-alarme").forEach(b => { b.disabled = true; });
     feedback("paciente-erro", "Enviando suas respostas… Se precisar de socorro, ligue 192 sem esperar.");
     try {
-      result = await api("/api/acolhe/entrada", { ...data, relato: minimal ? "" : $("relato").value.trim(), pa_referida: minimal ? null : $("pa").value.trim() || null, dias_desde_presencial: days ? Number(days) : null });
+      result = await api("/api/acolhe/entrada", { ...data, relato: minimal ? "" : $("relato").value.trim(), pa_referida: minimal ? null : $("pa").value.trim() || null, dias_desde_presencial: days ? Number(days) : null, pedido_humano: human });
       submitted = true;
       feedback("paciente-erro", "");
       if (result.ligar_192 || emergencyShown) emergency(false);
@@ -228,15 +231,18 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   $("form-entrada").addEventListener("submit", submit);
   document.querySelectorAll("[data-resposta]").forEach(b => b.addEventListener("click", () => {
     if (pending || submitted || !questions[index]) return;
+    // Só os sinais de alarme (nível "imediato") mostram o 192 na hora; os demais sobem a prioridade na análise.
+    const level = questions[index][2];
     data.alarmes[questions[index][0]] = b.dataset.resposta; index++;
-    if (b.dataset.resposta === "sim") emergency(); else question();
+    if (b.dataset.resposta === "sim" && level === "imediato") emergency(); else question();
   }));
   window.addEventListener("pagehide", () => { stopVoice(); stopSpeech(); });
   async function load() {
     $("iniciar-perguntas").disabled = true;
     try {
       const response = await api("/api/acolhe/perguntas");
-      questions = Object.entries(response.alarmes || {});
+      questions = response.perguntas ? response.perguntas.map(p => [p.id, p.texto, p.nivel])
+        : Object.entries(response.alarmes || {}).map(([id, texto]) => [id, texto, "imediato"]);
       if (!questions.length) throw new Error("Perguntas indisponíveis. Use o atendimento humano ou tente novamente.");
       alarmMessage = response.mensagem_alarme || alarmMessage;
       $("iniciar-perguntas").disabled = false;

@@ -23,6 +23,7 @@ powershell -ExecutionPolicy Bypass -File base\rodar_demo.ps1 -Replay
 ```
 
 Abra `http://localhost:8765/static/acolhe/index.html` e clique em **Carregar demo**.
+No modo replay funcionam os 3 casos do botão "Carregar demo" e a transcrição de demonstração da teleconsulta. As respostas ficam versionadas em `base/data/demo_cache/`. Para regravar depois de mudar prompts ou casos, suba o NER e rode `base\.venv\Scripts\python base\tools\gravar_demo.py` (precisa da chave). Textos novos digitados na hora não funcionam em replay.
 Com chave Gemini: crie `base/.env` (veja `base/.env.example`) e rode sem `-Replay`. **Nunca commite o `.env`.**
 `-Rede` libera o acesso para colegas na mesma rede Wi-Fi.
 

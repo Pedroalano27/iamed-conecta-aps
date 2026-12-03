@@ -8,6 +8,8 @@ instrucoes: |
   - Quem escreve pode ser a pessoa, um familiar ou o ACS (veja CONTEXTO). Se um familiar ou ACS descreve alguém, essa pessoa é o paciente.
   - SEGURANÇA: sinal de alarme acontecendo AGORA ou que começou HOJE em QUALQUER pessoa citada no texto é "presente"
     (a orientação de ligar 192 vale para quem está passando mal). Sintoma ANTIGO de outra pessoa é nao_informado.
+    Se a OUTRA pessoa JÁ ESTÁ sendo atendida (foi levada à UPA, ao hospital, o SAMU já chegou), o risco dela já foi resolvido:
+    o campo é nao_informado para quem escreve.
   - DÚVIDA: se a própria pessoa diz não saber se tem o sinal ("não sei se é falta de ar ou cansaço", "a vista tá esquisita mas não sei se mudou",
     "não sei dizer se é dor"), o estado é "contraditorio" (status "incerto"), não "presente". A enfermagem confirma com prioridade.
   - Episódio antigo que já passou (ex. "em 2018") é nao_informado. Só vale o que acontece agora ou começou hoje.
@@ -40,6 +42,14 @@ campos:
   - id: desmaio_confusao
     rotulo: Desmaio ou confusão agora
     descricao: Desmaio recente (hoje) ou confusão mental nova.
+    tipo: estado
+  - id: urina_inchaco
+    rotulo: Sangue na urina, pouca urina ou inchaço súbito
+    descricao: Sangue na urina, urinar muito menos que o normal ou inchaço forte que começou de repente.
+    tipo: estado
+  - id: palpitacao_tontura
+    rotulo: Coração disparado ou tontura forte ao levantar
+    descricao: Palpitação ("batedeira", coração disparado) ou tontura forte / vista escurecendo ao levantar, no episódio atual.
     tipo: estado
   - id: sintoma_leve
     rotulo: Outro sintoma leve atual

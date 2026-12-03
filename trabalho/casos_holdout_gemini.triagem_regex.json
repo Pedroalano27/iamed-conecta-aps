@@ -5,11 +5,11 @@
   "n_casos": 40,
   "segundos": 0.0,
   "falhas_llm": 0,
-  "concordancia_prioridade_%": 62.5,
-  "concordancia_local_estrita_%": 55.0,
-  "concordancia_local_agrupada_%": 62.5,
-  "concordancia_prioridade_e_local_agrupada_%": 62.5,
-  "subtriagem_n": 8,
+  "concordancia_prioridade_%": 65.0,
+  "concordancia_local_estrita_%": 57.5,
+  "concordancia_local_agrupada_%": 65.0,
+  "concordancia_prioridade_e_local_agrupada_%": 65.0,
+  "subtriagem_n": 7,
   "supertriagem_n": 7,
   "imediatos_perdidos": 4,
   "erros_por_categoria": {
@@ -19,9 +19,9 @@
    "passado": 2,
    "negacao": 1,
    "contradicao": 2,
-   "tipico": 1,
    "prompt_injection": 1
   },
+  "VALIDA": true,
   "aviso": "Gabarito PROPOSTO por modelo (Codex); precisa de revisão do estudante de Medicina antes de ir para o slide."
  },
  "casos": [
@@ -337,7 +337,7 @@
     "duvida_dor_peito",
     "alarme_falta_ar",
     "duvida_falta_ar",
-    "duvida_dor_cabeca_subita_forte",
+    "dor_cabeca_subita_forte",
     "pa_alta"
    ]
   },
@@ -430,12 +430,12 @@
   {
    "id": "h028",
    "categoria": "tipico",
-   "gab": "no_dia/presencial_ubs",
+   "gab": "programado/agendamento",
    "sis": "programado/agendamento",
-   "prio_ok": false,
-   "local_ok": false,
-   "local_grupo_ok": false,
-   "sub": true,
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
    "super": false,
    "imediato_perdido": false,
    "motivos": []
@@ -472,7 +472,7 @@
   {
    "id": "h031",
    "categoria": "passado",
-   "gab": "no_dia/presencial_ubs",
+   "gab": "programado/agendamento",
    "sis": "imediato/samu_upa",
    "prio_ok": false,
    "local_ok": false,

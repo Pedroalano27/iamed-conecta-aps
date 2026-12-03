@@ -8,19 +8,30 @@
 
 prioridades: [imediato, prioritario, no_dia, programado]   # da maior para a menor
 
-alarmes:   # perguntas fixas sim / não / não sei (mesmos ids dos campos extraídos do relato)
+alarmes:   # "sim" = Ligue 192 NA HORA, antes de qualquer IA (mesmos ids dos campos extraídos do relato)
   dor_peito: "Está com dor ou aperto no peito agora?"
   falta_ar: "Está com falta de ar agora, mesmo parado?"
   boca_torta_fraqueza_fala: "Boca torta, fraqueza de um lado do corpo ou fala enrolada agora?"
-  dor_cabeca_subita_forte: "Dor de cabeça muito forte que começou de repente?"
-  visao_alterada: "A visão mudou de repente (escureceu, embaçou, ficou dupla)?"
+  visao_alterada: "A visão mudou de repente (escureceu, embaçou, ficou dupla)? Não conta óculos quebrado ou perdido."
   desmaio_confusao: "Desmaiou ou está confuso(a) agora?"
 
+# Revisão clínica (Godoy, 03/12): estas NÃO mandam para o 192 sozinhas; "sim" ou "não sei" = prioritário.
+perguntas_prioridade:
+  # Cefaleia súbita forte: 192 só se PA ≥ pa_alta ou risco cardiovascular alto [Godoy 03/12; limiar 160/100 = convenção - validar].
+  dor_cabeca_subita_forte: "Dor de cabeça muito forte que começou de repente?"
+  gestacao: "Você está grávida ou acha que pode estar?"            # CAB 37 p.72–73: prioritário presencial, nunca teleconsulta
+  urina_inchaco: "Viu sangue na urina, urinou muito menos ou inchou muito de repente?"   # CAB 37 p.76
+  palpitacao_tontura: "Está com o coração disparado ou tontura forte ao levantar?"       # caso t040 [Godoy 03/12]
+
+# Histórico (não muda prioridade sozinho): marca "risco alto" na fila e decide a cefaleia súbita.
+# Foco do Godoy: lesão de órgão-alvo, doença cardiovascular, doença renal crônica ou diabetes.
+perguntas_historico:
+  risco_alto: "Você tem diabetes, doença nos rins, ou já teve infarto, AVC ou outro problema no coração?"
+
 limiares:
-  # Sem sinal de alarme -> prioritário presencial. Estágio 3 (≥180/110) [cab37 p.35]; o CAB 37 define
-  # urgência hipertensiva como PAD ≥120 [cab37 p.77] e orienta não usar captopril sublingual.
-  # Diretriz atual (DBHA SBC 2020) usa ≥180/120 [validar com João Pedro].
-  pa_muito_alta: {sistolica: 180, diastolica: 110}
+  # Sem sinal de alarme -> prioritário com avaliação PRESENCIAL garantida no mesmo dia (urgência hipertensiva, não 192).
+  # 180/120 = SBC (Diretriz Brasileira de Hipertensão) [Godoy 03/12]; o CAB 37 usa estágio 3 ≥180/110 [cab37 p.35] e PAD ≥120 [cab37 p.77].
+  pa_muito_alta: {sistolica: 180, diastolica: 120}
   # Sem sintomas -> presencial no dia. Gatilho >160/100 da Figura 2 [cab37 p.37] [validar com João Pedro].
   pa_alta: {sistolica: 160, diastolica: 100}
   # Com sintoma leve -> no dia. Estágio 1 [cab37 p.35]; combinação com sintoma = [convenção - validar com João Pedro].
@@ -34,10 +45,10 @@ mensagens:
     Seus sintomas podem ser graves. Ligue AGORA para o SAMU 192 ou vá à UPA mais próxima.
     Não espere a resposta da unidade.
   prioritario: >-
-    Sua resposta precisa ser vista hoje. A enfermagem da sua UBS vai entrar em contato em seguida.
+    Seu caso precisa ser visto hoje. A enfermagem da sua UBS vai entrar em contato em seguida.
     Se aparecer dor no peito, falta de ar, boca torta ou fraqueza, ligue 192.
   no_dia: >-
-    Procure sua UBS hoje para aferir a pressão e conversar com a equipe.
+    Procure sua UBS hoje para aferir a pressão e conversar com a equipe. Leve seus remédios e as últimas medidas de pressão.
     Se aparecer dor no peito, falta de ar, boca torta ou fraqueza, ligue 192.
   programado: >-
     Recebemos seu pedido. A equipe vai marcar seu acompanhamento e avisar data e forma (presencial ou por vídeo).
@@ -50,8 +61,9 @@ mensagens:
     Seu pedido de atendimento humano foi registrado. A equipe fará contato para ouvir você e confirmar as informações.
 
 # "Não consigo ir à UBS" (barreira de acesso). A regra de segurança NÃO muda: muda só COMO o cuidado chega.
-# Prioritário/no dia nunca vira teleconsulta; "no dia" sobe para prioritário (contato hoje) [convenção - validar com João Pedro].
-# Programado: teleconsulta só se última presencial ≤180 dias (Res. CFM 2.314/2022 art. 6º); senão visita/horário alternativo.
+# Revisão Godoy 03/12: visita domiciliar no mesmo dia não é realista; prioritário → enfermagem liga hoje e decide
+# (pode ser teleconsulta, conforme o quadro), exceto PA ≥180/120: presencial garantida. "No dia" sem sintoma NÃO sobe.
+# No dia/programado: teleconsulta só se última presencial ≤180 dias (Res. CFM 2.314/2022 art. 6º); senão ACS combina visita/horário.
 barreira:
   motivos:
     trabalho: "Trabalho no horário da UBS"
@@ -63,8 +75,8 @@ barreira:
     imediato: >-
       O SAMU vai até você. Ligue 192 agora. Não espere a resposta da unidade.
     prioritario: >-
-      Registramos que você não consegue ir à UBS. A enfermagem vai ligar para você hoje para combinar uma visita
-      em casa ou outra forma de atendimento. Se aparecer dor no peito, falta de ar, boca torta ou fraqueza, ligue 192.
+      Registramos que você não consegue ir à UBS. A enfermagem vai ligar para você hoje para avaliar o seu caso
+      e combinar como você será atendido. Se aparecer dor no peito, falta de ar, boca torta ou fraqueza, ligue 192.
     teleconsulta: >-
       Registramos que você não consegue ir à UBS. Como sua última consulta presencial foi há menos de 6 meses,
       a equipe pode fazer seu acompanhamento por vídeo ou telefone e vai avisar o dia e a hora.

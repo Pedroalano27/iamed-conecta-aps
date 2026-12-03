@@ -78,9 +78,48 @@
     return warnings.map((w) => `<div class="warning"><strong>${w.tipo === "pedido_dose_recusado" ? "Pedido de dose recusado" : "Atenção"}</strong><p>${esc(w.mensagem)}</p></div>`).join("");
   }
   function iaWarning(item) {
+    if (item.ia_em_andamento) return `<div class="warning"><strong>A IA ainda está lendo o relato</strong><p>O "Ligue 192" já foi mostrado ao paciente. Atualize em instantes para ver os fatos extraídos.</p></div>`;
     return item.erro_ia ? `<div class="warning"><strong>Revisão manual necessária</strong><p>${esc(item.erro_ia)}</p></div>` : "";
   }
+  // Sessão da equipe (login de demonstração): o papel vem do servidor, nunca do formulário.
+  const SESSAO_KEY = "acolhe_sessao";
+  function sessaoAtual() {
+    try { return JSON.parse(sessionStorage.getItem(SESSAO_KEY) || "null"); } catch { return null; }
+  }
+  function entrar(mensagem) {
+    return new Promise((resolve) => {
+      const d = document.createElement("dialog");
+      d.className = "login-dialog";
+      d.setAttribute("aria-labelledby", "login-titulo");
+      const padrao = page === "teleconsulta" ? "medico" : "enfermeiro";
+      d.innerHTML = `<form class="login-form"><h2 id="login-titulo">Entrar como equipe</h2><p class="small">${esc(mensagem || "Esta tela é só para a equipe da UBS.")}</p><p class="small muted">Demonstração: perfis fictícios e PIN de teste. Num piloto, o login é o do município.</p><label for="login-perfil">Perfil</label><select id="login-perfil">${[["enfermeiro", "Enfermagem"], ["medico", "Médico(a)"], ["acs", "ACS"]].map(([v, l]) => `<option value="${v}"${v === padrao ? " selected" : ""}>${l}</option>`).join("")}</select><label for="login-pin">PIN</label><input id="login-pin" type="password" inputmode="numeric" autocomplete="off" required><p class="small login-erro" role="alert"></p><button type="submit" class="button">Entrar</button></form>`;
+      document.body.append(d);
+      d.addEventListener("cancel", (ev) => ev.preventDefault());
+      d.querySelector("form").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        try {
+          const s = await apiOnce("/api/login", { perfil: d.querySelector("#login-perfil").value, pin: d.querySelector("#login-pin").value });
+          sessionStorage.setItem(SESSAO_KEY, JSON.stringify(s));
+          d.close(); d.remove(); header(); resolve(s);
+        } catch (error) { d.querySelector(".login-erro").textContent = error.message; }
+      });
+      d.showModal();
+      d.querySelector("#login-pin").focus();
+    });
+  }
   async function api(path, body) {
+    try { return await apiOnce(path, body); }
+    catch (error) {
+      // 401: sem sessão; 403: perfil sem permissão (ex.: enfermagem na teleconsulta). Entra e tenta de novo, uma vez.
+      if ((error.status === 401 || error.status === 403) && path !== "/api/login" && page !== "paciente") {
+        if (error.status === 403) sessionStorage.setItem(SESSAO_KEY, "");
+        await entrar(error.status === 403 ? error.message : undefined);
+        return apiOnce(path, body);
+      }
+      throw error;
+    }
+  }
+  async function apiOnce(path, body) {
     const controller = new AbortController();
     // A extração pode levar mais tempo. O alarme do formulário é totalmente local e imediato.
     const timeout = setTimeout(() => controller.abort(), 90000);
@@ -88,7 +127,7 @@
     try {
       response = await fetch(path, {
         method: body === undefined ? "GET" : "POST",
-        headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+        headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(sessaoAtual()?.token ? { Authorization: `Bearer ${sessaoAtual().token}` } : {}) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: controller.signal,
         cache: "no-store"
@@ -111,7 +150,13 @@
 
   function header() {
     const nav = [["inicio", "index.html", "Início"], ["paciente", "paciente.html", "Paciente"], ["fila", "fila.html", "Fila"], ["caso", "caso.html", "Revisão"], ["teleconsulta", "teleconsulta.html", "Teleconsulta"], ["acompanhamento", "acompanhamento.html", "Acompanhamento"]];
-    $("cabecalho").innerHTML = `<header class="site-header"><div class="header-inner"><a class="brand" href="index.html" aria-label="AcolheAPS · Início"><span class="brand-icon" aria-hidden="true">+</span><span>Acolhe<span>APS</span></span></a><nav class="site-nav" aria-label="Navegação principal">${nav.map(([key, href, label]) => `<a href="${href}"${page === key ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav></div></header><div class="prototype-banner" role="note">Protótipo – dados sintéticos – decisão final é do profissional</div>`;
+    $("cabecalho").innerHTML = `<header class="site-header"><div class="header-inner"><a class="brand" href="index.html" aria-label="AcolheAPS · Início"><span class="brand-icon" aria-hidden="true">+</span><span>Acolhe<span>APS</span></span></a><nav class="site-nav" aria-label="Navegação principal">${nav.map(([key, href, label]) => `<a href="${href}"${page === key ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>${sessaoAtual() && page !== "paciente" ? `<span class="session-chip">${esc(sessaoAtual().nome)} <button type="button" id="sair" class="link-button">Sair</button></span>` : ""}</div></header><div class="prototype-banner" role="note">Protótipo – dados sintéticos – decisão final é do profissional</div>`;
+    const sair = document.getElementById("sair");
+    if (sair && sessaoAtual()) sair.onclick = async () => {
+      try { await apiOnce("/api/logout", {}); } catch { /* sessão já expirada */ }
+      sessionStorage.setItem(SESSAO_KEY, "");
+      window.location.reload?.();
+    };
   }
 
   async function initDemo() {
@@ -160,7 +205,7 @@
       $("fila-resumo").innerHTML = priorities.map((key) => `<div class="stat ${key}"><span>${esc(priorityName(key))}</span><strong>${items.filter((i) => i.prioridade === key).length}</strong></div>`).join("");
       const filter = $("filtro-prioridade").value;
       const visible = items.filter((item) => !filter || item.prioridade === filter);
-      $("fila-lista").innerHTML = visible.length ? visible.map((item) => `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}"><div class="queue-card-top"><div class="case-meta">${badge(item.prioridade)}<h3>Caso #${esc(item.id)}</h3></div><span class="small muted" title="${esc(dateText(item.criado))}">${esc(waitText(item.criado))}</span></div><p><strong>Local sugerido:</strong> ${esc(places[item.local] || item.local)}</p>${item.barreira ? `<p class="warning"><strong>Não consegue ir à UBS:</strong> ${esc(item.barreira)}</p>` : ""}${reasonsHTML((item.motivos || []).slice(0, 3))}<div class="queue-card-bottom"><span>Preenchido por: ${esc(authors[item.quem_preenche] || item.quem_preenche)} · ${esc(item.status === "revisado" ? "Revisado" : "Aguardando revisão")}</span><a class="button secondary" href="${esc(caseURL("caso", item.id))}">Revisar caso →</a></div></article>`).join("") : `<div class="empty"><h3>${filter ? "Nenhum caso nesta prioridade" : "A fila está vazia"}</h3><p>${filter ? "Selecione outra prioridade para ver os demais casos." : 'Comece um acolhimento ou carregue os exemplos na página inicial.'}</p><a href="${filter ? "fila.html" : "index.html"}">${filter ? "Ver todas as prioridades" : "Ir para o início"}</a></div>`;
+      $("fila-lista").innerHTML = visible.length ? visible.map((item) => `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}"><div class="queue-card-top"><div class="case-meta">${badge(item.prioridade)}<h3>Caso #${esc(item.id)}</h3></div><span class="small muted" title="${esc(dateText(item.criado))}">${esc(waitText(item.criado))}</span></div><p><strong>Local sugerido:</strong> ${esc(places[item.local] || item.local)}</p>${item.barreira ? `<p class="warning"><strong>Não consegue ir à UBS:</strong> ${esc(item.barreira)}</p>` : ""}${item.alarme_contradito ? `<p class="warning"><strong>Alarme contradito pelo relato:</strong> confirmar e, se for o caso, rebaixar.</p>` : ""}${item.ia_indisponivel ? `<p class="warning"><strong>A IA não leu o relato:</strong> ler hoje e procurar sinais de alarme.</p>` : ""}${item.ia_em_andamento ? `<p class="small muted">IA lendo o relato…</p>` : ""}${item.pedido_humano ? `<p class="warning"><strong>Pediu atendimento humano:</strong> ligar e fazer o acolhimento.</p>` : ""}${item.risco_alto ? `<p class="small"><strong>Risco cardiovascular alto</strong> (diabetes, doença renal ou cardiovascular)</p>` : ""}${reasonsHTML((item.motivos || []).slice(0, 3))}<div class="queue-card-bottom"><span>Preenchido por: ${esc(authors[item.quem_preenche] || item.quem_preenche)} · ${esc(item.status === "revisado" ? "Revisado" : "Aguardando revisão")}</span><a class="button secondary" href="${esc(caseURL("caso", item.id))}">Revisar caso →</a></div></article>`).join("") : `<div class="empty"><h3>${filter ? "Nenhum caso nesta prioridade" : "A fila está vazia"}</h3><p>${filter ? "Selecione outra prioridade para ver os demais casos." : 'Comece um acolhimento ou carregue os exemplos na página inicial.'}</p><a href="${filter ? "fila.html" : "index.html"}">${filter ? "Ver todas as prioridades" : "Ir para o início"}</a></div>`;
     }
     async function load() {
       if (loading) return;
@@ -206,13 +251,25 @@
   // A segmentação em fronteiras preserva evidências sobrepostas sem duplicar o texto.
   function highlightedText(text, fields) {
     const chars = Array.from(text || "");
-    const spans = fields.filter((field) => field.status !== "sem_evidencia" && Array.isArray(field.posicao)).map((field) => ({ start: field.posicao[0], end: field.posicao[1], id: String(field.id), label: field.rotulo || field.id, evidence: field.evidencia })).filter((span) => Number.isInteger(span.start) && Number.isInteger(span.end) && span.start >= 0 && span.end > span.start && span.end <= chars.length && (!span.evidence || chars.slice(span.start, span.end).join("") === span.evidence));
+    // Evidência com "[...]" ou "…" vira um grifo por trecho; a conferência ignora maiúsculas e espaços.
+    const norm = (value) => String(value || "").toLowerCase().replace(/\s+/g, " ").trim();
+    const fragments = (value) => String(value || "").split(/\s*(?:\[\s*(?:\.\.\.|…)\s*\]|\.\.\.|…)\s*/).filter((f) => f.trim().length >= 3);
+    const spans = fields.filter((field) => field.status !== "sem_evidencia").flatMap((field) => {
+      const positions = Array.isArray(field.posicoes) && field.posicoes.length ? field.posicoes : Array.isArray(field.posicao) ? [field.posicao] : [];
+      const parts = fragments(field.evidencia);
+      return positions.map((p, k) => ({ start: p?.[0], end: p?.[1], id: String(field.id), label: field.rotulo || field.id, evidence: parts[k] ?? parts[0] ?? field.evidencia }));
+    }).filter((span) => {
+      if (!(Number.isInteger(span.start) && Number.isInteger(span.end) && span.start >= 0 && span.end > span.start && span.end <= chars.length)) return false;
+      if (!span.evidence) return true;
+      const slice = norm(chars.slice(span.start, span.end).join("")), ev = norm(span.evidence);
+      return slice === ev || Math.abs(slice.length - ev.length) <= Math.max(3, ev.length * 0.2); // aproximação aceita pelo backend (fuzzy)
+    });
     const bounds = [...new Set([0, chars.length, ...spans.flatMap((span) => [span.start, span.end])])].sort((a, b) => a - b);
     return bounds.slice(0, -1).map((start, index) => {
       const end = bounds[index + 1];
       const active = spans.filter((span) => span.start <= start && span.end >= end);
       const value = esc(chars.slice(start, end).join(""));
-      return active.length ? `<mark data-fields="${esc(JSON.stringify(active.map((span) => span.id)))}" title="${esc(active.map((span) => span.label).join("; "))}">${value}</mark>` : value;
+      return active.length ? `<mark data-fields="${esc(JSON.stringify([...new Set(active.map((span) => span.id))]))}" title="${esc(active.map((span) => span.label).join("; "))}">${value}</mark>` : value;
     }).join("");
   }
   function historyHTML(history = []) {
@@ -251,7 +308,7 @@
       const decision = item.decisao || {};
       $("caso-lacunas").innerHTML = gapsHTML(decision.lacunas);
       $("caso-fatos").innerHTML = factsHTML(item);
-      $("decisao-conteudo").innerHTML = `${badge(decision.prioridade)}${item.barreira ? `<p class="warning"><strong>Barreira de acesso:</strong> não consegue ir à UBS (${esc(item.barreira.rotulo)}). ${esc(({ prioritario: "Ligar hoje e combinar visita domiciliar ou outra forma presencial. Não substituir por teleconsulta.", teleconsulta: "Última presencial ≤180 dias: teleconsulta permitida (CFM 2.314/2022).", presencial_necessario: "Presencial obrigatória (>180 dias ou data desconhecida): ACS combina visita domiciliar ou horário alternativo.", imediato: "Caso de 192: o SAMU vai até a pessoa." })[item.barreira.caso] || "")}</p>` : ""}<dl class="data-list"><div><dt>Local sugerido</dt><dd>${esc(places[decision.local] || decision.local)}</dd></div><div><dt>PA lida</dt><dd>${esc(display(decision.pa_lida))}</dd></div><div><dt>Elegível para teleconsulta</dt><dd>${decision.elegivel_teleconsulta ? "Sim, sujeito à revisão" : "Não"}</dd></div></dl><h3>Por que esta prioridade?</h3>${reasonsHTML(decision.motivos, item)}${warningsHTML(decision.avisos)}<p class="small muted">Ao reclassificar, confira também o encaminhamento: o local e os motivos permanecem os da avaliação inicial.</p>`;
+      $("decisao-conteudo").innerHTML = `${badge(decision.prioridade)}${decision.risco_alto ? '<p class="small"><strong>Risco cardiovascular alto</strong> (informado pela pessoa)</p>' : ""}${item.barreira ? `<p class="warning"><strong>Barreira de acesso:</strong> não consegue ir à UBS (${esc(item.barreira.rotulo)}). ${esc(({ prioritario: "A enfermagem liga hoje e decide presencial ou teleconsulta conforme o quadro (PA ≥ 180/120 ou gestante: presencial).", teleconsulta: "Última presencial ≤180 dias: teleconsulta permitida (CFM 2.314/2022).", presencial_necessario: "Presencial obrigatória (>180 dias ou data desconhecida): ACS combina visita domiciliar ou horário alternativo.", imediato: "Caso de 192: o SAMU vai até a pessoa." })[item.barreira.caso] || "")}</p>` : ""}<dl class="data-list"><div><dt>Local sugerido</dt><dd>${esc(places[decision.local] || decision.local)}</dd></div><div><dt>PA lida</dt><dd>${esc(display(decision.pa_lida))}</dd></div><div><dt>Elegível para teleconsulta</dt><dd>${decision.elegivel_teleconsulta ? "Sim, sujeito à revisão" : "Não"}</dd></div></dl><h3>Por que esta prioridade?</h3>${reasonsHTML(decision.motivos, item)}${warningsHTML(decision.avisos)}<p class="small muted">Ao reclassificar, o local, o 192 e a teleconsulta são recalculados; os motivos continuam os da avaliação inicial.</p>`;
       const formPriority = typeof item.decisao_so_formulario === "object" ? item.decisao_so_formulario?.prioridade : item.decisao_so_formulario;
       const updated = (item.historico || []).some((entry) => entry.de || entry.checkin === "piorou");
       $("comparacao").innerHTML = `<div><p>Só formulário</p>${badge(formPriority)}</div><div><p>${extraction ? "Com IA" : "Sem extração de IA"}${updated ? " · decisão atual" : ""}</p>${badge(decision.prioridade)}</div>${updated ? '<p class="comparison-note small muted">A decisão atual inclui as mudanças registradas no histórico.</p>' : ""}`;
@@ -274,6 +331,16 @@
         $("confirmar-prioridade").disabled = selected === current.decisao.prioridade;
         feedback("mudanca-prevista", `${priorityName(current.decisao.prioridade)} → ${priorityName(selected)}. ${lowering ? "Você está baixando a prioridade. Informe a justificativa." : selected === current.decisao.prioridade ? "A prioridade já é esta." : "Você está elevando a prioridade."}`);
       }));
+      // "Sim" no formulário que o relato nega: o 192 foi mostrado por segurança; o profissional confirma e rebaixa (Godoy 03/12).
+      const contra = (decision.avisos || []).find((a) => a.tipo === "alarme_contradito");
+      if (contra && decision.prioridade === "imediato" && contra.prioridade_sugerida && contra.prioridade_sugerida !== "imediato") {
+        $("decisao-conteudo").insertAdjacentHTML("afterbegin", `<div class="warning contradito"><p><strong>Alarme contradito pelo relato.</strong> O formulário marcou SIM, mas o relato nega. Confirme com a pessoa antes de rebaixar.</p><button type="button" id="rebaixar-contradito" class="secondary">Confirmei: rebaixar para ${esc(priorityName(contra.prioridade_sugerida))}</button></div>`);
+        $("rebaixar-contradito").addEventListener("click", () => {
+          document.querySelector(`[data-priority="${contra.prioridade_sugerida}"]`)?.click();
+          $("justificativa").placeholder = "Ex.: liguei para a pessoa; marcou SIM por engano, nega o sinal agora.";
+          $("justificativa").scrollIntoView({ block: "center" }); $("justificativa").focus();
+        });
+      }
     }
     $("form-reclassificar").addEventListener("submit", async (event) => {
       event.preventDefault();

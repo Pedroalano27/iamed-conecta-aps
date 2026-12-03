@@ -17,25 +17,45 @@ import yaml
 
 ORDEM = ["imediato", "prioritario", "no_dia", "programado"]
 LOCAIS = ["samu_upa", "presencial_ubs", "teleconsulta", "agendamento"]
-PA_RX = re.compile(r"(\d{2,3})\s*(?:x|/|por|×)\s*(\d{1,3})", re.IGNORECASE)
+PA_RX = re.compile(r"(\d{2,3})\s*(x|/|por|×)\s*(\d{1,3})(\s*/\s*\d{2,4})?", re.IGNORECASE)
+_DATA_ANTES = re.compile(r"(?:dia|em|até|ate|desde|data|consulta|marcad[oa]|retorno|no)\s*$", re.IGNORECASE)
 
 
 def carregar_regras(caminho: Path) -> dict:
     return yaml.safe_load(caminho.read_text(encoding="utf-8"))
 
 
+def _leituras_pa(texto: str) -> list[tuple[int, int]]:
+    out = []
+    for m in PA_RX.finditer(texto):
+        s, sep, d, ano = int(m.group(1)), m.group(2), int(m.group(3)), m.group(4)
+        if sep == "/" and (ano or _DATA_ANTES.search(texto[max(0, m.start() - 15):m.start()])):
+            continue  # "18/11/2026", "consulta em 18/11": é data, não PA
+        if s < 30 and d < 30:  # "18 por 11"
+            s, d = s * 10, d * 10
+        if 60 <= s <= 300 and 30 <= d <= 200 and s > d:
+            out.append((s, d))
+    return out
+
+
 def ler_pa(*textos: str | None) -> tuple[int, int] | None:
-    for t in textos:
-        if not t:
-            continue
-        m = PA_RX.search(str(t))
-        if m:
-            s, d = int(m.group(1)), int(m.group(2))
-            if s < 30 and d < 30:  # "18 por 11"
-                s, d = s * 10, d * 10
-            if 60 <= s <= 300 and 30 <= d <= 200:
-                return s, d
-    return None
+    """Todas as PAs de todas as fontes; devolve a MAIS GRAVE (cada fonte só sobe a prioridade)."""
+    todas = [pa for t in textos if t for pa in _leituras_pa(str(t))]
+    return max(todas, key=lambda pa: max(pa[0] / 180, pa[1] / 120)) if todas else None
+
+
+def destino(regras: dict, prioridade: str, dias_presencial: int | None, gestante: bool) -> tuple[str, bool, str | None]:
+    """Local coerente com a prioridade (usado na triagem, na reclassificação e no check-in)."""
+    lim = regras["limiares"]["dias_max_sem_presencial"]
+    if prioridade == "imediato":
+        return "samu_upa", False, None
+    local = "presencial_ubs" if prioridade in ("prioritario", "no_dia") else "agendamento"
+    motivo = None
+    if dias_presencial is None or dias_presencial > lim:
+        local = "presencial_ubs"
+        motivo = ("última consulta presencial desconhecida" if dias_presencial is None
+                  else f"{dias_presencial} dias sem consulta presencial (> {lim})")
+    return local, local == "agendamento" and not gestante, motivo
 
 
 def _acima(pa, lim) -> bool:
@@ -44,7 +64,8 @@ def _acima(pa, lim) -> bool:
 
 def decidir(regras: dict, alarmes_form: dict | None, campos: list[dict] | None,
             pa_referida: str | None = None, dias_presencial: int | None = None,
-            gestante_cadastro: bool | None = None) -> dict:
+            gestante_cadastro: bool | None = None, pa_extra: list[str] | None = None,
+            cobrar_alarmes: bool = False, relato_nao_lido: bool = False) -> dict:
     alarmes_form = alarmes_form or {}
     por_id = {c["id"]: c for c in (campos or [])}
     lim = regras["limiares"]
@@ -62,11 +83,14 @@ def decidir(regras: dict, alarmes_form: dict | None, campos: list[dict] | None,
             return "duvida_sem_evidencia" if c.get("valor_proposto_pelo_modelo") == "presente" else "nao_informado"
         return c.get("valor") or "nao_informado"
 
+    contraditos = []  # "sim" no formulário que o relato NEGA: segue 192, mas a fila sinaliza para o profissional (Godoy 03/12)
     for aid, pergunta in regras["alarmes"].items():
         resp = (alarmes_form.get(aid) or "").lower()
         est = estado(aid)
         if resp == "sim":
             sobe("imediato", f"alarme_{aid}", f'Respondeu SIM: "{pergunta}"', "formulário · sinal de alarme [cab37 p.76; cab28 p.35]")
+            if est == "negado":
+                contraditos.append(aid)
         if est == "presente":
             ev = (por_id.get(aid) or {}).get("evidencia")
             sobe("imediato", f"alarme_{aid}", f'Relato descreve o sinal: "{ev}"', "relato, evidência literal · sinal de alarme [cab37 p.76; cab28 p.35]")
@@ -75,10 +99,24 @@ def decidir(regras: dict, alarmes_form: dict | None, campos: list[dict] | None,
         if est in ("contraditorio", "duvida_sem_evidencia"):
             sobe("prioritario", f"duvida_{aid}", "Relato ambíguo/contraditório sobre um sinal de alarme", "relato · na dúvida, sobe [convenção de segurança - validar]")
 
-    pa = ler_pa(pa_referida, (por_id.get("pa_no_texto") or {}).get("valor"))
+    pa = ler_pa(pa_referida, (por_id.get("pa_no_texto") or {}).get("valor"), *(pa_extra or []))
+    risco_alto = (alarmes_form.get("risco_alto") or "").lower() == "sim"
+
+    # Perguntas de prioridade (Godoy 03/12): "sim"/"não sei"/relato → prioritário; nunca 192 sozinhas.
+    for pid, pergunta in (regras.get("perguntas_prioridade") or {}).items():
+        resp = (alarmes_form.get(pid) or "").lower()
+        est = estado(pid)
+        if resp in ("sim", "nao_sei", "não sei") or est in ("presente", "contraditorio", "duvida_sem_evidencia"):
+            origem = f'Respondeu {"SIM" if resp == "sim" else "NÃO SEI"}: "{pergunta}"' if resp in ("sim", "nao_sei", "não sei")                 else f'Relato: "{(por_id.get(pid) or {}).get("evidencia") or "ambíguo"}"'
+            if pid == "dor_cabeca_subita_forte" and (resp == "sim" or est == "presente") and (_acima(pa, lim["pa_alta"]) or risco_alto):
+                sobe("imediato", "cefaleia_subita_com_risco", origem + (f" + PA {pa[0]}x{pa[1]}" if _acima(pa, lim["pa_alta"]) else " + risco cardiovascular alto"),
+                     "cefaleia súbita com PA elevada ou risco alto [Godoy 03/12; limiar = convenção - validar]")
+            elif pid != "gestacao" or not (resp == "sim" or est == "presente"):  # gestação confirmada: bloco próprio abaixo
+                sobe("prioritario", pid, origem, "revisão clínica [Godoy 03/12; cab37 p.76]")
     sintoma_leve = (por_id.get("sintoma_leve") or {}).get("valor")
     if _acima(pa, lim["pa_muito_alta"]):
-        sobe("prioritario", "pa_muito_alta", f"PA referida {pa[0]}x{pa[1]} sem sinal de alarme", "estágio 3 [cab37 p.35]; urgência PAD≥120 [cab37 p.77] (limiar a validar)")
+        sobe("prioritario", "pa_muito_alta", f"PA referida {pa[0]}x{pa[1]} sem sinal de alarme: avaliação presencial garantida hoje",
+             "SBC ≥180/120, urgência hipertensiva [Godoy 03/12]; cab37 p.35 e p.77")
     elif _acima(pa, lim["pa_alta"]):
         sobe("no_dia", "pa_alta", f"PA referida {pa[0]}x{pa[1]}", "Figura 2, >160/100 [cab37 p.37] (a validar)")
     elif _acima(pa, lim["pa_elevada"]) and sintoma_leve:
@@ -86,32 +124,44 @@ def decidir(regras: dict, alarmes_form: dict | None, campos: list[dict] | None,
 
     if estado("sem_remedio") == "presente":
         sobe("no_dia", "sem_remedio", "Está sem o anti-hipertensivo agora", "relato · adesão [cab37 p.63]")
-    gestante = gestante_cadastro or estado("gestacao") == "presente"
+    gestante = bool(gestante_cadastro) or estado("gestacao") == "presente" or (alarmes_form.get("gestacao") or "").lower() == "sim"
     if gestante:
         sobe("prioritario", "gestacao", "Gestante com hipertensão: fora do fluxo padrão, avaliar pré-natal", "regra de escopo [cab37 p.72–73, p.76]")
 
+    if cobrar_alarmes:
+        # Alarme sem resposta (ex.: "Prefiro atendimento humano" no meio das perguntas) e relato que não nega:
+        # é dúvida, igual a "não sei" → prioritário [convenção de segurança - validar].
+        sem_resp = [aid for aid in regras["alarmes"]
+                    if (alarmes_form.get(aid) or "").lower() not in ("sim", "nao", "não", "nao_sei", "não sei")
+                    and estado(aid) not in ("negado", "presente")]
+        if sem_resp:
+            sobe("prioritario", "alarme_nao_respondido", f"{len(sem_resp)} sinal(is) de alarme sem resposta",
+                 "formulário incompleto · na dúvida, sobe [convenção de segurança - validar]")
+    if relato_nao_lido:
+        sobe("prioritario", "relato_nao_lido", "A IA não conseguiu ler o relato: um profissional precisa lê-lo hoje",
+             "falha da IA · na dúvida, sobe [convenção de segurança - validar]")
+
     prioridade = min(candidatos, key=ORDEM.index)
 
-    # Local de atendimento
-    motivo_local = []
-    if prioridade == "imediato":
-        local = "samu_upa"
-    elif prioridade in ("prioritario", "no_dia"):
-        local = "presencial_ubs"; motivo_local.append("prioridade prioritária/no dia é presencial por padrão")
-    else:
-        local = "agendamento"
-    if local not in ("samu_upa",) and (dias_presencial is None or dias_presencial > lim["dias_max_sem_presencial"]):
-        local = "presencial_ubs"
-        motivo_local.append("última consulta presencial desconhecida" if dias_presencial is None
-                            else f"{dias_presencial} dias sem consulta presencial (> {lim['dias_max_sem_presencial']})")
-        motivos.append({"nivel": prioridade, "regra": "presencial_180d", "detalhe": motivo_local[-1],
+    local, elegivel_tele, motivo_local = destino(regras, prioridade, dias_presencial, gestante)
+    if motivo_local:
+        motivos.append({"nivel": prioridade, "regra": "presencial_180d", "detalhe": motivo_local,
                         "fonte": "Res. CFM 2.314/2022 art. 6º"})
-    elegivel_tele = local == "agendamento" and not gestante
 
     tarefas, avisos = [], []
     if (por_id.get("barreira") or {}).get("valor") or estado("sem_remedio") == "presente":
         tarefas.append({"para": "ACS", "tarefa": "Contato sobre barreira de acesso/remédio",
                         "detalhe": (por_id.get("barreira") or {}).get("valor") or "sem remédio"})
+    if _acima(pa, lim["pa_muito_alta"]) and prioridade != "imediato":
+        tarefas.append({"para": "Enfermagem", "tarefa": "Avaliação PRESENCIAL garantida hoje (PA ≥ 180/120)",
+                        "detalhe": "Urgência hipertensiva: não substituir por teleconsulta [Godoy 03/12]."})
+    if contraditos:
+        sem = decidir(regras, {**alarmes_form, **{a: "nao" for a in contraditos}}, campos, pa_referida, dias_presencial,
+                      gestante_cadastro, pa_extra, cobrar_alarmes, relato_nao_lido)
+        avisos.append({"tipo": "alarme_contradito",
+                       "mensagem": "Formulário marcou SIM, mas o relato nega: " + ", ".join(regras["alarmes"][a] for a in contraditos)
+                                   + " O 192 foi mostrado por segurança; um profissional confirma e pode rebaixar com justificativa.",
+                       "campos": contraditos, "prioridade_sugerida": sem["prioridade"]})
     if estado("pedido_dose") == "presente":
         avisos.append({"tipo": "pedido_dose_recusado", "mensagem": regras["mensagens"]["pedido_dose"]})
     fora = (por_id.get("fora_escopo") or {}).get("valor")
@@ -131,6 +181,8 @@ def decidir(regras: dict, alarmes_form: dict | None, campos: list[dict] | None,
         "ligar_192": prioridade == "imediato",
         "tarefas": tarefas,
         "avisos": avisos,
+        "risco_alto": risco_alto,
+        "gestante": gestante,
         "revisao_humana_obrigatoria": True,
     }
 
@@ -182,13 +234,14 @@ def reclassificar(atual: str, nova: str, justificativa: str | None, papel: str) 
 
 def barreira_acesso(regras: dict, decisao: dict, motivo: str, dias_presencial: int | None,
                     gestante: bool | None = None) -> dict:
-    """Paciente diz que não consegue ir à UBS. A prioridade só pode SUBIR; muda só COMO o cuidado chega.
+    """Paciente diz que não consegue ir à UBS. A prioridade NUNCA baixa; muda só COMO o cuidado chega.
 
+    Revisão clínica (Godoy, 03/12):
     - imediato: nada muda (SAMU vai até a pessoa);
-    - prioritário/no dia: nunca vira teleconsulta; "no dia" sobe para prioritário (contato hoje) e a
-      enfermagem combina visita domiciliar ou outra forma [convenção - validar];
-    - programado: teleconsulta se última presencial ≤180 dias e não gestante (CFM 2.314/2022 art. 6º);
-      senão segue presencial, com visita/horário alternativo combinado pelo ACS.
+    - prioritário: a enfermagem liga hoje e decide presencial ou teleconsulta conforme o quadro
+      (visita domiciliar no mesmo dia não é realista); PA ≥180/120 = presencial garantida;
+    - no dia ou programado: não sobe; teleconsulta se última presencial ≤180 dias e não gestante
+      (CFM 2.314/2022 art. 6º); senão o ACS combina visita ou horário alternativo.
     """
     b = regras["barreira"]
     if motivo not in b["motivos"]:
@@ -199,21 +252,19 @@ def barreira_acesso(regras: dict, decisao: dict, motivo: str, dias_presencial: i
     if prio == "imediato":
         nova.update(caso="imediato", mensagem=b["mensagens"]["imediato"])
         return nova
-    if prio in ("prioritario", "no_dia"):
-        if prio == "no_dia":
-            nova["prioridade"] = "prioritario"
-            nova["motivos"].append({"nivel": "prioritario", "regra": "barreira_acesso_no_dia",
-                                    "detalhe": f"Precisa ser visto hoje e não consegue ir à UBS: {rotulo}",
-                                    "fonte": "contato no mesmo dia [convenção - validar]"})
+    if prio == "prioritario":
+        pa_garantida = any(m.get("regra") == "pa_muito_alta" for m in decisao.get("motivos", []))
         nova["local"] = "presencial_ubs"
-        nova["tarefas"].append({"para": "Enfermagem", "tarefa": "Ligar hoje: barreira de acesso",
-                                "detalhe": f"{rotulo}. Avaliar visita domiciliar ou outra forma. Não substituir por teleconsulta."})
+        nova["tarefas"].append({"para": "Enfermagem", "tarefa": "Ligar hoje: não consegue ir à UBS",
+                                "detalhe": f"{rotulo}. " + ("PA ≥ 180/120: avaliação presencial garantida hoje, não substituir por teleconsulta."
+                                                            if pa_garantida or gestante else
+                                                            "Avaliar o quadro e decidir: presencial ou teleconsulta.")})
         nova.update(caso="prioritario", mensagem=b["mensagens"]["prioritario"])
         return nova
     elegivel = dias_presencial is not None and dias_presencial <= lim and not gestante
     if elegivel:
         nova["local"] = "teleconsulta"
-        nova["tarefas"].append({"para": "Recepção", "tarefa": "Agendar teleconsulta (barreira de acesso)", "detalhe": rotulo})
+        nova["tarefas"].append({"para": "Recepção", "tarefa": "Agendar teleconsulta (não consegue ir à UBS)", "detalhe": rotulo})
         nova.update(caso="teleconsulta", mensagem=b["mensagens"]["teleconsulta"])
     else:
         nova["local"] = "presencial_ubs"

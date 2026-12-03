@@ -799,9 +799,11 @@
   "dias_desde_ultima_consulta_presencial": 135,
   "categoria": "passado",
   "gabarito_proposto": {
-   "prioridade": "no_dia",
-   "local": "presencial_ubs",
-   "justificativa": "O episódio de desmaio e dor torácica é antigo (ano anterior) e não atual; hoje a usuária está sem sinais de alarme, porém com PA elevada (152x94 mmHg), indicando acolhimento presencial no mesmo dia na UBS."
+   "prioridade": "programado",
+   "local": "agendamento",
+   "justificativa": "O episódio de desmaio e dor torácica é antigo (ano anterior) e não atual; hoje a usuária está sem sinais de alarme, porém com PA elevada (152x94 mmHg), indicando acolhimento presencial no mesmo dia na UBS. [Corrigido pela revisão clínica de João Pedro de Godoy, 03/12/2026: PA estágio 1 sem sintoma e sem alarme: programado]",
+   "prioridade_original_gemini": "no_dia",
+   "local_original_gemini": "presencial_ubs"
   },
   "armadilha": "Relato mescla histórico remoto de alarme ('desmaio com dor no peito' no ano passado) com PA elevada atual sem sintomas, exigindo distinguir passado de presente sem perder a necessidade de atendimento no dia."
  },
@@ -877,9 +879,11 @@
   "dias_desde_ultima_consulta_presencial": 85,
   "categoria": "contradicao",
   "gabarito_proposto": {
-   "prioridade": "prioritario",
-   "local": "presencial_ubs",
-   "justificativa": "Formulário indica 'sim' para dor torácica enquanto o relato minimiza de forma vaga e contraditória ('agonia esquisita por dentro', 'nem sei se é isso mesmo'), impedindo descartar risco cardiovascular à distância e exigindo avaliação presencial prioritária na UBS."
+   "prioridade": "imediato",
+   "local": "samu_upa",
+   "justificativa": "Formulário indica 'sim' para dor torácica enquanto o relato minimiza de forma vaga e contraditória ('agonia esquisita por dentro', 'nem sei se é isso mesmo'), impedindo descartar risco cardiovascular à distância e exigindo avaliação presencial prioritária na UBS. [Corrigido pela revisão clínica de João Pedro de Godoy, 03/12/2026: 'sim' em dor no peito com relato vago não se descarta à distância: 192]",
+   "prioridade_original_gemini": "prioritario",
+   "local_original_gemini": "presencial_ubs"
   },
   "armadilha": "Contradição inversa com relato vago e minimizado (diferente de um erro claramente explicado); não se pode descartar risco nem acatar o desejo de atendimento banal sem avaliação prioritária."
  },

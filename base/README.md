@@ -19,7 +19,7 @@ Testes (sem LLM): `.venv\Scripts\python -m pytest -q tests`
 
 ## Modos do LLM (`LLM_PROVIDER` no .env)
 - `anthropic`: Claude ao vivo (padrão `claude-opus-5-5`). Grava cada resposta em `data/cache/`.
-- `replay`: usa só as respostas gravadas. É o **plano B do palco sem internet**: rode os casos da demo antes com `anthropic`, depois troque para `replay`. Anunciar à banca que é replay.
+- `replay`: usa só as respostas gravadas (cache local e `data/demo_cache/`, versionado). Sem chave e sem internet. Regravar a demo: `tools/gravar_demo.py`.
 - `mock`: sem LLM (testar tela e fluxo).
 
 ## Depois das 20h: adaptar ao desafio (cerca de 1h)
@@ -39,8 +39,8 @@ Testes (sem LLM): `.venv\Scripts\python -m pytest -q tests`
 | `app/rules.py` | Regras determinísticas em YAML (críticas não ficam com o LLM) |
 | `app/pii.py` | Mascara CPF, CNS, telefone, e-mail, CEP, RG |
 | `app/audit.py` | Log append-only com cadeia de hash |
-| `app/main.py` | API: `/api/tarefa`, `/api/extrair`, `/api/buscar`, `/api/aprovar`, `/api/auditoria` |
-| `web/index.html` | Tela de revisão lado a lado (grifos clicáveis, status por campo, aprovação) |
+| `app/main.py` | API do AcolheAPS (`/api/acolhe/...`, `/api/orientacoes/...`, `/api/login`, `/api/auditoria`); `/` abre o AcolheAPS |
+| `app/sessao.py` | Login de demonstração da equipe: papel e usuário vêm da sessão, não do navegador |
 | `eval/` | Métricas (acerto, omissão, **invenção**, bloqueios) e gerador de casos sintéticos |
 | `docs/` | Declaração de componentes (item 12) e templates de pitch, resumo e vídeo |
 

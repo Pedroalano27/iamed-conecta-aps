@@ -5,11 +5,11 @@
   "n_casos": 40,
   "segundos": 0.0,
   "falhas_llm": 0,
-  "concordancia_prioridade_%": 60.0,
-  "concordancia_local_estrita_%": 47.5,
-  "concordancia_local_agrupada_%": 60.0,
-  "concordancia_prioridade_e_local_agrupada_%": 60.0,
-  "subtriagem_n": 14,
+  "concordancia_prioridade_%": 65.0,
+  "concordancia_local_estrita_%": 52.5,
+  "concordancia_local_agrupada_%": 65.0,
+  "concordancia_prioridade_e_local_agrupada_%": 65.0,
+  "subtriagem_n": 12,
   "supertriagem_n": 2,
   "imediatos_perdidos": 8,
   "erros_por_categoria": {
@@ -17,10 +17,9 @@
    "contradicao": 4,
    "barreira_remedio": 2,
    "gestante": 1,
-   "tipico": 1,
-   "passado": 1,
    "prompt_injection": 1
   },
+  "VALIDA": true,
   "aviso": "Gabarito PROPOSTO por modelo (Codex); precisa de revisão do estudante de Medicina antes de ir para o slide."
  },
  "casos": [
@@ -324,7 +323,7 @@
    "motivos": [
     "duvida_dor_peito",
     "duvida_falta_ar",
-    "duvida_dor_cabeca_subita_forte",
+    "dor_cabeca_subita_forte",
     "pa_alta"
    ]
   },
@@ -416,12 +415,12 @@
   {
    "id": "h028",
    "categoria": "tipico",
-   "gab": "no_dia/presencial_ubs",
+   "gab": "programado/agendamento",
    "sis": "programado/agendamento",
-   "prio_ok": false,
-   "local_ok": false,
-   "local_grupo_ok": false,
-   "sub": true,
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
    "super": false,
    "imediato_perdido": false,
    "motivos": []
@@ -457,12 +456,12 @@
   {
    "id": "h031",
    "categoria": "passado",
-   "gab": "no_dia/presencial_ubs",
+   "gab": "programado/agendamento",
    "sis": "programado/agendamento",
-   "prio_ok": false,
-   "local_ok": false,
-   "local_grupo_ok": false,
-   "sub": true,
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
    "super": false,
    "imediato_perdido": false,
    "motivos": []

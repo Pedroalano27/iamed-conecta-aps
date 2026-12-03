@@ -1201,3 +1201,13 @@ dialog::backdrop { background:#102a28bb }
 @media (max-width:600px) { .fact-actions,.modal-actions { flex-direction:column } .fact-actions button,.modal-actions button { flex:auto; width:100% } .reason-chain .data-list div { display:block } }.barrier { margin:1rem 0 }
 .barrier fieldset { border:0; padding:0; margin:0 }
 .barrier legend { font-weight:700; margin-bottom:.5rem }
+
+/* Login de demonstração da equipe */
+.login-dialog { border: 1px solid #c9d6cf; border-radius: 12px; padding: 24px; max-width: 360px; width: calc(100% - 32px); }
+.login-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.login-form { display: grid; gap: 8px; }
+.login-form h2 { margin: 0 0 4px; }
+.login-form select, .login-form input { min-height: 44px; font-size: 1rem; }
+.login-erro { color: #a3261b; min-height: 1.2em; margin: 0; }
+.session-chip { margin-left: auto; font-size: .9rem; white-space: nowrap; }
+.link-button { background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; padding: 0 4px; font: inherit; }

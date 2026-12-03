@@ -16,6 +16,7 @@ from pathlib import Path
 from .config import ROOT, env
 
 CACHE = ROOT / "data" / "cache"
+DEMO_CACHE = ROOT / "data" / "demo_cache"  # versionado: SÓ respostas dos casos sintéticos da demo
 
 
 class LLMIndisponivel(RuntimeError):
@@ -28,8 +29,13 @@ def _key(system: str, user: str, schema: dict) -> str:
 
 
 def _cache_get(k: str) -> dict | None:
-    p = CACHE / f"{k}.json"
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+    # 1º o cache local (fora do Git); 2º as respostas da DEMO sintética, versionadas (tools/gravar_demo.py),
+    # para que o replay funcione em qualquer clone, com ou sem o NER ligado.
+    for pasta in (CACHE, DEMO_CACHE):
+        p = pasta / f"{k}.json"
+        if p.exists():
+            return json.loads(p.read_text(encoding="utf-8"))
+    return None
 
 
 def _cache_put(k: str, data: dict) -> None:
@@ -149,8 +155,24 @@ def _ollama_json(system: str, user: str, schema: dict) -> dict:
 PROVEDORES = {"anthropic": _anthropic_json, "gemini": _gemini_json, "ollama": _ollama_json}
 
 
-def complete_json(system: str, user: str, schema: dict) -> tuple[dict, str]:
-    """Retorna (json, origem) onde origem ∈ {"ao_vivo", "replay", "mock"}."""
+def chave_cache(system: str, user: str, schema: dict) -> str:
+    return _key(system, user, schema)
+
+
+def apagar_cache(k: str | None) -> bool:
+    """Descarte: remove a resposta gravada (trechos derivados do conteúdo enviado)."""
+    p = CACHE / f"{k}.json" if k else None
+    if p and p.exists():
+        p.unlink()
+        return True
+    return False
+
+
+def complete_json(system: str, user: str, schema: dict, gravar: bool = True) -> tuple[dict, str]:
+    """Retorna (json, origem) onde origem ∈ {"ao_vivo", "replay", "mock"}.
+
+    Gravação em disco (para o replay da demo) só com LLM_RECORD=1 EXPLÍCITO e só se quem chama permitir (gravar=True).
+    """
     provider = env("LLM_PROVIDER", "gemini")
     k = _key(system, user, schema)
 
@@ -165,6 +187,6 @@ def complete_json(system: str, user: str, schema: dict) -> tuple[dict, str]:
     if provider not in PROVEDORES:
         raise LLMIndisponivel(f"LLM_PROVIDER desconhecido: {provider}")
     data = PROVEDORES[provider](system, user, schema)
-    if env("LLM_RECORD", "1") == "1":
+    if gravar and env("LLM_RECORD", "0") == "1":  # padrão: NÃO grava (dados de saúde)
         _cache_put(k, data)
     return data, "ao_vivo"

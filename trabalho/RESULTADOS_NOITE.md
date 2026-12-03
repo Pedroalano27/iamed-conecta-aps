@@ -272,3 +272,19 @@ Os rascunhos do resumo e do pitch foram atualizados com 90% e 0 emergências per
 1. Revisar os rascunhos em `entregas/`: resumo de 1 página, pitch, vídeo e RIPD (agora com §9.7, voz e transcrição).
 2. Premissa de volume (30 mil acolhimentos/mês em Goiânia): confirmar ou trocar por um dado da SMS.
 3. Bruno: conferência visual das telas v2 e teste de voz real no celular (Web Speech; a GPU não testa isso).
+
+## 03/12 (noite): métricas depois da revisão do Godoy e das correções da revisão cruzada
+
+Os gabaritos foram corrigidos pelo Godoy: h028, h031 e k031 passaram a programado, e k034 a imediato. As regras novas também entraram: PA ≥ 180/120 sem sintoma é prioritário presencial, cefaleia súbita só vira 192 com PA alta ou risco alto, e há perguntas de prioridade novas. Modelo gemini-3.5-flash-lite. Rodei as extrações ao vivo e depois em replay com o código final; os números não mudaram.
+
+| Conjunto | Prioridade | Local estrito | Local agrupado | Subtriagem | Supertriagem | Imediatos perdidos |
+|---|---:|---:|---:|---:|---:|---:|
+| holdout2 (40) | **95,0%** (antes 90%) | 82,5% (antes 77,5%) | 95,0% | 0 | 2 | 0 |
+| holdout (40) | 90,0% | 77,5% | 90,0% | 0 | 4 | 0 |
+
+Todos os erros que sobraram são de supertriagem, a direção segura:
+- **Alarme contradito (k015, h023, h032):** o formulário marcou "sim" e o relato nega. Pela decisão do Godoy, o 192 é mantido, e a fila mostra "alarme contradito" com a prioridade sugerida para a enfermagem rebaixar.
+- **k007:** o alarme é do marido, que já foi levado à UPA. O Gemini ainda extrai esse alarme como sendo da paciente, mesmo com a instrução nova. Fica como limitação conhecida.
+- **h017 e h040:** são casos de dúvida ou de relato incompleto sobre o alarme.
+
+Para o slide: "Prioridade correta em 95% (holdout2) e 90% (holdout), sem nenhuma subtriagem e sem nenhuma emergência perdida, em casos sintéticos com gabarito revisado pelo integrante de Medicina." Dizer sempre que o local estrito é 82,5% / 77,5%.

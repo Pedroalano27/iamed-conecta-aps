@@ -16,3 +16,5 @@ base/data/audit.jsonl
 trabalho/audio_sintetico/*.wav
 base/web/acolhe/tests/.browser-profile/
 node_modules/
+# Documentos oficiais do desafio (não redistribuir)
+trabalho/revisao_cruzada/referencias/

@@ -39,6 +39,7 @@ def norm(t: str) -> str:
 def textos() -> list[str]:
     r = yaml.safe_load((BASE / "configs/triagem_has.yaml").read_text(encoding="utf-8"))
     out = list(r["alarmes"].values())
+    out += list(r.get("perguntas_prioridade", {}).values()) + list(r.get("perguntas_historico", {}).values())
     out += [r["mensagens"][k] for k in ("imediato", "prioritario", "no_dia", "programado", "pedido_humano")]
     out += list(r["barreira"]["mensagens"].values())
     return [norm(t) for t in out]
@@ -76,8 +77,9 @@ def mp3(pcm: bytes, taxa: int) -> bytes:
 
 def main():
     load_dotenv(BASE / ".env")
-    chave = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-    if not chave:
+    chaves = [c for c in (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"),
+                          os.environ.get("GEMINI_API_KEY2")) if c]  # 2ª chave: reserva quando a cota acaba
+    if not chaves:
         raise SystemExit("Defina GEMINI_API_KEY no base/.env")
     SAIDA.mkdir(parents=True, exist_ok=True)
     forcar = "--forcar" in sys.argv
@@ -85,11 +87,18 @@ def main():
     for t in textos():
         nome = hashlib.sha1(f"{MODELO}|{VOZ}|{t}".encode()).hexdigest()[:16] + ".mp3"
         if forcar or not (SAIDA / nome).exists():
-            try:
-                (SAIDA / nome).write_bytes(tts(t, chave))
-            except Cota:
+            audio = None
+            while chaves and audio is None:
+                try:
+                    audio = tts(t, chaves[0])
+                except Cota:
+                    chaves.pop(0)
+                    if chaves:
+                        print("Cota esgotada nesta chave: usando a chave reserva.")
+            if audio is None:
                 print(f"Cota do {MODELO} esgotada: as frases restantes usam a voz do navegador. Rode de novo amanhã.")
                 break
+            (SAIDA / nome).write_bytes(audio)
             print("gerado", nome, t[:60]); time.sleep(4)
         manifesto[t] = nome
     (SAIDA / "manifest.json").write_text(json.dumps(manifesto, ensure_ascii=False, indent=1), encoding="utf-8")

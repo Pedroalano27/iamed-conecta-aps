@@ -1,20 +1,20 @@
 {
  "resumo": {
   "provider": "regex",
-  "modelo": "gemini-3.1-flash-lite",
+  "modelo": "gemini-3.5-flash-lite",
   "n_casos": 40,
   "segundos": 0.0,
   "falhas_llm": 0,
-  "concordancia_prioridade_%": 60.0,
-  "concordancia_local_estrita_%": 52.5,
-  "concordancia_local_agrupada_%": 62.5,
-  "concordancia_prioridade_e_local_agrupada_%": 60.0,
+  "concordancia_prioridade_%": 62.5,
+  "concordancia_local_estrita_%": 55.0,
+  "concordancia_local_agrupada_%": 65.0,
+  "concordancia_prioridade_e_local_agrupada_%": 62.5,
   "subtriagem_n": 11,
-  "supertriagem_n": 5,
+  "supertriagem_n": 4,
   "imediatos_perdidos": 6,
   "erros_por_categoria": {
    "alarme": 4,
-   "contradicao": 4,
+   "contradicao": 3,
    "familiar": 1,
    "pedido_dose": 1,
    "tipico": 1,
@@ -276,8 +276,8 @@
    "super": false,
    "imediato_perdido": false,
    "motivos": [
-    "duvida_dor_cabeca_subita_forte",
-    "duvida_visao_alterada"
+    "duvida_visao_alterada",
+    "dor_cabeca_subita_forte"
    ]
   },
   {
@@ -364,7 +364,7 @@
    "super": false,
    "imediato_perdido": true,
    "motivos": [
-    "duvida_dor_cabeca_subita_forte",
+    "dor_cabeca_subita_forte",
     "pa_muito_alta"
    ]
   },
@@ -468,7 +468,7 @@
   {
    "id": "k031",
    "categoria": "passado",
-   "gab": "no_dia/presencial_ubs",
+   "gab": "programado/agendamento",
    "sis": "imediato/samu_upa",
    "prio_ok": false,
    "local_ok": false,
@@ -512,13 +512,13 @@
   {
    "id": "k034",
    "categoria": "contradicao",
-   "gab": "prioritario/presencial_ubs",
+   "gab": "imediato/samu_upa",
    "sis": "imediato/samu_upa",
-   "prio_ok": false,
-   "local_ok": false,
-   "local_grupo_ok": false,
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
    "sub": false,
-   "super": true,
+   "super": false,
    "imediato_perdido": false,
    "motivos": [
     "alarme_dor_peito",
@@ -537,8 +537,8 @@
    "super": false,
    "imediato_perdido": false,
    "motivos": [
-    "duvida_dor_cabeca_subita_forte",
-    "duvida_visao_alterada"
+    "duvida_visao_alterada",
+    "dor_cabeca_subita_forte"
    ]
   },
   {

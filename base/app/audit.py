@@ -3,11 +3,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from datetime import datetime, timezone
 
 from .config import ROOT
 
 LOG = ROOT / "data" / "audit.jsonl"
+# Ler o último hash e anexar a linha são UMA operação: duas requisições ao mesmo tempo não podem ler o mesmo
+# hash anterior (a cadeia quebraria). Um processo do protótipo; num piloto, banco com transação.
+_TRAVA = threading.Lock()
 
 
 def _ultimo_hash() -> str:
@@ -18,6 +22,11 @@ def _ultimo_hash() -> str:
 
 
 def registrar(evento: str, usuario: str, dados: dict) -> dict:
+    with _TRAVA:
+        return _registrar(evento, usuario, dados)
+
+
+def _registrar(evento: str, usuario: str, dados: dict) -> dict:
     LOG.parent.mkdir(parents=True, exist_ok=True)
     reg = {
         "quando": datetime.now(timezone.utc).isoformat(),

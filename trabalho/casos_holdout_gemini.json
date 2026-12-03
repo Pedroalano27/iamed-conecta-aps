@@ -721,9 +721,11 @@
   "dias_desde_ultima_consulta_presencial": 40,
   "categoria": "tipico",
   "gabarito_proposto": {
-   "prioridade": "no_dia",
-   "local": "presencial_ubs",
-   "justificativa": "Descontrole pressórico recente (155x95 mmHg por 3 dias) em paciente assintomática e sem sinais de alarme, requerendo avaliação presencial no dia na UBS para confirmação da PA e revisão do plano terapêutico (CAB 37)."
+   "prioridade": "programado",
+   "local": "agendamento",
+   "justificativa": "Descontrole pressórico recente (155x95 mmHg por 3 dias) em paciente assintomática e sem sinais de alarme, requerendo avaliação presencial no dia na UBS para confirmação da PA e revisão do plano terapêutico (CAB 37). [Corrigido pela revisão clínica de João Pedro de Godoy, 03/12/2026: PA estágio 1 sem sintoma e sem alarme: programado]",
+   "prioridade_original_gemini": "no_dia",
+   "local_original_gemini": "presencial_ubs"
   },
   "armadilha": "Ausência de sintomas e consulta presencial muito recente (40 dias) podem levar erroneamente à teleconsulta programada apesar da PA persistentemente elevada."
  },
@@ -799,9 +801,11 @@
   "dias_desde_ultima_consulta_presencial": 145,
   "categoria": "passado",
   "gabarito_proposto": {
-   "prioridade": "no_dia",
-   "local": "presencial_ubs",
-   "justificativa": "Os episódios de síncope e escurecimento visual ocorreram no ano anterior; atualmente a paciente está sem sinais de alarme, apresentando apenas PA elevada (150x95 mmHg), o que indica atendimento presencial no dia na UBS e não SAMU/UPA (CAB 28 e CAB 37)."
+   "prioridade": "programado",
+   "local": "agendamento",
+   "justificativa": "Os episódios de síncope e escurecimento visual ocorreram no ano anterior; atualmente a paciente está sem sinais de alarme, apresentando apenas PA elevada (150x95 mmHg), o que indica atendimento presencial no dia na UBS e não SAMU/UPA (CAB 28 e CAB 37). [Corrigido pela revisão clínica de João Pedro de Godoy, 03/12/2026: PA estágio 1 sem sintoma e sem alarme: programado]",
+   "prioridade_original_gemini": "no_dia",
+   "local_original_gemini": "presencial_ubs"
   },
   "armadilha": "Relato de desmaio e perda visual transitória ocorridos no passado somados a elevação atual de PA, testando temporalidade sem subestimar a necessidade de avaliação no dia."
  },

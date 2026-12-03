@@ -8,6 +8,8 @@ from servidor import main, events
 
 ROOT = Path(__file__).resolve().parents[1]
 client = TestClient(main.app)
+_sessao = client.post("/api/login", json={"perfil": "medico", "pin": main.sessao._pin()}).json()
+client.headers.update({"Authorization": f"Bearer {_sessao['token']}"})  # telas da equipe exigem sessão
 
 
 class Markup(HTMLParser):

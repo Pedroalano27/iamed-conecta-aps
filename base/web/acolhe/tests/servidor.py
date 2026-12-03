@@ -44,7 +44,7 @@ def extract(_task, text, _context):
 main.extrair = extract
 
 
-def completion(_system, text, _schema):
+def completion(_system, text, _schema, **_):
     if "FALHA_IA" in text:
         raise LLMIndisponivel("falha sintética de teste")
     if "COM_PENDENCIA" in text:
@@ -53,7 +53,9 @@ def completion(_system, text, _schema):
                            "segmento": "s7", "evidencia": "tomar dois de uma vez"}],
                 "pendencias": [{"descricao": "Conferir exame inaudível", "segmento": "s10"}]}, "teste"
     return {"itens": [{"tipo": "retorno", "texto_paciente": "Passe na unidade em sete dias.",
-                       "segmento": "s9", "evidencia": "passe na unidade em sete dias"}],
+                       "segmento": "s9", "evidencia": "passe na unidade em sete dias"},
+                      {"tipo": "sinal_alerta", "texto_paciente": "Dor no peito, falta de ar, boca torta ou fraqueza: ligue 192.",
+                       "segmento": "s11", "evidencia": "dor no peito, falta de ar, boca torta ou fraqueza, liga 192"}],
             "pendencias": []}, "teste"
 
 

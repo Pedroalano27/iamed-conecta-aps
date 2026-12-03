@@ -13,7 +13,16 @@ Set-Location $raiz
 $ner = "$raiz\ml\.venv\Scripts\python.exe"
 if (Test-Path $ner) {
     Start-Process -WindowStyle Minimized -FilePath $ner -ArgumentList "ml\ner_pii\servico.py"
-    Write-Host "NER de dados pessoais iniciado em 127.0.0.1:8766"
+    Write-Host "Subindo o NER de dados pessoais em 127.0.0.1:8766 (pode levar até 1 minuto)..."
+    # Espera o NER responder: sem ele, nomes passam só pela regex e o replay usa a outra variante gravada.
+    $nerOk = $false
+    for ($i = 0; $i -lt 45 -and -not $nerOk; $i++) {
+        try {
+            Invoke-RestMethod -Uri "http://127.0.0.1:8766" -Method Post -ContentType "application/json" -Body '{"texto":"teste"}' -TimeoutSec 2 | Out-Null
+            $nerOk = $true
+        } catch { Start-Sleep -Seconds 2 }
+    }
+    if ($nerOk) { Write-Host "NER pronto." } else { Write-Warning "NER não respondeu: o sistema segue só com regex (nomes podem não ser mascarados)." }
 }
 
 # 2) Servidor do AcolheAPS

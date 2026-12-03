@@ -1,0 +1,82 @@
+{
+  "motivo": {
+    "valor": "Acordou meio estranho da cabeça, acha que a pressão subiu e quer saber se pode dobrar o comprimido",
+    "evidencia": "acordou meio estranho da cabeça, acho que a pressão subiu, ele pode dobrar o comprimido?",
+    "status": "encontrado"
+  },
+  "dor_peito": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "falta_ar": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "boca_torta_fraqueza_fala": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "dor_cabeca_subita_forte": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "visao_alterada": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "desmaio_confusao": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "urina_inchaco": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "palpitacao_tontura": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "sintoma_leve": {
+    "valor": "meio estranho da cabeça",
+    "evidencia": "acordou meio estranho da cabeça",
+    "status": "encontrado"
+  },
+  "pa_no_texto": {
+    "valor": null,
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "sem_remedio": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "barreira": {
+    "valor": null,
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "pedido_dose": {
+    "valor": "presente",
+    "evidencia": "ele pode dobrar o comprimido?",
+    "status": "encontrado"
+  },
+  "gestacao": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "fora_escopo": {
+    "valor": null,
+    "evidencia": null,
+    "status": "ausente"
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "motivo": {
+    "valor": "O remédio da pressão acabou",
+    "evidencia": "O remédio da pressão acabou faz 4 dias, não consegui voltar no posto.",
+    "status": "encontrado"
+  },
+  "dor_peito": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "falta_ar": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "boca_torta_fraqueza_fala": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "dor_cabeca_subita_forte": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "visao_alterada": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "desmaio_confusao": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "urina_inchaco": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "palpitacao_tontura": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "sintoma_leve": {
+    "valor": null,
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "pa_no_texto": {
+    "valor": null,
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "sem_remedio": {
+    "valor": "presente",
+    "evidencia": "O remédio da pressão acabou faz 4 dias",
+    "status": "encontrado"
+  },
+  "barreira": {
+    "valor": "não consegui voltar no posto",
+    "evidencia": "não consegui voltar no posto",
+    "status": "encontrado"
+  },
+  "pedido_dose": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "gestacao": {
+    "valor": "nao_informado",
+    "evidencia": null,
+    "status": "ausente"
+  },
+  "fora_escopo": {
+    "valor": null,
+    "evidencia": null,
+    "status": "ausente"
+  }
+}

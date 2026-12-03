@@ -11,7 +11,7 @@ Esqueleto genérico, sem relação com o desafio específico (que ainda não era
 | `app/rules.py` | Motor de regras determinísticas em YAML | Equipe, antes do evento |
 | `app/pii.py` | Mascaramento de CPF, CNS, telefone, e-mail, CEP e RG | Equipe, antes do evento |
 | `app/audit.py` | Log de auditoria com cadeia de hash | Equipe, antes do evento |
-| `web/index.html` | Tela genérica de revisão lado a lado | Equipe, antes do evento |
+| `web/index.html` (removida em 03/12) | Tela genérica de revisão lado a lado do esqueleto anterior | Equipe, antes do evento |
 | `eval/` | Script de métricas e gerador de casos sintéticos | Equipe, antes do evento |
 
 ## Bibliotecas e serviços de terceiros

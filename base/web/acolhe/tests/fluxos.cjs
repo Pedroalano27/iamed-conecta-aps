@@ -7,10 +7,11 @@ const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 const base = process.env.ACOLHE_TEST_SERVER || 'http://127.0.0.1:8769';
 const requests = [], store = new Map(), checks = [];
+let token = '';
 const states = ['rascunho', 'em_revisao', 'aprovado', 'envio_pendente', 'enviado', 'falha_envio'];
 async function api(url, body) {
   requests.push({url, body});
-  const r = await fetch(base + url, {method: body === undefined ? 'GET' : 'POST', headers: {'Content-Type':'application/json'}, ...(body === undefined ? {} : {body:JSON.stringify(body)})});
+  const r = await fetch(base + url, {method: body === undefined ? 'GET' : 'POST', headers: {'Content-Type':'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})}, ...(body === undefined ? {} : {body:JSON.stringify(body)})});
   const data = await r.json();
   if (!r.ok) { const e = new Error(typeof data.detail === 'string' ? data.detail : data.detail.mensagem); e.status = r.status; e.detail = data.detail; throw e; }
   return data;
@@ -82,6 +83,9 @@ async function patient(voice=false) {
   return e;
 }
 async function main() {
+  // Telas da equipe exigem sessão (login de demonstração); o perfil médico cobre fila, revisão e teleconsulta.
+  const sessao = await api('/api/login', {perfil: 'medico', pin: process.env.ACOLHE_DEMO_PIN || '2026'});
+  token = sessao.token; store.set('acolhe_sessao', JSON.stringify(sessao));
   let e=await patient(false), $=e.$;
   assert(!e.modes.has('voz')); $('consentimento').checked=true; $('consentir').onclick();
   $('modo').value='assistido'; $('autor-ajuda').value='familiar'; $('modo').events.change();

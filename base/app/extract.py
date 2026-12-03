@@ -12,8 +12,8 @@ import unicodedata
 from rapidfuzz import fuzz
 
 from .config import TaskConfig
-from .llm import complete_json
-from .pii import mascarar
+from .llm import LLMIndisponivel, complete_json
+from .pii import NerIndisponivel, mascarar_com_status
 
 LIMIAR_EVIDENCIA = 88  # similaridade mínima (0-100) entre evidência citada e o texto
 ESTADOS = ("presente", "negado", "nao_informado", "contraditorio")
@@ -103,7 +103,10 @@ def localizar(evid: str, fonte: str) -> tuple[int, int] | None:
 
 
 def extrair(task: TaskConfig, texto: str, contexto: str = "") -> dict:
-    texto_seguro, pii = mascarar(texto)
+    try:
+        texto_seguro, pii, ner = mascarar_com_status(texto)
+    except NerIndisponivel as e:  # falha fechada: vira "IA indisponível" (relato preservado, prioridade sobe)
+        raise LLMIndisponivel(f"{e}; com PII_EXIGIR_NER=1 o relato não vai ao provedor só com regex") from e
     user = (f"CONTEXTO: {contexto}\n" if contexto else "") + f"TEXTO:\n\"\"\"\n{texto_seguro}\n\"\"\""
     bruto, origem = complete_json(prompt_sistema(task), user, schema_para(task))
     fonte_norm = _norm(texto_seguro)
@@ -127,6 +130,9 @@ def extrair(task: TaskConfig, texto: str, contexto: str = "") -> dict:
             "evidencia": evid,
             "score_evidencia": score,
             "posicao": None if bloqueado else localizar(evid or "", texto_seguro),
+            # Evidência com "[...]": uma posição por trecho, para grifar todos na revisão.
+            "posicoes": None if bloqueado else [p for f in (_fragmentos(evid or "") or [evid or ""])
+                                                if (p := localizar(f, texto_seguro))],
             "status": status,
         })
 
@@ -134,6 +140,7 @@ def extrair(task: TaskConfig, texto: str, contexto: str = "") -> dict:
     return {
         "texto": texto_seguro,
         "pii_mascarados": pii,
+        "ner": ner,  # ativo | desligado | falhou: a tela avisa quando os nomes passaram só pela regex
         "campos": campos,
         "pendencias_obrigatorias": pendentes,
         "bloqueados": sum(c["status"] == "sem_evidencia" for c in campos),

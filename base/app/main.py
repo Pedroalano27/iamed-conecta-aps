@@ -1,75 +1,44 @@
 """API FastAPI. Rode com:  uvicorn app.main:app --reload  (dentro da pasta base/)"""
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from typing import Literal
 
-from . import audit, rules
+from pydantic import BaseModel, Field, field_validator
+
+from . import audit, sessao
 from .config import ROOT, env, load_task
 from .extract import extrair
+from .pii import mascarar
 from .llm import LLMIndisponivel
-from .rag import indice
 
 app = FastAPI(title="IA Med — base")
 app.mount("/static", StaticFiles(directory=ROOT / "web"), name="static")
 
 
-class EntradaTexto(BaseModel):
-    texto: str
-
-
-class Aprovacao(BaseModel):
-    usuario: str = "profissional-demo"
-    texto: str
-    campos: list[dict]
-    justificativa: str | None = None
-
-
 @app.get("/")
 def home():
-    return FileResponse(ROOT / "web" / "index.html")
+    return RedirectResponse("/static/acolhe/index.html")
 
 
-@app.get("/api/tarefa")
-def tarefa():
-    t = load_task()
-    return {"nome": t.nome, "descricao": t.descricao, "usuario": t.usuario, "aviso": t.aviso,
-            "campos": [c.model_dump() for c in t.campos], "provider": env("LLM_PROVIDER", "anthropic"),
-            "exemplos": t.extras.get("exemplos", [])}
+class Login(BaseModel):
+    perfil: str
+    pin: str
 
 
-@app.post("/api/extrair")
-def api_extrair(e: EntradaTexto):
-    t = load_task()
-    try:
-        res = extrair(t, e.texto)
-    except LLMIndisponivel as err:
-        raise HTTPException(503, f"IA indisponível: {err}. O formulário manual continua funcionando.")
-    res["alertas"] = rules.avaliar(rules.carregar(t.path(t.regras)), res["texto"], res["campos"])
-    if t.corpus_dir:
-        idx = indice(str(t.path(t.corpus_dir)))
-        for c in res["campos"]:
-            q = f"{c['rotulo']} {c['valor'] or ''}"
-            c["referencias"] = idx.buscar(q, k=2)
-    audit.registrar("extracao", "sistema", {"origem": res["origem_llm"], "bloqueados": res["bloqueados"],
-                                            "pendencias": res["pendencias_obrigatorias"]})
-    return res
+@app.post("/api/login")
+def login(l: Login):
+    r = sessao.entrar(l.perfil, l.pin)
+    audit.registrar("login", r["usuario"], {"perfil": r["perfil"]})
+    return r
 
 
-@app.get("/api/buscar")
-def api_buscar(q: str, k: int = 4):
-    t = load_task()
-    if not t.corpus_dir:
-        return []
-    return indice(str(t.path(t.corpus_dir))).buscar(q, k)
-
-
-@app.post("/api/aprovar")
-def api_aprovar(a: Aprovacao):
-    reg = audit.registrar("aprovacao", a.usuario, {"campos": a.campos, "justificativa": a.justificativa})
-    return {"ok": True, "registro": reg["hash"][:12]}
+@app.post("/api/logout")
+def logout(authorization: str | None = Header(None)):
+    sessao.sair((authorization or "").removeprefix("Bearer ").strip())
+    return {"ok": True}
 
 
 # ---------------- AcolheAPS (hipertensão) ----------------
@@ -88,19 +57,29 @@ class Acolhimento(BaseModel):
     alarmes: dict[str, str] = {}     # id -> sim | nao | nao_sei
     relato: str = ""
     pa_referida: str | None = None
-    dias_desde_presencial: int | None = None
+    dias_desde_presencial: int | None = Field(None, ge=0)
     gestante: bool | None = None
+    pedido_humano: bool = False
+
+    @field_validator("alarmes")
+    @classmethod
+    def _norm_alarmes(cls, v: dict[str, str]) -> dict[str, str]:
+        out = {k: (r or "").strip().lower().replace("não", "nao").replace(" ", "_") for k, r in v.items()}
+        ruins = {k: r for k, r in out.items() if r not in ("sim", "nao", "nao_sei", "")}
+        if ruins:
+            raise ValueError(f"resposta inválida: {ruins} (use sim, nao ou nao_sei)")
+        return out
 
 
 class Reclassificacao(BaseModel):
     nova_prioridade: str
     justificativa: str | None = None
-    papel: str = "enfermeiro"
-    usuario: str = "enfermeiro-demo"
+    papel: str = "enfermeiro"        # IGNORADO: o papel vem da sessão (app/sessao.py)
+    usuario: str = "enfermeiro-demo"  # IGNORADO: o usuário vem da sessão
 
 
 class CheckIn(BaseModel):
-    resposta: str  # melhorou | igual | piorou | barreira | sem_resposta
+    resposta: Literal["melhorou", "igual", "piorou", "barreira", "sem_resposta"]
     detalhe: str | None = None
 
 
@@ -108,36 +87,124 @@ def _regras_has():
     return triagem.carregar_regras(ROOT / "configs/triagem_has.yaml")
 
 
+def _decidir_item(regras: dict, item: dict, alarmes: dict | None = None, pa_extra: list[str] | None = None) -> dict:
+    """Recalcula a decisão com TUDO o que se sabe do caso (formulário, relato, fatos corrigidos)."""
+    e = item["entrada"]
+    return triagem.decidir(regras, e.get("alarmes", {}) if alarmes is None else alarmes,
+                           (item.get("extracao") or {}).get("campos"), e.get("pa_referida"), e.get("dias_desde_presencial"),
+                           e.get("gestante"), item.get("pa_corrigida", []) if pa_extra is None else pa_extra,
+                           cobrar_alarmes=True, relato_nao_lido=bool(item.get("erro_ia")))
+
+
+def _ajustar_destino(regras: dict, item: dict) -> None:
+    """Depois de mudar a prioridade: local, 192, teleconsulta e mensagem acompanham (nunca ficam incoerentes)."""
+    dec, e = item["decisao"], item["entrada"]
+    p = dec["prioridade"]
+    gest = bool(dec.get("gestante") or e.get("gestante"))
+    dec["local"], dec["elegivel_teleconsulta"], _ = triagem.destino(regras, p, e.get("dias_desde_presencial"), gest)
+    dec["ligar_192"] = p == "imediato"
+    dec["mensagem_paciente"] = regras["mensagens"][p]
+    if item.get("barreira") and p != "imediato":  # a barreira continua valendo: muda COMO o cuidado chega
+        r = triagem.barreira_acesso(regras, dec, item["barreira"]["motivo"], e.get("dias_desde_presencial"), gest)
+        dec["local"], dec["elegivel_teleconsulta"] = r["local"], r["local"] == "teleconsulta"
+
+
+def _subir(regras: dict, item: dict, nova: dict) -> bool:
+    """Aplica uma decisão recalculada só se ela for MAIS urgente; preserva barreira, tarefas e histórico."""
+    atual = item["decisao"]
+    if triagem.ORDEM.index(nova["prioridade"]) >= triagem.ORDEM.index(atual["prioridade"]):
+        atual["lacunas"] = nova["lacunas"]  # PA válida informada tira a lacuna; "não sei" mantém
+        atual["pa_lida"] = nova["pa_lida"] or atual.get("pa_lida")
+        return False
+    tarefas_antigas = [t for t in atual.get("tarefas", []) if t not in nova["tarefas"]]
+    nova["tarefas"] = nova["tarefas"] + tarefas_antigas
+    nova["motivos"] += [m for m in atual["motivos"] if m.get("regra", "").startswith("barreira")]
+    item["decisao"] = nova
+    item["status"] = "aguardando_revisao"
+    _ajustar_destino(regras, item)
+    return True
+
+
 @app.get("/api/acolhe/perguntas")
 def acolhe_perguntas():
     r = _regras_has()
-    return {"alarmes": r["alarmes"], "mensagem_alarme": r["mensagens"]["imediato"]}
+    # Ordem do formulário: alarmes (192 na hora) → perguntas de prioridade → histórico. Nível decide o que o "sim" faz.
+    perguntas = [{"id": k, "texto": v, "nivel": "imediato"} for k, v in r["alarmes"].items()]
+    perguntas += [{"id": k, "texto": v, "nivel": "prioritario"} for k, v in (r.get("perguntas_prioridade") or {}).items()]
+    perguntas += [{"id": k, "texto": v, "nivel": "historico"} for k, v in (r.get("perguntas_historico") or {}).items()]
+    return {"alarmes": r["alarmes"], "perguntas": perguntas, "mensagem_alarme": r["mensagens"]["imediato"]}
+
+
+def _ler_relato(a: Acolhimento, regras: dict) -> tuple[dict | None, str | None, str | None, dict]:
+    """IA extrai fatos do relato → decisão completa. Falha da IA nunca perde o relato."""
+    extr, erro_ia, relato_mascarado = None, None, None
+    if a.relato.strip():
+        try:
+            extr = extrair(load_task(ACOLHE_TASK), a.relato, f"quem preenche: {a.quem_preenche}")
+            relato_mascarado = extr.get("texto")
+        except LLMIndisponivel as err:
+            erro_ia = f"IA indisponível ({err}): o relato NÃO foi lido pela IA. Leia o relato abaixo hoje."
+            relato_mascarado = mascarar(a.relato, uso_local=True)[0]  # o relato nunca se perde: fica mascarado para o profissional ler
+    dec = triagem.decidir(regras, a.alarmes, (extr or {}).get("campos"), a.pa_referida, a.dias_desde_presencial, a.gestante,
+                          cobrar_alarmes=True, relato_nao_lido=bool(erro_ia))
+    if (extr or {}).get("ner") == "falhou":
+        # NER fora do ar: o relato foi à IA só com a regex (nomes podem ter passado). Não é silencioso.
+        dec["avisos"].append({"tipo": "ner_indisponivel", "mensagem": "O filtro de nomes (NER) estava fora do ar: o relato "
+                              "foi mascarado só por regex. Confira se há nome ou endereço no texto."})
+        audit.registrar("ner_indisponivel", "sistema", {"etapa": "acolhimento"})
+    if erro_ia:
+        dec["avisos"].append({"tipo": "ia_indisponivel", "mensagem": erro_ia})
+        dec["tarefas"].append({"para": "Enfermagem", "tarefa": "Ler o relato hoje (a IA não leu)",
+                               "detalhe": "Procure sinais de alarme no texto e reclassifique se preciso."})
+    _tarefa_humano(a, dec)
+    return extr, erro_ia, relato_mascarado, dec
+
+
+def _tarefa_humano(a: Acolhimento, dec: dict) -> None:
+    if a.pedido_humano:
+        dec["tarefas"].append({"para": "Enfermagem", "tarefa": "Pediu atendimento humano: ligar e fazer o acolhimento",
+                               "detalhe": "Perguntar os sinais de alarme que ficaram sem resposta."})
+
+
+def _completar_relato(item_id: str, a: Acolhimento) -> None:
+    """Depois do 192 já respondido: lê o relato em segundo plano e completa o caso para a equipe."""
+    item = FILA.get(item_id)
+    if not item:
+        return
+    extr, erro_ia, relato_mascarado, dec = _ler_relato(a, _regras_has())
+    item.update(extracao=extr, erro_ia=erro_ia, relato_mascarado=relato_mascarado, ia_em_andamento=False)
+    if item["status"] != "revisado":  # não desfaz o que o profissional já decidiu
+        item["decisao"] = dec  # alarme SIM do formulário: continua imediato
+    audit.registrar("acolhimento_relato_lido", "sistema", {"id": item_id, "prioridade": item["decisao"]["prioridade"],
+                                                           "origem_llm": (extr or {}).get("origem_llm")})
 
 
 @app.post("/api/acolhe/entrada")
-def acolhe_entrada(a: Acolhimento):
+def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks):
     if not a.consentimento:
         raise HTTPException(400, "Sem consentimento não registramos o relato. Em caso de urgência ligue 192.")
     regras = _regras_has()
     # 1) Alarme no formulário decide ANTES da IA: resposta imediata, sem esperar o LLM.
-    pre = triagem.decidir(regras, a.alarmes, [], a.pa_referida, a.dias_desde_presencial, a.gestante)
-    extr, erro_ia = None, None
-    if a.relato.strip():
-        try:
-            extr = extrair(load_task(ACOLHE_TASK), a.relato, f"quem preenche: {a.quem_preenche}")
-        except LLMIndisponivel as err:
-            erro_ia = f"IA indisponível ({err}); decisão só com o formulário e revisão humana."
-    dec = triagem.decidir(regras, a.alarmes, (extr or {}).get("campos"), a.pa_referida, a.dias_desde_presencial, a.gestante)
+    pre = triagem.decidir(regras, a.alarmes, [], a.pa_referida, a.dias_desde_presencial, a.gestante, cobrar_alarmes=True)
+    agora_192 = pre["ligar_192"] and a.relato.strip()
+    if agora_192:
+        # "Ligue 192" volta na hora; a IA lê o relato depois, só para a equipe (o paciente já está na tela de emergência).
+        extr, erro_ia, relato_mascarado, dec = None, None, mascarar(a.relato, uso_local=True)[0], pre
+        _tarefa_humano(a, dec)
+    else:
+        extr, erro_ia, relato_mascarado, dec = _ler_relato(a, regras)
     item = {
         "id": uuid4().hex[:8], "criado": datetime.now(timezone.utc).isoformat(), "quem_preenche": a.quem_preenche,
-        "entrada": a.model_dump(exclude={"relato"}), "relato_mascarado": (extr or {}).get("texto"),
+        "entrada": a.model_dump(exclude={"relato"}), "relato_mascarado": relato_mascarado,
         "extracao": extr, "decisao": dec, "decisao_so_formulario": pre["prioridade"],
-        "status": "aguardando_revisao", "historico": [], "erro_ia": erro_ia,
+        "status": "aguardando_revisao", "historico": [], "erro_ia": erro_ia, "ia_em_andamento": bool(agora_192),
     }
     FILA[item["id"]] = item
     audit.registrar("acolhimento", a.quem_preenche, {"id": item["id"], "prioridade": dec["prioridade"],
                                                      "local": dec["local"], "regras": [m["regra"] for m in dec["motivos"]],
                                                      "origem_llm": (extr or {}).get("origem_llm")})
+    if agora_192:
+        tarefas.add_task(_completar_relato, item["id"], a)
     # Síntese para o paciente confirmar/corrigir FATOS ("Foi isso que você quis dizer?"), sem expor a lógica de risco.
     fatos = [{"campo": c["id"], "rotulo": c["rotulo"], "valor": c["valor"], "status": c["status"]}
              for c in (extr or {}).get("campos", []) if c["status"] in ("encontrado", "incerto") and c["valor"]
@@ -148,52 +215,69 @@ def acolhe_entrada(a: Acolhimento):
 
 
 @app.get("/api/acolhe/fila")
-def acolhe_fila():
+def acolhe_fila(s: dict = Depends(sessao.equipe)):
     ordem = {p: i for i, p in enumerate(triagem.ORDEM)}
     itens = sorted(FILA.values(), key=lambda x: (ordem[x["decisao"]["prioridade"]], x["criado"]))
     return [{"id": x["id"], "criado": x["criado"], "prioridade": x["decisao"]["prioridade"], "local": x["decisao"]["local"],
              "status": x["status"], "motivos": x["decisao"]["motivos"][:3], "quem_preenche": x["quem_preenche"],
-             "barreira": (x.get("barreira") or {}).get("rotulo")} for x in itens]
+             "barreira": (x.get("barreira") or {}).get("rotulo"), "risco_alto": x["decisao"].get("risco_alto", False),
+             "alarme_contradito": any(a.get("tipo") == "alarme_contradito" for a in x["decisao"].get("avisos", [])),
+             "ia_indisponivel": bool(x.get("erro_ia")), "ia_em_andamento": bool(x.get("ia_em_andamento")), "pedido_humano": bool(x["entrada"].get("pedido_humano"))} for x in itens]
 
 
 @app.get("/api/acolhe/{item_id}")
-def acolhe_item(item_id: str):
+def acolhe_item(item_id: str, s: dict = Depends(sessao.equipe)):
     if item_id not in FILA:
         raise HTTPException(404, "não encontrado")
     return FILA[item_id]
 
 
 @app.post("/api/acolhe/{item_id}/reclassificar")
-def acolhe_reclassificar(item_id: str, r: Reclassificacao):
+def acolhe_reclassificar(item_id: str, r: Reclassificacao, s: dict = Depends(sessao.equipe)):
     item = FILA.get(item_id) or {}
     if not item:
         raise HTTPException(404, "não encontrado")
     try:
-        mud = triagem.reclassificar(item["decisao"]["prioridade"], r.nova_prioridade, r.justificativa, r.papel)
+        # papel e usuário vêm da SESSÃO; o que vier no JSON é ignorado
+        mud = triagem.reclassificar(item["decisao"]["prioridade"], r.nova_prioridade, r.justificativa, s["perfil"])
     except (ValueError, PermissionError) as e:
         raise HTTPException(400, str(e))
+    regras = _regras_has()
     item["decisao"]["prioridade"] = r.nova_prioridade
+    _ajustar_destino(regras, item)  # local, 192 e teleconsulta acompanham a nova prioridade
     item["historico"].append(mud)
     item["status"] = "revisado"
-    reg = audit.registrar("reclassificacao", r.usuario, {"id": item_id, **mud})
-    return {"ok": True, "registro": reg["hash"][:12], **mud}
+    dec = item["decisao"]
+    reg = audit.registrar("reclassificacao", s["usuario"], {"id": item_id, **mud, "local": dec["local"]})
+    return {"ok": True, "registro": reg["hash"][:12], **mud, "local": dec["local"], "ligar_192": dec["ligar_192"],
+            "elegivel_teleconsulta": dec["elegivel_teleconsulta"]}
 
 
 @app.post("/api/acolhe/{item_id}/checkin")
-def acolhe_checkin(item_id: str, c: CheckIn):
+def acolhe_checkin(item_id: str, c: CheckIn, s: dict = Depends(sessao.equipe)):
     item = FILA.get(item_id)
     if not item:
         raise HTTPException(404, "não encontrado")
     acao = {"piorou": "volta_para_fila_prioritario", "barreira": "tarefa_ACS", "sem_resposta": "pendencia_busca_ativa"}.get(
         c.resposta, "segue_acompanhamento")
-    if acao == "volta_para_fila_prioritario" and triagem.ORDEM.index(item["decisao"]["prioridade"]) > 1:
-        item["decisao"]["prioridade"] = "prioritario"
+    regras, dec = _regras_has(), item["decisao"]
+    if acao == "volta_para_fila_prioritario":
+        # Piora sempre reabre a revisão (mesmo se já era prioritário/revisado) e tira da teleconsulta.
+        if triagem.ORDEM.index(dec["prioridade"]) > 1:
+            dec["prioridade"] = "prioritario"
+        _ajustar_destino(regras, item)
         item["status"] = "aguardando_revisao"
+        dec.setdefault("tarefas", []).append({"para": "Enfermagem", "tarefa": "Check-in: piorou. Ligar hoje e refazer as perguntas de alarme",
+                                              "detalhe": c.detalhe or "sem detalhe"})
     if acao == "tarefa_ACS":
-        item["decisao"]["tarefas"].append({"para": "ACS", "tarefa": "Check-in relatou barreira", "detalhe": c.detalhe})
-    item["historico"].append({"checkin": c.resposta, "acao": acao})
-    audit.registrar("checkin", "paciente", {"id": item_id, "resposta": c.resposta, "acao": acao})
-    return {"ok": True, "acao": acao}
+        dec.setdefault("tarefas", []).append({"para": "ACS", "tarefa": "Check-in relatou barreira", "detalhe": c.detalhe})
+    if acao == "pendencia_busca_ativa":
+        dec.setdefault("tarefas", []).append({"para": "ACS", "tarefa": "Busca ativa: não respondeu ao check-in",
+                                              "detalhe": c.detalhe or "tentar contato ou visita"})
+    item["historico"].append({"checkin": c.resposta, "acao": acao, "detalhe": c.detalhe})
+    audit.registrar("checkin", s["usuario"], {"id": item_id, "resposta": c.resposta, "acao": acao})
+    return {"ok": True, "acao": acao, "prioridade": dec["prioridade"], "local": dec["local"],
+            "mensagem_paciente": dec["mensagem_paciente"] if acao == "volta_para_fila_prioritario" else None}
 
 
 class Barreira(BaseModel):
@@ -215,7 +299,7 @@ def acolhe_barreira(item_id: str, b: Barreira):
     dec = item["decisao"]
     try:
         r = triagem.barreira_acesso(_regras_has(), dec, b.motivo, item["entrada"].get("dias_desde_presencial"),
-                                    item["entrada"].get("gestante"))
+                                    bool(dec.get("gestante") or item["entrada"].get("gestante")))
     except ValueError as e:
         raise HTTPException(400, str(e))
     if triagem.ORDEM.index(r["prioridade"]) < triagem.ORDEM.index(dec["prioridade"]):
@@ -254,17 +338,27 @@ def acolhe_fato(item_id: str, f: Fato):
     item.setdefault("fatos", []).append(reg)
     subiu = False
     regras = _regras_has()
-    if f.campo in regras["alarmes"] and f.valor in ("sim", "nao_sei"):
-        # Correção de um alarme só pode SUBIR a prioridade (nunca baixa sozinha).
+    antes = _decidir_item(regras, item)
+    alarmes, pa_extra = None, None
+    if (f.campo in regras["alarmes"] or f.campo in (regras.get("perguntas_prioridade") or {})) and f.valor in ("sim", "nao_sei"):
         alarmes = {**item["entrada"].get("alarmes", {}), f.campo: f.valor}
-        nova = triagem.decidir(regras, alarmes, (item.get("extracao") or {}).get("campos"),
-                               item["entrada"].get("pa_referida"), item["entrada"].get("dias_desde_presencial"))
-        if triagem.ORDEM.index(nova["prioridade"]) < triagem.ORDEM.index(item["decisao"]["prioridade"]):
-            item["decisao"] = nova
+    if (f.campo in ("pa", "pa_no_texto", "pa_referida") and f.acao in ("corrigir", "confirmar") and f.valor
+            and f.valor.strip().lower() not in ("nao_sei", "não sei", "nao sei")):  # "não sei" mantém a lacuna
+        if not triagem.ler_pa(f.valor):
+            raise HTTPException(400, "PA não reconhecida. Use o formato 150x90 ou 'nao_sei'.")
+        pa_extra = item.get("pa_corrigida", []) + [f.valor]
+    if alarmes is not None or pa_extra is not None:
+        nova = _decidir_item(regras, item, alarmes, pa_extra)
+        # Só sobe, e só se o FATO NOVO aumentou o risco (não desfaz um rebaixamento justificado do profissional).
+        if triagem.ORDEM.index(nova["prioridade"]) < triagem.ORDEM.index(antes["prioridade"]):
+            subiu = _subir(regras, item, nova)
+        else:
+            item["decisao"]["lacunas"] = nova["lacunas"]
+            item["decisao"]["pa_lida"] = nova["pa_lida"] or item["decisao"].get("pa_lida")
+        if alarmes is not None:
             item["entrada"]["alarmes"] = alarmes
-            subiu = True
-    if f.campo == "pa" and f.valor:
-        item["decisao"]["lacunas"] = [l for l in item["decisao"].get("lacunas", []) if l["campo"] != "pa"]
+        if pa_extra is not None:
+            item["pa_corrigida"] = pa_extra
     audit.registrar("fato_" + f.acao, f.quem, {"id": item_id, "campo": f.campo, "subiu_prioridade": subiu})
     return {"ok": True, "registro": reg, "prioridade": item["decisao"]["prioridade"], "subiu_prioridade": subiu,
             "aviso": "Confirmação de fato não valida diagnóstico, classificação de risco nem teleconsulta."}
@@ -297,17 +391,17 @@ class Envio(BaseModel):
 
 
 @app.post("/api/acolhe/{item_id}/orientacoes")
-def orient_gerar(item_id: str, t: Transcricao):
+def orient_gerar(item_id: str, t: Transcricao, s: dict = Depends(sessao.medico)):
     if item_id not in FILA:
         raise HTTPException(404, "não encontrado")
-    audit.registrar("transcricao_" + ("consentida" if t.participantes_concordam else "recusada"), t.medico, {"id": item_id})
+    audit.registrar("transcricao_" + ("consentida" if t.participantes_concordam else "recusada"), s["usuario"], {"id": item_id})
     if not t.participantes_concordam and t.segmentos:
         raise HTTPException(400, "Sem concordância dos participantes a transcrição não é usada; siga com notas manuais.")
     segs = t.segmentos or ([{"id": "n1", "falante": "medico", "texto": t.notas_medico}] if t.notas_medico else [])
     if not segs:
         raise HTTPException(400, "Nada para organizar: envie a transcrição autorizada ou notas do profissional.")
     try:
-        r = RASC.criar(item_id, segs, t.notas_medico if t.segmentos else "", t.medico)
+        r = RASC.criar(item_id, segs, t.notas_medico if t.segmentos else "", s["usuario"])
     except LLMIndisponivel as e:
         raise HTTPException(503, f"IA indisponível ({e}). Escreva as orientações manualmente.")
     FILA[item_id].setdefault("rascunhos", []).append(r["id"])
@@ -315,18 +409,18 @@ def orient_gerar(item_id: str, t: Transcricao):
 
 
 @app.get("/api/orientacoes/{rid}")
-def orient_ver(rid: str, usuario: str = "medico-demo"):
+def orient_ver(rid: str, s: dict = Depends(sessao.medico)):
     if rid not in RASC.db:
         raise HTTPException(404, "não encontrado")
-    return RASC.abrir(rid, usuario)
+    return RASC.abrir(rid, s["usuario"])
 
 
 @app.post("/api/orientacoes/{rid}/aprovar")
-def orient_aprovar(rid: str, a: Aprovacao2):
+def orient_aprovar(rid: str, a: Aprovacao2, s: dict = Depends(sessao.medico)):
     if rid not in RASC.db:
         raise HTTPException(404, "não encontrado")
     try:
-        return RASC.aprovar(rid, a.texto, a.medico, a.declaracao, a.confirmacao_reforcada)
+        return RASC.aprovar(rid, a.texto, s["usuario"], a.declaracao, a.confirmacao_reforcada)
     except PermissionError as e:
         raise HTTPException(409, {"requer_confirmacao_reforcada": True, "mensagem":
             "Você está enviando um rascunho gerado por IA sem alterações. Ele pode conter erros ou omissões e exige "
@@ -337,29 +431,29 @@ def orient_aprovar(rid: str, a: Aprovacao2):
 
 
 @app.post("/api/orientacoes/{rid}/salvar")
-def orient_salvar(rid: str, a: Aprovacao2):
+def orient_salvar(rid: str, a: Aprovacao2, s: dict = Depends(sessao.medico)):
     if rid not in RASC.db:
         raise HTTPException(404, "não encontrado")
-    return RASC.salvar(rid, a.texto, a.medico)
+    return RASC.salvar(rid, a.texto, s["usuario"])
 
 
 @app.post("/api/orientacoes/{rid}/enviar")
-def orient_enviar(rid: str, e: Envio):
+def orient_enviar(rid: str, e: Envio, s: dict = Depends(sessao.medico)):
     if rid not in RASC.db:
         raise HTTPException(404, "não encontrado")
     try:
-        return RASC.enviar(rid, e.chave_idempotencia, e.usuario, e.simular_falha)
+        return RASC.enviar(rid, e.chave_idempotencia, s["usuario"], e.simular_falha)
     except PermissionError as err:
         raise HTTPException(409, str(err))
 
 
 @app.post("/api/orientacoes/{rid}/descartar-trechos")
-def orient_descartar(rid: str, usuario: str = "medico-demo"):
+def orient_descartar(rid: str, s: dict = Depends(sessao.medico)):
     if rid not in RASC.db:
         raise HTTPException(404, "não encontrado")
-    return RASC.descartar_trechos(rid, usuario)
+    return RASC.descartar_trechos(rid, s["usuario"])
 
 
 @app.get("/api/auditoria")
-def api_auditoria():
+def api_auditoria(s: dict = Depends(sessao.clinico)):
     return {"integro": audit.verificar_integridade(), "registros": audit.listar(30)}

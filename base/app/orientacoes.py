@@ -20,13 +20,31 @@ from uuid import uuid4
 from rapidfuzz import fuzz
 
 from .extract import ELIPSE, LIMIAR_EVIDENCIA, _norm
-from .llm import complete_json
+from .config import env
+from .llm import LLMIndisponivel, apagar_cache, chave_cache, complete_json
+from .pii import NerIndisponivel, mascarar_com_status
 
 TIPOS = ["decisao", "orientacao", "retorno", "sinal_alerta", "proximo_passo"]
 TITULOS = {"decisao": "O que foi decidido", "orientacao": "Orientações", "retorno": "Retorno",
            "sinal_alerta": "Procure atendimento imediato (ligue 192) se", "proximo_passo": "Próximos passos"}
 FALANTE_PROFISSIONAL = {"medico", "médico", "enfermeiro", "enfermeira", "profissional"}
 NUM = re.compile(r"\d+(?:[.,]\d+)?")
+# Revisão clínica (Godoy 03/12): remédio que o profissional NÃO citou trava o item, como os números.
+MEDICAMENTOS = ["losartana", "enalapril", "captopril", "lisinopril", "ramipril", "valsartana", "olmesartana", "candesartana",
+                "telmisartana", "hidroclorotiazida", "clortalidona", "indapamida", "furosemida", "espironolactona",
+                "anlodipino", "nifedipino", "diltiazem", "verapamil", "atenolol", "propranolol", "metoprolol", "carvedilol",
+                "bisoprolol", "nebivolol", "metildopa", "clonidina", "hidralazina", "metformina", "glibenclamida", "gliclazida",
+                "insulina", "sinvastatina", "atorvastatina", "rosuvastatina", "aas", "acido acetilsalicilico", "clopidogrel",
+                "varfarina", "dipirona", "paracetamol", "ibuprofeno", "diclofenaco", "nimesulida", "omeprazol"]
+
+
+def _sem_acento(t: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
+
+
+def _remedios(t: str) -> set[str]:
+    n = _sem_acento(t)
+    return {m for m in MEDICAMENTOS if re.search(r"(?<![a-z])" + re.escape(m) + r"(?![a-z])", n)}
 
 ESQUEMA = {
     "type": "object",
@@ -71,6 +89,8 @@ def hash_texto(t: str) -> str:
 
 
 def _ancora(evid: str, seg_txt: str) -> int:
+    if len(_norm(evid or "").strip()) < 3:
+        return 0  # evidência vazia não sustenta nada (revisão cruzada 03/12)
     fonte = _norm(seg_txt)
     frags = [f for f in ELIPSE.split(evid or "") if len(f.strip()) >= 3] or [evid or ""]
     return min(100 if _norm(f) in fonte else int(fuzz.partial_ratio(_norm(f), fonte)) for f in frags)
@@ -83,6 +103,8 @@ DEZ = {"vinte": 20, "trinta": 30, "quarenta": 40, "cinquenta": 50, "sessenta": 6
 CEM = {"cem": 100, "cento": 100, "duzentos": 200, "duzentas": 200, "trezentos": 300, "quatrocentos": 400,
        "quinhentos": 500, "seiscentos": 600, "setecentos": 700, "oitocentos": 800, "novecentos": 900, "mil": 1000}
 PALAVRAS_NUM = {**UNID, **DEZ, **CEM}
+UNIDADES_CLINICAS = ("comprimido", "capsula", "gota", "vez", "vezes", "dia", "semana", "mes", "hora", "mg", "ml",
+                     "unidade", "colher", "copo", "dose")
 
 
 def _numeros(t: str) -> set[str]:
@@ -100,7 +122,8 @@ def _numeros(t: str) -> set[str]:
                 elif toks[j] != "e":
                     total += PALAVRAS_NUM[toks[j]]; palavras.append(toks[j])
                 j += 1
-            if not (palavras in (["um"], ["uma"])):  # "um/uma" sozinho costuma ser artigo
+            prox = toks[j] if j < len(toks) else ""
+            if not (palavras in (["um"], ["uma"])) or prox.startswith(UNIDADES_CLINICAS):  # "um" sozinho é artigo; "um comprimido" é dose
                 out.add(str(total))
             i = j
         else:
@@ -112,15 +135,32 @@ def _numeros(t: str) -> set[str]:
 
 def _numeros_inventados(texto: str, fontes: str) -> list[str]:
     """Números (dose, dias, horas) no texto gerado que o PROFISSIONAL não disse (em algarismos ou por extenso)."""
-    return sorted(_numeros(texto) - _numeros(fontes))
+    ditos = _numeros(fontes)
+    if re.search(r"(?<![a-z])umas?(?![a-z])|(?<![a-z])um(?![a-z])", _norm(fontes)):
+        ditos.add("1")  # na fala do profissional, "um por dia" vale como 1 (no rascunho, só "um comprimido" conta)
+    return sorted(_numeros(texto) - ditos)
 
 
 def gerar(segmentos: list[dict], notas_medico: str = "") -> dict:
     """Chama o LLM e verifica cada item contra a transcrição. Retorna o rascunho SEM a transcrição integral."""
+    # Dados pessoais saem ANTES do LLM (como no relato); verificação e trechos usam o texto mascarado.
+    # Uma chamada só ao NER (uma por fala multiplicava a espera); cada fala vira uma linha e volta para o seu segmento.
+    linhas = [re.sub(r"\s*\n\s*", " ", s.get("texto", "")) for s in segmentos] + [re.sub(r"\s*\n\s*", " ", notas_medico or "")]
+    try:
+        texto_m, _, ner = mascarar_com_status("\n".join(linhas))
+        mascaradas = texto_m.split("\n")
+        if len(mascaradas) != len(linhas):  # algo juntou linhas: mascara uma a uma (mais lento, mas seguro)
+            mascaradas = [mascarar_com_status(t)[0] for t in linhas]
+    except NerIndisponivel as e:  # falha fechada (PII_EXIGIR_NER=1): o médico escreve à mão
+        raise LLMIndisponivel(f"{e}; a transcrição não foi enviada") from e
+    segmentos = [{**s, "texto": t} for s, t in zip(segmentos, mascaradas)]
+    notas_medico = mascaradas[-1]
     por_id = {s["id"]: s for s in segmentos}
     transcr = "\n".join(f'[{s["id"]}] ({s.get("falante", "incerto")}) {s["texto"]}' for s in segmentos)
     user = f"TRANSCRIÇÃO (temporária):\n{transcr}" + (f"\n\nNOTAS DO PROFISSIONAL:\n{notas_medico}" if notas_medico else "")
-    bruto, origem = complete_json(SISTEMA, user, ESQUEMA)
+    gravar = env("LLM_RECORD_ORIENTACOES", "0") == "1"  # só ao gravar a demo sintética
+    bruto, origem = complete_json(SISTEMA, user, ESQUEMA, gravar=gravar)
+    chave = chave_cache(SISTEMA, user, ESQUEMA) if gravar else None
 
     itens, pendencias = [], []
     falas_prof = [s["texto"] for s in segmentos if s.get("falante", "").lower() in FALANTE_PROFISSIONAL]
@@ -139,11 +179,16 @@ def gerar(segmentos: list[dict], notas_medico: str = "") -> dict:
         falante = (seg or {}).get("falante", "incerto")
         if seg and falante.lower() not in FALANTE_PROFISSIONAL:
             problemas.append(f"origem é fala de '{falante}', não do profissional")
-        # Números valem se ditos na fala citada OU em qualquer fala do profissional (dose dita em outro momento).
-        fontes = " | ".join([seg["texto"] if seg else ""] + falas_prof)
-        inventados = _numeros_inventados(it["texto_paciente"], fontes)
+        # Números só valem se ditos NA FALA CITADA (ou nas notas do profissional): "PA 160 por 100" em outra fala
+        # não pode sustentar "losartana 100 mg" (revisão cruzada 03/12). Dose dita em outra fala → pendência.
+        fontes_num = " | ".join([seg["texto"] if seg else "", notas_medico])
+        fontes = " | ".join([seg["texto"] if seg else "", notas_medico] + falas_prof)
+        inventados = _numeros_inventados(it["texto_paciente"], fontes_num)
         if inventados:
             problemas.append(f"número(s) {', '.join(inventados)} não aparecem na fala citada")
+        remedios = sorted(_remedios(it["texto_paciente"]) - _remedios(fontes))
+        if remedios:
+            problemas.append(f"remédio(s) {', '.join(remedios)} não citado(s) pelo profissional")
         item = {"id": f"i{i + 1}", "tipo": it["tipo"], "texto_paciente": it["texto_paciente"], "segmento": it.get("segmento"),
                 "falante": falante, "evidencia": it.get("evidencia"), "score_ancora": score, "fonte": "transcricao",
                 "status": "ok" if not problemas else "bloqueado", "problemas": problemas}
@@ -151,7 +196,12 @@ def gerar(segmentos: list[dict], notas_medico: str = "") -> dict:
             pendencias.append({"descricao": f"Item não confirmado ({'; '.join(problemas)}): {it['texto_paciente']}",
                                "segmento": it.get("segmento"), "trecho": (seg or {}).get("texto", "")[:160], "origem": "verificador"})
         itens.append(item)
-    return {"itens": itens, "pendencias": pendencias, "origem_llm": origem}
+    if not any(i["tipo"] == "sinal_alerta" and i["status"] == "ok" for i in itens):
+        # Seção obrigatória (Godoy 03/12): o paciente sempre sai sabendo quando ligar 192.
+        pendencias.append({"descricao": "Sinais de alerta: o profissional não disse quando procurar atendimento imediato. "
+                                        "Escreva quando ligar 192 antes de aprovar.", "segmento": None, "trecho": None,
+                           "origem": "verificador"})
+    return {"itens": itens, "pendencias": pendencias, "origem_llm": origem, "cache": chave, "ner": ner}
 
 
 def renderizar(itens: list[dict], pendencias: list[dict]) -> str:
@@ -178,7 +228,8 @@ class Rascunhos:
         r = {"id": uuid4().hex[:8], "episodio": episodio, "versao": 1, "estado": "rascunho", "itens": g["itens"],
              "pendencias": g["pendencias"], "texto_gerado": texto, "hash_gerado": hash_texto(texto), "texto_atual": texto,
              "aprovacao": None, "envios": {}, "criado": datetime.now(timezone.utc).isoformat(),
-             "transcricao": "descartada_apos_geracao", "trechos_retidos": True, "origem_llm": g["origem_llm"]}
+             "transcricao": "descartada_apos_geracao", "trechos_retidos": True, "origem_llm": g["origem_llm"],
+             "_cache": g.get("cache"), "ner": g.get("ner")}
         self.db[r["id"]] = r
         self.auditar("rascunho_gerado", usuario, {"episodio": episodio, "rascunho": r["id"], "n_itens": len(g["itens"]),
                                                    "n_pendencias": len(g["pendencias"]), "hash": r["hash_gerado"][:16]})
@@ -215,6 +266,8 @@ class Rascunhos:
             raise ValueError("Ainda há pendências no texto: resolva, remova ou trate cada uma antes de aprovar.")
         if not texto.strip():
             raise ValueError("Texto vazio.")
+        if "192" not in texto:
+            raise ValueError("Falta a seção de sinais de alerta: diga ao paciente quando ligar 192.")
         inalterado = hash_texto(texto) == r["hash_gerado"]
         if inalterado:
             self.auditar("confirmacao_reforcada_apresentada", medico, {"rascunho": rid})
@@ -253,5 +306,7 @@ class Rascunhos:
         for p in r["pendencias"]:
             p["trecho"] = None
         r["trechos_retidos"] = False
-        self.auditar("descarte_trechos", usuario, {"rascunho": rid, "classe": "trechos_de_origem", "resultado": "concluido_local"})
+        cache_apagado = apagar_cache(r.pop("_cache", None))  # a resposta gravada também contém os trechos
+        self.auditar("descarte_trechos", usuario, {"rascunho": rid, "classe": "trechos_de_origem", "resultado": "concluido_local",
+                                                  "cache_apagado": cache_apagado})
         return r

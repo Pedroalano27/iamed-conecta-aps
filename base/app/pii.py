@@ -43,22 +43,41 @@ def _numero_ditado(texto: str, achados: list[dict]) -> str:
     return SEQ_DIG.sub(_sub, texto)
 
 
-def _ner(texto: str) -> list[dict]:
+class NerIndisponivel(RuntimeError):
+    """NER configurado mas fora do ar, com PII_EXIGIR_NER=1: não enviar o texto a provedor externo."""
+
+
+def _ner(texto: str) -> tuple[list[dict], str]:
+    """(entidades, estado) com estado ∈ {"ativo", "desligado", "falhou"}. Falha NÃO é silenciosa: quem chama decide."""
     url = os.getenv("PII_NER_URL", "")
     if not url:
-        return []
+        return [], "desligado"
     try:
         req = urllib.request.Request(url, data=json.dumps({"texto": texto}).encode(), headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=10) as r:
-            return json.loads(r.read())["entidades"]
+            return json.loads(r.read())["entidades"], "ativo"
     except Exception:
-        return []  # NER fora do ar: segue só com regex (fica registrado em 'camadas')
+        return [], "falhou"
 
 
-def mascarar(texto: str) -> tuple[str, list[dict]]:
+def mascarar(texto: str, uso_local: bool = False) -> tuple[str, list[dict]]:
     """Substitui dados pessoais por marcadores [TIPO]. Retorna texto e lista do que foi mascarado (sem o conteúdo)."""
+    t, achados, _ = mascarar_com_status(texto, uso_local)
+    return t, achados
+
+
+def mascarar_com_status(texto: str, uso_local: bool = False) -> tuple[str, list[dict], str]:
+    """Como `mascarar`, mais o estado do NER ("ativo" | "desligado" | "falhou").
+
+    Com PII_EXIGIR_NER=1 (recomendado fora da demo), NER configurado e fora do ar levanta NerIndisponivel:
+    falha FECHADA, o texto não segue só com regex para um provedor externo. `uso_local=True` (texto que fica só no
+    servidor da UBS, ex.: relato guardado para a enfermagem ler) dispensa a exigência.
+    """
     achados: list[dict] = []
-    ents = sorted(_ner(texto), key=lambda e: e["inicio"], reverse=True)
+    entidades, estado = _ner(texto)
+    if estado == "falhou" and not uso_local and os.getenv("PII_EXIGIR_NER", "0") == "1":
+        raise NerIndisponivel("NER de dados pessoais fora do ar")
+    ents = sorted(entidades, key=lambda e: e["inicio"], reverse=True)
     for e in ents:  # de trás para frente, para não deslocar os índices
         achados.append({"tipo": e["tipo"], "inicio": e["inicio"], "trecho_len": e["fim"] - e["inicio"], "camada": "ner"})
         texto = texto[:e["inicio"]] + f"[{e['tipo']}]" + texto[e["fim"]:]
@@ -68,4 +87,4 @@ def mascarar(texto: str) -> tuple[str, list[dict]]:
             return f"[{tipo}]"
         texto = rx.sub(_sub, texto)
     texto = _numero_ditado(texto, achados)
-    return texto, achados
+    return texto, achados, estado

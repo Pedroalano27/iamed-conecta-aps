@@ -75,12 +75,22 @@ def test_barreira_imediato_nao_muda():
     assert b["prioridade"] == "imediato" and b["local"] == "samu_upa" and "192" in b["mensagem"]
 
 
-def test_barreira_no_dia_sobe_e_nunca_vira_teleconsulta():
+def test_barreira_no_dia_nao_sobe_e_segue_regra_180d():
     d = decidir(R, NAO, [], "165x100", 30)
     assert d["prioridade"] == "no_dia"
     b = barreira_acesso(R, d, "trabalho", 30)
-    assert b["prioridade"] == "prioritario" and b["local"] == "presencial_ubs"
-    assert b["tarefas"][0]["para"] == "Enfermagem"
+    assert b["prioridade"] == "no_dia" and b["local"] == "teleconsulta"
+    b = barreira_acesso(R, decidir(R, NAO, [], "165x100", None), "trabalho", None)
+    assert b["prioridade"] == "no_dia" and b["local"] == "presencial_ubs" and b["tarefas"][0]["para"] == "ACS"
+
+
+def test_barreira_prioritario_enfermagem_decide_mas_pa_muito_alta_e_presencial():
+    d = decidir(R, {**NAO, "falta_ar": "nao_sei"}, [], "130x80", 30)
+    b = barreira_acesso(R, d, "transporte", 30)
+    assert b["prioridade"] == "prioritario" and "presencial ou teleconsulta" in b["tarefas"][0]["detalhe"]
+    d = decidir(R, NAO, [], "185x100", 30)
+    b = barreira_acesso(R, d, "transporte", 30)
+    assert "presencial garantida" in b["tarefas"][0]["detalhe"]
 
 
 def test_barreira_programado_recente_vai_para_teleconsulta():
@@ -106,3 +116,44 @@ def test_barreira_motivo_invalido():
     d = decidir(R, NAO, [], "130x80", 60)
     with pytest.raises(ValueError):
         barreira_acesso(R, d, "qualquer", 60)
+
+
+# ---------- Revisão clínica do Godoy (03/12) ----------
+def test_pa_180_120_sem_sintoma_e_prioritario_com_presencial_garantida():
+    d = decidir(R, NAO, [], "182x100", 30)
+    assert d["prioridade"] == "prioritario" and not d["ligar_192"]
+    assert any("PRESENCIAL garantida" in t["tarefa"] for t in d["tarefas"])
+    assert decidir(R, NAO, [], "175x115", 30)["prioridade"] == "no_dia"  # 180/110 deixou de ser o limiar
+
+
+def test_cefaleia_subita_sozinha_e_prioritaria():
+    d = decidir(R, {**NAO, "dor_cabeca_subita_forte": "sim"}, [], "130x80", 30)
+    assert d["prioridade"] == "prioritario" and not d["ligar_192"]
+
+
+def test_cefaleia_subita_com_pa_alta_ou_risco_alto_vai_para_192():
+    assert decidir(R, {**NAO, "dor_cabeca_subita_forte": "sim"}, [], "165x100", 30)["prioridade"] == "imediato"
+    d = decidir(R, {**NAO, "dor_cabeca_subita_forte": "sim", "risco_alto": "sim"}, [], None, 30)
+    assert d["prioridade"] == "imediato" and d["risco_alto"]
+
+
+def test_perguntas_novas_sobem_para_prioritario():
+    for pid in ("urina_inchaco", "palpitacao_tontura"):
+        assert decidir(R, {**NAO, pid: "sim"}, [], "130x80", 30)["prioridade"] == "prioritario"
+
+
+def test_gravidez_no_formulario_e_prioritaria_sem_teleconsulta():
+    d = decidir(R, {**NAO, "gestacao": "sim"}, [], "130x80", 30)
+    assert d["prioridade"] == "prioritario" and not d["elegivel_teleconsulta"]
+
+
+def test_risco_alto_sozinho_nao_sobe():
+    d = decidir(R, {**NAO, "risco_alto": "sim"}, [], "130x80", 30)
+    assert d["prioridade"] == "programado" and d["risco_alto"]
+
+
+def test_sim_desmentido_pelo_relato_mantem_192_e_sinaliza():
+    d = decidir(R, {**NAO, "visao_alterada": "sim"}, [campo("visao_alterada", "negado", "o óculos quebrou, não embaçou")], "130x80", 60)
+    assert d["prioridade"] == "imediato" and d["ligar_192"]
+    aviso = next(a for a in d["avisos"] if a["tipo"] == "alarme_contradito")
+    assert aviso["campos"] == ["visao_alterada"] and aviso["prioridade_sugerida"] == "programado"

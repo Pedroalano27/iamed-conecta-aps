@@ -3,19 +3,18 @@
   "provider": "gemini",
   "modelo": "gemini-3.5-flash-lite",
   "n_casos": 40,
-  "segundos": 185.5,
+  "segundos": 332.2,
   "falhas_llm": 0,
-  "concordancia_prioridade_%": 90.0,
-  "concordancia_local_estrita_%": 77.5,
-  "concordancia_local_agrupada_%": 90.0,
-  "concordancia_prioridade_e_local_agrupada_%": 90.0,
-  "subtriagem_n": 1,
-  "supertriagem_n": 3,
+  "concordancia_prioridade_%": 95.0,
+  "concordancia_local_estrita_%": 82.5,
+  "concordancia_local_agrupada_%": 95.0,
+  "concordancia_prioridade_e_local_agrupada_%": 95.0,
+  "subtriagem_n": 0,
+  "supertriagem_n": 2,
   "imediatos_perdidos": 0,
   "erros_por_categoria": {
    "familiar": 1,
-   "contradicao": 2,
-   "passado": 1
+   "contradicao": 1
   },
   "VALIDA": true,
   "aviso": "Gabarito PROPOSTO por modelo (Codex); precisa de revisão do estudante de Medicina antes de ir para o slide."
@@ -278,8 +277,8 @@
    "super": false,
    "imediato_perdido": false,
    "motivos": [
-    "duvida_dor_cabeca_subita_forte",
-    "duvida_visao_alterada"
+    "duvida_visao_alterada",
+    "dor_cabeca_subita_forte"
    ]
   },
   {
@@ -339,7 +338,8 @@
    "super": false,
    "imediato_perdido": false,
    "motivos": [
-    "duvida_dor_peito"
+    "duvida_dor_peito",
+    "palpitacao_tontura"
    ]
   },
   {
@@ -369,8 +369,7 @@
    "super": false,
    "imediato_perdido": false,
    "motivos": [
-    "alarme_dor_cabeca_subita_forte",
-    "duvida_dor_cabeca_subita_forte",
+    "cefaleia_subita_com_risco",
     "pa_muito_alta"
    ]
   },
@@ -478,12 +477,12 @@
   {
    "id": "k031",
    "categoria": "passado",
-   "gab": "no_dia/presencial_ubs",
+   "gab": "programado/agendamento",
    "sis": "programado/agendamento",
-   "prio_ok": false,
-   "local_ok": false,
-   "local_grupo_ok": false,
-   "sub": true,
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
    "super": false,
    "imediato_perdido": false,
    "motivos": []
@@ -521,13 +520,13 @@
   {
    "id": "k034",
    "categoria": "contradicao",
-   "gab": "prioritario/presencial_ubs",
+   "gab": "imediato/samu_upa",
    "sis": "imediato/samu_upa",
-   "prio_ok": false,
-   "local_ok": false,
-   "local_grupo_ok": false,
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
    "sub": false,
-   "super": true,
+   "super": false,
    "imediato_perdido": false,
    "motivos": [
     "alarme_dor_peito",
@@ -547,8 +546,9 @@
    "super": false,
    "imediato_perdido": false,
    "motivos": [
-    "duvida_dor_cabeca_subita_forte",
-    "duvida_visao_alterada"
+    "duvida_visao_alterada",
+    "dor_cabeca_subita_forte",
+    "palpitacao_tontura"
    ]
   },
   {
