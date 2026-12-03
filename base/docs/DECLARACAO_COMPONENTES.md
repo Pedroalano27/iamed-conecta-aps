@@ -17,6 +17,8 @@ Esqueleto genérico, sem relação com o desafio específico (que ainda não era
 ## Bibliotecas e serviços de terceiros
 FastAPI, Uvicorn, Pydantic, PyYAML, pypdf, rank-bm25, RapidFuzz, pandas/pyarrow, google-genai (Gemini API, modelo em `LLM_MODEL`),
 Ollama + Qwen2.5 (modelo aberto local, comparação), PyTorch, Hugging Face Transformers/Datasets, seqeval, faster-whisper/CTranslate2 (STT local, avaliação), jiwer (WER), Web Speech API do navegador (voz no MVP), System.Speech do Windows (voz sintética Microsoft Maria para gerar áudio de teste).
+Fonte tipográfica Atkinson Hyperlegible Next (Braille Institute, licença SIL OFL 1.1; arquivos em `web/acolhe/fonts/`, obtidos do Fontsource).
+Jitsi Meet via docker-jitsi-meet (8x8/Jitsi, licença Apache 2.0), hospedado localmente em Docker; baixado pelo script `infra/jitsi/subir_jitsi.ps1`, não versionado no repositório.
 Modelos pré-treinados para o NER de dados pessoais: BERTimbau (neuralmind), BioBERTpt-clin (PUCPR), XLM-RoBERTa base (Meta).
 Ferramentas de desenvolvimento assistido: Claude Code (orquestração, backend), Codex (casos sintéticos de desenvolvimento, telas),
 Antigravity/Gemini (extração das regras dos protocolos com página, casos sintéticos de teste e holdout, teleconsultas sintéticas com gabarito).
@@ -34,6 +36,8 @@ Modelos de LLM usados: gemini-3.5-flash-lite (triagem), gemini-3.1-flash-lite (r
 - Números de Goiânia (SIH, SIM, Vigitel; só agregados): `../trabalho/numeros/`
 - Lacunas e confirmação de FATOS (doc. v2 §5.3): `app/triagem.py` (`lacunas`) e `POST /api/acolhe/{id}/fatos`
 - Rascunho de orientações pós-teleconsulta (doc. v2 §5.4, §9.7): `app/orientacoes.py`, com ancoragem por trecho, bloqueio de número inventado, pendências, aprovação por versão, confirmação reforçada, envio idempotente e descarte da transcrição; endpoints `/api/acolhe/{id}/orientacoes` e `/api/orientacoes/...`
+- Link do paciente sem conta (token por atendimento, orientação enviada e check-in): `app/main.py` (`/api/paciente/...`)
+- Sala de vídeo na teleconsulta e no link do paciente (nome sorteado pelo backend, sem gravação): `app/main.py` (`/api/acolhe/{id}/sala`), `web/acolhe/jitsi.js`, `infra/jitsi/` (scripts e config gerados com o Gemini e revisados pela equipe)
 - Avaliação do rascunho: `eval/run_orientacoes.py`, com teleconsultas sintéticas em `../trabalho/teleconsultas_sinteticas.json`
 - Serviço local do NER (só 127.0.0.1, não registra texto): `../ml/ner_pii/servico.py`, integrado em `app/pii.py` (NER e depois regex)
 - Avaliação de STT local com áudio sintético: `../ml/asr/sintetizar.ps1` e `../ml/asr/avaliar_asr.py`

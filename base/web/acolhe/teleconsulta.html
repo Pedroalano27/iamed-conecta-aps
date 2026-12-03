@@ -1,47 +1,57 @@
 <!doctype html>
 <html lang="pt-BR">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>AcolheAPS · Teleconsulta</title><link rel="stylesheet" href="styles.css"><script defer src="teleconsulta.js"></script><script defer src="app.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>AcolheAPS · Teleconsulta</title><link rel="stylesheet" href="styles.css"><script defer src="jitsi.js"></script><script defer src="teleconsulta.js"></script><script defer src="app.js"></script></head>
 <body data-page="teleconsulta"><a class="skip" href="#conteudo">Pular para o conteúdo</a><div id="cabecalho"></div>
   <main id="conteudo" class="container wide">
-    <div class="page-heading"><div><p class="eyebrow">Revisão médica · dados sintéticos</p><h1>Teleconsulta e orientações</h1><p class="muted">Da conversa ao plano aprovado pelo médico.</p></div><a href="fila.html" class="button secondary">← Voltar à fila</a></div>
+    <div class="page-heading"><div><h1>Teleconsulta e orientações</h1><p class="muted">Da conversa ao plano aprovado pelo médico.</p></div><a href="fila.html" class="button secondary">Voltar à fila</a></div>
     <div id="seletor-caso"></div><p id="tele-mensagem" class="feedback" role="status" aria-live="polite"></p>
     <div id="tele-conteudo" hidden>
       <div class="tele-grid">
-        <section class="video-column" aria-label="Espaço da videochamada"><div class="video-placeholder"><span class="video-icon" aria-hidden="true">▣</span><h2>Vídeo · demonstração</h2><p>Espaço reservado para Jitsi.<br>Nenhuma chamada está conectada e não há captura ao vivo.</p><span class="pill">Somente dados fictícios</span></div><div class="note"><strong>O vínculo continua com a equipe.</strong><p>Confira a elegibilidade e o local sugerido na revisão.</p><a id="tele-revisar" href="caso.html">Abrir revisão do caso →</a></div></section>
-        <aside class="tele-sidebar" aria-label="Contexto clínico"><section class="panel"><h2>Resumo do caso</h2><div id="tele-resumo"></div></section></aside>
-      </div>
-      <section class="panel transcript-panel" aria-labelledby="transcricao-titulo">
-        <h2 id="transcricao-titulo">Transcrição temporária</h2><p>A transcrição sintética serve para a IA organizar o que o profissional disse em orientações. O médico revisa e decide. Recusar a transcrição permite seguir com notas manuais. Não use dados reais.</p>
-        <label for="medico">Identificação sintética do médico</label><input id="medico" value="medico-demo" required maxlength="100">
-        <div id="transcricao-conteudo">
-          <label class="check-row"><input id="concordancia" type="checkbox"><span>Os participantes concordaram com a transcrição</span></label>
-          <button id="carregar-transcricao" type="button" class="secondary">Carregar transcrição de demonstração (simulação)</button>
-          <div id="simulacao-aviso" class="simulation-banner" hidden><strong>SIMULAÇÃO – transcrição pré-preparada, não é captura ao vivo</strong><p id="demo-aviso"></p></div>
-          <h3>Transcrição/resumo da conversa</h3><div id="transcricao-segmentos" class="transcript-text"><p>Nenhuma transcrição carregada.</p></div>
-          <p class="small muted">A entrada temporária expira após 15 minutos nesta sessão. Depois da geração, a aplicação descarta a transcrição integral; só os trechos de origem ficam para revisão. Descarte local não comprova exclusão em provedores.</p>
-          <label for="notas-medico">Notas do profissional (podem substituir a transcrição)</label><textarea id="notas-medico" rows="5" placeholder="Registre apenas decisões e informações fictícias. Não complete doses ou prazos ausentes."></textarea>
-          <button id="gerar-orientacoes" type="button">Gerar rascunho de orientações</button>
+        <div class="tele-main">
+          <section class="panel video-panel" aria-labelledby="video-titulo">
+            <h2 id="video-titulo">Vídeo da teleconsulta</h2>
+            <p class="small muted">Sala no servidor de vídeo da própria rede (Jitsi). O paciente entra pelo link "Meu atendimento", sem conta e sem instalar aplicativo. Nada é gravado.</p>
+            <div class="fact-actions"><button id="video-abrir" type="button">Abrir sala de vídeo</button><button id="video-encerrar" type="button" class="secondary" hidden>Encerrar sala</button></div>
+            <p id="video-status" class="feedback" role="status" aria-live="polite"></p>
+            <div id="video-palco"></div>
+          </section>
+          <section class="panel transcript-panel" aria-labelledby="transcricao-titulo">
+            <h2 id="transcricao-titulo">Transcrição temporária</h2><p>A transcrição sintética serve para a IA organizar o que o profissional disse em orientações. O médico revisa e decide. Recusar a transcrição permite seguir com notas manuais. Não use dados reais.</p>
+            <p id="tele-perfil" class="small muted"></p>
+            <div id="transcricao-conteudo">
+              <label class="check-row"><input id="concordancia" type="checkbox"><span>Os participantes concordaram com a transcrição</span></label>
+              <button id="carregar-transcricao" type="button" class="secondary">Carregar transcrição de demonstração (simulação)</button>
+              <div id="simulacao-aviso" class="simulation-banner" hidden><strong>SIMULAÇÃO – transcrição pré-preparada, não é captura ao vivo</strong><p id="demo-aviso"></p></div>
+              <h3>Transcrição/resumo da conversa</h3><div id="transcricao-segmentos" class="transcript-text"><p>Nenhuma transcrição carregada.</p></div>
+              <p class="small muted">A entrada temporária expira após 15 minutos nesta sessão. Depois da geração, a aplicação descarta a transcrição integral; só os trechos de origem ficam para revisão. Descarte local não comprova exclusão em provedores.</p>
+              <label for="notas-medico">Notas do profissional (podem substituir a transcrição)</label><textarea id="notas-medico" rows="5" placeholder="Registre apenas decisões e informações fictícias. Não complete doses ou prazos ausentes."></textarea>
+              <button id="gerar-orientacoes" type="button">Gerar rascunho de orientações</button>
+            </div>
+            <p id="transcricao-status" role="status" aria-live="polite"></p><button id="nova-entrada" type="button" class="text-button">Nova entrada / usar apenas notas manuais</button>
+          </section>
+          <p id="orient-mensagem" class="feedback" role="status" aria-live="polite"></p>
         </div>
-        <p id="transcricao-status" role="status" aria-live="polite"></p><button id="nova-entrada" type="button" class="text-button">Nova entrada / usar apenas notas manuais</button>
-      </section>
-      <p id="orient-mensagem" class="feedback" role="status" aria-live="polite"></p>
+        <aside class="tele-sidebar" aria-labelledby="tele-resumo-titulo"><section class="panel"><h2 id="tele-resumo-titulo">Resumo do caso</h2><div id="tele-resumo"></div><a id="tele-revisar" href="caso.html">Abrir revisão do caso</a></section></aside>
+      </div>
       <section id="manual-painel" class="panel" hidden><h2>Escrever orientações manualmente</h2><p>A IA está indisponível. Você pode redigir aqui e seguir o registro manual no PEC conforme o fluxo do serviço. Este texto não tem aprovação nem envio pelo protótipo. Ele fica apenas nesta página até você sair.</p><label for="manual-texto">Texto manual do profissional</label><textarea id="manual-texto" rows="8"></textarea><button id="manual-usar-notas" type="button" class="secondary">Usar como notas para uma nova tentativa</button></section>
       <section id="rascunho-painel" class="panel draft-panel" hidden aria-labelledby="rascunho-titulo">
-        <p class="eyebrow">Revisão integral obrigatória</p><h2 id="rascunho-titulo" tabindex="-1">Rascunho gerado por IA — ainda não enviado</h2><p id="rascunho-id" class="small"></p>
+        <h2 id="rascunho-titulo" tabindex="-1">Rascunho gerado por IA — ainda não enviado</h2><p><strong>Revisão integral obrigatória</strong></p><p id="rascunho-id" class="small"></p>
         <p>Estado atual: <strong id="orient-estado" role="status" aria-live="polite"></strong></p>
-        <ol id="orient-etapas" class="workflow" aria-label="Ciclo das orientações"><li data-state="rascunho">Rascunho</li><li data-state="em_revisao">Em revisão</li><li data-state="aprovado">Aprovado</li><li data-state="envio_pendente">Envio pendente</li><li data-state="enviado">Enviado</li><li data-state="falha_envio">Falha de envio</li></ol>
+        <ol id="orient-etapas" class="workflow" aria-label="Ciclo das orientações"><li data-state="rascunho">Rascunho</li><li data-state="em_revisao">Em revisão</li><li data-state="aprovado">Aprovado</li><li data-state="envio_pendente">Envio pendente</li><li data-state="enviado">Enviado</li></ol>
         <div id="itens-orientacoes" class="field-list"></div><div id="orient-pendencias"></div>
-        <label for="orient-texto">Texto final editável das orientações</label><textarea id="orient-texto" rows="14" aria-describedby="editor-ajuda"></textarea><p id="editor-ajuda" class="small muted">Você pode reescrever tudo. Edições manuais não herdam automaticamente os trechos de origem da sugestão. Alterar o texto exige nova aprovação; salvar só mantém a aprovação se o servidor considerar a versão idêntica.</p>
+        <label for="orient-texto">Texto final editável das orientações</label><textarea id="orient-texto" rows="14" aria-describedby="editor-ajuda orient-restricao"></textarea><p id="editor-ajuda" class="small muted">Você pode reescrever tudo. Edições manuais não herdam automaticamente os trechos de origem da sugestão. Alterar o texto exige nova aprovação; salvar só mantém a aprovação se o servidor considerar a versão idêntica.</p>
         <button id="orient-salvar" type="button" class="secondary">Salvar</button>
         <label class="check-row"><input id="declaracao" type="checkbox"><span>Declaro que revisei integralmente estas orientações e que correspondem à minha decisão para este atendimento</span></label>
-        <button id="orient-aprovar" type="button" disabled>Aprovar</button>
+        <p id="orient-restricao" class="warning" hidden>Resolva ou remova os marcadores [PENDENTE] do texto final para aprovar.</p>
+        <button id="orient-aprovar" type="button" aria-describedby="orient-restricao orient-aprovar-mensagem" disabled>Aprovar</button>
+        <p id="orient-aprovar-mensagem" class="feedback" data-inline-feedback aria-live="polite" aria-atomic="true" tabindex="-1"></p>
         <p id="trechos-status" class="small"></p><button id="descartar-trechos" type="button" class="text-button">Descartar trechos de origem</button>
       </section>
-      <section id="aprovadas-painel" class="panel approved-panel" hidden aria-labelledby="aprovadas-titulo"><h2 id="aprovadas-titulo">Orientações aprovadas</h2><p id="aprovadas-carimbo" class="small"></p><pre id="aprovadas-texto" class="approved-text"></pre><div class="fact-actions"><button id="orient-enviar" type="button" disabled>Enviar ao paciente</button><button id="orient-falha" type="button" class="secondary" disabled>Simular falha de envio</button><button id="copiar-pec" type="button" class="secondary" disabled>Copiar para o PEC</button></div><p class="small muted">A entrega é simulada. Copiar para o PEC não registra automaticamente no prontuário.</p><div id="copia-manual" hidden><label for="texto-pec">Versão aprovada para cópia manual</label><textarea id="texto-pec" rows="10" readonly></textarea></div></section>
+      <section id="aprovadas-painel" class="panel approved-panel" hidden aria-labelledby="aprovadas-titulo"><h2 id="aprovadas-titulo">Orientações aprovadas</h2><p id="aprovadas-carimbo" class="small"></p><pre id="aprovadas-texto" class="approved-text"></pre><div class="fact-actions"><button id="orient-enviar" type="button" disabled>Enviar ao paciente</button><button id="orient-falha" type="button" class="secondary" disabled>Simular falha de envio</button><button id="copiar-pec" type="button" class="secondary" disabled>Copiar para o PEC</button></div><p class="small muted">A entrega é simulada. Copiar para o PEC não registra automaticamente no prontuário.</p><div id="aviso-simulado" class="whatsapp-preview" role="status" hidden></div><div id="copia-manual" hidden><label for="texto-pec">Versão aprovada para cópia manual</label><textarea id="texto-pec" rows="10" readonly></textarea></div></section>
       <section class="panel"><h2>Agendar check-in</h2><p class="small muted">Simulação salva somente neste navegador. Não envia mensagens nem cria agendamento na API.</p><form id="form-agendar"><label for="checkin-data">Data e horário</label><input id="checkin-data" type="datetime-local" required><label for="checkin-nota">Nota sintética (opcional)</label><input id="checkin-nota" maxlength="200"><button type="submit" class="secondary">Salvar check-in simulado</button><p id="agenda-mensagem" class="feedback" role="status" aria-live="polite"></p></form></section>
     </div>
   </main>
   <!-- Dialog nativo torna o restante da página inerte e oferece semântica de modal. -->
-  <dialog id="confirmacao-modal" aria-modal="true" aria-labelledby="confirmacao-titulo" aria-describedby="confirmacao-mensagem"><h2 id="confirmacao-titulo">Confirme a revisão integral</h2><p id="confirmacao-mensagem"></p><p class="small">Esta confirmação aprova a versão. O envio ao paciente é uma ação separada.</p><div class="modal-actions"><button id="confirmacao-voltar" type="button" class="secondary">Voltar e revisar</button><button id="confirmacao-aceitar" type="button">Li, revisei e confirmo o envio</button></div></dialog>
+  <dialog id="confirmacao-modal" aria-modal="true" aria-labelledby="confirmacao-titulo" aria-describedby="confirmacao-mensagem"><h2 id="confirmacao-titulo">Confirme a revisão integral</h2><p id="confirmacao-mensagem"></p><p class="small">Esta confirmação aprova a versão. O envio ao paciente é uma ação separada.</p><div class="modal-actions"><button id="confirmacao-voltar" type="button" class="secondary">Voltar e revisar</button><button id="confirmacao-aceitar" type="button">Li, revisei e confirmo a aprovação</button></div></dialog>
 </body>
 </html>

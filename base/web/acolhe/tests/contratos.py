@@ -73,6 +73,16 @@ class Contratos(unittest.TestCase):
         self.assertIn('aria-modal="true"', tele)
         self.assertIn('aria-describedby="confirmacao-mensagem"', tele)
 
+        self.assertIn('id="humano-modal"', patient)
+        self.assertIn('id="consentimento-erro"', patient)
+        self.assertIn('id="alarme-live" role="alert" aria-live="assertive"', patient)
+        self.assertIn('aria-label="Ouvir a pergunta"', patient)
+        self.assertIn('id="passo-texto" class="sr-only"', patient)
+        self.assertIn('id="progresso" data-step="1" aria-hidden="true"', patient)
+        self.assertIn('aria-controls="modos-persistentes"', patient)
+        self.assertEqual(patient.count('data-resposta='), 3)
+        self.assertIn('aria-describedby="orient-restricao orient-aprovar-mensagem"', tele)
+
     def test_fatos_e_autoria(self):
         for who in ("paciente", "acompanhante", "acs"):
             case = self.entrada()
@@ -112,6 +122,7 @@ class Contratos(unittest.TestCase):
         r = client.post(f"/api/orientacoes/{rid}/aprovar", json=body)
         self.assertEqual(r.status_code, 409)
         self.assertTrue(r.json()["detail"]["requer_confirmacao_reforcada"])
+        self.assertIn("Você está aprovando", r.json()["detail"]["mensagem"])
         body["confirmacao_reforcada"] = True
         self.assertEqual(client.post(f"/api/orientacoes/{rid}/aprovar", json=body).status_code, 200)
         self.assertEqual(client.post(f"/api/orientacoes/{rid}/enviar", json={**send, "simular_falha": True}).json()["estado"], "falha_envio")

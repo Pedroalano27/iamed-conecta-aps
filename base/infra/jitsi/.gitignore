@@ -1,0 +1,16 @@
+# Código baixado da release oficial do jitsi/docker-jitsi-meet
+docker-jitsi-meet/
+
+# Variáveis de ambiente com senhas internas geradas localmente
+.env
+*.env
+.env.*
+
+# Diretórios de configuração persistente (contêm chaves TLS e segredos internos)
+config/
+jitsi-meet-cfg/
+.jitsi-meet-cfg/
+
+# Arquivos temporários de download ou extração
+*.zip
+tmp/

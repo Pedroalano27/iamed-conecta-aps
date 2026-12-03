@@ -11,23 +11,20 @@
 <body data-page="inicio">
   <a class="skip" href="#conteudo">Pular para o conteúdo</a>
   <div id="cabecalho"></div>
-  <main id="conteudo" class="container">
-    <section class="hero">
-      <div><p class="eyebrow">Cuidado que começa pela escuta</p><h1>Uma porta de entrada.<br>Uma equipe para acolher.</h1><p class="lead">Do primeiro relato ao acompanhamento: organize o acolhimento na atenção primária, com evidências e revisão profissional.</p><a class="button" href="paciente.html">Começar acolhimento <span aria-hidden="true">→</span></a></div>
-      <aside class="hero-note"><span class="cross" aria-hidden="true">+</span><p class="eyebrow">AcolheAPS</p><h2>Escutar. Revisar.<br>Acompanhar.</h2><p>Protótipo de hackathon para acolhimento de adultos com hipertensão.</p><span class="pill">100% dados sintéticos</span></aside>
+  <main id="conteudo" class="container home-container">
+    <h1>Acolhimento na UBS</h1>
+    <p class="lead">A IA organiza o relato, regras fixas classificam, o profissional decide.</p>
+    <nav class="home-doors" aria-label="Entrar no acolhimento">
+      <a class="button" href="paciente.html">Sou paciente</a>
+      <a class="button secondary" href="fila.html">Sou da equipe</a>
+    </nav>
+    <section class="demo-panel" aria-labelledby="demo-titulo">
+      <h2 id="demo-titulo">Casos de demonstração</h2>
+      <p>Carregue três exemplos com dados inventados para revisar na fila da equipe.</p>
+      <button id="carregar-demo" class="secondary" type="button">Carregar demo</button>
+      <p id="demo-mensagem" class="feedback" role="status" aria-live="polite"></p>
+      <ul id="demo-resultados" class="compact-list"></ul>
     </section>
-    <section aria-labelledby="jornada-titulo">
-      <div class="section-heading"><div><p class="eyebrow">Uma jornada de cuidado</p><h2 id="jornada-titulo">Explore o protótipo</h2></div><span class="muted">5 telas conectadas</span></div>
-      <div class="screen-grid">
-        <a class="screen-card" href="paciente.html"><span class="step-number">01</span><h3>Quero ser acolhido</h3><p>Consentimento, perguntas simples e relato no seu tempo.</p><span class="card-link">Abrir paciente →</span></a>
-        <a class="screen-card" href="fila.html"><span class="step-number">02</span><h3>Fila da equipe</h3><p>Prioridades, motivos e local sugerido em uma visão.</p><span class="card-link">Ver fila →</span></a>
-        <a class="screen-card" href="caso.html"><span class="step-number">03</span><h3>Revisão do caso</h3><p>Confira o relato, a evidência e a decisão sugerida.</p><span class="card-link">Revisar um caso →</span></a>
-        <a class="screen-card" href="teleconsulta.html"><span class="step-number">04</span><h3>Teleconsulta</h3><p>Lacunas, rascunho com origem e aprovação médica antes do envio.</p><span class="card-link">Abrir painel →</span></a>
-        <a class="screen-card" href="acompanhamento.html"><span class="step-number">05</span><h3>Continuar o cuidado</h3><p>Check-ins simulados, tarefas ACS e auditoria.</p><span class="card-link">Acompanhar →</span></a>
-      </div>
-    </section>
-    <section class="panel demo-panel" aria-labelledby="demo-titulo"><div><p class="eyebrow">Para a apresentação</p><h2 id="demo-titulo">Três histórias para experimentar</h2><p>Dona Lúcia, 67 anos, com ACS: remédio acabou há 4 dias. José, 62 anos, pelo filho: alteração mal definida e pedido de dobrar o comprimido. Maria, 70 anos: aperto no peito e suor frio, com alarme imediato.</p><p class="small muted">Cada clique envia três novos casos sintéticos à API. A extração depende da disponibilidade da IA.</p></div><div><button id="carregar-demo" type="button">Carregar demo</button><p id="demo-mensagem" class="feedback" role="status" aria-live="polite"></p><ul id="demo-resultados" class="compact-list"></ul></div></section>
   </main>
-  <footer class="container footer">AcolheAPS · Tecnologia a serviço do vínculo e do cuidado.</footer>
 </body>
 </html>

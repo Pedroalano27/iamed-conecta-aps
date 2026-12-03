@@ -13,29 +13,96 @@
   <a class="skip" href="#conteudo">Pular para o conteúdo</a>
   <div id="cabecalho"></div>
   <main id="conteudo" class="patient-container">
-    <p class="eyebrow">Estamos aqui para ouvir</p><h1>Vamos cuidar de você</h1><p>Use apenas informações inventadas nesta demonstração.</p>
-    <div class="patient-progress"><span id="passo-texto">Passo 1 de 5 · Sua escolha</span><progress id="progresso" value="1" max="5" aria-label="Etapas do acolhimento"></progress></div>
+    <div class="patient-top">
+      <h1>Seu acolhimento</h1>
+      <button id="trocar-modo" type="button" class="text-button" aria-expanded="false" aria-controls="modos-persistentes">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="7" r="3"/><path d="M2 20v-2a7 7 0 0 1 14 0v2M17 4a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v2"/></svg>
+        Alguém me ajuda
+      </button>
+    </div>
+    <div class="patient-progress">
+      <span id="passo-texto" class="sr-only">Passo 1 de 5</span>
+      <div id="progresso" data-step="1" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+    </div>
     <!-- A região existe antes do clique para anunciar o alarme imediatamente. -->
     <div id="alarme-live" role="alert" aria-live="assertive" aria-atomic="true"></div>
     <div id="paciente-erro" class="feedback" role="alert"></div>
-    <!-- O seletor permanece fora das etapas para permitir a troca sem limpar os campos. -->
-    <section id="modos-persistentes" class="panel" hidden aria-label="Modo de entrada">
-      <label for="modo">Como prefere responder?</label><select id="modo"><option value="voz">Conversar por voz</option><option value="texto" selected>Digitar</option><option value="assistido">Responder com ajuda de ACS/familiar</option></select>
-      <div id="apoio-autor" hidden><label for="autor-ajuda">Quem está ajudando a preencher, com a concordância da pessoa?</label><select id="autor-ajuda"><option value="acs">ACS</option><option value="familiar">Familiar / acompanhante</option></select></div>
-      <p id="voz-disponibilidade" class="small muted"></p><p id="modo-status" class="small" role="status" aria-live="polite"></p>
-      <button id="humano" type="button" class="secondary full">Prefiro atendimento humano sem IA</button>
+    <section id="modos-persistentes" class="panel" hidden aria-labelledby="autor-titulo">
+      <h2 id="autor-titulo" tabindex="-1" aria-describedby="passo-texto">Como prefere responder?</h2>
+      <div id="modo-opcoes" class="mode-options" role="group" aria-labelledby="autor-titulo">
+        <button type="button" class="secondary" data-modo="voz" aria-pressed="false">Falar</button>
+        <button type="button" class="secondary" data-modo="texto" aria-pressed="true">Digitar</button>
+        <button type="button" class="secondary" data-modo="assistido" aria-pressed="false">Responder com ajuda</button>
+      </div>
+      <div id="apoio-autor" hidden><label for="autor-ajuda">Quem está ajudando, com a permissão da pessoa?</label><select id="autor-ajuda"><option value="acs">Agente de saúde (ACS)</option><option value="familiar">Familiar ou acompanhante</option></select></div>
+      <p id="voz-disponibilidade" class="small muted"></p><p id="modo-status" class="small" role="status"></p>
+      <button id="humano" type="button" class="secondary full" hidden>Pedir atendimento humano</button>
     </section>
+    <div id="passo-autor" hidden><p>Responda sobre a pessoa que precisa de atendimento.</p><button type="button" id="iniciar-perguntas" class="full">Começar as perguntas</button><button type="button" id="voltar-consentimento" class="text-button">Voltar</button></div>
     <section id="passo-consentimento" class="panel patient-step" aria-labelledby="consentimento-titulo">
-      <h2 id="consentimento-titulo" tabindex="-1">Antes de começar</h2>
-      <ol class="consent-list"><li><h3>O que coletamos</h3><p>Suas respostas, seu relato e, se você souber, a pressão e o tempo desde a última consulta.</p></li><li><h3>Quem vê</h3><p>A equipe de saúde revisa as informações para organizar o atendimento. A IA ajuda a organizar o texto.</p></li><li><h3>Não é um serviço de emergência</h3><p>Se precisar de socorro agora, <a href="tel:192">ligue 192</a>. Não espere por este formulário.</p></li></ol>
-      <label class="check-row"><input id="consentimento" type="checkbox"><span>Li e concordo em enviar estas informações sintéticas para a equipe.</span></label>
+      <h2 id="consentimento-titulo" tabindex="-1" aria-describedby="passo-texto">Antes de começar</h2>
+      <p>Use apenas informações inventadas nesta demonstração.</p>
+      <ol class="consent-list">
+        <li><h3>O que você envia</h3><p>Suas respostas. Se quiser, conte o que aconteceu, quanto deu sua pressão e quando foi à última consulta.</p></li>
+        <li><h3>Quem vê</h3><p>A IA organiza o texto. A equipe de saúde confere as informações e decide o atendimento.</p></li>
+        <li><h3>Se precisar de socorro agora</h3><p>Ligue para o SAMU sem esperar pelo formulário.</p><a href="tel:192">Ligar para 192</a></li>
+      </ol>
+      <label class="check-row"><input id="consentimento" type="checkbox" aria-describedby="consentimento-erro"><span>Li e concordo em enviar estas informações de teste à equipe.</span></label>
+      <p id="consentimento-erro" class="feedback" data-inline-feedback role="alert"></p>
       <button id="consentir" type="button" class="full">Concordar e continuar</button>
     </section>
-    <section id="passo-autor" class="panel patient-step" hidden aria-labelledby="autor-titulo"><h2 id="autor-titulo" tabindex="-1">Escolha seu modo acima</h2><p>As respostas devem ser sobre a pessoa que precisa do atendimento. Você pode trocar de modo a qualquer momento, preservando o que já respondeu.</p><button type="button" id="iniciar-perguntas" class="full">Responder às perguntas de segurança</button><button type="button" id="voltar-consentimento" class="text-button">← Voltar</button></section>
-    <section id="passo-perguntas" class="panel patient-step" hidden aria-labelledby="pergunta-titulo"><p id="pergunta-numero" class="eyebrow"></p><h2 id="pergunta-titulo" tabindex="-1">Carregando perguntas…</h2><button id="ouvir-pergunta" data-tts type="button" class="secondary">Ouvir de novo</button><p id="pergunta-dica">Responda sobre o que está acontecendo agora. Escolha Sim, Não ou Não sei; o silêncio não conta como resposta.</p><div id="respostas-alarme" class="choice-stack"><button type="button" data-resposta="sim">Sim</button><button type="button" data-resposta="nao" class="secondary">Não</button><button type="button" data-resposta="nao_sei" class="secondary">Não sei</button></div><button id="voltar-pergunta" type="button" class="text-button">← Voltar</button></section>
-    <section id="passo-relato" class="panel patient-step" hidden aria-labelledby="relato-titulo"><h2 id="relato-titulo" tabindex="-1">Conte o que você precisa</h2><div id="voz-controles" hidden><p class="small">No navegador, o reconhecimento de voz pode ser feito pelo serviço do fabricante do navegador; no protótipo use só dados fictícios.</p><button id="voz-iniciar" type="button">Iniciar ditado</button> <button id="voz-parar" type="button" class="secondary" disabled>Parar ditado</button></div><p id="voz-status" role="status" aria-live="polite"></p><form id="form-entrada"><label for="relato">Como você está? O que aconteceu?</label><p id="relato-dica" class="muted">Pode escrever do seu jeito. O relato é opcional.</p><textarea id="relato" rows="6" aria-describedby="relato-dica" placeholder="Hoje eu…"></textarea><label for="pa">Pressão arterial, se souber (opcional)</label><input id="pa" type="text" placeholder="Ex.: 120 por 80" maxlength="80"><label for="dias">Quantos dias desde a última consulta presencial? (opcional)</label><input id="dias" type="number" min="0" step="1" inputmode="numeric" placeholder="Se não souber, deixe vazio"><button id="enviar-entrada" class="full" type="submit">Enviar para a equipe</button><button id="voltar-relato" class="text-button" type="button">← Rever respostas</button></form></section>
-    <section id="passo-resposta" class="panel patient-step" hidden aria-labelledby="resposta-titulo"><h2 id="resposta-titulo" tabindex="-1">Foi isso que você quis dizer?</h2><div id="resposta-conteudo"></div><button id="ouvir-final" data-tts type="button" class="secondary">Ouvir de novo</button><div id="barreira" class="barrier" hidden><button id="barreira-abrir" type="button" class="secondary full">Não consigo ir à UBS</button><fieldset id="barreira-motivos" hidden><legend>O que dificulta ir à UBS?</legend><div id="barreira-opcoes" class="choice-stack"></div></fieldset><p id="barreira-status" class="feedback" role="status" aria-live="polite"></p></div><p class="note">Confirmar um fato não valida diagnóstico, classificação de risco nem a adequação da teleconsulta. A decisão é do profissional.</p><div id="fatos-lista"></div><div id="lacunas-paciente" class="warning"></div><a href="paciente.html" class="button secondary full">Começar outro acolhimento</a></section>
-    <p class="small muted">Em caso de urgência, <a href="tel:192">SAMU 192</a>.</p>
+    <section id="passo-perguntas" class="patient-step question-step" hidden aria-labelledby="pergunta-titulo">
+      <p id="pergunta-numero" class="question-number"></p>
+      <div id="pergunta-figura" class="question-picture" aria-hidden="true"></div>
+      <div class="question-heading">
+        <h2 id="pergunta-titulo" tabindex="-1" aria-describedby="passo-texto pergunta-dica">Carregando perguntas…</h2>
+        <button id="ouvir-pergunta" data-tts type="button" class="secondary speaker-button" aria-label="Ouvir a pergunta" title="Ouvir a pergunta">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9h4l5-4v14l-5-4H3zm12-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
+        </button>
+      </div>
+      <p id="pergunta-dica" class="muted small"></p>
+      <div id="respostas-alarme" class="choice-stack" role="group" aria-labelledby="pergunta-titulo">
+        <button type="button" data-resposta="sim" class="secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m4 12 5 5L20 6"/></svg>Sim</button>
+        <button type="button" data-resposta="nao" class="secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 5 14 14M19 5 5 19"/></svg>Não</button>
+        <button type="button" data-resposta="nao_sei" class="secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 8a4 4 0 1 1 6 3.5c-2 1.3-2 2-2 3M12 20h.01"/></svg>Não sei</button>
+      </div>
+      <button id="voltar-pergunta" type="button" class="text-button">Voltar</button>
+    </section>
+    <section id="passo-relato" class="panel patient-step" hidden aria-labelledby="relato-titulo">
+      <h2 id="relato-titulo" tabindex="-1" aria-describedby="passo-texto">Conte o que aconteceu</h2>
+      <div id="voz-controles" hidden><p class="small">O navegador pode usar um serviço de voz para o ditado. Use só dados inventados.</p><button id="voz-iniciar" type="button">Iniciar ditado</button> <button id="voz-parar" type="button" class="secondary" disabled>Parar ditado</button></div>
+      <p id="voz-status" role="status" aria-live="polite"></p>
+      <form id="form-entrada">
+        <label for="relato">Como você está?</label><p id="relato-dica" class="muted">Escreva do seu jeito, se quiser.</p><textarea id="relato" rows="6" aria-describedby="relato-dica" placeholder="Hoje eu…"></textarea>
+        <label for="pa">Quanto deu a sua pressão? (opcional)</label><input id="pa" type="text" placeholder="Ex.: 120 por 80" maxlength="80">
+        <label for="dias">Faz quantos dias que você foi a uma consulta presencial? (opcional)</label><input id="dias" type="number" min="0" step="1" inputmode="numeric" placeholder="Se não souber, deixe vazio">
+        <button id="enviar-entrada" class="full" type="submit">Enviar para a equipe</button><button id="voltar-relato" class="text-button" type="button">Rever respostas</button>
+      </form>
+    </section>
+    <section id="passo-resposta" class="panel patient-step" hidden aria-labelledby="resposta-titulo">
+      <h2 id="resposta-titulo" tabindex="-1" aria-describedby="passo-texto">Foi isso que você quis dizer?</h2>
+      <div id="fatos-lista"></div>
+      <details id="lacunas-paciente" class="patient-gaps"></details>
+      <div id="resposta-conteudo"></div>
+      <button id="ouvir-final" data-tts type="button" class="secondary">Ouvir de novo</button>
+      <div id="barreira" class="barrier" hidden>
+        <button id="barreira-abrir" type="button" class="secondary full">Não consigo ir à UBS</button>
+        <fieldset id="barreira-motivos" hidden><legend>O que dificulta ir à UBS?</legend><div id="barreira-opcoes" class="choice-stack"></div></fieldset>
+        <p id="barreira-status" class="feedback" role="status" aria-live="polite"></p>
+      </div>
+      <div id="meu-cuidado-bloco" class="care-link" hidden>
+        <p>Quando o médico aprovar as orientações, você recebe um aviso. Elas ficam neste link, que vale por 7 dias.</p>
+        <a id="meu-cuidado" class="button full">Acompanhar meu atendimento</a>
+      </div>
+      <p class="muted">Esta demonstração não liga, não marca consulta e não chama socorro.</p>
+      <a id="ver-caso-demo" class="demo-case-link">Ver este caso na demonstração</a>
+      <a href="paciente.html" class="button secondary full">Começar outro acolhimento</a>
+    </section>
   </main>
+  <dialog id="humano-modal" aria-labelledby="humano-titulo" aria-describedby="humano-explicacao">
+    <h2 id="humano-titulo">Pedir atendimento humano?</h2>
+    <p id="humano-explicacao">A equipe recebe só as respostas já marcadas. A IA não lê seu relato.</p>
+    <div class="modal-actions"><button id="humano-cancelar" type="button" class="secondary" autofocus>Voltar</button><button id="humano-confirmar" type="button">Sim, pedir atendimento humano</button></div>
+  </dialog>
 </body>
 </html>

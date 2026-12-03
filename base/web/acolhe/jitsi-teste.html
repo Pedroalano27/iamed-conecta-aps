@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AcolheAPS · Teste da sala Jitsi local</title>
+  <style>
+    /* Estilos autocontidos para independer do redesenho atual de styles.css. */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f8f7f2;
+      color: #202827;
+      font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .aviso-prototipo {
+      padding: 0.45rem 1rem;
+      background: #ffffff;
+      border-bottom: 1px solid #c4cfce;
+      color: #4c5c5d;
+      text-align: center;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    main {
+      max-width: 64rem;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 2.5rem;
+    }
+    h1 {
+      margin: 0 0 0.4rem;
+      font-size: 1.6rem;
+      line-height: 1.2;
+    }
+    .subtitulo {
+      margin: 0 0 1.25rem;
+      color: #4c5c5d;
+    }
+    .controles {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      padding: 1rem;
+      background: #ffffff;
+      border: 1px solid #c4cfce;
+      border-radius: 6px;
+    }
+    .campo {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      min-width: 12rem;
+    }
+    label {
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+    select, button {
+      min-height: 48px;
+      padding: 0.5rem 0.9rem;
+      border-radius: 4px;
+      font: inherit;
+    }
+    select {
+      background: #ffffff;
+      color: #202827;
+      border: 1px solid #647675;
+    }
+    button {
+      border: 1px solid #124957;
+      background: #124957;
+      color: #ffffff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #202827; }
+    button.secundario {
+      background: #ffffff;
+      color: #124957;
+      border-color: #647675;
+    }
+    button.secundario:hover:not(:disabled) { background: #e9f0f1; }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    :focus-visible {
+      outline: 3px solid #124957;
+      outline-offset: 3px;
+    }
+    .status-pagina {
+      margin: 0 0 1rem;
+      padding: 0.65rem 0.85rem;
+      background: #e9f0f1;
+      border-left: 3px solid #124957;
+      color: #124957;
+      font-size: 0.95rem;
+    }
+    .info-sala {
+      margin: 0 0 1rem;
+      padding: 0.75rem 0.9rem;
+      background: #ffffff;
+      border: 1px solid #c4cfce;
+      border-radius: 6px;
+      font-size: 0.92rem;
+    }
+    .info-sala a {
+      color: #124957;
+      font-weight: 700;
+    }
+    .palco-container {
+      min-height: 260px;
+      padding: 0.75rem;
+      background: #ffffff;
+      border: 1px dashed #647675;
+      border-radius: 6px;
+    }
+    .palco-vazio {
+      margin: 0;
+      color: #4c5c5d;
+    }
+  </style>
+  <script defer src="jitsi.js"></script>
+</head>
+<body>
+  <div class="aviso-prototipo" role="note">Protótipo – dados sintéticos</div>
+
+  <main>
+    <h1>Teste da teleconsulta local (Jitsi)</h1>
+    <p class="subtitulo">Página isolada para validar o módulo <code>jitsi.js</code> com o servidor Jitsi hospedado localmente.</p>
+
+    <section class="controles" aria-label="Controles da sala de teste">
+      <div class="campo">
+        <label for="perfil-exibicao">Nome de exibição</label>
+        <select id="perfil-exibicao">
+          <option value="Médico(a)">Médico(a)</option>
+          <option value="Paciente">Paciente</option>
+        </select>
+      </div>
+      <button id="btn-entrar" type="button">Entrar na sala de teste</button>
+      <button id="btn-fechar" type="button" class="secundario" disabled>Encerrar sala</button>
+    </section>
+
+    <p id="status-pagina" class="status-pagina" role="status" aria-live="polite">
+      Verificando disponibilidade do servidor Jitsi local…
+    </p>
+
+    <div id="info-sala" class="info-sala" hidden></div>
+
+    <section id="jitsi-container" class="palco-container" aria-label="Área do vídeo da teleconsulta">
+      <p class="palco-vazio">Clique em "Entrar na sala de teste" para abrir o vídeo aqui.</p>
+    </section>
+  </main>
+
+  <script>
+    window.addEventListener("DOMContentLoaded", async () => {
+      "use strict";
+
+      const params = new URLSearchParams(window.location.search);
+      const salaParam = params.get("sala") || "";
+      const perfilParam = params.get("perfil") || "";
+
+      const selectPerfil = document.getElementById("perfil-exibicao");
+      const btnEntrar = document.getElementById("btn-entrar");
+      const btnFechar = document.getElementById("btn-fechar");
+      const statusPagina = document.getElementById("status-pagina");
+      const infoSala = document.getElementById("info-sala");
+      const container = document.getElementById("jitsi-container");
+
+      if (perfilParam.toLowerCase() === "paciente") {
+        selectPerfil.value = "Paciente";
+      }
+
+      if (!window.AcolheJitsi) {
+        statusPagina.textContent = "Erro: módulo jitsi.js não foi carregado.";
+        btnEntrar.disabled = true;
+        return;
+      }
+
+      const pronto = await window.AcolheJitsi.disponivel(4000);
+      statusPagina.textContent = pronto
+        ? "Servidor Jitsi local disponível. Pronto para entrar na sala de teste."
+        : "Servidor Jitsi local não respondeu agora. Você ainda pode clicar para testar o aviso de indisponibilidade ou abrir o servidor para aceitar o certificado.";
+
+      function mostrarLinkSegundaAba(sala, urlSala) {
+        infoSala.replaceChildren();
+
+        const linhaSala = document.createElement("p");
+        linhaSala.style.margin = "0 0 0.4rem";
+        linhaSala.textContent = `Sala ativa (sem dados pessoais): ${sala}`;
+
+        const linhaAcoes = document.createElement("p");
+        linhaAcoes.style.margin = "0";
+
+        const linkDireto = document.createElement("a");
+        linkDireto.href = urlSala;
+        linkDireto.target = "_blank";
+        linkDireto.rel = "noopener noreferrer";
+        linkDireto.textContent = "Abrir sala direto no Jitsi";
+
+        const separador = document.createTextNode(" · ");
+
+        const urlPaciente = new URL(window.location.href);
+        urlPaciente.searchParams.set("sala", sala);
+        urlPaciente.searchParams.set("perfil", "paciente");
+        const linkPaciente = document.createElement("a");
+        linkPaciente.href = urlPaciente.toString();
+        linkPaciente.target = "_blank";
+        linkPaciente.rel = "noopener noreferrer";
+        linkPaciente.textContent = "Simular Paciente em outra aba";
+
+        linhaAcoes.append(linkDireto, separador, linkPaciente);
+        infoSala.append(linhaSala, linhaAcoes);
+        infoSala.hidden = false;
+      }
+
+      btnEntrar.addEventListener("click", async () => {
+        btnEntrar.disabled = true;
+        statusPagina.textContent = "Abrindo sala de teste…";
+
+        const resultado = await window.AcolheJitsi.abrir(container, {
+          casoId: "teste01",
+          sala: salaParam || undefined,
+          nomeExibicao: selectPerfil.value,
+          elementoRetornoFoco: btnEntrar,
+          onEvento: (tipo, dados) => {
+            if (tipo === "entrou") {
+              statusPagina.textContent = `Evento recebido: entrou (${dados.nomeExibicao}).`;
+            } else if (tipo === "saiu") {
+              statusPagina.textContent = "Evento recebido: saiu da sala.";
+              btnFechar.disabled = true;
+              btnEntrar.disabled = false;
+              infoSala.hidden = true;
+            } else if (tipo === "erro") {
+              statusPagina.textContent = `Evento recebido: erro — ${dados.mensagem}`;
+            }
+          }
+        });
+
+        if (resultado.ok) {
+          btnFechar.disabled = false;
+          mostrarLinkSegundaAba(resultado.sala, resultado.urlSala);
+        } else {
+          btnFechar.disabled = true;
+          btnEntrar.disabled = false;
+          infoSala.hidden = true;
+        }
+      });
+
+      btnFechar.addEventListener("click", () => {
+        btnFechar.disabled = true;
+        btnEntrar.disabled = false;
+        infoSala.hidden = true;
+        window.AcolheJitsi.fechar();
+      });
+    });
+  </script>
+</body>
+</html>

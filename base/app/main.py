@@ -42,13 +42,52 @@ def logout(authorization: str | None = Header(None)):
 
 
 # ---------------- AcolheAPS (hipertensão) ----------------
-from datetime import datetime, timezone  # noqa: E402
+import hashlib  # noqa: E402
+import secrets  # noqa: E402
+from datetime import datetime, timedelta, timezone  # noqa: E402
 from uuid import uuid4  # noqa: E402
 
 from . import triagem  # noqa: E402
 
 ACOLHE_TASK = "configs/acolhe_has.yaml"
 FILA: dict[str, dict] = {}  # protótipo: memória do processo (dados sintéticos)
+# Link do paciente (sem conta): token aleatório por atendimento. Guardamos só o hash, FORA do caso,
+# para que ele nunca apareça nas telas da equipe nem na auditoria.
+EPISODIOS: dict[str, dict] = {}  # sha256(token) -> {"id", "expira"}
+VALIDADE_LINK = timedelta(days=7)
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _novo_link(item_id: str) -> str:
+    token = secrets.token_urlsafe(32)
+    EPISODIOS[_hash_token(token)] = {"id": item_id, "expira": datetime.now(timezone.utc) + VALIDADE_LINK}
+    return token
+
+
+def episodio(x_episodio: str | None = Header(None)) -> dict:
+    """Dependência das rotas do paciente: o token do link (cabeçalho X-Episodio) dá acesso só ao próprio atendimento."""
+    ep = EPISODIOS.get(_hash_token((x_episodio or "").strip())) if x_episodio else None
+    if not ep or ep["expira"] < datetime.now(timezone.utc) or ep["id"] not in FILA:
+        raise HTTPException(401, "Link inválido ou vencido. Procure a sua UBS ou o seu ACS. Em caso de urgência ligue 192.")
+    return FILA[ep["id"]]
+
+
+def _paciente_ou_equipe(item_id: str, x_episodio: str | None, authorization: str | None) -> dict:
+    """Rotas do paciente sobre um caso (/fatos, /barreira): o token DAQUELE atendimento ou uma sessão da equipe.
+    O id do caso (8 hex, aparece na tela) não serve de senha."""
+    if item_id not in FILA:
+        raise HTTPException(404, "não encontrado")
+    if x_episodio:
+        ep = EPISODIOS.get(_hash_token(x_episodio.strip()))
+        if ep and ep["id"] == item_id and ep["expira"] >= datetime.now(timezone.utc):
+            return FILA[item_id]
+    if authorization:
+        sessao.equipe(authorization)
+        return FILA[item_id]
+    raise HTTPException(401, "Link inválido ou vencido. Procure a sua UBS ou o seu ACS. Em caso de urgência ligue 192.")
 
 
 class Acolhimento(BaseModel):
@@ -211,7 +250,8 @@ def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks):
              and c["valor"] != "nao_informado"]
     return {"id": item["id"], "mensagem_paciente": dec["mensagem_paciente"], "ligar_192": dec["ligar_192"],
             "avisos": dec["avisos"], "prioridade": dec["prioridade"], "local": dec["local"], "erro_ia": erro_ia,
-            "fatos_para_confirmar": fatos, "lacunas": [l["texto"] for l in dec["lacunas"]]}
+            "fatos_para_confirmar": fatos, "lacunas": [l["texto"] for l in dec["lacunas"]],
+            "token_paciente": _novo_link(item["id"]), "validade_link_dias": VALIDADE_LINK.days}
 
 
 @app.get("/api/acolhe/fila")
@@ -258,6 +298,11 @@ def acolhe_checkin(item_id: str, c: CheckIn, s: dict = Depends(sessao.equipe)):
     item = FILA.get(item_id)
     if not item:
         raise HTTPException(404, "não encontrado")
+    return _aplicar_checkin(item, c, s["usuario"])
+
+
+def _aplicar_checkin(item: dict, c: CheckIn, usuario: str) -> dict:
+    item_id = item["id"]
     acao = {"piorou": "volta_para_fila_prioritario", "barreira": "tarefa_ACS", "sem_resposta": "pendencia_busca_ativa"}.get(
         c.resposta, "segue_acompanhamento")
     regras, dec = _regras_has(), item["decisao"]
@@ -275,7 +320,7 @@ def acolhe_checkin(item_id: str, c: CheckIn, s: dict = Depends(sessao.equipe)):
         dec.setdefault("tarefas", []).append({"para": "ACS", "tarefa": "Busca ativa: não respondeu ao check-in",
                                               "detalhe": c.detalhe or "tentar contato ou visita"})
     item["historico"].append({"checkin": c.resposta, "acao": acao, "detalhe": c.detalhe})
-    audit.registrar("checkin", s["usuario"], {"id": item_id, "resposta": c.resposta, "acao": acao})
+    audit.registrar("checkin", usuario, {"id": item_id, "resposta": c.resposta, "acao": acao})
     return {"ok": True, "acao": acao, "prioridade": dec["prioridade"], "local": dec["local"],
             "mensagem_paciente": dec["mensagem_paciente"] if acao == "volta_para_fila_prioritario" else None}
 
@@ -291,11 +336,9 @@ def acolhe_barreira_motivos():
 
 
 @app.post("/api/acolhe/{item_id}/barreira")
-def acolhe_barreira(item_id: str, b: Barreira):
+def acolhe_barreira(item_id: str, b: Barreira, x_episodio: str | None = Header(None), authorization: str | None = Header(None)):
     """Paciente não consegue ir à UBS: muda COMO o cuidado chega; a prioridade só sobe."""
-    item = FILA.get(item_id)
-    if not item:
-        raise HTTPException(404, "não encontrado")
+    item = _paciente_ou_equipe(item_id, x_episodio, authorization)
     dec = item["decisao"]
     try:
         r = triagem.barreira_acesso(_regras_has(), dec, b.motivo, item["entrada"].get("dias_desde_presencial"),
@@ -327,10 +370,8 @@ class Fato(BaseModel):
 
 
 @app.post("/api/acolhe/{item_id}/fatos")
-def acolhe_fato(item_id: str, f: Fato):
-    item = FILA.get(item_id)
-    if not item:
-        raise HTTPException(404, "não encontrado")
+def acolhe_fato(item_id: str, f: Fato, x_episodio: str | None = Header(None), authorization: str | None = Header(None)):
+    item = _paciente_ou_equipe(item_id, x_episodio, authorization)
     rotulo = {"paciente": "confirmado pelo paciente", "acompanhante": "informado pelo acompanhante",
               "acs": "confirmado com apoio do ACS", "medico": "confirmado pelo profissional"}.get(f.quem, f.quem)
     reg = {"campo": f.campo, "acao": f.acao, "valor": f.valor, "rotulo": rotulo,
@@ -423,7 +464,7 @@ def orient_aprovar(rid: str, a: Aprovacao2, s: dict = Depends(sessao.medico)):
         return RASC.aprovar(rid, a.texto, s["usuario"], a.declaracao, a.confirmacao_reforcada)
     except PermissionError as e:
         raise HTTPException(409, {"requer_confirmacao_reforcada": True, "mensagem":
-            "Você está enviando um rascunho gerado por IA sem alterações. Ele pode conter erros ou omissões e exige "
+            "Você está aprovando um rascunho gerado por IA sem alterações. Ele pode conter erros ou omissões e exige "
             "revisão humana integral. Confirme que leu e revisou todas as orientações e que elas correspondem à sua "
             "decisão clínica."} if "REFORCADA" in str(e) else str(e))
     except ValueError as e:
@@ -442,9 +483,73 @@ def orient_enviar(rid: str, e: Envio, s: dict = Depends(sessao.medico)):
     if rid not in RASC.db:
         raise HTTPException(404, "não encontrado")
     try:
-        return RASC.enviar(rid, e.chave_idempotencia, s["usuario"], e.simular_falha)
+        res = RASC.enviar(rid, e.chave_idempotencia, s["usuario"], e.simular_falha)
     except PermissionError as err:
         raise HTTPException(409, str(err))
+    r = RASC.db[rid]
+    if res["estado"] == "enviado" and r["episodio"] in FILA:
+        # O que o paciente vê é exatamente a versão aprovada que foi enviada (o envio exige hash aprovado == texto atual).
+        FILA[r["episodio"]]["orientacao_enviada"] = {"texto": r["texto_atual"], "versao": res["versao"],
+                                                    "quando": res["quando"], "rascunho": rid}
+        # Aviso simulado (WhatsApp/e-mail): só avisa que há orientação nova. Sem conteúdo clínico e sem o link na tela da equipe.
+        res = {**res, "aviso_simulado": {"canal": "WhatsApp (simulado)", "texto": AVISO_ORIENTACAO}}
+    return res
+
+
+# ---------- Sala de vídeo (Jitsi hospedado pela própria rede, sem conta para o paciente) ----------
+@app.post("/api/acolhe/{item_id}/sala")
+def sala_abrir(item_id: str, s: dict = Depends(sessao.medico)):
+    """O médico abre a sala. O nome é aleatório e não leva dado do paciente; o paciente entra pelo próprio link."""
+    item = FILA.get(item_id)
+    if not item:
+        raise HTTPException(404, "caso não encontrado")
+    if not item.get("sala_video"):
+        item["sala_video"] = {"nome": f"acolheaps-{secrets.token_hex(8)}", "criada": datetime.now(timezone.utc).isoformat()}
+        audit.registrar("sala_video_aberta", s["usuario"], {"id": item_id})
+    return {"sala": item["sala_video"]["nome"]}
+
+
+@app.post("/api/acolhe/{item_id}/sala/encerrar")
+def sala_encerrar(item_id: str, s: dict = Depends(sessao.medico)):
+    item = FILA.get(item_id)
+    if not item:
+        raise HTTPException(404, "caso não encontrado")
+    if item.pop("sala_video", None):
+        audit.registrar("sala_video_encerrada", s["usuario"], {"id": item_id})
+    return {"ok": True}
+
+
+AVISO_ORIENTACAO = ("Olá! As orientações do seu atendimento na UBS já estão disponíveis. Abra o seu link do AcolheAPS "
+                    "para ver. Em caso de dor no peito, falta de ar, boca torta ou fraqueza, ligue 192.")
+
+
+# ---------- Link do paciente: ver a orientação aprovada e responder o acompanhamento (sem conta) ----------
+class CheckInPaciente(BaseModel):
+    resposta: Literal["melhorou", "igual", "piorou"]
+
+
+@app.get("/api/paciente/episodio")
+def paciente_episodio(item: dict = Depends(episodio)):
+    """Só o que é do paciente: mensagem, estado e a orientação ENVIADA. Nunca relato, regras, notas ou rascunho."""
+    dec, env_ = item["decisao"], item.get("orientacao_enviada")
+    estado = "orientacao_disponivel" if env_ else ("em_revisao" if item["status"] == "aguardando_revisao" else "revisado")
+    audit.registrar("link_paciente_aberto", "paciente", {"id": item["id"], "estado": estado})
+    if env_:
+        audit.registrar("orientacao_vista", "paciente", {"id": item["id"], "versao": env_["versao"]})
+    return {"estado": estado, "mensagem_paciente": dec["mensagem_paciente"], "ligar_192": dec["ligar_192"],
+            "local": dec["local"], "orientacao": ({"texto": env_["texto"], "quando": env_["quando"]} if env_ else None),
+            "checkins": [h["checkin"] for h in item["historico"] if "checkin" in h],
+            "sala_video": (item.get("sala_video") or {}).get("nome")}
+
+
+@app.post("/api/paciente/checkin")
+def paciente_checkin(c: CheckInPaciente, item: dict = Depends(episodio)):
+    r = _aplicar_checkin(item, CheckIn(resposta=c.resposta, detalhe="respondido pelo paciente no link"), "paciente")
+    msg = {"melhorou": "Que bom. Continue seguindo as orientações. A equipe segue acompanhando você.",
+           "igual": "Obrigado por avisar. Continue seguindo as orientações. Se piorar, responda de novo ou procure a UBS.",
+           "piorou": "A equipe foi avisada e vai entrar em contato hoje."}[c.resposta]
+    return {"ok": True, "mensagem": msg, "ligar_192": r["prioridade"] == "imediato",
+            "alerta_192": "Se tiver dor no peito, falta de ar, boca torta, fraqueza de um lado ou desmaio, ligue 192 agora."}
 
 
 @app.post("/api/orientacoes/{rid}/descartar-trechos")

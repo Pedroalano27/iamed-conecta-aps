@@ -4,6 +4,10 @@
 
   const $ = (id) => document.getElementById(id);
   const page = document.body.dataset.page;
+  const patientPage = page === "paciente" || page === "cuidado";
+  // Link do paciente (sem conta): token do atendimento, guardado só neste aparelho.
+  const EPISODIO_KEY = "acolhe_episodio";
+  const episodio = () => { try { return localStorage.getItem(EPISODIO_KEY) || ""; } catch { return ""; } };
   const priorities = ["imediato", "prioritario", "no_dia", "programado"];
   const priorityLabels = { imediato: "Imediato", prioritario: "Prioritário", no_dia: "No dia", programado: "Programado" };
   const places = { samu_upa: "SAMU / UPA", presencial_ubs: "Presencial na UBS", teleconsulta: "Teleconsulta", agendamento: "Agendamento" };
@@ -55,6 +59,36 @@
     const hours = Math.floor(minutes / 60);
     return hours < 24 ? `${hours} h ${minutes % 60} min de espera` : `${Math.floor(hours / 24)} dia(s) de espera`;
   }
+  const alarmNames = {
+    dor_peito: "dor ou aperto no peito",
+    falta_ar: "falta de ar",
+    boca_torta_fraqueza_fala: "boca torta, fraqueza de um lado ou fala enrolada",
+    visao_alterada: "alteração repentina da visão",
+    desmaio_confusao: "desmaio ou confusão"
+  };
+  const ruleNames = {
+    alarme_nao_respondido: "Perguntas de alarme sem resposta",
+    dor_cabeca_subita_forte: "Dor de cabeça súbita e forte",
+    cefaleia_subita_com_risco: "Dor de cabeça súbita com pressão elevada ou risco cardiovascular alto",
+    gestacao: "Gestação ou suspeita de gestação",
+    urina_inchaco: "Mudança na urina ou inchaço repentino",
+    palpitacao_tontura: "Coração disparado ou tontura forte ao levantar",
+    pa_muito_alta: "Pressão arterial muito alta",
+    pa_alta: "Pressão arterial alta",
+    pa_elevada_com_sintoma: "Pressão arterial elevada com sintomas",
+    sem_remedio: "Sem o remédio da pressão",
+    relato_nao_lido: "Relato precisa de leitura pela equipe",
+    presencial_180d: "Intervalo desde a última consulta presencial",
+    barreira_presencial_180d: "Barreira de acesso com necessidade de consulta presencial"
+  };
+  function ruleName(rule = "") {
+    if (Object.hasOwn(ruleNames, rule)) return ruleNames[rule];
+    const [prefix, ...parts] = rule.split("_");
+    const alarm = alarmNames[parts.join("_")];
+    if (alarm && prefix === "duvida") return `Dúvida sobre ${alarm}`;
+    if (alarm && prefix === "alarme") return `Sinal de alarme: ${alarm}`;
+    return "Critério de triagem";
+  }
   // Todo texto externo inserido em HTML passa por esc(); relatos nunca viram HTML executável.
   function reasonsHTML(reasons = [], item) {
     if (!reasons.length) return '<p class="small muted">Nenhum motivo adicional informado pela API.</p>';
@@ -62,13 +96,20 @@
       const id = (m.regra || "").replace(/^(alarme|duvida)_/, "");
       const field = (item.extracao?.campos || []).find(f => f.id === id || (/^pa_/.test(id) && f.id === "pa_no_texto"));
       const form = item.entrada?.alarmes?.[id];
-      const evidence = m.fonte === "formulário" && form ? `Resposta do formulário: ${{ sim: "Sim", nao: "Não", nao_sei: "Não sei" }[form] || form}` : field?.status !== "sem_evidencia" && field?.evidencia ? field.evidencia : form ? `Resposta do formulário: ${{ sim: "Sim", nao: "Não", nao_sei: "Não sei" }[form] || form}` : id === "presencial_180d" ? `Dias desde presencial: ${display(item.entrada?.dias_desde_presencial)}` : /^pa_/.test(id) && item.entrada?.pa_referida ? `PA no formulário: ${item.entrada.pa_referida}` : "Trecho literal não informado pela API; conferir a fonte.";
-      return `<article><dl class="data-list"><div><dt>Dado</dt><dd>${esc(m.detalhe || display(field?.valor))}</dd></div><div><dt>→ Regra</dt><dd>${esc(m.regra)} · ${esc(priorityName(m.nivel))}</dd></div><div><dt>→ Fonte</dt><dd>${esc(m.fonte || "Não informada")}${/(p\.\s*\d|art\.)/.test(m.fonte || "") ? "" : ' <span class="small muted">(sem página citada)</span>'}</dd></div><div><dt>→ Trecho</dt><dd>${esc(evidence)}</dd></div></dl></article>`;
+      const evidence = m.fonte?.startsWith("formulário") && form ? `Resposta do formulário: ${{ sim: "Sim", nao: "Não", nao_sei: "Não sei" }[form] || form}` : field?.status !== "sem_evidencia" && field?.evidencia ? field.evidencia : form ? `Resposta do formulário: ${{ sim: "Sim", nao: "Não", nao_sei: "Não sei" }[form] || form}` : id === "presencial_180d" ? `Dias desde presencial: ${display(item.entrada?.dias_desde_presencial)}` : /^pa_/.test(id) && item.entrada?.pa_referida ? `PA no formulário: ${item.entrada.pa_referida}` : "Trecho literal não informado pela API; conferir a fonte.";
+      return `<details><summary>${esc(ruleName(m.regra))} ${badge(m.nivel)}</summary><dl class="data-list"><div><dt>Dado</dt><dd>${esc(m.detalhe || display(field?.valor))}</dd></div><div><dt>Regra</dt><dd>${esc(ruleName(m.regra))}</dd></div><div><dt>Fonte</dt><dd>${esc(m.fonte || "Não informada")}${/(p\.\s*\d|art\.)/.test(m.fonte || "") ? "" : ' <span class="small muted">(sem página citada)</span>'}</dd></div><div><dt>Trecho</dt><dd>${esc(evidence)}</dd></div></dl></details>`;
     }).join("")}</div>`;
-    return `<ul class="reasons">${reasons.map((m) => `<li>${esc(m.detalhe || m.regra)}<span class="source">${esc(priorityName(m.nivel))} · Fonte: ${esc(m.fonte || "não informada")} · Regra: ${esc(m.regra)}</span></li>`).join("")}</ul>`;
+    return `<ul class="reasons">${reasons.map(m => `<li><strong>${esc(ruleName(m.regra))}</strong>${m.detalhe ? `<br>${esc(m.detalhe)}` : ""}<span class="source">${esc(priorityName(m.nivel))} · Fonte: ${esc(m.fonte || "não informada")}</span></li>`).join("")}</ul>`;
   }
   function gapsHTML(gaps = []) {
-    return gaps.length ? gaps.map(g => `<article class="gap-card"><h3>${esc(g.texto)}</h3><p><strong>Situação:</strong> ${esc(({ nao_informado: "Não informado", nao_conclusivo: "Resposta não conclusiva", contraditorio: "Informação contraditória", incerto: "Incerto" })[g.situacao] || g.situacao)}</p><p><strong>Pergunta sugerida:</strong> ${esc(g.pergunta_sugerida || "Confirmar durante a consulta.")}</p>${g.evidencia ? `<blockquote>${esc(g.evidencia)}</blockquote>` : ""}</article>`).join("") : '<p class="small muted">Nenhuma lacuna apontada pelas regras. Confira as informações durante a avaliação.</p>';
+    if (!gaps.length) return '<p class="small muted">Nenhuma lacuna apontada pelas regras. Confira as informações durante a avaliação.</p>';
+    const labels = { nao_informado: "Não informado", nao_conclusivo: "Resposta não conclusiva", contraditorio: "Informação contraditória", incerto: "Incerto" };
+    return `<ul class="gap-list">${gaps.map(g => {
+      const question = g.pergunta_sugerida?.replace(/^(?:Confirmar com o paciente|Perguntar durante a consulta|Esclarecer):\s*/i, "");
+      const title = g.campo === "pa" ? "Pressão arterial a confirmar" : g.campo === "ultima_consulta_presencial" ? "Data da última consulta presencial a confirmar" : "";
+      const prompt = question ? question[0].toLocaleUpperCase("pt-BR") + question.slice(1) : g.texto;
+      return `<li>${title ? `<strong>${title}</strong><br>` : ""}${esc(prompt)}<span class="source">${esc(labels[g.situacao] || g.situacao)}</span>${g.evidencia ? `<details><summary>Conferir trecho do relato</summary><blockquote>${esc(g.evidencia)}</blockquote></details>` : ""}</li>`;
+    }).join("")}</ul>`;
   }
   function factsHTML(item) {
     const actions = { confirmar: "Confirmado", corrigir: "Corrigido", nao_sei: "Não sei", pendente: "Pendente" };
@@ -111,7 +152,7 @@
     try { return await apiOnce(path, body); }
     catch (error) {
       // 401: sem sessão; 403: perfil sem permissão (ex.: enfermagem na teleconsulta). Entra e tenta de novo, uma vez.
-      if ((error.status === 401 || error.status === 403) && path !== "/api/login" && page !== "paciente") {
+      if ((error.status === 401 || error.status === 403) && path !== "/api/login" && !patientPage) {
         if (error.status === 403) sessionStorage.setItem(SESSAO_KEY, "");
         await entrar(error.status === 403 ? error.message : undefined);
         return apiOnce(path, body);
@@ -127,7 +168,7 @@
     try {
       response = await fetch(path, {
         method: body === undefined ? "GET" : "POST",
-        headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(sessaoAtual()?.token ? { Authorization: `Bearer ${sessaoAtual().token}` } : {}) },
+        headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(!patientPage && sessaoAtual()?.token ? { Authorization: `Bearer ${sessaoAtual().token}` } : {}), ...(patientPage && episodio() ? { "X-Episodio": episodio() } : {}) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: controller.signal,
         cache: "no-store"
@@ -149,8 +190,17 @@
   }
 
   function header() {
-    const nav = [["inicio", "index.html", "Início"], ["paciente", "paciente.html", "Paciente"], ["fila", "fila.html", "Fila"], ["caso", "caso.html", "Revisão"], ["teleconsulta", "teleconsulta.html", "Teleconsulta"], ["acompanhamento", "acompanhamento.html", "Acompanhamento"]];
-    $("cabecalho").innerHTML = `<header class="site-header"><div class="header-inner"><a class="brand" href="index.html" aria-label="AcolheAPS · Início"><span class="brand-icon" aria-hidden="true">+</span><span>Acolhe<span>APS</span></span></a><nav class="site-nav" aria-label="Navegação principal">${nav.map(([key, href, label]) => `<a href="${href}"${page === key ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>${sessaoAtual() && page !== "paciente" ? `<span class="session-chip">${esc(sessaoAtual().nome)} <button type="button" id="sair" class="link-button">Sair</button></span>` : ""}</div></header><div class="prototype-banner" role="note">Protótipo – dados sintéticos – decisão final é do profissional</div>`;
+    const nav = [["fila", "fila.html", "Fila"], ["caso", "caso.html", "Revisão"], ["teleconsulta", "teleconsulta.html", "Teleconsulta"], ["acompanhamento", "acompanhamento.html", "Acompanhamento"]];
+    const session = patientPage ? null : sessaoAtual();
+    $("cabecalho").innerHTML = `<header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="index.html" aria-label="AcolheAPS · Início">AcolheAPS</a>
+        ${nav.some(([key]) => key === page) ? `<nav class="site-nav" aria-label="Navegação da equipe">${nav.map(([key, href, label]) => `<a href="${href}"${page === key ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>` : ""}
+        ${patientPage ? '<a class="patient-samu" href="tel:192">SAMU 192</a>' : ""}
+        ${session ? `<span class="session-chip">${esc(session.nome)} <button type="button" id="sair" class="text-button">Sair</button></span>` : ""}
+      </div>
+      <div class="prototype-banner" role="note">Protótipo – dados sintéticos – decisão final é do profissional</div>
+    </header>`;
     const sair = document.getElementById("sair");
     if (sair && sessaoAtual()) sair.onclick = async () => {
       try { await apiOnce("/api/logout", {}); } catch { /* sessão já expirada */ }
@@ -195,31 +245,89 @@
   }
 
   async function initPatient() {
-    await window.AcolhePatient({ $, api, esc, feedback, caseURL, warningsHTML, iaWarning });
+    await window.AcolhePatient({ $, api, esc, feedback, caseURL, warningsHTML, iaWarning, EPISODIO_KEY });
+  }
+
+  async function initCare() {
+    await window.AcolheCare({ $, api, esc, feedback, EPISODIO_KEY });
+  }
+
+  function queueRow(item) {
+    const reasons = item.motivos || [];
+    const reason = reasons.find(m => m.nivel === item.prioridade) || reasons[0];
+    const formAlarm = reasons.some(m => m.regra?.startsWith("alarme_") &&
+      Object.hasOwn(alarmNames, m.regra.slice(7)) && m.fonte?.startsWith("formulário"));
+    const markers = [
+      [item.alarme_mostrado || formAlarm || item.ia_em_andamento || item.alarme_contradito, "192 mostrado"],
+      [item.pedido_humano, "Pediu atendimento humano"],
+      [item.ia_indisponivel, "IA não leu"],
+      [item.ia_em_andamento, "IA lendo"],
+      [item.alarme_contradito, "Alarme contradito"],
+      [item.barreira, item.barreira && `Barreira para ir à UBS: ${item.barreira}`],
+      [item.risco_alto, "Risco cardiovascular alto"]
+    ].filter(([show]) => show).map(([, label]) => `<span>${esc(label)}</span>`).join("");
+    const identity = [item.nome || `Caso #${item.id}`, item.idade == null ? "" : `${item.idade} anos`].filter(Boolean).join(", ");
+    return `<li class="queue-item">
+      <a class="queue-row ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-queue-link="${esc(item.id)}" href="${esc(caseURL("caso", item.id))}">
+        <span class="queue-priority">${badge(item.prioridade)}</span>
+        <span class="queue-identity"><strong>${esc(identity)}</strong><small>${esc(item.status === "revisado" ? "Revisado" : "Aguardando revisão")}</small></span>
+        <span class="queue-reason"><strong>${esc(reason ? ruleName(reason.regra) : "Motivo não informado")}</strong><small>${esc(places[item.local] || item.local)} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</small></span>
+        ${markers ? `<span class="queue-markers">${markers}</span>` : '<span class="queue-markers" aria-hidden="true"></span>'}
+        <span class="queue-wait" title="${esc(dateText(item.criado))}">${esc(waitText(item.criado))}</span>
+      </a>
+    </li>`;
   }
 
   async function initQueue() {
     let items = [];
     let loading = false;
+    const list = $("fila-lista");
+    const refresh = $("atualizar-fila");
+    let lastMarkup;
     function render() {
-      $("fila-resumo").innerHTML = priorities.map((key) => `<div class="stat ${key}"><span>${esc(priorityName(key))}</span><strong>${items.filter((i) => i.prioridade === key).length}</strong></div>`).join("");
+      $("fila-resumo").innerHTML = priorities.map((key) => `<span class="stat ${key}"><span class="badge ${key}">${esc(priorityName(key))}</span><strong>${items.filter((i) => i.prioridade === key).length}</strong></span>`).join("");
       const filter = $("filtro-prioridade").value;
       const visible = items.filter((item) => !filter || item.prioridade === filter);
-      $("fila-lista").innerHTML = visible.length ? visible.map((item) => `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}"><div class="queue-card-top"><div class="case-meta">${badge(item.prioridade)}<h3>Caso #${esc(item.id)}</h3></div><span class="small muted" title="${esc(dateText(item.criado))}">${esc(waitText(item.criado))}</span></div><p><strong>Local sugerido:</strong> ${esc(places[item.local] || item.local)}</p>${item.barreira ? `<p class="warning"><strong>Não consegue ir à UBS:</strong> ${esc(item.barreira)}</p>` : ""}${item.alarme_contradito ? `<p class="warning"><strong>Alarme contradito pelo relato:</strong> confirmar e, se for o caso, rebaixar.</p>` : ""}${item.ia_indisponivel ? `<p class="warning"><strong>A IA não leu o relato:</strong> ler hoje e procurar sinais de alarme.</p>` : ""}${item.ia_em_andamento ? `<p class="small muted">IA lendo o relato…</p>` : ""}${item.pedido_humano ? `<p class="warning"><strong>Pediu atendimento humano:</strong> ligar e fazer o acolhimento.</p>` : ""}${item.risco_alto ? `<p class="small"><strong>Risco cardiovascular alto</strong> (diabetes, doença renal ou cardiovascular)</p>` : ""}${reasonsHTML((item.motivos || []).slice(0, 3))}<div class="queue-card-bottom"><span>Preenchido por: ${esc(authors[item.quem_preenche] || item.quem_preenche)} · ${esc(item.status === "revisado" ? "Revisado" : "Aguardando revisão")}</span><a class="button secondary" href="${esc(caseURL("caso", item.id))}">Revisar caso →</a></div></article>`).join("") : `<div class="empty"><h3>${filter ? "Nenhum caso nesta prioridade" : "A fila está vazia"}</h3><p>${filter ? "Selecione outra prioridade para ver os demais casos." : 'Comece um acolhimento ou carregue os exemplos na página inicial.'}</p><a href="${filter ? "fila.html" : "index.html"}">${filter ? "Ver todas as prioridades" : "Ir para o início"}</a></div>`;
+      const markup = visible.length
+        ? `<ul class="queue-rows" role="list">${visible.map(queueRow).join("")}</ul>`
+        : `<div class="empty"><h3>${filter ? "Nenhum caso nesta prioridade" : "A fila está vazia"}</h3><p>${filter ? "Selecione outra prioridade para ver os demais casos." : "Comece um acolhimento ou carregue os três exemplos na página inicial."}</p><a data-queue-link="" href="${filter ? "fila.html" : "index.html"}">${filter ? "Ver todas as prioridades" : "Ir para o início"}</a></div>`;
+      if (markup === lastMarkup) return;
+      const focusedCase = document.activeElement?.dataset.queueLink;
+      lastMarkup = markup;
+      list.innerHTML = markup;
+      if (focusedCase !== undefined) {
+        const replacement = Array.from(list.querySelectorAll("[data-queue-link]")).find(link => link.dataset.queueLink === focusedCase);
+        if (replacement) replacement.focus({ preventScroll: true });
+        else $("filtro-prioridade").focus();
+      }
     }
-    async function load() {
+    async function load(manual = false) {
       if (loading) return;
       loading = true;
-      $("atualizar-fila").disabled = true;
+      refresh.setAttribute("aria-disabled", "true");
       try {
         items = await api("/api/acolhe/fila");
         render();
-        feedback("fila-mensagem", `${items.length} caso(s) · Atualizado às ${new Date().toLocaleTimeString("pt-BR")}.`);
-      } catch (error) { feedback("fila-mensagem", `${error.message} ${items.length ? "Os dados abaixo são da última atualização bem-sucedida." : "Use Atualizar agora para tentar novamente."}`, "error"); }
-      finally { loading = false; $("atualizar-fila").disabled = false; }
+        $("fila-atualizada").textContent = `${items.length} caso(s). Atualizado às ${new Date().toLocaleTimeString("pt-BR")}.`;
+        feedback("fila-mensagem", manual ? "Fila atualizada." : "");
+      } catch (error) {
+        const message = `${error.message} ${items.length ? "Os dados abaixo são da última atualização bem-sucedida." : "Use Atualizar agora para tentar novamente."}`;
+        if (manual || $("fila-mensagem").textContent !== message) feedback("fila-mensagem", message, "error");
+      } finally {
+        loading = false;
+        refresh.removeAttribute("aria-disabled");
+      }
     }
+    list.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.target.dataset.queueLink) return;
+      const links = Array.from(list.querySelectorAll("[data-queue-link]"));
+      const next = links.indexOf(event.target) + (event.key === "ArrowDown" ? 1 : -1);
+      event.preventDefault();
+      links[next]?.focus();
+    });
     $("filtro-prioridade").addEventListener("change", render);
-    $("atualizar-fila").addEventListener("click", load);
+    refresh.addEventListener("click", () => load(true));
     const timer = setInterval(() => { if ($("auto-refresh").checked && !document.hidden) load(); }, 10000);
     window.addEventListener("pagehide", () => clearInterval(timer), { once: true });
     await load();
@@ -232,7 +340,7 @@
     async function choose() {
       try {
         const items = await api("/api/acolhe/fila");
-        if (!items.length) { picker.innerHTML = '<div class="empty"><h2>Nenhum caso disponível</h2><p>Crie um acolhimento ou carregue os tr?s exemplos.</p><a class="button" href="index.html">Ir para o início</a></div>'; return; }
+        if (!items.length) { picker.innerHTML = '<div class="empty"><h2>Nenhum caso disponível</h2><p>Crie um acolhimento ou carregue os três exemplos.</p><a class="button" href="index.html">Ir para o início</a></div>'; return; }
         picker.innerHTML = `<form class="case-picker panel"><div><label for="caso-selecionado">Escolha um caso sintético</label><select id="caso-selecionado">${items.map((item) => `<option value="${esc(item.id)}">#${esc(item.id)} · ${esc(priorityName(item.prioridade))} · ${esc(authors[item.quem_preenche])}</option>`).join("")}</select></div><button type="submit">Abrir caso</button></form>`;
         picker.querySelector("form").addEventListener("submit", (event) => { event.preventDefault(); window.location.href = caseURL(page, $("caso-selecionado").value); });
       } catch (error) {
@@ -307,23 +415,33 @@
       $("formulario-original").innerHTML = `<details><summary>Respostas do formulário</summary><dl class="data-list"><div><dt>PA referida</dt><dd>${esc(display(original.pa_referida))}</dd></div><div><dt>Dias sem presencial</dt><dd>${esc(display(original.dias_desde_presencial))}</dd></div>${Object.entries(original.alarmes || {}).map(([key, value]) => `<div><dt>${esc(fields.find((field) => field.id === key)?.rotulo || key.replaceAll("_", " "))}</dt><dd>${esc({ sim: "Sim", nao: "Não", nao_sei: "Não sei" }[value] || value)}</dd></div>`).join("")}</dl></details>`;
       const decision = item.decisao || {};
       $("caso-lacunas").innerHTML = gapsHTML(decision.lacunas);
+      $("lacunas-total").textContent = `(${decision.lacunas?.length || 0})`;
       $("caso-fatos").innerHTML = factsHTML(item);
       $("decisao-conteudo").innerHTML = `${badge(decision.prioridade)}${decision.risco_alto ? '<p class="small"><strong>Risco cardiovascular alto</strong> (informado pela pessoa)</p>' : ""}${item.barreira ? `<p class="warning"><strong>Barreira de acesso:</strong> não consegue ir à UBS (${esc(item.barreira.rotulo)}). ${esc(({ prioritario: "A enfermagem liga hoje e decide presencial ou teleconsulta conforme o quadro (PA ≥ 180/120 ou gestante: presencial).", teleconsulta: "Última presencial ≤180 dias: teleconsulta permitida (CFM 2.314/2022).", presencial_necessario: "Presencial obrigatória (>180 dias ou data desconhecida): ACS combina visita domiciliar ou horário alternativo.", imediato: "Caso de 192: o SAMU vai até a pessoa." })[item.barreira.caso] || "")}</p>` : ""}<dl class="data-list"><div><dt>Local sugerido</dt><dd>${esc(places[decision.local] || decision.local)}</dd></div><div><dt>PA lida</dt><dd>${esc(display(decision.pa_lida))}</dd></div><div><dt>Elegível para teleconsulta</dt><dd>${decision.elegivel_teleconsulta ? "Sim, sujeito à revisão" : "Não"}</dd></div></dl><h3>Por que esta prioridade?</h3>${reasonsHTML(decision.motivos, item)}${warningsHTML(decision.avisos)}<p class="small muted">Ao reclassificar, o local, o 192 e a teleconsulta são recalculados; os motivos continuam os da avaliação inicial.</p>`;
       const formPriority = typeof item.decisao_so_formulario === "object" ? item.decisao_so_formulario?.prioridade : item.decisao_so_formulario;
       const updated = (item.historico || []).some((entry) => entry.de || entry.checkin === "piorou");
       $("comparacao").innerHTML = `<div><p>Só formulário</p>${badge(formPriority)}</div><div><p>${extraction ? "Com IA" : "Sem extração de IA"}${updated ? " · decisão atual" : ""}</p>${badge(decision.prioridade)}</div>${updated ? '<p class="comparison-note small muted">A decisão atual inclui as mudanças registradas no histórico.</p>' : ""}`;
       const tasks = decision.tarefas || [];
-      $("tarefas-acs").innerHTML = `<h3>Tarefas da equipe</h3>${tasks.length ? `<ul class="reasons">${tasks.map((task) => `<li><strong>${esc(task.tarefa)}</strong>${task.detalhe ? `<br>${esc(task.detalhe)}` : ""}<span class="source">Para: ${esc(task.para || "ACS")}</span></li>`).join("")}</ul>` : '<p class="small muted">Nenhuma tarefa indicada pela API.</p>'}<a class="button secondary" href="${esc(caseURL("teleconsulta", item.id))}">Abrir painel de teleconsulta →</a>`;
-      $("prioridade-botoes").innerHTML = priorities.map((key) => `<button type="button" data-priority="${key}" aria-pressed="false">${esc(priorityName(key))}${key === decision.prioridade ? " (atual)" : ""}</button>`).join("");
+      $("tarefas-acs").innerHTML = `<h3>Tarefas da equipe</h3>${tasks.length ? `<ul class="reasons">${tasks.map((task) => `<li><strong>${esc(task.tarefa)}</strong>${task.detalhe ? `<br>${esc(task.detalhe)}` : ""}<span class="source">Para: ${esc(task.para || "ACS")}</span></li>`).join("")}</ul>` : '<p class="small muted">Nenhuma tarefa indicada pela API.</p>'}<a class="button secondary" href="${esc(caseURL("teleconsulta", item.id))}">Abrir painel de teleconsulta</a>`;
+      const session = sessaoAtual();
+      const mayLower = ["enfermeiro", "medico"].includes(session?.perfil);
+      const currentRank = priorities.indexOf(decision.prioridade);
+      const options = priorities.filter((_, rank) => mayLower || rank <= currentRank);
+      $("reclassificar-perfil").textContent = session?.perfil === "acs"
+        ? "Perfil da sessão: ACS. Você pode elevar a prioridade."
+        : `Perfil da sessão: ${session?.nome || "equipe"}.`;
+      $("prioridade-botoes").innerHTML = options.map((key) => `<button type="button" data-priority="${key}" aria-pressed="false">${esc(priorityName(key))}${key === decision.prioridade ? " (atual)" : ""}</button>`).join("");
       $("confirmar-prioridade").disabled = true;
       $("justificativa").required = false;
       $("justificativa").minLength = 0;
+      $("justificativa-exigencia").textContent = "(obrigatória ao baixar)";
       feedback("mudanca-prevista", "");
       $("historico").innerHTML = historyHTML(item.historico);
       document.querySelectorAll("[data-priority]").forEach((button) => button.addEventListener("click", () => {
         if (changing) return;
         selected = button.dataset.priority;
         const lowering = priorities.indexOf(selected) > priorities.indexOf(current.decisao.prioridade);
+        if (lowering && !mayLower) return;
         document.querySelectorAll("[data-priority]").forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
         $("justificativa").required = lowering;
         $("justificativa").minLength = lowering ? 10 : 0;
@@ -333,7 +451,7 @@
       }));
       // "Sim" no formulário que o relato nega: o 192 foi mostrado por segurança; o profissional confirma e rebaixa (Godoy 03/12).
       const contra = (decision.avisos || []).find((a) => a.tipo === "alarme_contradito");
-      if (contra && decision.prioridade === "imediato" && contra.prioridade_sugerida && contra.prioridade_sugerida !== "imediato") {
+      if (mayLower && contra && decision.prioridade === "imediato" && contra.prioridade_sugerida && contra.prioridade_sugerida !== "imediato") {
         $("decisao-conteudo").insertAdjacentHTML("afterbegin", `<div class="warning contradito"><p><strong>Alarme contradito pelo relato.</strong> O formulário marcou SIM, mas o relato nega. Confirme com a pessoa antes de rebaixar.</p><button type="button" id="rebaixar-contradito" class="secondary">Confirmei: rebaixar para ${esc(priorityName(contra.prioridade_sugerida))}</button></div>`);
         $("rebaixar-contradito").addEventListener("click", () => {
           document.querySelector(`[data-priority="${contra.prioridade_sugerida}"]`)?.click();
@@ -348,16 +466,22 @@
       const justification = $("justificativa").value.trim();
       const lowering = priorities.indexOf(selected) > priorities.indexOf(current.decisao.prioridade);
       if (lowering && justification.length < 10) { feedback("reclassificar-mensagem", "Para baixar a prioridade, escreva uma justificativa com pelo menos 10 caracteres.", "error"); $("justificativa").focus(); return; }
-      if (!$("usuario").value.trim()) { feedback("reclassificar-mensagem", "Informe sua identificação sintética.", "error"); return; }
+      if (lowering && !["enfermeiro", "medico"].includes(sessaoAtual()?.perfil)) {
+        feedback("reclassificar-mensagem", "Só enfermagem ou o médico podem baixar a prioridade.", "error");
+        return;
+      }
       changing = true;
       $("confirmar-prioridade").disabled = true;
       document.querySelectorAll("[data-priority]").forEach((button) => { button.disabled = true; });
       feedback("reclassificar-mensagem", "Registrando reclassificação…");
       try {
-        const result = await api(`/api/acolhe/${encodeURIComponent(current.id)}/reclassificar`, { nova_prioridade: selected, justificativa: justification || null, papel: $("papel").value, usuario: $("usuario").value.trim() });
+        const result = await api(`/api/acolhe/${encodeURIComponent(current.id)}/reclassificar`, { nova_prioridade: selected, justificativa: justification || null });
         // A resposta confirma a gravação mesmo se uma consulta posterior ficar indisponível.
-        current.decisao.prioridade = result.para;
-        current.historico = [...(current.historico || []), { de: result.de, para: result.para, baixou: result.baixou, papel: $("papel").value, justificativa: justification }];
+        Object.assign(current.decisao, {
+          prioridade: result.para, local: result.local, ligar_192: result.ligar_192,
+          elegivel_teleconsulta: result.elegivel_teleconsulta
+        });
+        current.historico = [...(current.historico || []), { de: result.de, para: result.para, baixou: result.baixou, papel: result.papel, justificativa: justification }];
         render(current);
         $("justificativa").value = "";
         feedback("reclassificar-mensagem", `Prioridade atualizada: ${priorityName(result.de)} → ${priorityName(result.para)}. Registro #${result.registro}.`, "success");
@@ -380,7 +504,7 @@
     return entry?.date ? `<div class="note small"><strong>Check-in simulado neste navegador</strong><p>${esc(dateText(entry.date))}${entry.note ? ` · ${esc(entry.note)}` : ""}</p></div>` : "";
   }
   async function initTeleconsultation() {
-    await window.AcolheTele({ $, api, esc, feedback, caseURL, dateText, badge, places, iaWarning, warningsHTML, reasonsHTML, gapsHTML, factsHTML, selectCase, readAgenda, agendaHTML, agendaKey });
+    await window.AcolheTele({ $, api, esc, feedback, caseURL, dateText, badge, places, sessaoAtual, iaWarning, warningsHTML, reasonsHTML, gapsHTML, factsHTML, selectCase, readAgenda, agendaHTML, agendaKey });
   }
 
   async function initFollowup() {
@@ -409,7 +533,7 @@
       try {
         const items = await api("/api/acolhe/fila");
         itemMap = new Map(items.map((item, index) => [String(index), item]));
-        $("acompanhamento-lista").innerHTML = items.length ? items.map((item, index) => `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a href="${esc(caseURL("caso", item.id))}">Caso #${esc(item.id)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local)} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</p>${agendaHTML(item.id)}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do check-in (opcional, sintético)</label><input id="detalhe-${index}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Simular check-in do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`).join("") : '<div class="empty"><h3>Nenhum caso para acompanhar</h3><p>Crie casos sintéticos para experimentar os check-ins.</p><a href="index.html">Carregar demonstração →</a></div>';
+        $("acompanhamento-lista").innerHTML = items.length ? items.map((item, index) => `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a href="${esc(caseURL("caso", item.id))}">Caso #${esc(item.id)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local)} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</p>${agendaHTML(item.id)}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do check-in (opcional, sintético)</label><input id="detalhe-${index}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Simular check-in do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`).join("") : '<div class="empty"><h3>Nenhum caso para acompanhar</h3><p>Crie casos sintéticos para experimentar os check-ins.</p><a href="index.html">Carregar demonstração</a></div>';
         feedback("acompanhar-mensagem", `${items.length} caso(s) · Todos os botões simulam respostas e registram a ação na API.`);
       } catch (error) { feedback("acompanhar-mensagem", `${error.message} Use Atualizar painel para tentar novamente.`, "error"); }
       finally { loading = false; $("atualizar-acompanhamento").disabled = false; }
@@ -453,7 +577,7 @@
   }
 
   header();
-  const initialize = { inicio: initDemo, paciente: initPatient, fila: initQueue, caso: initReview, teleconsulta: initTeleconsultation, acompanhamento: initFollowup }[page];
+  const initialize = { inicio: initDemo, paciente: initPatient, cuidado: initCare, fila: initQueue, caso: initReview, teleconsulta: initTeleconsultation, acompanhamento: initFollowup }[page];
   if (initialize) initialize().catch((error) => {
     // Última proteção para falhas inesperadas sem apagar o restante da navegação.
     const message = document.createElement("p");

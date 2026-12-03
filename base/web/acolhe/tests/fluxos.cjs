@@ -39,16 +39,33 @@ function environment(file, script = file, search = "") {
   const html = fs.readFileSync(path.join(root, file + '.html'),'utf8');
   for (const match of html.matchAll(/<[^>]*\bid="([^"]+)"[^>]*>/g)) {
     const n = new Element(match[1]); n.hidden=/\bhidden\b/.test(match[0]); n.disabled=/\bdisabled\b/.test(match[0]);
+    n.checked=/\bchecked\b/.test(match[0]);
     n.value=match[0].match(/\bvalue="([^"]*)"/)?.[1] || ''; elements.set(n.id,n);
   }
   const $ = id => { if (!elements.has(id)) elements.set(id,new Element(id)); return elements.get(id); };
   const answers = ['sim','nao','nao_sei'].map(value => {const n=new Element();n.dataset.resposta=value;return n;});
-  const modes = new Map(['voz','texto','assistido'].map(v => [v,{ remove(){modes.delete(v)} }]));
-  $('modo').value='texto'; $('autor-ajuda').value='acs';
-  $('modo').querySelector = selector => modes.get(selector.match(/value="(.*?)"/)[1]);
+  const modes = new Map(Array.from(html.matchAll(/<button[^>]*data-modo="([^"]+)"[^>]*>/g), ([, mode]) => {
+    const button=new Element();button.dataset.modo=mode;return [mode,button];
+  }));
+  $('autor-ajuda').value='acs';
+  if (file === 'fila') {
+    const list = $('fila-lista');
+    let markup, links = [];
+    list.querySelectorAll = selector => {
+      if (selector !== '[data-queue-link]') return [];
+      if (list.innerHTML !== markup) {
+        markup = list.innerHTML;
+        links = Array.from(markup.matchAll(/data-queue-link="([^"]*)"/g), ([, id]) => {
+          const link = new Element(); link.dataset.queueLink = id; return link;
+        });
+      }
+      return links;
+    };
+  }
   $('orient-etapas').children=states.map(value => {const n=new Element();n.dataset.state=value;return n;});
   for (const step of ['consentimento','autor','perguntas','relato','resposta']) $(`passo-${step}-heading`);
   document={activeElement:null, body:{dataset:{page: file === "index" ? "inicio" : file}}, getElementById: $, querySelectorAll(selector) {
+    if (selector === '[data-modo]') return Array.from(modes.values());
     if (selector === '[data-resposta]') return answers;
     if (selector === '[data-tts]') return [$('ouvir-pergunta'),$('ouvir-final')];
     return selector.split(',').map(s => $(s.trim().replace(/^#/,'')));
@@ -58,6 +75,7 @@ function environment(file, script = file, search = "") {
   const context = vm.createContext({window, document, navigator:{clipboard:{async writeText(text){window.copied=text}}}, crypto:window.crypto,
     sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},localStorage:{getItem:()=>null,setItem(){}},
     setTimeout(fn,ms){const timer=setTimeout(fn,ms);timer.unref();timers.add(timer);return timer},clearTimeout,
+    setInterval(fn){window.refreshQueue=fn;return 1},clearInterval(){},
     console, Date, Map, encodeURIComponent, URLSearchParams, AbortController, fetch:(url,options)=>fetch(base+url,options)});
   const esc = value => String(value ?? '').replace(/[<>]/g,'');
   const feedback = (id,text) => {$(id).textContent=text};
@@ -69,9 +87,9 @@ async function entry(extra={}) {
   return api('/api/acolhe/entrada',{consentimento:true,quem_preenche:'acs',relato:'O remédio acabou faz 4 dias',alarmes:Object.fromEntries(Object.keys(q.alarmes).map(k=>[k,'nao'])),...extra});
 }
 function pass(name) { checks.push(name);console.log('OK',name); }
-async function tele(item) {
+async function tele(item, request = api) {
   const e=environment('teleconsulta');
-  await e.window.AcolheTele({$:e.$,api,esc:e.esc,feedback:e.feedback,caseURL:()=>'',dateText:v=>v,badge:()=>'',places:{},iaWarning:()=>'',warningsHTML:()=>'',reasonsHTML:()=>'',gapsHTML:()=>'',factsHTML:()=>'',selectCase:async(_,load)=>load(item),readAgenda:()=>({}),agendaHTML:()=>'',agendaKey:'test'});
+  await e.window.AcolheTele({$:e.$,api:request,sessaoAtual:()=>JSON.parse(store.get('acolhe_sessao')),esc:e.esc,feedback:e.feedback,caseURL:()=>'',dateText:v=>v,badge:()=>'',places:{},iaWarning:()=>'',warningsHTML:()=>'',reasonsHTML:()=>'',gapsHTML:()=>'',factsHTML:()=>'',selectCase:async(_,load)=>load(item),readAgenda:()=>({}),agendaHTML:()=>'',agendaKey:'test'});
   return e;
 }
 async function patient(voice=false) {
@@ -79,7 +97,7 @@ async function patient(voice=false) {
   e.window.speechSynthesis={cancel(){},speak(u){e.window.lastUtterance=u}};
   e.context.SpeechSynthesisUtterance=e.window.SpeechSynthesisUtterance=class {constructor(text){this.text=text}};
   if (voice) e.window.SpeechRecognition=class {constructor(){e.window.recognition=this}start(){this.onstart()}stop(){this.onend()}};
-  await e.window.AcolhePatient({$:e.$,api,esc:e.esc,feedback:e.feedback,caseURL:()=>'',warningsHTML:()=>'',iaWarning:()=>''});
+  await e.window.AcolhePatient({$:e.$,api,esc:e.esc,feedback:e.feedback,caseURL:(screen,id)=>screen+'.html?id='+id,warningsHTML:()=>'',iaWarning:()=>''});
   return e;
 }
 async function main() {
@@ -87,27 +105,59 @@ async function main() {
   const sessao = await api('/api/login', {perfil: 'medico', pin: process.env.ACOLHE_DEMO_PIN || '2026'});
   token = sessao.token; store.set('acolhe_sessao', JSON.stringify(sessao));
   let e=await patient(false), $=e.$;
-  assert(!e.modes.has('voz')); $('consentimento').checked=true; $('consentir').onclick();
-  $('modo').value='assistido'; $('autor-ajuda').value='familiar'; $('modo').events.change();
-  await $('humano').onclick();
-  const id=$('resposta-conteudo').innerHTML.match(/#([a-f0-9]{8})/)[1];
-  let item=await api('/api/acolhe/'+id); assert.equal(item.quem_preenche,'familiar');assert.equal(item.extracao,null);
+  assert.deepEqual([...e.modes.keys()], ['voz','texto','assistido']);assert(e.modes.get('voz').disabled);
+  assert(!$('trocar-modo').hidden);$('trocar-modo').onclick();
+  assert(!$('modos-persistentes').hidden);assert($('humano').hidden);
+  $('trocar-modo').onclick();
+  $('consentir').onclick();assert($('consentimento-erro').textContent.includes('marque a caixa'));
+  assert.equal(e.document.activeElement,$('consentimento'));
+  $('consentimento').checked=true;$('consentimento').onchange();$('consentir').onclick();
+  assert.equal($('consentimento-erro').textContent,'');assert.equal($('modo-status').textContent,'');
+  e.modes.get('texto').click();assert.equal($('modo-status').textContent,'');
+  e.modes.get('assistido').click();assert($('modo-status').textContent.includes('Você mudou como responde'));
+  $('autor-ajuda').value='familiar';$('autor-ajuda').events.change();
+  $('relato').value='Relato que não deve ser enviado pela via humana';
+  const beforeHuman=requests.length;
+  $('humano').onclick();assert($('humano-modal').open);assert.equal(requests.length,beforeHuman);
+  $('humano-cancelar').onclick();assert(!$('humano-modal').open);
+  await $('humano-confirmar').onclick();assert.equal(requests.length,beforeHuman);
+  $('humano').onclick();await $('humano-confirmar').onclick();
+  assert.equal(requests.length,beforeHuman+1);assert.equal(requests.at(-1).body.pedido_humano,true);
+  assert.equal(requests.at(-1).body.relato,'');
+  const id=$('ver-caso-demo').href.split('=')[1];
+  let item=await api('/api/acolhe/'+id);assert.equal(item.quem_preenche,'familiar');assert.equal(item.extracao,null);
   assert($('resposta-conteudo').innerHTML.includes('A equipe fará contato'));
-  e.close();pass('Ausência de STT e via humana sem relato, preservando autoria familiar');
+  assert(!$('resposta-conteudo').innerHTML.includes('Acolhimento sintético #'));
+  assert(!$('lacunas-paciente').innerHTML.includes('PA atual:'));
+  assert($('humano').hidden);assert($('modos-persistentes').hidden);assert.equal($('modo-status').textContent,'');
+  e.close();pass('Consentimento local, três modos e confirmação da via humana sem relato, preservando autoria familiar');
 
   e=await patient(true); $=e.$; $('consentimento').checked=true;$('consentir').onclick();
-  $('modo').value='voz';$('modo').events.change();$('iniciar-perguntas').onclick();
+  e.modes.get('voz').click();$('iniciar-perguntas').onclick();
+  assert($('modos-persistentes').hidden);assert(!$('trocar-modo').hidden);assert.equal($('modo-status').textContent,'');
+  $('trocar-modo').onclick();assert(!$('modos-persistentes').hidden);
+  $('trocar-modo').onclick();assert($('modos-persistentes').hidden);
   assert.equal(e.window.lastUtterance.lang,'pt-BR');
-  const n=(await api('/api/acolhe/perguntas')).alarmes;
+  $('ouvir-pergunta').onclick();assert.equal(e.window.lastUtterance.text,$('pergunta-titulo').textContent);
+  const questions=(await api('/api/acolhe/perguntas')).perguntas;
+  const pictures=new Set();
   e.window.speechSynthesis.speak=()=>{throw Error('falha TTS sintética')};
-  for(const _ of Object.keys(n)) e.answers[1].events.click();
+  for(const question of questions) {
+    assert.equal($('pergunta-titulo').textContent,question.texto);
+    assert.match($('pergunta-figura').innerHTML,/<svg[^>]+aria-hidden="true"/);
+    pictures.add($('pergunta-figura').innerHTML);
+    e.answers[1].events.click();
+  }
+  assert.equal(pictures.size,10);
+  assert.equal($('progresso').dataset.step,'4');
+  assert.equal($('passo-relato').hidden,false);
   $('voz-iniciar').onclick();assert.equal(e.window.recognition.lang,'pt-BR');
   const r=[{transcript:'O remédio acabou faz 4 dias'}];r.isFinal=true;
   e.window.recognition.onresult({resultIndex:0,results:[r]});
-  $('modo').value='texto';$('modo').events.change(); assert.equal($('relato').value,'O remédio acabou faz 4 dias');
-  $('modo').value='assistido';$('modo').events.change();await $('form-entrada').events.submit({preventDefault(){}});
+  $('trocar-modo').onclick();e.modes.get('texto').click(); assert.equal($('relato').value,'O remédio acabou faz 4 dias');
+  e.modes.get('assistido').click();await $('form-entrada').events.submit({preventDefault(){}});
   assert.equal($('passo-resposta').hidden,false);assert($('fatos-lista').innerHTML.includes('Confirmar'));
-  item=await api('/api/acolhe/'+$('resposta-conteudo').innerHTML.match(/#([a-f0-9]{8})/)[1]);
+  item=await api('/api/acolhe/'+$('ver-caso-demo').href.split('=')[1]);
   assert(Object.values(item.entrada.alarmes).every(v=>v==='nao'));assert.equal(item.quem_preenche,'acs');
   // Exercita o listener delegado real sem depender de parser DOM externo.
   const card=new e.Element();card.dataset.fact='0';
@@ -129,6 +179,7 @@ async function main() {
 
   e=await patient();$=e.$;$('consentimento').checked=true;$('consentir').onclick();$('iniciar-perguntas').onclick();
   const previous=requests.length;e.answers[0].events.click();assert($('alarme-live').innerHTML.includes('Ligue 192 agora'));assert.equal(requests.length,previous);assert($('passo-relato').hidden);
+  assert($('modos-persistentes').hidden);assert($('trocar-modo').hidden);assert.equal(e.document.activeElement.id,'emergencia-titulo');
   e.close();pass('Alarme Sim síncrono, sem rede e sem depender de TTS');
 
   const created=await entry();item=await api('/api/acolhe/'+created.id);e=await tele(item);$=e.$;
@@ -139,10 +190,13 @@ async function main() {
   assert($('orient-enviar').disabled);assert.equal($('declaracao').checked,false);
   $('declaracao').checked=true;$('declaracao').onchange();$('orient-aprovar').focus();await $('orient-aprovar').onclick();
   assert($('confirmacao-modal').open);assert.equal(e.document.activeElement.id,'confirmacao-voltar');
+  assert($('confirmacao-mensagem').textContent.includes('Você está aprovando'));
+  assert($('itens-orientacoes').innerHTML.includes('Quem falou: Médico(a)'));
+  assert($('itens-orientacoes').innerHTML.includes('Transcrição da consulta'));
   $('confirmacao-aceitar').focus();let prevented=false;
   $('confirmacao-modal').events.keydown({key:'Tab',shiftKey:false,preventDefault(){prevented=true}});
   assert(prevented);assert.equal(e.document.activeElement.id,'confirmacao-voltar');
-  $('confirmacao-modal').events.cancel({preventDefault(){}});assert.equal($('confirmacao-modal').open,false);assert($('orient-enviar').disabled);
+  $('confirmacao-modal').events.cancel({preventDefault(){}});assert.equal($('confirmacao-modal').open,false);assert($('orient-enviar').disabled);assert.equal(e.document.activeElement.id,'orient-aprovar');
   await $('orient-aprovar').onclick();$('confirmacao-voltar').onclick();assert($('orient-enviar').disabled);
   pass('Concordância, descarte integral, foco do modal, Tab e cancelamento por Esc/Voltar');
   await $('orient-aprovar').onclick();await $('confirmacao-aceitar').onclick();assert.equal($('orient-estado').textContent,'Aprovado');
@@ -168,10 +222,25 @@ async function main() {
   assert($('confirmacao-modal').open);$('confirmacao-voltar').onclick();e.close();
   pass('Edição invalida aprovação, versão editada dispensa reforço, descarte preserva plano, desfazer exige reforço');
 
-  e=await tele(await api('/api/acolhe/'+created.id));$=e.$;
+  e=await tele(await api('/api/acolhe/'+created.id), (url, body) => {
+    if (url.endsWith('/aprovar')) throw new Error('Falha sintética ao aprovar');
+    return api(url, body);
+  });$=e.$;
   $('nova-entrada').onclick();await $('carregar-transcricao').onclick();$('concordancia').checked=true;$('notas-medico').value='COM_PENDENCIA';await $('gerar-orientacoes').onclick();
   assert($('itens-orientacoes').innerHTML.includes('Bloqueado'));assert($('orient-pendencias').innerHTML.includes('Conferir exame'));
-  $('declaracao').checked=true;await $('orient-aprovar').onclick();assert($('orient-mensagem').textContent.includes('Ainda há pendências'));assert($('orient-enviar').disabled);
+  $('declaracao').checked=true;$('declaracao').onchange();
+  assert($('orient-aprovar').disabled);assert(!$('orient-restricao').hidden);
+  const beforeApproval=requests.length;
+  await $('orient-aprovar').onclick();assert.equal(requests.length,beforeApproval);assert($('orient-enviar').disabled);
+  const pendingId=(await api('/api/acolhe/'+created.id)).rascunhos.at(-1);
+  const pendingText=$('orient-texto').value;
+  await assert.rejects(api('/api/orientacoes/'+pendingId+'/aprovar', {texto:pendingText,declaracao:true}), /Ainda há pendências/);
+  $('orient-texto').value='Orientação revisada';$('orient-texto').oninput();
+  $('declaracao').checked=true;$('declaracao').onchange();
+  assert(!$('orient-aprovar').disabled);assert($('orient-restricao').hidden);
+  await $('orient-aprovar').onclick();
+  assert.equal($('orient-aprovar-mensagem').textContent,'Falha sintética ao aprovar');
+  assert.equal(e.document.activeElement,$('orient-aprovar-mensagem'));
   $('nova-entrada').onclick();$('notas-medico').value='FALHA_IA';await $('gerar-orientacoes').onclick();assert.equal($('manual-painel').hidden,false);
   $('manual-texto').value='Orientações manuais fictícias';$('manual-usar-notas').onclick();assert.equal($('notas-medico').value,'Orientações manuais fictícias');assert.equal($('concordancia').checked,false);
   e.close();pass('Bloqueio por fala do paciente, pendências e HTTP 503 com alternativa manual sem transcrição');
@@ -183,13 +252,43 @@ async function main() {
   assert($('demo-resultados').children[2].innerHTML.includes('Maria'));e.close();
   e=environment('caso','app','?id='+confirmedId);$=e.$;
   for(let i=0;i<100&&!$('caso-lacunas').innerHTML;i++) await new Promise(r=>setTimeout(r,10));
-  assert($('caso-lacunas').innerHTML.includes('PA atual: não informada'));
+  assert($('caso-lacunas').innerHTML.includes('Pressão arterial a confirmar'));assert($('caso-lacunas').innerHTML.includes('último valor medido'));
   assert($('caso-fatos').innerHTML.includes('ACS'));
-  assert($('decisao-conteudo').innerHTML.includes('→ Trecho'));e.close();
+  assert($('decisao-conteudo').innerHTML.includes('<dt>Trecho</dt>'));e.close();
+  const acs=await api('/api/login',{perfil:'acs',pin:process.env.ACOLHE_DEMO_PIN || '2026'});
+  token=acs.token;store.set('acolhe_sessao',JSON.stringify(acs));
+  e=environment('caso','app','?id='+confirmedId);$=e.$;
+  for(let i=0;i<100&&!$('prioridade-botoes').innerHTML;i++) await new Promise(r=>setTimeout(r,10));
+  assert($('reclassificar-perfil').textContent.includes('ACS'));
+  assert($('prioridade-botoes').innerHTML.includes('data-priority="imediato"'));
+  assert(!$('prioridade-botoes').innerHTML.includes('data-priority="programado"'));
+  await assert.rejects(api('/api/acolhe/'+confirmedId+'/reclassificar',{nova_prioridade:'programado',justificativa:'Justificativa de teste'}),/pode baixar/);
+  e.close();token=sessao.token;store.set('acolhe_sessao',JSON.stringify(sessao));
+  e=environment('fila','app');$=e.$;
+  for(let i=0;i<100&&!$('fila-atualizada').textContent;i++) await new Promise(r=>setTimeout(r,10));
+  const list=$('fila-lista'), focused=list.querySelectorAll('[data-queue-link]')[0];
+  focused.focus();
+  let arrowHandled=false;
+  list.events.keydown({key:'ArrowDown',target:focused,preventDefault(){arrowHandled=true}});
+  assert(arrowHandled);assert.equal(e.document.activeElement,list.querySelectorAll('[data-queue-link]')[1]);
+  list.events.keydown({key:'ArrowUp',target:e.document.activeElement,preventDefault(){}});
+  assert.equal(e.document.activeElement,focused);
+  const newcomer=await entry({alarmes:{dor_peito:'sim'}});
+  e.window.refreshQueue();
+  for(let i=0;i<100&&!list.innerHTML.includes(newcomer.id);i++) await new Promise(r=>setTimeout(r,10));
+  assert(list.innerHTML.includes(newcomer.id));
+  assert(list.innerHTML.includes('192 mostrado'));
+  assert(list.innerHTML.includes('Pediu atendimento humano'));
+  assert(list.innerHTML.includes('href="caso.html?id='+newcomer.id+'"'));
+  assert.equal(e.document.activeElement.dataset.queueLink,focused.dataset.queueLink);
+  assert($('fila-atualizada').textContent.includes('Atualizado às'));
+  assert(!$('fila-mensagem').textContent.includes('Atualizado às'));
+  $('filtro-prioridade').value='sem-casos';$('filtro-prioridade').events.change();
+  assert.equal(e.document.activeElement,$('filtro-prioridade'));e.close();
   e=environment('acompanhamento','app');$=e.$;
   for(let i=0;i<100&&!$('auditoria-registros').innerHTML;i++) await new Promise(r=>setTimeout(r,10));
   assert($('auditoria-registros').innerHTML.includes('Rascunho de orientações gerado'));e.close();
-  pass('JS compartilhado: três demos v2, lacunas, fatos com autoria, cadeia de prioridade e auditoria amigável');
+  pass('JS compartilhado: três demos v2, lacunas, fatos com autoria, cadeia de prioridade, fila com foco estável e auditoria amigável');
   console.log(`\n${checks.length} grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais.`);
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

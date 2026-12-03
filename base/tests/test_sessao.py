@@ -33,7 +33,13 @@ def test_paciente_usa_sem_login_e_equipe_exige_sessao():
     assert anon.get("/api/acolhe/perguntas").status_code == 200
     r = caso_192(anon)
     assert r["ligar_192"]
-    assert anon.post(f"/api/acolhe/{r['id']}/barreira", json={"motivo": "trabalho"}).status_code == 200
+    # O paciente segue sem conta, mas age sobre o próprio caso pelo token do link; o id do caso não basta.
+    assert anon.post(f"/api/acolhe/{r['id']}/barreira", json={"motivo": "trabalho"}).status_code == 401
+    assert anon.post(f"/api/acolhe/{r['id']}/barreira", json={"motivo": "trabalho"},
+                     headers={"X-Episodio": r["token_paciente"]}).status_code == 200
+    outro = caso_192(anon)
+    assert anon.post(f"/api/acolhe/{r['id']}/fatos", json={"campo": "dor_peito", "acao": "confirmar"},
+                     headers={"X-Episodio": outro["token_paciente"]}).status_code == 401
     for metodo, url, corpo in [("get", "/api/acolhe/fila", None), ("get", f"/api/acolhe/{r['id']}", None),
                                ("post", f"/api/acolhe/{r['id']}/reclassificar", {"nova_prioridade": "programado", "papel": "medico",
                                                                                 "justificativa": "rebaixamento sem login"}),
