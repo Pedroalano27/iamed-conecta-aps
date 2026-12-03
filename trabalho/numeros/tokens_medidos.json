@@ -1,0 +1,13 @@
+{
+ "acolhimento": {
+  "n": 8,
+  "in_medio": 1180.125,
+  "out_medio": 598.25
+ },
+ "orientacoes": {
+  "n": 4,
+  "in_medio": 1266.25,
+  "out_medio": 565
+ },
+ "modelo_medido": "gemini-3.1-flash-lite"
+}

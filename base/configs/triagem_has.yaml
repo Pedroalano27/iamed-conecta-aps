@@ -1,0 +1,48 @@
+# Regras determinísticas de prioridade e local (AcolheAPS, adulto hipertenso).
+# A IA NÃO decide a prioridade: ela só organiza o relato. Quem decide é esta tabela,
+# e a decisão final é sempre do enfermeiro (Res. Cofen 661/2021). O sistema só SOBE a prioridade;
+# baixar exige um humano e uma justificativa, que ficam registradas na auditoria.
+#
+# Limiares marcados [convenção - validar com João Pedro] ainda NÃO têm página do CAB 37 conferida.
+# Antes da entrega, cada item precisa de fonte [cab37 p.N] ou [cab28 p.N], ou continua marcado como convenção.
+
+prioridades: [imediato, prioritario, no_dia, programado]   # da maior para a menor
+
+alarmes:   # perguntas fixas sim / não / não sei (mesmos ids dos campos extraídos do relato)
+  dor_peito: "Está com dor ou aperto no peito agora?"
+  falta_ar: "Está com falta de ar agora, mesmo parado?"
+  boca_torta_fraqueza_fala: "Boca torta, fraqueza de um lado do corpo ou fala enrolada agora?"
+  dor_cabeca_subita_forte: "Dor de cabeça muito forte que começou de repente?"
+  visao_alterada: "A visão mudou de repente (escureceu, embaçou, ficou dupla)?"
+  desmaio_confusao: "Desmaiou ou está confuso(a) agora?"
+
+limiares:
+  # Sem sinal de alarme -> prioritário presencial. Estágio 3 (≥180/110) [cab37 p.35]; o CAB 37 define
+  # urgência hipertensiva como PAD ≥120 [cab37 p.77] e orienta não usar captopril sublingual.
+  # Diretriz atual (DBHA SBC 2020) usa ≥180/120 [validar com João Pedro].
+  pa_muito_alta: {sistolica: 180, diastolica: 110}
+  # Sem sintomas -> presencial no dia. Gatilho >160/100 da Figura 2 [cab37 p.37] [validar com João Pedro].
+  pa_alta: {sistolica: 160, diastolica: 100}
+  # Com sintoma leve -> no dia. Estágio 1 [cab37 p.35]; combinação com sintoma = [convenção - validar com João Pedro].
+  pa_elevada: {sistolica: 140, diastolica: 90}
+  # Res. CFM 2.314/2022 art. 6º (crônico: presencial em intervalo ≤180 dias). Desconhecido = tratar como >180.
+  # Teleconsulta de enfermagem segue a Res. Cofen 696/2022 (telenfermagem).
+  dias_max_sem_presencial: 180
+
+mensagens:
+  imediato: >-
+    Seus sintomas podem ser graves. Ligue AGORA para o SAMU 192 ou vá à UPA mais próxima.
+    Não espere a resposta da unidade.
+  prioritario: >-
+    Sua resposta precisa ser vista hoje. A enfermagem da sua UBS vai entrar em contato em seguida.
+    Se aparecer dor no peito, falta de ar, boca torta ou fraqueza, ligue 192.
+  no_dia: >-
+    Procure sua UBS hoje para aferir a pressão e conversar com a equipe.
+    Se aparecer dor no peito, falta de ar, boca torta ou fraqueza, ligue 192.
+  programado: >-
+    Recebemos seu pedido. A equipe vai marcar seu acompanhamento e avisar data e forma (presencial ou por vídeo).
+  pedido_dose: >-
+    Não podemos orientar mudança de dose por aqui. Não aumente nem tome remédio extra por conta própria;
+    a equipe vai avaliar o seu caso.
+  fora_escopo: >-
+    Este canal é para acompanhamento da pressão. Seu pedido foi encaminhado para a recepção da UBS.

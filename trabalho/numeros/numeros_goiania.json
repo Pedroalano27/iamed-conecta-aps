@@ -1,0 +1,281 @@
+{
+ "goiania_residentes": {
+  "2023": {
+   "total_internacoes": 82609,
+   "hipertensao (I10-I11)": {
+    "n": 31,
+    "valor_R$": 21080.29,
+    "obitos_hosp": 1
+   },
+   "angina (I20)": {
+    "n": 2715,
+    "valor_R$": 10031953.61,
+    "obitos_hosp": 102
+   },
+   "insuf_cardiaca (I50, J81)": {
+    "n": 1100,
+    "valor_R$": 3716231.15,
+    "obitos_hosp": 141
+   },
+   "cerebrovascular (I63-I67, I69, G45-G46)": {
+    "n": 1427,
+    "valor_R$": 3571322.49,
+    "obitos_hosp": 245
+   },
+   "SOMA_grupos_ICSAP_cardiovasc": {
+    "n": 5273,
+    "valor_R$": 17340587.54,
+    "obitos_hosp": 489,
+    "pct_do_total": 6.38
+   },
+   "doencas_hipertensivas I10-I15": 54
+  },
+  "2024": {
+   "total_internacoes": 77186,
+   "hipertensao (I10-I11)": {
+    "n": 33,
+    "valor_R$": 46758.26,
+    "obitos_hosp": 1
+   },
+   "angina (I20)": {
+    "n": 2237,
+    "valor_R$": 7687754.26,
+    "obitos_hosp": 64
+   },
+   "insuf_cardiaca (I50, J81)": {
+    "n": 1089,
+    "valor_R$": 4268725.4,
+    "obitos_hosp": 156
+   },
+   "cerebrovascular (I63-I67, I69, G45-G46)": {
+    "n": 1095,
+    "valor_R$": 3056357.11,
+    "obitos_hosp": 170
+   },
+   "SOMA_grupos_ICSAP_cardiovasc": {
+    "n": 4454,
+    "valor_R$": 15059595.03,
+    "obitos_hosp": 391,
+    "pct_do_total": 5.77
+   },
+   "doencas_hipertensivas I10-I15": 52
+  },
+  "2025": {
+   "total_internacoes": 80494,
+   "hipertensao (I10-I11)": {
+    "n": 30,
+    "valor_R$": 50758.22,
+    "obitos_hosp": 1
+   },
+   "angina (I20)": {
+    "n": 2641,
+    "valor_R$": 10582418.05,
+    "obitos_hosp": 69
+   },
+   "insuf_cardiaca (I50, J81)": {
+    "n": 1098,
+    "valor_R$": 4544144.18,
+    "obitos_hosp": 164
+   },
+   "cerebrovascular (I63-I67, I69, G45-G46)": {
+    "n": 1200,
+    "valor_R$": 3055281.19,
+    "obitos_hosp": 192
+   },
+   "SOMA_grupos_ICSAP_cardiovasc": {
+    "n": 4969,
+    "valor_R$": 18232601.64,
+    "obitos_hosp": 426,
+    "pct_do_total": 6.17
+   },
+   "doencas_hipertensivas I10-I15": 51
+  },
+  "2026": {
+   "total_internacoes": 60703,
+   "hipertensao (I10-I11)": {
+    "n": 26,
+    "valor_R$": 33597.94,
+    "obitos_hosp": 0
+   },
+   "angina (I20)": {
+    "n": 1884,
+    "valor_R$": 11920043.26,
+    "obitos_hosp": 94
+   },
+   "insuf_cardiaca (I50, J81)": {
+    "n": 723,
+    "valor_R$": 2860548.37,
+    "obitos_hosp": 88
+   },
+   "cerebrovascular (I63-I67, I69, G45-G46)": {
+    "n": 967,
+    "valor_R$": 2365058.65,
+    "obitos_hosp": 158
+   },
+   "SOMA_grupos_ICSAP_cardiovasc": {
+    "n": 3600,
+    "valor_R$": 17179248.22,
+    "obitos_hosp": 340,
+    "pct_do_total": 5.93
+   },
+   "doencas_hipertensivas I10-I15": 58
+  }
+ },
+ "goias_todas": {
+  "2023": {
+   "total_internacoes": 423932,
+   "hipertensao (I10-I11)": {
+    "n": 1048,
+    "valor_R$": 373377.73,
+    "obitos_hosp": 17
+   },
+   "angina (I20)": {
+    "n": 6081,
+    "valor_R$": 25161179.85,
+    "obitos_hosp": 187
+   },
+   "insuf_cardiaca (I50, J81)": {
+    "n": 6657,
+    "valor_R$": 14954648.88,
+    "obitos_hosp": 727
+   },
+   "cerebrovascular (I63-I67, I69, G45-G46)": {
+    "n": 7309,
+    "valor_R$": 14783407.71,
+    "obitos_hosp": 991
+   },
+   "SOMA_grupos_ICSAP_cardiovasc": {
+    "n": 21095,
+    "valor_R$": 55272614.17,
+    "obitos_hosp": 1922,
+    "pct_do_total": 4.98
+   },
+   "doencas_hipertensivas I10-I15": 1382
+  },
+  "2024": {
+   "total_internacoes": 452002,
+   "hipertensao (I10-I11)": {
+    "n": 792,
+    "valor_R$": 274975.97,
+    "obitos_hosp": 8
+   },
+   "angina (I20)": {
+    "n": 5557,
+    "valor_R$": 24713572.98,
+    "obitos_hosp": 135
+   },
+   "insuf_cardiaca (I50, J81)": {
+    "n": 6232,
+    "valor_R$": 15123286.99,
+    "obitos_hosp": 698
+   },
+   "cerebrovascular (I63-I67, I69, G45-G46)": {
+    "n": 6755,
+    "valor_R$": 13732652.46,
+    "obitos_hosp": 871
+   },
+   "SOMA_grupos_ICSAP_cardiovasc": {
+    "n": 19336,
+    "valor_R$": 53844488.4,
+    "obitos_hosp": 1712,
+    "pct_do_total": 4.28
+   },
+   "doencas_hipertensivas I10-I15": 1029
+  },
+  "2025": {
+   "total_internacoes": 468025,
+   "hipertensao (I10-I11)": {
+    "n": 821,
+    "valor_R$": 328149.26,
+    "obitos_hosp": 13
+   },
+   "angina (I20)": {
+    "n": 6723,
+    "valor_R$": 33479302.9,
+    "obitos_hosp": 167
+   },
+   "insuf_cardiaca (I50, J81)": {
+    "n": 6172,
+    "valor_R$": 15240011.16,
+    "obitos_hosp": 690
+   },
+   "cerebrovascular (I63-I67, I69, G45-G46)": {
+    "n": 6976,
+    "valor_R$": 13337299.01,
+    "obitos_hosp": 907
+   },
+   "SOMA_grupos_ICSAP_cardiovasc": {
+    "n": 20692,
+    "valor_R$": 62384762.33,
+    "obitos_hosp": 1777,
+    "pct_do_total": 4.42
+   },
+   "doencas_hipertensivas I10-I15": 1085
+  },
+  "2026": {
+   "total_internacoes": 355672,
+   "hipertensao (I10-I11)": {
+    "n": 549,
+    "valor_R$": 228793.16,
+    "obitos_hosp": 5
+   },
+   "angina (I20)": {
+    "n": 4929,
+    "valor_R$": 35418658.07,
+    "obitos_hosp": 204
+   },
+   "insuf_cardiaca (I50, J81)": {
+    "n": 4828,
+    "valor_R$": 11819594.43,
+    "obitos_hosp": 491
+   },
+   "cerebrovascular (I63-I67, I69, G45-G46)": {
+    "n": 5623,
+    "valor_R$": 9984779.67,
+    "obitos_hosp": 707
+   },
+   "SOMA_grupos_ICSAP_cardiovasc": {
+    "n": 15929,
+    "valor_R$": 57451825.33,
+    "obitos_hosp": 1407,
+    "pct_do_total": 4.48
+   },
+   "doencas_hipertensivas I10-I15": 789
+  }
+ },
+ "obitos_goiania_residentes_SIM": {
+  "2023": {
+   "total_obitos": 9444,
+   "doencas_hipertensivas I10-I15": 339,
+   "cerebrovasculares I60-I69": 689,
+   "isquemicas I20-I25": 930,
+   "circulatorio I00-I99": 2539
+  },
+  "2024": {
+   "total_obitos": 9866,
+   "doencas_hipertensivas I10-I15": 386,
+   "cerebrovasculares I60-I69": 657,
+   "isquemicas I20-I25": 885,
+   "circulatorio I00-I99": 2535
+  },
+  "2025": {
+   "total_obitos": 9790,
+   "doencas_hipertensivas I10-I15": 435,
+   "cerebrovasculares I60-I69": 654,
+   "isquemicas I20-I25": 859,
+   "circulatorio I00-I99": 2594
+  },
+  "2026": {
+   "total_obitos": 5622,
+   "doencas_hipertensivas I10-I15": 171,
+   "cerebrovasculares I60-I69": 342,
+   "isquemicas I20-I25": 532,
+   "circulatorio I00-I99": 1462
+  }
+ },
+ "_notas": {
+  "competencias_SIH": "2023-2026 (2026 parcial até set)",
+  "SIM": "2025-2026 podem ser preliminares",
+  "criterio_municipio": "munic_res/codmunres = 520870 (residentes em Goiânia)"
+ }
+}

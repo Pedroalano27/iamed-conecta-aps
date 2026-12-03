@@ -1,0 +1,41 @@
+# Configuração de EXEMPLO genérica, só para testar o pipeline.
+# Depois das 20h, copie este arquivo e troque pelos campos/protocolos do desafio real.
+nome: Resumo estruturado de atendimento (exemplo)
+descricao: Organiza um relato livre em campos revisáveis, cada um com a evidência no texto.
+usuario: profissional de saúde da atenção primária
+instrucoes: |
+  Datas e durações devem ser copiadas como aparecem (ex.: "há 3 meses").
+campos:
+  - id: motivo
+    rotulo: Motivo do atendimento
+    descricao: Queixa principal ou motivo do contato.
+    obrigatorio: true
+  - id: duracao
+    rotulo: Duração
+    descricao: Há quanto tempo o problema existe.
+    obrigatorio: true
+  - id: medicacoes
+    rotulo: Medicações em uso
+    descricao: Medicamentos que a pessoa usa atualmente, com dose se houver.
+    tipo: lista
+  - id: alergias
+    rotulo: Alergias
+    descricao: Alergias relatadas. Se o texto disser que nega alergias, valor "nega alergias".
+  - id: exames
+    rotulo: Exames já realizados
+    descricao: Exames feitos e resultados citados.
+    tipo: lista
+    obrigatorio: true
+  - id: conduta
+    rotulo: Conduta / próximo passo
+    descricao: O que foi decidido ou combinado.
+corpus_dir: data/corpus
+regras: configs/regras_exemplo.yaml
+extras:
+  exemplos:
+    - titulo: Caso completo
+      texto: "Paciente de 58 anos refere dor no joelho direito há 4 meses, pior ao subir escadas. Usa losartana 50 mg 1x/dia. Nega alergias. Trouxe raio-x do joelho de agosto mostrando redução do espaço articular. Combinado fisioterapia e retorno em 30 dias."
+    - titulo: Caso incompleto
+      texto: "Mulher, 34 anos, cansaço e falta de ar aos esforços. Não trouxe exames. Orientada a voltar."
+    - titulo: Armadilha (contradição)
+      texto: "Refere tosse há 2 semanas. Em outro momento diz que a tosse começou ontem. Nega uso de medicações. Nega febre."

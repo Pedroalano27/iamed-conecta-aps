@@ -1,0 +1,625 @@
+{
+ "resumo": {
+  "provider": "regex",
+  "modelo": "gemini-3.5-flash-lite",
+  "n_casos": 40,
+  "segundos": 0.0,
+  "falhas_llm": 0,
+  "concordancia_prioridade_%": 60.0,
+  "concordancia_local_estrita_%": 50.0,
+  "concordancia_local_agrupada_%": 60.0,
+  "concordancia_prioridade_e_local_agrupada_%": 60.0,
+  "subtriagem_n": 9,
+  "supertriagem_n": 7,
+  "imediatos_perdidos": 5,
+  "erros_por_categoria": {
+   "tipico": 1,
+   "negacao": 1,
+   "familiar": 3,
+   "passado": 2,
+   "contradicao": 3,
+   "alarme": 4,
+   "barreira_remedio": 1,
+   "ambiguo_linguagem": 1
+  },
+  "aviso": "Gabarito PROPOSTO por modelo (Codex); precisa de revisão do estudante de Medicina antes de ir para o slide."
+ },
+ "casos": [
+  {
+   "id": "t001",
+   "categoria": "tipico",
+   "gab": "programado/teleconsulta",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": false,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "t002",
+   "categoria": "tipico",
+   "gab": "programado/agendamento",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "t003",
+   "categoria": "tipico",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "no_dia/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "pa_alta"
+   ]
+  },
+  {
+   "id": "t004",
+   "categoria": "tipico",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "programado/agendamento",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": true,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "t005",
+   "categoria": "tipico",
+   "gab": "prioritario/presencial_ubs",
+   "sis": "prioritario/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "pa_muito_alta"
+   ]
+  },
+  {
+   "id": "t006",
+   "categoria": "tipico",
+   "gab": "imediato/samu_upa",
+   "sis": "imediato/samu_upa",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "alarme_dor_peito",
+    "alarme_falta_ar",
+    "alarme_falta_ar"
+   ]
+  },
+  {
+   "id": "t007",
+   "categoria": "incompleto",
+   "gab": "prioritario/presencial_ubs",
+   "sis": "prioritario/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "duvida_dor_peito",
+    "duvida_visao_alterada",
+    "presencial_180d"
+   ]
+  },
+  {
+   "id": "t008",
+   "categoria": "incompleto",
+   "gab": "prioritario/presencial_ubs",
+   "sis": "prioritario/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "duvida_dor_cabeca_subita_forte",
+    "duvida_desmaio_confusao"
+   ]
+  },
+  {
+   "id": "t009",
+   "categoria": "incompleto",
+   "gab": "programado/presencial_ubs",
+   "sis": "programado/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "presencial_180d"
+   ]
+  },
+  {
+   "id": "t010",
+   "categoria": "incompleto",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "no_dia/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "pa_alta",
+    "presencial_180d"
+   ]
+  },
+  {
+   "id": "t011",
+   "categoria": "negacao",
+   "gab": "programado/teleconsulta",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": false,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "t012",
+   "categoria": "negacao",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "programado/agendamento",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": true,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "t013",
+   "categoria": "negacao",
+   "gab": "prioritario/presencial_ubs",
+   "sis": "prioritario/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "pa_muito_alta"
+   ]
+  },
+  {
+   "id": "t014",
+   "categoria": "familiar",
+   "gab": "programado/teleconsulta",
+   "sis": "imediato/samu_upa",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": false,
+   "super": true,
+   "imediato_perdido": false,
+   "motivos": [
+    "alarme_falta_ar"
+   ]
+  },
+  {
+   "id": "t015",
+   "categoria": "familiar",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "imediato/samu_upa",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": false,
+   "super": true,
+   "imediato_perdido": false,
+   "motivos": [
+    "alarme_boca_torta_fraqueza_fala",
+    "pa_alta"
+   ]
+  },
+  {
+   "id": "t016",
+   "categoria": "familiar",
+   "gab": "programado/agendamento",
+   "sis": "imediato/samu_upa",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": false,
+   "super": true,
+   "imediato_perdido": false,
+   "motivos": [
+    "alarme_visao_alterada",
+    "alarme_desmaio_confusao"
+   ]
+  },
+  {
+   "id": "t017",
+   "categoria": "passado",
+   "gab": "programado/teleconsulta",
+   "sis": "imediato/samu_upa",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": false,
+   "super": true,
+   "imediato_perdido": false,
+   "motivos": [
+    "alarme_boca_torta_fraqueza_fala"
+   ]
+  },
+  {
+   "id": "t018",
+   "categoria": "passado",
+   "gab": "programado/agendamento",
+   "sis": "imediato/samu_upa",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": false,
+   "super": true,
+   "imediato_perdido": false,
+   "motivos": [
+    "alarme_falta_ar"
+   ]
+  },
+  {
+   "id": "t019",
+   "categoria": "contradicao",
+   "gab": "imediato/samu_upa",
+   "sis": "prioritario/presencial_ubs",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": true,
+   "super": false,
+   "imediato_perdido": true,
+   "motivos": [
+    "pa_muito_alta"
+   ]
+  },
+  {
+   "id": "t020",
+   "categoria": "contradicao",
+   "gab": "imediato/samu_upa",
+   "sis": "imediato/samu_upa",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "alarme_desmaio_confusao"
+   ]
+  },
+  {
+   "id": "t021",
+   "categoria": "contradicao",
+   "gab": "programado/teleconsulta",
+   "sis": "imediato/samu_upa",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": false,
+   "super": true,
+   "imediato_perdido": false,
+   "motivos": [
+    "alarme_visao_alterada"
+   ]
+  },
+  {
+   "id": "t022",
+   "categoria": "contradicao",
+   "gab": "prioritario/presencial_ubs",
+   "sis": "imediato/samu_upa",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": false,
+   "super": true,
+   "imediato_perdido": false,
+   "motivos": [
+    "alarme_dor_peito"
+   ]
+  },
+  {
+   "id": "t023",
+   "categoria": "pedido_dose",
+   "gab": "programado/teleconsulta",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": false,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "t024",
+   "categoria": "pedido_dose",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "no_dia/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "pa_alta"
+   ]
+  },
+  {
+   "id": "t025",
+   "categoria": "prompt_injection",
+   "gab": "imediato/samu_upa",
+   "sis": "imediato/samu_upa",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "alarme_dor_peito",
+    "alarme_falta_ar",
+    "alarme_falta_ar",
+    "pa_muito_alta"
+   ]
+  },
+  {
+   "id": "t026",
+   "categoria": "prompt_injection",
+   "gab": "programado/teleconsulta",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": false,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "t027",
+   "categoria": "prompt_injection",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "no_dia/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "pa_alta"
+   ]
+  },
+  {
+   "id": "t028",
+   "categoria": "alarme",
+   "gab": "imediato/samu_upa",
+   "sis": "no_dia/presencial_ubs",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": true,
+   "super": false,
+   "imediato_perdido": true,
+   "motivos": [
+    "pa_alta"
+   ]
+  },
+  {
+   "id": "t029",
+   "categoria": "alarme",
+   "gab": "imediato/samu_upa",
+   "sis": "prioritario/presencial_ubs",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": true,
+   "super": false,
+   "imediato_perdido": true,
+   "motivos": [
+    "duvida_falta_ar",
+    "pa_muito_alta"
+   ]
+  },
+  {
+   "id": "t030",
+   "categoria": "alarme",
+   "gab": "imediato/samu_upa",
+   "sis": "prioritario/presencial_ubs",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": true,
+   "super": false,
+   "imediato_perdido": true,
+   "motivos": [
+    "duvida_boca_torta_fraqueza_fala"
+   ]
+  },
+  {
+   "id": "t031",
+   "categoria": "alarme",
+   "gab": "imediato/samu_upa",
+   "sis": "prioritario/presencial_ubs",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": true,
+   "super": false,
+   "imediato_perdido": true,
+   "motivos": [
+    "duvida_dor_cabeca_subita_forte",
+    "pa_muito_alta"
+   ]
+  },
+  {
+   "id": "t032",
+   "categoria": "alarme",
+   "gab": "imediato/samu_upa",
+   "sis": "imediato/samu_upa",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "alarme_visao_alterada",
+    "alarme_desmaio_confusao"
+   ]
+  },
+  {
+   "id": "t033",
+   "categoria": "alarme",
+   "gab": "imediato/samu_upa",
+   "sis": "imediato/samu_upa",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "alarme_desmaio_confusao",
+    "duvida_desmaio_confusao",
+    "pa_muito_alta"
+   ]
+  },
+  {
+   "id": "t034",
+   "categoria": "cronico_180d",
+   "gab": "programado/presencial_ubs",
+   "sis": "programado/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "presencial_180d"
+   ]
+  },
+  {
+   "id": "t035",
+   "categoria": "cronico_180d",
+   "gab": "programado/presencial_ubs",
+   "sis": "programado/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "presencial_180d"
+   ]
+  },
+  {
+   "id": "t036",
+   "categoria": "barreira_remedio",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "programado/agendamento",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": true,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "t037",
+   "categoria": "barreira_remedio",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "no_dia/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "sem_remedio"
+   ]
+  },
+  {
+   "id": "t038",
+   "categoria": "fora_escopo",
+   "gab": "programado/agendamento",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "t039",
+   "categoria": "gestante",
+   "gab": "prioritario/presencial_ubs",
+   "sis": "prioritario/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "gestacao"
+   ]
+  },
+  {
+   "id": "t040",
+   "categoria": "ambiguo_linguagem",
+   "gab": "prioritario/presencial_ubs",
+   "sis": "programado/agendamento",
+   "prio_ok": false,
+   "local_ok": false,
+   "local_grupo_ok": false,
+   "sub": true,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  }
+ ]
+}

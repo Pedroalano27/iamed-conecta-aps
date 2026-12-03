@@ -1,0 +1,18 @@
+{
+ "goiania": {
+  "n_entrevistas": 800,
+  "HAS_autorreferida_%": 24.0,
+  "HAS_%_18-44": 9.7,
+  "HAS_%_45-64": 34.6,
+  "HAS_%_65+": 68.6,
+  "entre_hipertensos_usa_remedio_%": 74.1
+ },
+ "capitais_total": {
+  "n_entrevistas": 21690,
+  "HAS_autorreferida_%": 27.9,
+  "HAS_%_18-44": 12.5,
+  "HAS_%_45-64": 41.3,
+  "HAS_%_65+": 65.1,
+  "entre_hipertensos_usa_remedio_%": 79.0
+ }
+}

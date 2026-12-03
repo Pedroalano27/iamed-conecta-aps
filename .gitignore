@@ -1,0 +1,18 @@
+# Dados brutos (DATASUS, Vigitel, AnonyMED-BR): baixar do servidor da equipe, não versionar
+dados/
+# Ambientes e artefatos de treino
+ml/.venv/
+ml/runs/*/modelo/
+ml/runs/*/ckpt/
+**/.venv/
+**/__pycache__/
+# Segredos
+**/.env
+# Locais / gerados
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+base/data/audit.jsonl
+*.log
+trabalho/audio_sintetico/*.wav
+base/web/acolhe/tests/.browser-profile/
+node_modules/

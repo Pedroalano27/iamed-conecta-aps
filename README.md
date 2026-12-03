@@ -1,0 +1,52 @@
+# IA Med Challenge 2026 · Trilha 1 · Conecta APS
+
+Acolhimento digital da pessoa adulta com hipertensão: **a IA organiza o relato, regras fixas classificam, o profissional decide.**
+Nome do produto provisório (AcolheAPS); o repositório será renomeado quando a equipe decidir.
+
+> Protótipo **não validado clinicamente**. Todos os casos são **sintéticos**. Nunca coloque dado real de paciente aqui.
+
+Equipe: Pedro (IA/back), Bruno (UX/acessibilidade), Eduardo (negócio), João Pedro Godoy (Medicina).
+Entrega: **05/12, 11h**. Congelamento do MVP: **05/12, 9h**.
+
+## Rodar (Windows, PowerShell, na raiz do repo)
+
+Uma vez:
+
+```powershell
+cd base; python -m venv .venv; .venv\Scripts\pip install -r requirements.txt; cd ..
+```
+
+Subir sem chave de API (respostas gravadas):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File base\rodar_demo.ps1 -Replay
+```
+
+Abra `http://localhost:8765/static/acolhe/index.html` e clique em **Carregar demo**.
+Com chave Gemini: crie `base/.env` (veja `base/.env.example`) e rode sem `-Replay`. **Nunca commite o `.env`.**
+`-Rede` libera o acesso para colegas na mesma rede Wi-Fi.
+
+## Testes
+
+```powershell
+cd base; .venv\Scripts\python -m pytest -q tests
+.venv\Scripts\python.exe -B web\acolhe\tests\contratos.py
+```
+
+## Onde está cada coisa
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `base/app/` | Backend FastAPI: extração com evidência, triagem por regras, PII, orientações, auditoria |
+| `base/web/acolhe/` | Telas (HTML/CSS/JS puros): paciente, fila, caso, teleconsulta, acompanhamento |
+| `base/eval/` | Casos sintéticos e avaliação (holdout2: 90%, 0 emergências perdidas) |
+| `ml/` | NER de dados pessoais (BERTimbau), ASR; modelos treinados não versionados |
+| `pesquisa/` | Pesquisa do desafio, protocolos, documento de produto |
+| `trabalho/entregas/` | Resumo executivo, pitch, RIPD, **revisão do Godoy**, **revisão de UX do Bruno** |
+
+## Como trabalhar
+
+1. `git pull` antes de começar.
+2. Crie um branch: `ux/...`, `clinico/...`, `negocio/...`.
+3. Commits pequenos; rode os testes.
+4. Abra um Pull Request e marque o Pedro. Não mexa em `base/app/` nem nas travas de segurança sem combinar.

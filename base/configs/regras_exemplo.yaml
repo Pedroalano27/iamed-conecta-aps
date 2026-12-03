@@ -1,0 +1,15 @@
+# Regras de EXEMPLO (genéricas). Trocar pelas regras curadas do protocolo do desafio.
+regras:
+  - id: sinal_alarme_dor_toracica
+    nivel: alto
+    mensagem: "Possível sinal de alarme citado. Avaliação presencial imediata pelo profissional."
+    se_contem: ["dor (no )?peito", "dor tor[aá]cica", "desmaio", "s[ií]ncope"]
+    exceto_se: ["nega (dor (no )?peito|dor tor[aá]cica|desmaio|s[ií]ncope)"]
+  - id: falta_exames
+    nivel: medio
+    mensagem: "Nenhum exame registrado. Verificar se é exigido pelo protocolo."
+    campo_vazio: exames
+  - id: dispneia
+    nivel: medio
+    mensagem: "Falta de ar relatada: registrar intensidade e sinais vitais."
+    se_contem: ["falta de ar", "dispneia"]

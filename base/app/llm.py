@@ -1,0 +1,170 @@
+"""Camada de LLM: saída JSON validada por schema, com gravação/replay para demo offline.
+
+Provedores (env LLM_PROVIDER):
+- gemini:    Google Gemini (padrão da equipe) com saída JSON por schema.
+- ollama:    modelo aberto local (Qwen/Llama) — dados não saem da máquina.
+- anthropic: chama o Claude (Anthropic SDK) com structured outputs.
+- replay:    só usa respostas gravadas em data/cache (palco sem internet).
+- mock:      não chama LLM; devolve tudo "ausente" (testes de pipeline).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+from .config import ROOT, env
+
+CACHE = ROOT / "data" / "cache"
+
+
+class LLMIndisponivel(RuntimeError):
+    pass
+
+
+def _key(system: str, user: str, schema: dict) -> str:
+    raw = json.dumps([system, user, schema], ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+
+
+def _cache_get(k: str) -> dict | None:
+    p = CACHE / f"{k}.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+def _cache_put(k: str, data: dict) -> None:
+    CACHE.mkdir(parents=True, exist_ok=True)
+    (CACHE / f"{k}.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _anthropic_json(system: str, user: str, schema: dict) -> dict:
+    import anthropic
+
+    client = anthropic.Anthropic()
+    model = env("LLM_MODEL", "claude-opus-5-5")
+    kwargs = dict(
+        model=model,
+        max_tokens=16000,
+        system=system,
+        messages=[{"role": "user", "content": user}],
+        output_config={
+            "effort": env("LLM_EFFORT", "medium"),
+            "format": {"type": "json_schema", "schema": schema},
+        },
+    )
+    try:
+        if model in {"claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5"}:
+            # Fallback server-side em caso de recusa por classificador de segurança.
+            resp = client.beta.messages.create(
+                betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kwargs
+            )
+        else:
+            resp = client.messages.create(**kwargs)
+    except anthropic.RateLimitError as e:
+        raise LLMIndisponivel(f"Limite de taxa: {e}") from e
+    except anthropic.APIStatusError as e:
+        raise LLMIndisponivel(f"Erro da API ({e.status_code}): {e.message}") from e
+    except anthropic.APIConnectionError as e:
+        raise LLMIndisponivel(f"Sem conexão com a API: {e}") from e
+
+    if resp.stop_reason == "refusal":
+        raise LLMIndisponivel("O modelo recusou a solicitação.")
+    if resp.stop_reason == "max_tokens":
+        raise LLMIndisponivel("Resposta cortada por max_tokens.")
+    text = next(b.text for b in resp.content if b.type == "text")
+    return json.loads(text)
+
+
+def _gemini_json(system: str, user: str, schema: dict) -> dict:
+    """Gemini (Google AI Studio / Vertex) com saída JSON validada por schema.
+
+    Chave em GEMINI_API_KEY (ou GOOGLE_API_KEY). Modelo em LLM_MODEL.
+    ATENÇÃO LGPD: no tier gratuito do AI Studio o Google pode usar prompts para
+    melhorar produtos — só enviar dados sintéticos/mascarados.
+    """
+    from google import genai
+    from google.genai import errors, types
+
+    key = env("GEMINI_API_KEY") or env("GOOGLE_API_KEY")
+    if not key:
+        raise LLMIndisponivel("GEMINI_API_KEY não configurada no .env.")
+    client = genai.Client(api_key=key)
+    model = env("LLM_MODEL", "gemini-3.5-flash-lite")
+    cfg = types.GenerateContentConfig(
+        system_instruction=system,
+        response_mime_type="application/json",
+        response_json_schema=schema,
+        temperature=0,
+    )
+    import time
+
+    for tentativa in range(4):  # 429/503 do tier gratuito são comuns: espera e tenta de novo
+        try:
+            resp = client.models.generate_content(model=model, contents=user, config=cfg)
+            break
+        except errors.APIError as e:
+            if getattr(e, "code", None) in (429, 500, 503) and tentativa < 3:
+                time.sleep(5 * 2 ** tentativa)
+                continue
+            raise LLMIndisponivel(f"Erro da API Gemini ({getattr(e, 'code', '?')}): {e}") from e
+        except Exception as e:  # rede, DNS, timeout
+            raise LLMIndisponivel(f"Falha ao chamar o Gemini: {e}") from e
+
+    cand = (resp.candidates or [None])[0]
+    reason = str(getattr(cand, "finish_reason", "") or "")
+    if cand is None or "SAFETY" in reason or "PROHIBITED" in reason:
+        raise LLMIndisponivel(f"O modelo bloqueou a resposta ({reason or 'sem candidato'}).")
+    if "MAX_TOKENS" in reason:
+        raise LLMIndisponivel("Resposta cortada por limite de tokens.")
+    try:
+        return json.loads(resp.text)
+    except (TypeError, json.JSONDecodeError) as e:
+        raise LLMIndisponivel(f"Gemini devolveu JSON inválido: {e}") from e
+
+
+def _ollama_json(system: str, user: str, schema: dict) -> dict:
+    """Modelo aberto local via Ollama (dados não saem da máquina). LLM_MODEL ex.: qwen2.5:7b."""
+    import urllib.request
+
+    body = {
+        "model": env("LLM_MODEL", "qwen2.5:7b"),
+        "stream": False,
+        "format": schema,
+        "options": {"temperature": 0},
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+    }
+    req = urllib.request.Request(
+        env("OLLAMA_URL", "http://127.0.0.1:11434") + "/api/chat",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            out = json.loads(r.read().decode("utf-8"))
+        return json.loads(out["message"]["content"])
+    except Exception as e:
+        raise LLMIndisponivel(f"Falha no modelo local (Ollama): {e}") from e
+
+
+PROVEDORES = {"anthropic": _anthropic_json, "gemini": _gemini_json, "ollama": _ollama_json}
+
+
+def complete_json(system: str, user: str, schema: dict) -> tuple[dict, str]:
+    """Retorna (json, origem) onde origem ∈ {"ao_vivo", "replay", "mock"}."""
+    provider = env("LLM_PROVIDER", "gemini")
+    k = _key(system, user, schema)
+
+    if provider == "mock":
+        return {}, "mock"
+    if provider == "replay":
+        cached = _cache_get(k)
+        if cached is None:
+            raise LLMIndisponivel("Modo replay: esta entrada não foi gravada antes.")
+        return cached, "replay"
+
+    if provider not in PROVEDORES:
+        raise LLMIndisponivel(f"LLM_PROVIDER desconhecido: {provider}")
+    data = PROVEDORES[provider](system, user, schema)
+    if env("LLM_RECORD", "1") == "1":
+        _cache_put(k, data)
+    return data, "ao_vivo"

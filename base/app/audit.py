@@ -1,0 +1,50 @@
+"""Log de auditoria append-only com encadeamento de hash (adulteração detectável)."""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timezone
+
+from .config import ROOT
+
+LOG = ROOT / "data" / "audit.jsonl"
+
+
+def _ultimo_hash() -> str:
+    if not LOG.exists():
+        return "0" * 64
+    linhas = LOG.read_text(encoding="utf-8").strip().splitlines()
+    return json.loads(linhas[-1])["hash"] if linhas else "0" * 64
+
+
+def registrar(evento: str, usuario: str, dados: dict) -> dict:
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    reg = {
+        "quando": datetime.now(timezone.utc).isoformat(),
+        "evento": evento,
+        "usuario": usuario,
+        "dados": dados,
+        "hash_anterior": _ultimo_hash(),
+    }
+    reg["hash"] = hashlib.sha256(json.dumps(reg, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    with open(LOG, "a", encoding="utf-8") as f:
+        f.write(json.dumps(reg, ensure_ascii=False) + "\n")
+    return reg
+
+
+def listar(n: int = 50) -> list[dict]:
+    if not LOG.exists():
+        return []
+    return [json.loads(l) for l in LOG.read_text(encoding="utf-8").strip().splitlines()[-n:]]
+
+
+def verificar_integridade() -> bool:
+    anterior = "0" * 64
+    for reg in listar(10**9):
+        h = reg.pop("hash")
+        if reg["hash_anterior"] != anterior:
+            return False
+        if hashlib.sha256(json.dumps(reg, ensure_ascii=False, sort_keys=True).encode()).hexdigest() != h:
+            return False
+        anterior = h
+    return True

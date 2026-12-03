@@ -1,0 +1,42 @@
+1º IA Med Challenge 2026 - Documento do Desafio | Trilha 1 
+1º IA MED CHALLENGE 2026 
+DOCUMENTO DO DESAFIO — TRILHA 1 
+Revelação oficial: 2 de dezembro de 2026, às 20h 
+ 
+ 
+Objetivo geral. Os desafios do IA Med Challenge deverão gerar MVPs capazes de demonstrar, de 
+forma objetiva, o uso responsável da inteligência artificial para resolver problemas reais de saúde. 
+As equipes deverão apresentar solução funcional ou prova de conceito, arquitetura proposta, fluxo 
+de uso, principais tecnologias, limitações, aspectos de segurança e viabilidade de implantação. 
+ 
+TRILHA 1 - IA para Atenção Primária e Saúde Digital 
+DESAFIO CONECTA APS (Atenção Primária à Saúde) - Telemedicina + IA para transformar o 
+cuidado primário 
+Problema proposto. Desenvolver uma solução digital que integre telemedicina e inteligência 
+artificial para ampliar o acesso, organizar a jornada do paciente e aumentar a resolutividade do 
+atendimento primário, mantendo o profissional de saúde no centro das decisões clínicas. 
+ 
+Pergunta do desafio. Como utilizar inteligência artificial para conectar o paciente à Atenção 
+Primária por telemedicina, identificar necessidades e prioridades, preparar melhor a consulta, apoiar 
+o profissional e acompanhar o paciente após o atendimento? 
+ 
+O MVP deverá demonstrar, preferencialmente, uma jornada integrada contendo: 
+ entrada digital do paciente e coleta estruturada de informações relevantes; 
+ triagem e priorização assistidas por IA, com critérios transparentes e possibilidade de revisão 
+humana; 
+ encaminhamento para teleatendimento ou fluxo presencial quando necessário; 
+ resumo clínico organizado para apoiar o profissional antes ou durante a teleconsulta; 
+ apoio à decisão e à organização do cuidado sem substituir a responsabilidade do profissional; 
+ plano de acompanhamento após a consulta, com orientações, lembretes, sinais de alerta e 
+possibilidade de reavaliação; 
+ mecanismos de privacidade, consentimento, segurança dos dados e registro das principais 
+decisões do sistema. 
+ 
+Pontos que serão especialmente valorizados. Simplicidade da experiência do usuário; impacto 
+potencial sobre acesso e resolutividade; integração real entre telemedicina e IA; explicabilidade da 
+triagem; continuidade do cuidado; viabilidade de implantação; segurança; proteção de dados; e 
+demonstração clara do papel do profissional de saúde no fluxo. 
+ 
+Limite conceitual. O MVP não deverá se apresentar como substituto do médico ou de outro 
+profissional de saúde, nem como sistema autônomo de diagnóstico. A IA deverá funcionar como 
+ferramenta de organização, apoio, priorização e continuidade do cuidado. 

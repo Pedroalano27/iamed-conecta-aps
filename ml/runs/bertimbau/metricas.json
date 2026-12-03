@@ -1,0 +1,107 @@
+{
+ "modelo": "neuralmind/bert-base-portuguese-cased",
+ "minutos_treino": 9.4,
+ "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+ "teste_sintetico": {
+  "f1": 0.9511,
+  "precisao": 0.9418,
+  "recall": 0.9606
+ },
+ "por_classe": {
+  "CONTATO": {
+   "precision": 0.9721,
+   "recall": 0.9775,
+   "f1-score": 0.9748,
+   "support": 534.0
+  },
+  "DATA": {
+   "precision": 0.9603,
+   "recall": 0.959,
+   "f1-score": 0.9596,
+   "support": 781.0
+  },
+  "ENDERECO": {
+   "precision": 0.8962,
+   "recall": 0.9137,
+   "f1-score": 0.9049,
+   "support": 255.0
+  },
+  "ID": {
+   "precision": 0.9721,
+   "recall": 0.9755,
+   "f1-score": 0.9738,
+   "support": 572.0
+  },
+  "IDADE": {
+   "precision": 0.9825,
+   "recall": 0.9912,
+   "f1-score": 0.9868,
+   "support": 339.0
+  },
+  "INSTITUICAO": {
+   "precision": 0.6784,
+   "recall": 0.893,
+   "f1-score": 0.7711,
+   "support": 215.0
+  },
+  "LOCAL": {
+   "precision": 0.9426,
+   "recall": 0.9571,
+   "f1-score": 0.9498,
+   "support": 326.0
+  },
+  "NOME": {
+   "precision": 0.9721,
+   "recall": 0.9845,
+   "f1-score": 0.9783,
+   "support": 1097.0
+  },
+  "OUTRO": {
+   "precision": 0.7347,
+   "recall": 0.6316,
+   "f1-score": 0.6792,
+   "support": 57.0
+  },
+  "PROFISSAO": {
+   "precision": 0.9438,
+   "recall": 0.9368,
+   "f1-score": 0.9403,
+   "support": 269.0
+  },
+  "micro avg": {
+   "precision": 0.9418,
+   "recall": 0.9606,
+   "f1-score": 0.9511,
+   "support": 4445.0
+  },
+  "macro avg": {
+   "precision": 0.9055,
+   "recall": 0.922,
+   "f1-score": 0.9119,
+   "support": 4445.0
+  },
+  "weighted avg": {
+   "precision": 0.9453,
+   "recall": 0.9606,
+   "f1-score": 0.9522,
+   "support": 4445.0
+  }
+ },
+ "baseline_regex": {
+  "escopo": "CONTATO+ID (sobreposição)",
+  "precisao": 0.988,
+  "recall": 0.56,
+  "recall_NOME": 0.0,
+  "n_nomes_no_teste": 1024,
+  "obs": "regex não detecta nomes nem endereços"
+ },
+ "hiper": {
+  "modelo": "neuralmind/bert-base-portuguese-cased",
+  "saida": "ml/runs/bertimbau",
+  "epocas": 6,
+  "lr": 5e-05,
+  "bs": 8,
+  "maxlen": 512
+ },
+ "obs": "Teste = parte sintética pública do AnonyMED-BR (parte real não é pública). Métrica entity-level (seqeval)."
+}

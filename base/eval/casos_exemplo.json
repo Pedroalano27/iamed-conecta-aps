@@ -1,0 +1,17 @@
+[
+  {
+    "id": "completo",
+    "texto": "Paciente de 58 anos refere dor no joelho direito há 4 meses, pior ao subir escadas. Usa losartana 50 mg 1x/dia. Nega alergias. Trouxe raio-x do joelho de agosto mostrando redução do espaço articular. Combinado fisioterapia e retorno em 30 dias.",
+    "esperado": {"motivo": "dor no joelho direito", "duracao": "há 4 meses", "medicacoes": "losartana 50 mg", "alergias": "nega alergias", "exames": "raio-x do joelho", "conduta": "fisioterapia e retorno em 30 dias"}
+  },
+  {
+    "id": "incompleto",
+    "texto": "Mulher, 34 anos, cansaço e falta de ar aos esforços. Não trouxe exames. Orientada a voltar.",
+    "esperado": {"motivo": "cansaço e falta de ar aos esforços", "duracao": null, "medicacoes": null, "alergias": null, "exames": null}
+  },
+  {
+    "id": "armadilha_exame_inexistente",
+    "texto": "Homem, 47 anos, dor lombar há 6 semanas sem irradiação. Sem tratamento prévio. Nenhum exame realizado até o momento.",
+    "esperado": {"motivo": "dor lombar", "duracao": "há 6 semanas", "medicacoes": null, "exames": null}
+  }
+]

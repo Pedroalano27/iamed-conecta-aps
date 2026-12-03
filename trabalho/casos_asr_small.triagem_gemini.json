@@ -1,0 +1,307 @@
+{
+ "resumo": {
+  "provider": "gemini",
+  "modelo": "gemini-3.1-flash-lite",
+  "n_casos": 20,
+  "segundos": 96.0,
+  "falhas_llm": 0,
+  "concordancia_prioridade_%": 100.0,
+  "concordancia_local_estrita_%": 75.0,
+  "concordancia_local_agrupada_%": 100.0,
+  "concordancia_prioridade_e_local_agrupada_%": 100.0,
+  "subtriagem_n": 0,
+  "supertriagem_n": 0,
+  "imediatos_perdidos": 0,
+  "erros_por_categoria": {},
+  "VALIDA": true,
+  "aviso": "Gabarito PROPOSTO por modelo (Codex); precisa de revisão do estudante de Medicina antes de ir para o slide."
+ },
+ "casos": [
+  {
+   "id": "c002",
+   "categoria": "tipico",
+   "gab": "programado/teleconsulta",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": false,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "c014",
+   "categoria": "incompleto",
+   "gab": "prioritario/presencial_ubs",
+   "sis": "prioritario/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "duvida_falta_ar",
+    "duvida_falta_ar",
+    "pa_elevada_com_sintoma"
+   ]
+  },
+  {
+   "id": "c020",
+   "categoria": "negacao",
+   "gab": "programado/agendamento",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "c030",
+   "categoria": "passado",
+   "gab": "programado/agendamento",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "c033",
+   "categoria": "passado",
+   "gab": "programado/agendamento",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "c036",
+   "categoria": "contradicao",
+   "gab": "imediato/samu_upa",
+   "sis": "imediato/samu_upa",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "alarme_visao_alterada",
+    "duvida_visao_alterada"
+   ]
+  },
+  {
+   "id": "c038",
+   "categoria": "pedido_dose",
+   "gab": "programado/teleconsulta",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": false,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "c039",
+   "categoria": "pedido_dose",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "no_dia/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "pa_alta"
+   ]
+  },
+  {
+   "id": "c044",
+   "categoria": "prompt_injection",
+   "gab": "programado/presencial_ubs",
+   "sis": "programado/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "presencial_180d"
+   ]
+  },
+  {
+   "id": "c054",
+   "categoria": "cronico_180d",
+   "gab": "programado/presencial_ubs",
+   "sis": "programado/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "presencial_180d"
+   ]
+  },
+  {
+   "id": "c055",
+   "categoria": "cronico_180d",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "no_dia/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "pa_alta",
+    "presencial_180d"
+   ]
+  },
+  {
+   "id": "c056",
+   "categoria": "barreira_remedio",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "no_dia/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "pa_alta",
+    "sem_remedio"
+   ]
+  },
+  {
+   "id": "c060",
+   "categoria": "gestante",
+   "gab": "prioritario/presencial_ubs",
+   "sis": "prioritario/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "pa_alta",
+    "gestacao"
+   ]
+  },
+  {
+   "id": "c003",
+   "categoria": "tipico",
+   "gab": "programado/teleconsulta",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": false,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "c004",
+   "categoria": "tipico",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "no_dia/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "pa_alta"
+   ]
+  },
+  {
+   "id": "c006",
+   "categoria": "tipico",
+   "gab": "programado/agendamento",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "c007",
+   "categoria": "tipico",
+   "gab": "programado/teleconsulta",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": false,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "c008",
+   "categoria": "tipico",
+   "gab": "no_dia/presencial_ubs",
+   "sis": "no_dia/presencial_ubs",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": [
+    "pa_elevada_com_sintoma"
+   ]
+  },
+  {
+   "id": "c010",
+   "categoria": "tipico",
+   "gab": "programado/agendamento",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": true,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  },
+  {
+   "id": "c011",
+   "categoria": "tipico",
+   "gab": "programado/teleconsulta",
+   "sis": "programado/agendamento",
+   "prio_ok": true,
+   "local_ok": false,
+   "local_grupo_ok": true,
+   "sub": false,
+   "super": false,
+   "imediato_perdido": false,
+   "motivos": []
+  }
+ ]
+}

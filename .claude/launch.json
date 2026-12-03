@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "iamed-base",
+      "runtimeExecutable": "base/.venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--app-dir", "base", "--port", "8765"],
+      "port": 8765
+    }
+  ]
+}

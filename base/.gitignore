@@ -1,0 +1,7 @@
+.venv/
+.env
+data/cache/
+data/audit.jsonl
+__pycache__/
+.pytest_cache/
+eval/*.resultado.json

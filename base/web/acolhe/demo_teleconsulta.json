@@ -1,0 +1,15 @@
+{"aviso": "Transcrição SINTÉTICA encenada para demonstração. Não é captura ao vivo.",
+ "segmentos": [
+  {"id": "s1", "falante": "medico", "texto": "Bom dia, dona Lúcia, aqui é a doutora Ana da UBS. Tô vendo aqui que a senhora ficou sem o remédio da pressão, é isso?"},
+  {"id": "s2", "falante": "paciente", "texto": "É, doutora, a losartana acabou faz uns quatro dias e eu não consegui ir no posto."},
+  {"id": "s3", "falante": "acompanhante", "texto": "Isso, eu sou o agente de saúde dela, acabou na sexta mesmo."},
+  {"id": "s4", "falante": "medico", "texto": "Tá certo. A senhora tá sentindo dor no peito, falta de ar, alguma fraqueza num lado do corpo?"},
+  {"id": "s5", "falante": "paciente", "texto": "Não, nada disso não, só uma dorzinha de cabeça fraca de tarde."},
+  {"id": "s6", "falante": "medico", "texto": "Então vamos fazer assim: vou renovar a receita da losartana do mesmo jeito que a senhora já tomava, e o agente de saúde ajuda a pegar na farmácia da unidade hoje."},
+  {"id": "s7", "falante": "paciente", "texto": "Doutora, e se eu tomar dois de uma vez hoje pra compensar os dias que fiquei sem?"},
+  {"id": "s8", "falante": "medico", "texto": "Não, dona Lúcia, não precisa compensar não. Volta a tomar normal, um por dia como antes."},
+  {"id": "s9", "falante": "medico", "texto": "E eu quero que a senhora passe na unidade em sete dias pra gente medir a pressão presencialmente."},
+  {"id": "s10", "falante": "incerto", "texto": "[inaudível] o exame de sangue também"},
+  {"id": "s11", "falante": "medico", "texto": "Se aparecer dor no peito, falta de ar, boca torta ou fraqueza, liga 192 na hora, tá bom?"},
+  {"id": "s12", "falante": "paciente", "texto": "Tá bom, doutora, obrigada."}
+ ]}

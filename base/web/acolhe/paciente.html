@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AcolheAPS · Seu acolhimento</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="paciente.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body data-page="paciente" class="patient-page">
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+  <div id="cabecalho"></div>
+  <main id="conteudo" class="patient-container">
+    <p class="eyebrow">Estamos aqui para ouvir</p><h1>Vamos cuidar de você</h1><p>Use apenas informações inventadas nesta demonstração.</p>
+    <div class="patient-progress"><span id="passo-texto">Passo 1 de 5 · Sua escolha</span><progress id="progresso" value="1" max="5" aria-label="Etapas do acolhimento"></progress></div>
+    <!-- A região existe antes do clique para anunciar o alarme imediatamente. -->
+    <div id="alarme-live" role="alert" aria-live="assertive" aria-atomic="true"></div>
+    <div id="paciente-erro" class="feedback" role="alert"></div>
+    <!-- O seletor permanece fora das etapas para permitir a troca sem limpar os campos. -->
+    <section id="modos-persistentes" class="panel" hidden aria-label="Modo de entrada">
+      <label for="modo">Como prefere responder?</label><select id="modo"><option value="voz">Conversar por voz</option><option value="texto" selected>Digitar</option><option value="assistido">Responder com ajuda de ACS/familiar</option></select>
+      <div id="apoio-autor" hidden><label for="autor-ajuda">Quem está ajudando a preencher, com a concordância da pessoa?</label><select id="autor-ajuda"><option value="acs">ACS</option><option value="familiar">Familiar / acompanhante</option></select></div>
+      <p id="voz-disponibilidade" class="small muted"></p><p id="modo-status" class="small" role="status" aria-live="polite"></p>
+      <button id="humano" type="button" class="secondary full">Prefiro atendimento humano sem IA</button>
+    </section>
+    <section id="passo-consentimento" class="panel patient-step" aria-labelledby="consentimento-titulo">
+      <h2 id="consentimento-titulo" tabindex="-1">Antes de começar</h2>
+      <ol class="consent-list"><li><h3>O que coletamos</h3><p>Suas respostas, seu relato e, se você souber, a pressão e o tempo desde a última consulta.</p></li><li><h3>Quem vê</h3><p>A equipe de saúde revisa as informações para organizar o atendimento. A IA ajuda a organizar o texto.</p></li><li><h3>Não é um serviço de emergência</h3><p>Se precisar de socorro agora, <a href="tel:192">ligue 192</a>. Não espere por este formulário.</p></li></ol>
+      <label class="check-row"><input id="consentimento" type="checkbox"><span>Li e concordo em enviar estas informações sintéticas para a equipe.</span></label>
+      <button id="consentir" type="button" class="full">Concordar e continuar</button>
+    </section>
+    <section id="passo-autor" class="panel patient-step" hidden aria-labelledby="autor-titulo"><h2 id="autor-titulo" tabindex="-1">Escolha seu modo acima</h2><p>As respostas devem ser sobre a pessoa que precisa do atendimento. Você pode trocar de modo a qualquer momento, preservando o que já respondeu.</p><button type="button" id="iniciar-perguntas" class="full">Responder às perguntas de segurança</button><button type="button" id="voltar-consentimento" class="text-button">← Voltar</button></section>
+    <section id="passo-perguntas" class="panel patient-step" hidden aria-labelledby="pergunta-titulo"><p id="pergunta-numero" class="eyebrow"></p><h2 id="pergunta-titulo" tabindex="-1">Carregando perguntas…</h2><button id="ouvir-pergunta" data-tts type="button" class="secondary">Ouvir de novo</button><p>Responda sobre o que está acontecendo agora. Escolha Sim, Não ou Não sei; o silêncio não conta como resposta.</p><div id="respostas-alarme" class="choice-stack"><button type="button" data-resposta="sim">Sim</button><button type="button" data-resposta="nao" class="secondary">Não</button><button type="button" data-resposta="nao_sei" class="secondary">Não sei</button></div><button id="voltar-pergunta" type="button" class="text-button">← Voltar</button></section>
+    <section id="passo-relato" class="panel patient-step" hidden aria-labelledby="relato-titulo"><h2 id="relato-titulo" tabindex="-1">Conte o que você precisa</h2><div id="voz-controles" hidden><p class="small">No navegador, o reconhecimento de voz pode ser feito pelo serviço do fabricante do navegador; no protótipo use só dados fictícios.</p><button id="voz-iniciar" type="button">Iniciar ditado</button> <button id="voz-parar" type="button" class="secondary" disabled>Parar ditado</button></div><p id="voz-status" role="status" aria-live="polite"></p><form id="form-entrada"><label for="relato">Como você está? O que aconteceu?</label><p id="relato-dica" class="muted">Pode escrever do seu jeito. O relato é opcional.</p><textarea id="relato" rows="6" aria-describedby="relato-dica" placeholder="Hoje eu…"></textarea><label for="pa">Pressão arterial, se souber (opcional)</label><input id="pa" type="text" placeholder="Ex.: 120 por 80" maxlength="80"><label for="dias">Quantos dias desde a última consulta presencial? (opcional)</label><input id="dias" type="number" min="0" step="1" inputmode="numeric" placeholder="Se não souber, deixe vazio"><button id="enviar-entrada" class="full" type="submit">Enviar para a equipe</button><button id="voltar-relato" class="text-button" type="button">← Rever respostas</button></form></section>
+    <section id="passo-resposta" class="panel patient-step" hidden aria-labelledby="resposta-titulo"><h2 id="resposta-titulo" tabindex="-1">Foi isso que você quis dizer?</h2><div id="resposta-conteudo"></div><button id="ouvir-final" data-tts type="button" class="secondary">Ouvir de novo</button><p class="note">Confirmar um fato não valida diagnóstico, classificação de risco nem a adequação da teleconsulta. A decisão é do profissional.</p><div id="fatos-lista"></div><div id="lacunas-paciente" class="warning"></div><a href="paciente.html" class="button secondary full">Começar outro acolhimento</a></section>
+    <p class="small muted">Em caso de urgência, <a href="tel:192">SAMU 192</a>.</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IA Med — revisão com evidência</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<style>
+  mark.ev { background:#fde68a; border-radius:3px; padding:0 2px; cursor:pointer }
+  mark.ev.ativo { background:#f59e0b; color:#fff }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+<header class="bg-white border-b">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+    <div>
+      <h1 class="font-bold text-lg" id="titulo">IA Med</h1>
+      <p class="text-xs text-slate-500" id="subtitulo"></p>
+    </div>
+    <span id="provider" class="text-xs px-2 py-1 rounded bg-slate-100"></span>
+  </div>
+  <div id="aviso" class="bg-amber-50 text-amber-800 text-xs px-4 py-1 text-center"></div>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 py-4 grid md:grid-cols-2 gap-4">
+  <!-- Coluna esquerda: entrada e texto com grifos -->
+  <section class="bg-white rounded-xl border p-4 flex flex-col gap-3">
+    <div class="flex flex-wrap gap-2" id="exemplos"></div>
+    <textarea id="entrada" rows="7" class="w-full border rounded-lg p-3 text-sm" placeholder="Cole ou digite o relato (dados sintéticos)"></textarea>
+    <div class="flex gap-2">
+      <button id="btnExtrair" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Analisar com IA</button>
+      <span id="status" class="text-sm text-slate-500 self-center"></span>
+    </div>
+    <div>
+      <h2 class="text-xs font-semibold uppercase text-slate-500 mb-1">Texto analisado (evidências grifadas)</h2>
+      <div id="fonte" class="text-sm leading-relaxed whitespace-pre-wrap border rounded-lg p-3 min-h-[6rem] bg-slate-50"></div>
+    </div>
+    <div id="alertas" class="flex flex-col gap-2"></div>
+  </section>
+
+  <!-- Coluna direita: campos revisáveis -->
+  <section class="bg-white rounded-xl border p-4 flex flex-col gap-3">
+    <div class="flex items-center justify-between">
+      <h2 class="font-semibold">Campos extraídos</h2>
+      <div id="resumo" class="text-xs text-slate-500"></div>
+    </div>
+    <div id="campos" class="flex flex-col gap-2"></div>
+    <textarea id="justificativa" rows="2" class="w-full border rounded-lg p-2 text-sm hidden" placeholder="Justificativa do profissional (opcional)"></textarea>
+    <button id="btnAprovar" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Aprovar e registrar</button>
+    <div id="aprovado" class="text-sm text-emerald-700"></div>
+  </section>
+</main>
+
+<footer class="max-w-7xl mx-auto px-4 pb-6">
+  <details class="bg-white rounded-xl border p-4">
+    <summary class="cursor-pointer text-sm font-semibold">Auditoria</summary>
+    <div id="auditoria" class="text-xs mt-2 font-mono"></div>
+  </details>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let ultimo = null;
+
+const COR = {
+  encontrado: "bg-emerald-100 text-emerald-800",
+  ausente: "bg-slate-100 text-slate-600",
+  incerto: "bg-amber-100 text-amber-800",
+  sem_evidencia: "bg-rose-100 text-rose-800",
+};
+const ROTULO = {
+  encontrado: "com evidência", ausente: "não informado",
+  incerto: "incerto — revisar", sem_evidencia: "bloqueado: sem evidência no texto",
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+async function carregar() {
+  const t = await (await fetch("/api/tarefa")).json();
+  $("titulo").textContent = t.nome;
+  $("subtitulo").textContent = `${t.descricao} Usuário: ${t.usuario}.`;
+  $("aviso").textContent = t.aviso;
+  $("provider").textContent = `LLM: ${t.provider}`;
+  $("exemplos").innerHTML = t.exemplos.map((e, i) =>
+    `<button data-i="${i}" class="text-xs border rounded-full px-3 py-1 hover:bg-slate-100">${esc(e.titulo)}</button>`).join("");
+  $("exemplos").querySelectorAll("button").forEach((b) => b.onclick = () => { $("entrada").value = t.exemplos[b.dataset.i].texto; });
+  auditoria();
+}
+
+function grifar(texto, campos) {
+  const spans = campos.filter((c) => c.posicao).map((c) => ({ ini: c.posicao[0], fim: c.posicao[1], id: c.id }))
+    .sort((a, b) => a.ini - b.ini);
+  let out = "", i = 0;
+  for (const s of spans) {
+    if (s.ini < i) continue;
+    out += esc(texto.slice(i, s.ini)) + `<mark class="ev" data-campo="${s.id}">${esc(texto.slice(s.ini, s.fim))}</mark>`;
+    i = s.fim;
+  }
+  return out + esc(texto.slice(i));
+}
+
+function destacar(id) {
+  document.querySelectorAll("mark.ev").forEach((m) => m.classList.toggle("ativo", m.dataset.campo === id));
+  document.querySelectorAll("[data-card]").forEach((c) => c.classList.toggle("ring-2", c.dataset.card === id));
+}
+
+function render(r) {
+  ultimo = r;
+  $("fonte").innerHTML = grifar(r.texto, r.campos);
+  document.querySelectorAll("mark.ev").forEach((m) => m.onclick = () => destacar(m.dataset.campo));
+  $("alertas").innerHTML = (r.alertas || []).map((a) => `
+    <div class="text-sm rounded-lg px-3 py-2 ${a.nivel === "alto" ? "bg-rose-50 text-rose-800 border border-rose-200" : a.nivel === "medio" ? "bg-amber-50 text-amber-800 border border-amber-200" : "bg-slate-50"}">
+      <b>Regra fixa:</b> ${esc(a.mensagem)} ${a.trecho ? `<span class="opacity-70">(“${esc(a.trecho)}”)</span>` : ""}
+    </div>`).join("");
+  $("resumo").textContent = `${r.campos.filter(c => c.status === "encontrado").length}/${r.campos.length} com evidência · ${r.bloqueados} bloqueado(s) · pendências obrigatórias: ${r.pendencias_obrigatorias.length} · origem: ${r.origem_llm}`;
+  $("campos").innerHTML = r.campos.map((c) => `
+    <div data-card="${c.id}" class="border rounded-lg p-3 ring-indigo-400">
+      <div class="flex items-center justify-between gap-2">
+        <label class="text-sm font-medium">${esc(c.rotulo)}${c.obrigatorio ? ' <span class="text-rose-500">*</span>' : ""}</label>
+        <span class="text-[11px] px-2 py-0.5 rounded ${COR[c.status]}">${ROTULO[c.status]}</span>
+      </div>
+      <input data-id="${c.id}" class="mt-1 w-full border rounded px-2 py-1 text-sm" value="${esc(c.valor)}" placeholder="${c.status === "ausente" ? "não consta no texto — preencher se souber" : ""}">
+      ${c.evidencia && c.status !== "sem_evidencia" ? `<button class="text-xs text-indigo-600 mt-1" onclick="destacar('${c.id}')">evidência: “${esc(c.evidencia)}”</button>` : ""}
+      ${c.status === "sem_evidencia" ? `<div class="text-xs text-rose-700 mt-1">O modelo propôs “${esc(c.valor_proposto_pelo_modelo)}”, mas isso não aparece no texto. Campo esvaziado.</div>` : ""}
+      ${(c.referencias || []).length ? `<details class="mt-1"><summary class="text-xs text-slate-500 cursor-pointer">referência no protocolo</summary>${c.referencias.map(ref => `<p class="text-xs text-slate-600 mt-1"><b>${esc(ref.arquivo)}, p. ${ref.pagina}:</b> ${esc(ref.texto.slice(0, 280))}…</p>`).join("")}</details>` : ""}
+    </div>`).join("");
+  $("btnAprovar").classList.remove("hidden");
+  $("justificativa").classList.remove("hidden");
+  $("aprovado").textContent = "";
+}
+
+$("btnExtrair").onclick = async () => {
+  const texto = $("entrada").value.trim();
+  if (!texto) return;
+  $("status").textContent = "Analisando…";
+  $("btnExtrair").disabled = true;
+  try {
+    const resp = await fetch("/api/extrair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto }) });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || "erro");
+    render(data);
+    $("status").textContent = "";
+  } catch (e) {
+    $("status").textContent = e.message;
+  } finally {
+    $("btnExtrair").disabled = false;
+    auditoria();
+  }
+};
+
+$("btnAprovar").onclick = async () => {
+  const campos = [...document.querySelectorAll("#campos input")].map((i) => {
+    const orig = ultimo.campos.find((c) => c.id === i.dataset.id);
+    return { id: i.dataset.id, valor: i.value || null, editado_pelo_profissional: (orig.valor || "") !== i.value, status_ia: orig.status };
+  });
+  const r = await (await fetch("/api/aprovar", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ texto: ultimo.texto, campos, justificativa: $("justificativa").value || null }) })).json();
+  $("aprovado").textContent = `Aprovado pelo profissional e registrado (#${r.registro}).`;
+  auditoria();
+};
+
+async function auditoria() {
+  const a = await (await fetch("/api/auditoria")).json();
+  $("auditoria").innerHTML = `<p class="mb-1">Cadeia de hash íntegra: <b>${a.integro ? "sim" : "NÃO"}</b></p>` +
+    a.registros.slice().reverse().map((r) => `<div>${esc(r.quando.slice(0, 19))} · ${esc(r.evento)} · ${esc(r.usuario)} · ${esc(r.hash.slice(0, 12))}</div>`).join("");
+}
+
+carregar();
+</script>
+</body>
+</html>

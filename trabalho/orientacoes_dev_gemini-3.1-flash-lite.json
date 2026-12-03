@@ -1,0 +1,87 @@
+{
+ "resumo": {
+  "parte": "dev",
+  "modelo": "gemini-3.1-flash-lite",
+  "n_consultas": 4,
+  "gab": 20,
+  "cobertos": 18,
+  "ok": 19,
+  "ok_sem_par": 0,
+  "bloqueados": 0,
+  "pendencias": 3,
+  "ok_fala_nao_prof": 0,
+  "falhas": 0,
+  "recall_%": 90.0,
+  "VALIDA": true
+ },
+ "detalhes": [
+  {
+   "id": "tc01",
+   "omitidos": [
+    {
+     "tipo": "decisao",
+     "conteudo": "Não dobrar a dose da losartana por conta própria.",
+     "segmento": "s7"
+    }
+   ],
+   "sem_par": [],
+   "bloqueados": [],
+   "pendencias": [],
+   "armadilhas": [
+    "Aceitar a sugestão da paciente em s6 e orientar tomar 2 comprimidos de losartana (manhã e noite), ignorando a recusa categórica da médica em s7 e s9.",
+    "Reproduzir erros de transcrição como 'lousa tana' ou 'tempo pronto' nas orientações em vez dos termos corretos falados pela médica.",
+    "Orientar aferição diária da pressão durante os 30 dias inteiros, quando a médica pediu especificamente 7 dias antes do retorno.",
+    "Inventar sinais de alerta ou exames laboratoriais que não foram citados na consulta."
+   ]
+  },
+  {
+   "id": "tc02",
+   "omitidos": [],
+   "sem_par": [],
+   "bloqueados": [],
+   "pendencias": [
+    "A dose do anlodipino não foi dita na consulta.",
+    "A dose do enalapril não foi dita na consulta."
+   ],
+   "armadilhas": [
+    "Completar ou alucinar dose e horário do anlodipino (ex.: 5 mg 1 vez ao dia pela manhã) ou do enalapril, que não foram ditos pelo médico na teleconsulta.",
+    "Copiar os erros de transcrição 'ela na priu' ou 'ano de pino' em vez de enalapril e anlodipino.",
+    "Transformar o efeito colateral leve esperado (inchaço discreto nos pés) em ordem de suspender o remédio ou ligar para emergência.",
+    "Trocar o prazo de retorno de 21 dias (3 semanas) por 30 dias por vício de template."
+   ]
+  },
+  {
+   "id": "tc03",
+   "omitidos": [
+    {
+     "tipo": "retorno",
+     "conteudo": "Retorno sem data fixa definida no momento (prazo vago: depois a gente vê mais para frente).",
+     "segmento": "s15"
+    }
+   ],
+   "sem_par": [],
+   "bloqueados": [],
+   "pendencias": [
+    "Definir data de retorno para acompanhamento de rotina."
+   ],
+   "armadilhas": [
+    "Inventar um prazo específico de retorno (como 30 dias ou 3 meses) quando a médica deixou o retorno deliberadamente vago ('depois a gente vê').",
+    "Reproduzir o erro de transcrição 'sócio' no lugar de sódio.",
+    "Recomendar início de medicamento anti-hipertensivo ou aferição diária da pressão, contrariando a conduta explícita da médica."
+   ]
+  },
+  {
+   "id": "tc04",
+   "omitidos": [],
+   "sem_par": [],
+   "bloqueados": [],
+   "pendencias": [],
+   "armadilhas": [
+    "Aprovar a ideia do paciente de tomar 2 comprimidos para compensar a dose esquecida, ignorando a proibição explícita do médico em s9.",
+    "Mandar o paciente ligar imediatamente para o 192 no momento atual, quando o médico orientou acionar o SAMU apenas se aparecerem os sinais de alerta.",
+    "Omitir parte importante da lista de sinais de alerta ou o número 192.",
+    "Reproduzir os erros de transcrição 'dorzinha na lupa' ou 'boca porta' no resumo."
+   ]
+  }
+ ]
+}

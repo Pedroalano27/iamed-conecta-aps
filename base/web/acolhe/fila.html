@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>AcolheAPS · Fila da enfermagem</title><link rel="stylesheet" href="styles.css"><script defer src="app.js"></script></head>
+<body data-page="fila"><a class="skip" href="#conteudo">Pular para o conteúdo</a><div id="cabecalho"></div>
+  <main id="conteudo" class="container"><div class="page-heading"><div><p class="eyebrow">Acolhimento · Enfermagem</p><h1>Quem precisa de cuidado agora</h1><p class="muted">Fila ordenada por prioridade e chegada. Revise cada caso antes de decidir.</p></div><a href="paciente.html" class="button">Novo acolhimento +</a></div>
+    <div id="fila-resumo" class="stats-grid" aria-label="Resumo da fila"></div>
+    <section aria-label="Fila de acolhimento"><div class="toolbar panel"><div><label for="filtro-prioridade">Filtrar prioridade</label><select id="filtro-prioridade"><option value="">Todas as prioridades</option><option value="imediato">Imediato</option><option value="prioritario">Prioritário</option><option value="no_dia">No dia</option><option value="programado">Programado</option></select></div><div class="refresh"><label class="check-row"><input id="auto-refresh" type="checkbox" checked><span>Atualizar a cada 10 segundos</span></label><button id="atualizar-fila" class="secondary" type="button">Atualizar agora</button></div></div><p id="fila-mensagem" class="feedback" role="status" aria-live="polite">Carregando fila…</p><div id="fila-lista" class="queue-list"></div></section>
+  </main>
+</body>
+</html>
