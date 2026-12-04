@@ -3,11 +3,12 @@
 O papel (enfermeiro, médico, ACS) e o usuário vêm da SESSÃO no servidor, nunca do JSON enviado pelo navegador.
 Assim, ninguém "se declara médico" para baixar uma prioridade ou aprovar orientações.
 
-Limites assumidos: PIN único de demonstração (ACOLHE_DEMO_PIN no .env) e sessões em memória. Num piloto, o login seria
+Limites assumidos: PIN único de demonstração (ACOLHE_DEMO_PIN no .env). Num piloto, o login seria
 o do município (SSO/gov.br ou e-SUS), com usuário nominal e perfil vindo do CNES.
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import os
 import secrets
@@ -24,26 +25,32 @@ def _pin() -> str:
     return os.getenv("ACOLHE_DEMO_PIN", "2026")  # PIN só de demonstração; troque no .env
 
 
+def _chave(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 def entrar(perfil: str, pin: str) -> dict:
     if perfil not in PERFIS:
         raise HTTPException(400, "Perfil inválido.")
     if not hmac.compare_digest((pin or "").encode(), _pin().encode()):
         raise HTTPException(401, "PIN incorreto.")
     token = secrets.token_urlsafe(24)
-    s = {"perfil": perfil, "usuario": f"{perfil}-demo", "nome": PERFIS[perfil], "expira": time.time() + DURACAO_S}
-    SESSOES[token] = s
+    agora = time.time()
+    for chave in [chave for chave, sessao in SESSOES.items() if sessao["expira"] < agora]:
+        del SESSOES[chave]
+    s = {"perfil": perfil, "usuario": f"{perfil}-demo", "nome": PERFIS[perfil], "expira": agora + DURACAO_S}
+    SESSOES[_chave(token)] = s
     return {"token": token, "perfil": perfil, "nome": s["nome"], "usuario": s["usuario"]}
 
 
 def sair(token: str) -> None:
-    SESSOES.pop(token, None)
+    SESSOES.pop(_chave(token), None)
 
 
 def _sessao(authorization: str | None) -> dict:
     token = (authorization or "").removeprefix("Bearer ").strip()
-    s = SESSOES.get(token)
+    s = SESSOES.get(_chave(token))
     if not s or s["expira"] < time.time():
-        SESSOES.pop(token, None)
         raise HTTPException(401, "Entre com o perfil da equipe para ver esta tela.")
     return s
 

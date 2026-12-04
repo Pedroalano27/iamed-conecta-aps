@@ -3,10 +3,13 @@
 Não modifica arquivos do backend, não chama provedores e não grava auditoria em disco.
 Executar pelo teste fluxos.cjs, usando Python -B para não criar caches fora desta pasta.
 """
+import os
 import sys
 from pathlib import Path
 from datetime import datetime, timezone
 
+os.environ.update(ACOLHE_DB=":memory:", PYTHON_DOTENV_DISABLED="1", LLM_PROVIDER="mock",
+                  PII_NER_URL="", PII_EXIGIR_NER="0")
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from app import main, orientacoes, audit
 from app.llm import LLMIndisponivel

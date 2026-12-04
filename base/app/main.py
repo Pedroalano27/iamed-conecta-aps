@@ -1,8 +1,13 @@
 """API FastAPI. Rode com:  uvicorn app.main:app --reload  (dentro da pasta base/)"""
 from __future__ import annotations
 
+from contextlib import asynccontextmanager, contextmanager
+from copy import deepcopy
+from functools import wraps
+from threading import RLock
+
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from typing import Literal
 
@@ -12,11 +17,90 @@ from . import audit, sessao
 from .config import ROOT, env, load_task
 from .entrada_publica import MAX_RELATO, rotas_publicas
 from .extract import extrair
+from .persistencia import BANCO_PADRAO, Banco, BancoIndisponivel
 from .pii import mascarar
 from .llm import LLMIndisponivel
 
-app = FastAPI(title="IA Med — base")
+_BANCO: Banco | None = None
+_TRAVA_ESTADO = RLock()
+
+
+def _colecoes():
+    return {"fila": FILA, "episodios": EPISODIOS, "rascunhos": RASC.db, "sessoes": sessao.SESSOES}
+
+
+def _restaurar_estado(registros):
+    colecoes = _colecoes()
+    for colecao in colecoes.values():
+        colecao.clear()
+    for (colecao, chave), valor in registros.items():
+        colecoes[colecao][chave] = valor
+
+
+@contextmanager
+def _alterar_estado():
+    # A confirmação vai ao SQLite antes da resposta, sem segurar a trava durante IA, NER ou ASR.
+    with _TRAVA_ESTADO:
+        if _BANCO is None:  # chamadas diretas e TestClient sem lifespan
+            yield
+            return
+        antes = deepcopy({(c, k): v for c, itens in _colecoes().items() for k, v in itens.items()})
+        erro_api = None
+        try:
+            try:
+                yield
+            except HTTPException as erro:
+                # Uma aprovação recusada pode ter editado o rascunho e invalidado a aprovação anterior.
+                erro_api = erro
+            atual = {(c, k): v for c, itens in _colecoes().items() for k, v in itens.items()}
+            removidos = antes.keys() - atual.keys()
+            alterados = {chave: valor for chave, valor in atual.items() if valor != antes.get(chave)}
+            if removidos or alterados:
+                for chave, valor in alterados.items():
+                    if chave[0] == "episodios":
+                        alterados[chave] = {**valor, "expira": valor["expira"].isoformat()}
+                _BANCO.salvar(alterados, removidos)
+        except Exception:
+            _restaurar_estado(antes)
+            raise
+        if erro_api is not None:
+            raise erro_api
+
+
+def _gravavel(funcao):
+    @wraps(funcao)
+    def executar(*args, **kwargs):
+        with _alterar_estado():
+            return deepcopy(funcao(*args, **kwargs))
+
+    return executar
+
+
+@asynccontextmanager
+async def _ciclo_de_vida(_app):
+    global _BANCO
+    caminho = env("ACOLHE_DB", "") or ROOT / BANCO_PADRAO
+    with Banco(caminho) as banco:
+        registros = banco.carregar()
+        for (colecao, _), valor in registros.items():
+            if colecao == "episodios":
+                valor["expira"] = datetime.fromisoformat(valor["expira"])
+        _restaurar_estado(registros)
+        _BANCO = banco
+        try:
+            _recuperar_leituras_interrompidas()
+            yield
+        finally:
+            _BANCO = None
+
+
+app = FastAPI(title="IA Med — base", lifespan=_ciclo_de_vida)
 app.mount("/static", StaticFiles(directory=ROOT / "web"), name="static")
+
+
+@app.exception_handler(BancoIndisponivel)
+async def _banco_indisponivel(_request, _erro):
+    return JSONResponse({"detail": "Não foi possível salvar agora. Tente novamente ou procure a equipe da UBS."}, 503)
 
 
 @app.middleware("http")
@@ -39,6 +123,7 @@ class Login(BaseModel):
 
 
 @app.post("/api/login")
+@_gravavel
 def login(l: Login):
     r = sessao.entrar(l.perfil, l.pin)
     audit.registrar("login", r["usuario"], {"perfil": r["perfil"]})
@@ -46,6 +131,7 @@ def login(l: Login):
 
 
 @app.post("/api/logout")
+@_gravavel
 def logout(authorization: str | None = Header(None)):
     sessao.sair((authorization or "").removeprefix("Bearer ").strip())
     return {"ok": True}
@@ -60,7 +146,7 @@ from uuid import uuid4  # noqa: E402
 from . import conversa, triagem  # noqa: E402
 
 ACOLHE_TASK = "configs/acolhe_has.yaml"
-FILA: dict[str, dict] = {}  # protótipo: memória do processo (dados sintéticos)
+FILA: dict[str, dict] = {}
 # Link do paciente (sem conta): token aleatório por atendimento. Guardamos só o hash, FORA do caso,
 # para que ele nunca apareça nas telas da equipe nem na auditoria.
 EPISODIOS: dict[str, dict] = {}  # sha256(token) -> {"id", "expira"}
@@ -79,10 +165,11 @@ def _novo_link(item_id: str) -> str:
 
 def episodio(x_episodio: str | None = Header(None)) -> dict:
     """Dependência das rotas do paciente: o token do link (cabeçalho X-Episodio) dá acesso só ao próprio atendimento."""
-    ep = EPISODIOS.get(_hash_token((x_episodio or "").strip())) if x_episodio else None
-    if not ep or ep["expira"] < datetime.now(timezone.utc) or ep["id"] not in FILA:
-        raise HTTPException(401, "Link inválido ou vencido. Procure a sua UBS ou o seu ACS. Em caso de urgência ligue 192.")
-    return FILA[ep["id"]]
+    with _TRAVA_ESTADO:
+        ep = EPISODIOS.get(_hash_token((x_episodio or "").strip())) if x_episodio else None
+        if not ep or ep["expira"] < datetime.now(timezone.utc) or ep["id"] not in FILA:
+            raise HTTPException(401, "Link inválido ou vencido. Procure a sua UBS ou o seu ACS. Em caso de urgência ligue 192.")
+        return FILA[ep["id"]]
 
 
 def _paciente_ou_equipe(item_id: str, x_episodio: str | None, authorization: str | None) -> dict:
@@ -215,11 +302,25 @@ def _ler_relato(a: Acolhimento, regras: dict) -> tuple[dict | None, str | None, 
                               "foi mascarado só por regex. Confira se há nome ou endereço no texto."})
         audit.registrar("ner_indisponivel", "sistema", {"etapa": "acolhimento"})
     if erro_ia:
-        dec["avisos"].append({"tipo": "ia_indisponivel", "mensagem": erro_ia})
-        dec["tarefas"].append({"para": "Enfermagem", "tarefa": "Ler o relato hoje (a IA não leu)",
-                               "detalhe": "Procure sinais de alarme no texto e reclassifique se preciso."})
+        _pedir_leitura_manual(dec, erro_ia)
     _tarefa_humano(a, dec)
     return extr, erro_ia, relato_mascarado, dec
+
+
+def _pedir_leitura_manual(dec: dict, erro_ia: str) -> None:
+    dec["avisos"].append({"tipo": "ia_indisponivel", "mensagem": erro_ia})
+    dec["tarefas"].append({"para": "Enfermagem", "tarefa": "Ler o relato hoje (a IA não leu)",
+                           "detalhe": "Procure sinais de alarme no texto e reclassifique se preciso."})
+
+
+@_gravavel
+def _recuperar_leituras_interrompidas() -> None:
+    for item in FILA.values():
+        if item.get("ia_em_andamento"):
+            erro = "A leitura pela IA foi interrompida quando o servidor reiniciou. Leia o relato hoje."
+            item.update(ia_em_andamento=False, erro_ia=erro)
+            _pedir_leitura_manual(item["decisao"], erro)
+            audit.registrar("acolhimento_relato_interrompido", "sistema", {"id": item["id"]})
 
 
 def _tarefa_humano(a: Acolhimento, dec: dict) -> None:
@@ -230,11 +331,18 @@ def _tarefa_humano(a: Acolhimento, dec: dict) -> None:
 
 def _completar_relato(item_id: str, a: Acolhimento) -> None:
     """Depois do 192 já respondido: lê o relato em segundo plano e completa o caso para a equipe."""
-    item = FILA.get(item_id)
-    if not item:
+    if item_id not in FILA:
         return
     regras = _regras_has()
     extr, erro_ia, relato_mascarado, dec = _ler_relato(a, regras)
+    _registrar_leitura(item_id, regras, extr, erro_ia, relato_mascarado, dec)
+
+
+@_gravavel
+def _registrar_leitura(item_id: str, regras: dict, extr, erro_ia, relato_mascarado, dec: dict) -> None:
+    item = FILA.get(item_id)
+    if not item:
+        return
     item.update(extracao=extr, erro_ia=erro_ia, relato_mascarado=relato_mascarado, ia_em_andamento=False)
     if item["status"] != "revisado":  # não desfaz o que o profissional já decidiu
         # Enquanto a IA lia, o paciente pode ter registrado barreira, fatos ou check-in: nada disso se perde,
@@ -273,10 +381,12 @@ def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks):
         "status": "aguardando_revisao", "historico": [], "erro_ia": erro_ia, "ia_em_andamento": bool(agora_192),
         "conversa": conversa_mascarada,
     }
-    FILA[item["id"]] = item
-    audit.registrar("acolhimento", a.quem_preenche, {"id": item["id"], "prioridade": dec["prioridade"],
-                                                     "local": dec["local"], "regras": [m["regra"] for m in dec["motivos"]],
-                                                     "origem_llm": (extr or {}).get("origem_llm")})
+    try:
+        token = _registrar_entrada(item)
+    except BancoIndisponivel:
+        if dec["ligar_192"]:
+            raise HTTPException(503, dec["mensagem_paciente"])
+        raise
     if agora_192:
         tarefas.add_task(_completar_relato, item["id"], a)
     # Síntese para o paciente confirmar/corrigir FATOS ("Foi isso que você quis dizer?"), sem expor a lógica de risco.
@@ -286,7 +396,17 @@ def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks):
     return {"id": item["id"], "mensagem_paciente": dec["mensagem_paciente"], "ligar_192": dec["ligar_192"],
             "avisos": dec["avisos"], "prioridade": dec["prioridade"], "local": dec["local"], "erro_ia": erro_ia,
             "fatos_para_confirmar": fatos, "lacunas": [l["texto"] for l in dec["lacunas"]],
-            "token_paciente": _novo_link(item["id"]), "validade_link_dias": VALIDADE_LINK.days}
+            "token_paciente": token, "validade_link_dias": VALIDADE_LINK.days}
+
+
+@_gravavel
+def _registrar_entrada(item: dict) -> str:
+    FILA[item["id"]] = item
+    dec = item["decisao"]
+    audit.registrar("acolhimento", item["quem_preenche"], {"id": item["id"], "prioridade": dec["prioridade"],
+                                                         "local": dec["local"], "regras": [m["regra"] for m in dec["motivos"]],
+                                                         "origem_llm": (item["extracao"] or {}).get("origem_llm")})
+    return _novo_link(item["id"])
 
 
 class AgendaCheckin(BaseModel):
@@ -300,6 +420,7 @@ def _agenda_publica(item: dict) -> dict | None:
             "sem_resposta": bool(a.get("sem_resposta_em"))} if a else None
 
 
+@_gravavel
 def _verificar_silencio() -> None:
     """Silêncio não é melhora: passou a data do check-in sem resposta → pendência de busca ativa (uma vez)."""
     agora = datetime.now(timezone.utc)
@@ -312,23 +433,35 @@ def _verificar_silencio() -> None:
 
 @app.post("/api/acolhe/{item_id}/checkin/agendar")
 def checkin_agendar(item_id: str, a: AgendaCheckin, s: dict = Depends(sessao.equipe)):
-    item = FILA.get(item_id)
-    if not item:
+    if item_id not in FILA:
         raise HTTPException(404, "não encontrado")
     quando = a.quando if a.quando.tzinfo else a.quando.replace(tzinfo=timezone.utc)
     if quando <= datetime.now(timezone.utc):
         raise HTTPException(400, "Escolha data e horário futuros.")
     nota, _ = mascarar(a.nota.strip(), uso_local=True) if a.nota.strip() else ("", [])  # fica no servidor da UBS
+    return _registrar_agenda(item_id, quando, nota, s)
+
+
+@_gravavel
+def _registrar_agenda(item_id: str, quando: datetime, nota: str, s: dict):
+    item = FILA.get(item_id)
+    if not item:
+        raise HTTPException(404, "não encontrado")
     item["checkin_agendado"] = {"quando": quando.isoformat(), "nota": nota, "por": s["usuario"]}
     audit.registrar("checkin_agendado", s["usuario"], {"id": item_id, "quando": quando.isoformat()})
     return {"ok": True, "checkin_agendado": _agenda_publica(item)}
+
+
+def _copiar_fila() -> dict:
+    with _TRAVA_ESTADO:
+        return deepcopy(FILA)
 
 
 @app.get("/api/acolhe/fila")
 def acolhe_fila(s: dict = Depends(sessao.equipe)):
     _verificar_silencio()
     ordem = {p: i for i, p in enumerate(triagem.ORDEM)}
-    itens = sorted(FILA.values(), key=lambda x: (ordem[x["decisao"]["prioridade"]], x["criado"]))
+    itens = sorted(_copiar_fila().values(), key=lambda x: (ordem[x["decisao"]["prioridade"]], x["criado"]))
     return [{"id": x["id"], "criado": x["criado"], "prioridade": x["decisao"]["prioridade"], "local": x["decisao"]["local"],
              "status": x["status"], "motivos": x["decisao"]["motivos"][:3], "quem_preenche": x["quem_preenche"],
              "barreira": (x.get("barreira") or {}).get("rotulo"), "risco_alto": x["decisao"].get("risco_alto", False),
@@ -342,17 +475,25 @@ def acolhe_fila(s: dict = Depends(sessao.equipe)):
 
 @app.get("/api/acolhe/{item_id}")
 def acolhe_item(item_id: str, s: dict = Depends(sessao.equipe)):
-    if item_id not in FILA:
-        raise HTTPException(404, "não encontrado")
-    return FILA[item_id]
+    with _TRAVA_ESTADO:
+        if item_id not in FILA:
+            raise HTTPException(404, "não encontrado")
+        return deepcopy(FILA[item_id])
 
 
 @app.post("/api/acolhe/{item_id}/reclassificar")
 def acolhe_reclassificar(item_id: str, r: Reclassificacao, s: dict = Depends(sessao.equipe)):
+    if item_id not in FILA:
+        raise HTTPException(404, "não encontrado")
+    justificativa = mascarar(r.justificativa, uso_local=True)[0] if r.justificativa else r.justificativa
+    return _registrar_reclassificacao(item_id, r, s, justificativa)
+
+
+@_gravavel
+def _registrar_reclassificacao(item_id: str, r: Reclassificacao, s: dict, justificativa: str | None):
     item = FILA.get(item_id) or {}
     if not item:
         raise HTTPException(404, "não encontrado")
-    justificativa = mascarar(r.justificativa, uso_local=True)[0] if r.justificativa else r.justificativa
     try:
         # papel e usuário vêm da SESSÃO; o que vier no JSON é ignorado
         mud = triagem.reclassificar(item["decisao"]["prioridade"], r.nova_prioridade, r.justificativa, s["perfil"])
@@ -372,6 +513,7 @@ def acolhe_reclassificar(item_id: str, r: Reclassificacao, s: dict = Depends(ses
 
 
 @app.post("/api/acolhe/{item_id}/checkin")
+@_gravavel
 def acolhe_checkin(item_id: str, c: CheckIn, s: dict = Depends(sessao.equipe)):
     item = FILA.get(item_id)
     if not item:
@@ -422,6 +564,7 @@ def acolhe_barreira_motivos():
 
 
 @app.post("/api/acolhe/{item_id}/barreira")
+@_gravavel
 def acolhe_barreira(item_id: str, b: Barreira, x_episodio: str | None = Header(None), authorization: str | None = Header(None)):
     """Paciente não consegue ir à UBS: muda COMO o cuidado chega; a prioridade só sobe."""
     item = _paciente_ou_equipe(item_id, x_episodio, authorization)
@@ -457,6 +600,7 @@ class Fato(BaseModel):
 
 
 @app.post("/api/acolhe/{item_id}/fatos")
+@_gravavel
 def acolhe_fato(item_id: str, f: Fato, x_episodio: str | None = Header(None), authorization: str | None = Header(None)):
     item = _paciente_ou_equipe(item_id, x_episodio, authorization)
     rotulo = {"paciente": "confirmado pelo paciente", "acompanhante": "informado pelo acompanhante",
@@ -543,9 +687,17 @@ def orient_gerar(item_id: str, t: Transcricao, s: dict = Depends(sessao.medico))
     if not segs:
         raise HTTPException(400, "Nada para organizar: envie a transcrição autorizada ou notas do profissional.")
     try:
-        r = RASC.criar(item_id, segs, t.notas_medico if t.segmentos else "", s["usuario"])
+        r = RASC.preparar(item_id, segs, t.notas_medico if t.segmentos else "")
     except LLMIndisponivel as e:
         raise HTTPException(503, f"IA indisponível ({e}). Escreva as orientações manualmente.")
+    return _registrar_rascunho(item_id, r, s["usuario"])
+
+
+@_gravavel
+def _registrar_rascunho(item_id: str, r: dict, usuario: str):
+    if item_id not in FILA:
+        raise HTTPException(404, "não encontrado")
+    RASC.registrar(r, usuario)
     FILA[item_id].setdefault("rascunhos", []).append(r["id"])
     return r
 
@@ -610,6 +762,7 @@ async def transcrever(item_id: str, request: Request, falante: Literal["medico",
 
 
 @app.get("/api/orientacoes/{rid}")
+@_gravavel
 def orient_ver(rid: str, s: dict = Depends(sessao.medico)):
     if rid not in RASC.db:
         raise HTTPException(404, "não encontrado")
@@ -617,6 +770,7 @@ def orient_ver(rid: str, s: dict = Depends(sessao.medico)):
 
 
 @app.post("/api/orientacoes/{rid}/aprovar")
+@_gravavel
 def orient_aprovar(rid: str, a: Aprovacao2, s: dict = Depends(sessao.medico)):
     if rid not in RASC.db:
         raise HTTPException(404, "não encontrado")
@@ -632,6 +786,7 @@ def orient_aprovar(rid: str, a: Aprovacao2, s: dict = Depends(sessao.medico)):
 
 
 @app.post("/api/orientacoes/{rid}/salvar")
+@_gravavel
 def orient_salvar(rid: str, a: Aprovacao2, s: dict = Depends(sessao.medico)):
     if rid not in RASC.db:
         raise HTTPException(404, "não encontrado")
@@ -639,6 +794,7 @@ def orient_salvar(rid: str, a: Aprovacao2, s: dict = Depends(sessao.medico)):
 
 
 @app.post("/api/orientacoes/{rid}/enviar")
+@_gravavel
 def orient_enviar(rid: str, e: Envio, s: dict = Depends(sessao.medico)):
     if rid not in RASC.db:
         raise HTTPException(404, "não encontrado")
@@ -677,6 +833,7 @@ def _revisar_sala(item: dict, quem: str) -> None:
 
 
 @app.post("/api/acolhe/{item_id}/sala")
+@_gravavel
 def sala_abrir(item_id: str, s: dict = Depends(sessao.medico)):
     """O médico abre a sala. O nome é aleatório e não leva dado do paciente; o paciente entra pelo próprio link."""
     item = FILA.get(item_id)
@@ -691,6 +848,7 @@ def sala_abrir(item_id: str, s: dict = Depends(sessao.medico)):
 
 
 @app.post("/api/acolhe/{item_id}/sala/encerrar")
+@_gravavel
 def sala_encerrar(item_id: str, s: dict = Depends(sessao.medico)):
     item = FILA.get(item_id)
     if not item:
@@ -706,12 +864,14 @@ class CheckInPaciente(BaseModel):
 
 
 @app.get("/api/paciente/episodio")
+@_gravavel
 def paciente_episodio(item: dict = Depends(episodio)):
     """Só o que é do paciente: mensagem, estado e a orientação ENVIADA. Nunca relato, regras, notas ou rascunho."""
+    item = FILA[item["id"]]
     dec, env_ = item["decisao"], item.get("orientacao_enviada")
     estado = "orientacao_disponivel" if env_ else ("em_revisao" if item["status"] == "aguardando_revisao" else "revisado")
     # Uma linha por mudança de estado/versão (não por recarga): "Ver se já chegou" não esconde eventos clínicos.
-    visto = (estado, env_["versao"] if env_ else None)
+    visto = [estado, env_["versao"] if env_ else None]
     if item.get("_visto_paciente") != visto:
         item["_visto_paciente"] = visto
         audit.registrar("link_paciente_aberto", "paciente", {"id": item["id"], "estado": estado})
@@ -725,8 +885,9 @@ def paciente_episodio(item: dict = Depends(episodio)):
 
 
 @app.post("/api/paciente/checkin")
+@_gravavel
 def paciente_checkin(c: CheckInPaciente, item: dict = Depends(episodio)):
-    r = _aplicar_checkin(item, CheckIn(resposta=c.resposta, detalhe="respondido pelo paciente no link"), "paciente")
+    r = _aplicar_checkin(FILA[item["id"]], CheckIn(resposta=c.resposta, detalhe="respondido pelo paciente no link"), "paciente")
     msg = {"melhorou": "Que bom. Continue seguindo as orientações. A equipe segue acompanhando você.",
            "igual": "Obrigado por avisar. Continue seguindo as orientações. Se piorar, responda de novo ou procure a UBS.",
            "piorou": "Avisamos a equipe da UBS: seu caso voltou para a fila como prioridade."}[c.resposta]
@@ -735,6 +896,7 @@ def paciente_checkin(c: CheckInPaciente, item: dict = Depends(episodio)):
 
 
 @app.post("/api/orientacoes/{rid}/descartar-trechos")
+@_gravavel
 def orient_descartar(rid: str, s: dict = Depends(sessao.medico)):
     if rid not in RASC.db:
         raise HTTPException(404, "não encontrado")
@@ -793,7 +955,8 @@ class DuvidaPaciente(BaseModel):
 @app.post("/api/paciente/duvida")
 def paciente_duvida(d: DuvidaPaciente, item: dict = Depends(episodio)):
     """Tira dúvidas SÓ sobre a orientação aprovada e enviada. Fora do texto, manda perguntar à equipe."""
-    env_ = item.get("orientacao_enviada")
+    with _TRAVA_ESTADO:
+        env_ = FILA[item["id"]].get("orientacao_enviada")
     if not env_:
         raise HTTPException(409, "As orientações da consulta ainda não chegaram. Quando chegarem, você pode tirar dúvidas aqui.")
     try:
@@ -815,4 +978,4 @@ app.include_router(rotas_publicas)
 
 # Painel de gestão da UBS (só contagens agregadas; ver app/painel.py).
 from . import painel as _painel  # noqa: E402
-app.include_router(_painel.rotas(lambda: FILA, _verificar_silencio))
+app.include_router(_painel.rotas(_copiar_fila, _verificar_silencio))

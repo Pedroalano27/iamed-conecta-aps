@@ -5,10 +5,11 @@ import hashlib
 import json
 import threading
 from datetime import datetime, timezone
+from pathlib import Path
 
-from .config import ROOT
+from .config import ROOT, env
 
-LOG = ROOT / "data" / "audit.jsonl"
+LOG = Path(env("ACOLHE_AUDIT", "") or ROOT / "data" / "audit.jsonl")
 # Ler o último hash e anexar a linha são UMA operação: duas requisições ao mesmo tempo não podem ler o mesmo
 # hash anterior (a cadeia quebraria). Um processo do protótipo; num piloto, banco com transação.
 _TRAVA = threading.Lock()

@@ -229,28 +229,35 @@ def renderizar(itens: list[dict], pendencias: list[dict]) -> str:
 
 
 class Rascunhos:
-    """Ciclo: rascunho → em_revisao → aprovado → envio_pendente → enviado | falha_envio (memória; protótipo)."""
+    """Ciclo: rascunho → em_revisao → aprovado → envio_pendente → enviado | falha_envio."""
 
     def __init__(self, auditar):
         self.db: dict[str, dict] = {}
         self.auditar = auditar  # função (evento, usuario, dados) — só metadados, nunca conteúdo clínico
 
     def criar(self, episodio: str, segmentos: list[dict], notas: str = "", usuario: str = "medico-demo") -> dict:
+        r = self.preparar(episodio, segmentos, notas)
+        self.registrar(r, usuario)
+        return r
+
+    @staticmethod
+    def preparar(episodio: str, segmentos: list[dict], notas: str) -> dict:
         g = gerar(segmentos, notas)
         texto = renderizar(g["itens"], g["pendencias"])
-        r = {"id": uuid4().hex[:8], "episodio": episodio, "versao": 1, "estado": "rascunho", "itens": g["itens"],
-             "pendencias": g["pendencias"], "texto_gerado": texto, "hash_gerado": hash_texto(texto), "texto_atual": texto,
-             "aprovacao": None, "envios": {}, "criado": datetime.now(timezone.utc).isoformat(),
-             "transcricao": "descartada_apos_geracao", "trechos_retidos": True, "origem_llm": g["origem_llm"],
-             "_cache": g.get("cache"), "ner": g.get("ner")}
+        return {"id": uuid4().hex[:8], "episodio": episodio, "versao": 1, "estado": "rascunho", "itens": g["itens"],
+                "pendencias": g["pendencias"], "texto_gerado": texto, "hash_gerado": hash_texto(texto), "texto_atual": texto,
+                "aprovacao": None, "envios": {}, "criado": datetime.now(timezone.utc).isoformat(),
+                "transcricao": "descartada_apos_geracao", "trechos_retidos": True, "origem_llm": g["origem_llm"],
+                "_cache": g.get("cache"), "ner": g.get("ner")}
+
+    def registrar(self, r: dict, usuario: str) -> None:
         self.db[r["id"]] = r
-        self.auditar("rascunho_gerado", usuario, {"episodio": episodio, "rascunho": r["id"], "n_itens": len(g["itens"]),
-                                                   "n_pendencias": len(g["pendencias"]), "hash": r["hash_gerado"][:16]})
+        self.auditar("rascunho_gerado", usuario, {"episodio": r["episodio"], "rascunho": r["id"], "n_itens": len(r["itens"]),
+                                                   "n_pendencias": len(r["pendencias"]), "hash": r["hash_gerado"][:16]})
         # §9.7: a transcrição integral não é guardada (só existiu na memória desta chamada). Exclusão local != provedor.
         self.auditar("descarte_transcricao", "sistema", {"rascunho": r["id"], "classe": "transcricao_integral",
                                                          "resultado": "concluido_local",
                                                          "obs": "cópia no provedor do LLM segue a política do contrato"})
-        return r
 
     def abrir(self, rid: str, usuario: str) -> dict:
         r = self.db[rid]

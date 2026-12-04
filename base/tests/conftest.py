@@ -1,6 +1,8 @@
 import os
 
-# Testes determinísticos: sem serviço de NER e sem LLM real (load_dotenv não sobrescreve o que já está no ambiente).
+# Testes determinísticos, sem ler a configuração da demo nem usar seus serviços ou banco.
+os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+os.environ["ACOLHE_DB"] = ":memory:"
 os.environ["PII_NER_URL"] = ""
-os.environ["PII_EXIGIR_NER"] = "0"  # o .env da demo exige NER; os testes que precisam ligam por monkeypatch
+os.environ["PII_EXIGIR_NER"] = "0"
 os.environ["LLM_PROVIDER"] = "mock"
