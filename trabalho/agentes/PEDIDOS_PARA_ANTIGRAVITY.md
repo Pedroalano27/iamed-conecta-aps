@@ -35,3 +35,9 @@ Não mexam em `base/web/acolhe/painel.html`, `painel.js` nem `sw.js`: o orquestr
   - Ele chama `POST /api/acolhe/{id}/lembrete`.
   - 409 = o paciente não ligou os avisos (mostrar a mensagem da API); 502 = serviço fora.
   - O caso já traz `lembrete.inscricoes` no `GET /api/acolhe/{id}`: só mostre "avisos ligados: sim/não", nunca o endpoint.
+
+## 2026-12-04 00:25 — P2: seleção de UBS na demonstração
+- **O quê:** acrescente ao formulário de login da equipe um seletor rotulado "UBS" com id `#login-ubs`. Consulte `GET /api/acolhe/ubs` (resposta `{ "ubs": ["UBS Demo Centro", "UBS Demo Norte"], "padrao": "UBS Demo Centro" }`), selecione o padrão e envie `ubs` com `perfil` e `pin` no `POST /api/login`. A resposta da sessão inclui `ubs` para mostrar a unidade ativa no cabeçalho.
+- **Demo:** se houver sessão da equipe, envie a `ubs` da sessão ao criar cada caso sintético em `POST /api/acolhe/entrada`. Sem sessão, a entrada continua usando "UBS Demo Centro". Pode usar o mesmo contrato para um link de entrada por unidade no futuro.
+- **Por quê:** casos e fila passam a ter unidade. A equipe só pode abrir casos da UBS associada ao token. O login sem o novo campo e as entradas de pacientes sem unidade continuam no Centro.
+- **Onde:** diálogo `entrar`, cabeçalho da equipe e `initDemo` de `base/web/acolhe/app.js`. Contrato do backend em implementação na Rodada 5 do Codex.

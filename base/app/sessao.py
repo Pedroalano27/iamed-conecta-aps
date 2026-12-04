@@ -13,10 +13,14 @@ import hmac
 import os
 import secrets
 import time
+from typing import Literal, get_args
 
 from fastapi import Header, HTTPException
 
 PERFIS = {"enfermeiro": "Enfermagem (demo)", "medico": "Médico(a) (demo)", "acs": "ACS (demo)"}
+UnidadeDemo = Literal["UBS Demo Centro", "UBS Demo Norte"]
+UNIDADES = get_args(UnidadeDemo)
+UBS_PADRAO = UNIDADES[0]
 DURACAO_S = 8 * 3600  # um turno
 SESSOES: dict[str, dict] = {}
 
@@ -29,18 +33,21 @@ def _chave(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def entrar(perfil: str, pin: str) -> dict:
+def entrar(perfil: str, pin: str, ubs: str = UBS_PADRAO) -> dict:
     if perfil not in PERFIS:
         raise HTTPException(400, "Perfil inválido.")
     if not hmac.compare_digest((pin or "").encode(), _pin().encode()):
         raise HTTPException(401, "PIN incorreto.")
+    if ubs not in UNIDADES:
+        raise HTTPException(400, "Escolha uma UBS da demonstração.")
     token = secrets.token_urlsafe(24)
     agora = time.time()
     for chave in [chave for chave, sessao in SESSOES.items() if sessao["expira"] < agora]:
         del SESSOES[chave]
-    s = {"perfil": perfil, "usuario": f"{perfil}-demo", "nome": PERFIS[perfil], "expira": agora + DURACAO_S}
+    s = {"perfil": perfil, "usuario": f"{perfil}-demo", "nome": PERFIS[perfil], "expira": agora + DURACAO_S,
+         "ubs": ubs}
     SESSOES[_chave(token)] = s
-    return {"token": token, "perfil": perfil, "nome": s["nome"], "usuario": s["usuario"]}
+    return {"token": token, "perfil": perfil, "nome": s["nome"], "usuario": s["usuario"], "ubs": ubs}
 
 
 def sair(token: str) -> None:
