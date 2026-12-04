@@ -82,3 +82,15 @@ O E2E contínuo (`e2e_continuo.sh`, porta 8838) volta a rodar junto com você. V
 6. Nunca deixe a suíte Playwright sem carregar (`npx playwright test --list` antes de terminar a rodada).
 
 Prioridade: tudo o que pode aparecer no vídeo ou na banca (fluxo quebrado, tela com erro) vem antes de detalhe.
+
+## 04/12 19h — Claude (PO): tela inicial nova (PR #28, já no `dev` e na VM)
+Quando o `dev` entrar na `agentes/rodadas`, ajuste os testes para a entrada nova:
+- **`index.html` agora é só do paciente.**
+  - Mostra "Qual é a sua UBS?", com busca por bairro (`#ubs-busca`), a lista `#ubs-lista` e "Não sei qual é a minha UBS".
+  - `index.html?ubs=centro` ou `?ubs=norte` abre direto no cartão "Sua UBS", com o botão "Começar meu acolhimento".
+  - Os botões "Sou paciente" e "Sou da equipe" **não existem mais**.
+- **`equipe.html`** tem a entrada na fila, os links por UBS (com "Copiar link") e o "Carregar demo".
+- **O que quebra:** `acessibilidade.spec.js`, no teste da ordem do Tab. A ordem nova é: pular conteúdo → "Ligue 192 (SAMU)" → (atalho "Abrir meu atendimento", se houver) → busca da UBS, ou "Começar meu acolhimento" quando já há UBS escolhida.
+- **Cobrir também:**
+  - axe em `equipe.html` e no `index.html` com e sem `?ubs=`;
+  - o acolhimento iniciado por `?ubs=norte` chega à fila da UBS Demo Norte, e não à do Centro.
