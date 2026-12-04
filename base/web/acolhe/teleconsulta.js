@@ -73,6 +73,16 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     $("transcricao-segmentos").replaceChildren(); $("simulacao-aviso").hidden = true;
     $("transcricao-status").textContent = message;
   }
+  function sincronizarGridRascunhos() {
+    const temResumo = Boolean($("resumo-consulta-painel") && !$("resumo-consulta-painel").hidden);
+    const temOrient = Boolean($("rascunho-painel") && !$("rascunho-painel").hidden);
+    if ($("rascunhos-consulta-grid")) {
+      $("rascunhos-consulta-grid").classList?.toggle("has-both", temResumo && temOrient);
+    }
+    if (temResumo && temOrient && $("rascunhos-consulta-bloco")) {
+      $("rascunhos-consulta-bloco").hidden = false;
+    }
+  }
   function render(value) {
     draft = value;
     feedback("orient-aprovar-mensagem", "");
@@ -93,6 +103,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     $("aprovadas-texto").textContent = ap ? draft.texto_atual : "";
     $("aprovadas-carimbo").textContent = ap ? `Orientações assistidas por IA, revisadas e aprovadas por ${ap.medico} em ${dateText(ap.quando)} · versão ${ap.versao}` : "";
     $("copia-manual").hidden = true; $("texto-pec").value = "";
+    sincronizarGridRascunhos();
     state(draft.estado); controls();
   }
   async function openDraft(id) {
@@ -656,17 +667,20 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
           modoVideoAtivo = null;
           if (origem === "local") {
             pararGravacao({ descartar: true });
+            $("video-palco").replaceChildren();
             videoUI(false);
             feedback("video-status", "Você saiu da chamada. A sala continua aberta para o paciente. Abra de novo para voltar ou clique em Encerrar consulta.");
             $("video-encerrar").hidden = false;
             $("consulta-encerrar").hidden = false;
           } else if (origem === "sala_fechada") {
             pararGravacao({ descartar: true });
+            $("video-palco").replaceChildren();
             videoUI(false);
             $("consulta-encerrar").hidden = true;
             feedback("video-status", "Sala encerrada. Ela não aparece mais no link do paciente.");
           } else if (origem === "erro") {
             pararGravacao({ descartar: true });
+            $("video-palco").replaceChildren();
             videoUI(false);
             $("consulta-encerrar").hidden = true;
             feedback("video-status", "A chamada foi interrompida porque a sessão expirou ou perdeu acesso. Suas notas e textos nesta página continuam preservados; entre novamente como médico(a).", "error");
@@ -996,10 +1010,17 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     alvo.scrollIntoView?.({ behavior: semAnimacao ? "auto" : "smooth", block: "center" });
     alvo.focus({ preventScroll: true });
   }
+  function formatarErroConsulta(erroTexto, temAlgo = false) {
+    const base = (erroTexto || "Não foi possível concluir.").trim();
+    if (temAlgo) return `${base} O que ficou pronto está abaixo.`;
+    if (/notas manuais/i.test(base)) return base;
+    return `${base} Use as notas manuais abaixo.`;
+  }
   function itemResumoHTML(item) {
     const bloqueado = item.status === "bloqueado";
     const quem = item.falante ? `${esc(speakerName(item.falante))}${Number.isFinite(item.inicio) ? ` · ${tempoFala(item.inicio)}` : ""}` : "";
-    return `<div class="rc-item${bloqueado ? " is-blocked" : ""}"><p>${esc(item.texto)}</p>${bloqueado ? `<p class="small"><strong>Não confirmado na fala:</strong> ${esc((item.problemas || []).join("; "))}</p>` : ""}${item.evidencia ? `<details class="rc-ev"><summary>Conferir trecho${quem ? ` (${quem})` : ""}</summary><blockquote>${esc(item.evidencia)}</blockquote>${item.segmento ? `<button type="button" class="text-button" data-ir-trecho="${esc(item.segmento)}">Ver na transcrição</button>` : ""}</details>` : '<p class="small muted">Sem trecho de origem: confira antes de usar.</p>'}</div>`;
+    const temTrechoNaTransc = Boolean(item.segmento && ultimosSegmentosConsulta.some(s => s.id === item.segmento));
+    return `<div class="rc-item${bloqueado ? " is-blocked" : ""}"><p>${esc(item.texto)}</p>${bloqueado ? `<p class="small"><strong>Não confirmado na fala:</strong> ${esc((item.problemas || []).join("; "))}</p>` : ""}${item.evidencia ? `<details class="rc-ev"><summary>Conferir trecho${quem ? ` (${quem})` : ""}</summary><blockquote>${esc(item.evidencia)}</blockquote>${temTrechoNaTransc ? `<button type="button" class="text-button" data-ir-trecho="${esc(item.segmento)}">Ver na transcrição</button>` : ""}</details>` : '<p class="small muted">Sem trecho de origem: confira antes de usar.</p>'}</div>`;
   }
   function atualizarAvisoResumoNaoSalvo() {
     const aviso = $("resumo-consulta-nao-salvo");
@@ -1020,6 +1041,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     $("resumo-consulta-meta").textContent = `Versão ${resumo.versao || 1} · ${resumo.origem_llm === "manual" ? "escrito por você" : resumo.editado ? "editado por você" : "rascunho da IA: confira cada item"}`;
     $("resumo-copia-manual").hidden = true;
     painel.hidden = false;
+    sincronizarGridRascunhos();
   }
   function mostrarTranscricao(segs) {
     const bloco = $("consulta-transcricao-bloco");
@@ -1040,7 +1062,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       $("consulta-resumo-manual").hidden = !(d.estado === "erro" && !d.resumo_medico);
     }
     $("rascunhos-consulta-bloco").hidden = !temAlgo;
-    $("rascunhos-consulta-grid").classList?.toggle("has-both", Boolean(d.resumo_medico && d.orientacoes_id));
+    sincronizarGridRascunhos();
     return temAlgo;
   }
   async function acompanharPipeline(casoId, focar = true) {
@@ -1074,7 +1096,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
         const temAlgo = await mostrarResultado(d);
         progresso(d.estado, d.estado === "pronto"
           ? "Pronto. Confira os dois rascunhos abaixo. O paciente só vê as orientações depois que você aprovar e publicar."
-          : `${d.erro || "Não foi possível concluir."}${temAlgo ? " O que ficou pronto está abaixo." : " Use as notas manuais abaixo."}`);
+          : formatarErroConsulta(d.erro, temAlgo));
         if (focar && temAlgo) $("rascunhos-consulta-titulo")?.focus();
         else if (focar && d.estado === "erro") $("consulta-progresso-titulo")?.focus?.();
       }
@@ -1111,7 +1133,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       $("resumo-consulta-meta").textContent = "Modo manual · não salvo ainda";
       resumoSalvoTexto = "";
       atualizarAvisoResumoNaoSalvo();
-      $("rascunhos-consulta-grid").classList?.toggle("has-both", Boolean(!$("rascunho-painel").hidden));
+      sincronizarGridRascunhos();
       $("resumo-consulta-texto").focus();
     };
   }
@@ -1140,7 +1162,11 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     feedback("video-status", "Encerrando a consulta e enviando o último trecho de áudio…");
     try {
       const g = await pararGravacao();
-      if (g) gravacaoFinalizadaSala = true;
+      if (g) {
+        gravacaoFinalizadaSala = true;
+        if ($("video-transcricao-badge")) $("video-transcricao-badge").hidden = true;
+        video?.ativa?.()?.definirTranscricaoLigada?.(false);
+      }
       if (g?.falhas) feedback("video-status", `${g.falhas} trecho(s) de áudio não chegaram ao servidor. A transcrição pode ter lacunas.`, "error");
       const r = await api(`/api/acolhe/${encodeURIComponent(casoId)}/consulta/encerrar`, { notas_medico: $("notas-medico").value.trim() });
       video?.fechar?.({ silencioso: true, restaurarFoco: false, enviarBye: false, origem: "encerrar" });
@@ -1151,7 +1177,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       $("consulta-encerrar").hidden = true;
       if (!g?.falhas) feedback("video-status", "Consulta encerrada. A sala foi fechada para o paciente.", "success");
       if (r.estado === "erro") {
-        progresso("erro", `${r.erro || "A consulta não foi transcrita."} Use as notas manuais abaixo.`);
+        progresso("erro", formatarErroConsulta(r.erro || "A consulta não foi transcrita.", false));
         if ($("consulta-resumo-manual")) $("consulta-resumo-manual").hidden = false;
         $("consulta-progresso-titulo")?.focus?.();
       } else {
@@ -1160,6 +1186,9 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
         await acompanharPipeline(casoId);
       }
     } catch (error) {
+      if (gravacaoFinalizadaSala) {
+        pill("erro", "! Gravação parada — tente encerrar de novo");
+      }
       const extra = gravacaoFinalizadaSala
         ? " O áudio já enviado continua pronto no servidor; clique em Encerrar consulta novamente."
         : "";
@@ -1219,6 +1248,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     progresso(null);
     pill(null);
     ["consulta-transcricao-bloco", "resumo-consulta-painel", "rascunhos-consulta-bloco", "consulta-resumo-manual"].forEach(id => { if ($(id)) $(id).hidden = true; });
+    sincronizarGridRascunhos();
     $("consulta-encerrar").hidden = true;
     feedback("resumo-consulta-mensagem", "");
   }

@@ -433,12 +433,13 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
         onSaiu: ({ origem }) => {
           modoVideo = null;
           definirEmChamada(false);
+          $("video-palco").replaceChildren();
           $("video-entrar").hidden = false;
           $("video-sair").hidden = true;
-          atualizarBotaoEntrar();
           if (origem === "sala_fechada" || origem === "remoto") {
             sala = null;
             pararPollSala();
+            atualizarConsultaUI(null);
             feedback("video-concordancia-status", "");
             $("cuidado-video").hidden = true;
             assinaturaAntesPosConsulta = orientacaoAssinatura;
@@ -446,9 +447,13 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
             mostrarPosConsulta(msgPosConsultaAtual(), false, true);
             esperarOrientacao();
           } else if (origem === "local") {
+            atualizarBotaoEntrar();
             feedback("video-status", "Você saiu da consulta. Pode entrar de novo pelo botão acima.");
           } else if (origem === "erro") {
             pararPollSala();
+            atualizarBotaoEntrar();
+          } else {
+            atualizarBotaoEntrar();
           }
         },
         onErro: ({ mensagem }) => {

@@ -1031,7 +1031,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   function shouldFocusChatInput() {
     const active = document.activeElement;
     if (!active || active === document.body || active === document.documentElement) return true;
-    if (active === $("relato-titulo") || active === $("conversa-texto") || active === $("conversa-enviar")) return true;
+    if (active === $("relato-titulo") || active === $("conversa-log") || active === $("conversa-texto") || active === $("conversa-enviar")) return true;
     return Boolean(typeof $("conversa-bloco")?.contains === "function" && $("conversa-bloco").contains(active));
   }
   async function turno() {

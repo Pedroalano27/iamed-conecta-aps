@@ -841,6 +841,7 @@
       if (dados.oferta_id && ofertaAtualId && dados.oferta_id !== ofertaAtualId) return;
       // Se o médico já tinha aplicado uma resposta nesta oferta (ex.: paciente recarregou o celular), gera oferta nova.
       if (!pc || pc.signalingState === "stable") {
+        renegociacoes = 0;
         await renegociarMedico("reentrada_paciente");
         return;
       }
@@ -877,7 +878,9 @@
         ui.unmuteBtn.hidden = true;
         try { ui.remoteVideo.srcObject = null; } catch { /* DOM mínimo */ }
         if (motivo === "reconectar") {
-          await renegociarMedico("pedido_paciente");
+          renegociacoes = 0;
+          ultimaRenegociacaoMs = 0;
+          await enviarOfertaMedico("pedido_paciente");
         } else {
           renegociacoes = 0;
           await enviarOfertaMedico("paciente_saiu");
@@ -1045,11 +1048,12 @@
       if (encerrada || opcoes.papel !== "medico") return Promise.resolve();
       if (conexaoIniciada && !forcar) return conexaoPromise || Promise.resolve();
       const primeira = !conexaoIniciada;
+      const motivo = aguardarAdmissao || !primeira ? "admissao" : "inicial";
       conexaoIniciada = true;
       renegociacoes = 0;
       ultimaRenegociacaoMs = 0;
       conexaoPromise = (async () => {
-        await enviarOfertaMedico(primeira ? "inicial" : "admissao");
+        await enviarOfertaMedico(motivo);
         if (!encerrada && !pollTimer && !emPoll) {
           pollSinais();
         }
