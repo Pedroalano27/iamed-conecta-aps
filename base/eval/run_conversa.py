@@ -41,7 +41,7 @@ from app.config import ROOT, load_task
 from app.extract import extrair
 from app.llm import LLMIndisponivel, MARITACA_MODELO_PADRAO, MARITACA_URL_PADRAO, complete_json
 from app.triagem import ORDEM, carregar_regras, decidir, ler_pa
-from eval.uso_maritaca import TETO_F5, MedicaoInterrompida, UsoMaritaca
+from eval.uso_maritaca import TETO_F5, MedicaoInterrompida, UsoMaritaca, grupo_medicao
 
 AQUI = Path(__file__).parent
 CONJUNTOS = {"dev": "conversa_personas_dev.json", "teste": "conversa_personas.json"}
@@ -67,8 +67,9 @@ def fala_paciente(persona: dict, historico: list[dict]) -> str:
     conversa_txt = "\n".join(("Assistente: " if m["papel"] == "assistente" else "Você: ") + m["texto"] for m in historico)
     sistema = SIST_PACIENTE.format(persona=conversa._mascarar(persona["persona"]))
     conversa_segura = conversa._mascarar(conversa_txt)
-    bruto, _ = complete_json(sistema, f"CONVERSA ATÉ AGORA:\n{conversa_segura}\n\nEscreva a sua próxima mensagem.",
-                             ESQ_PACIENTE, gravar=False)
+    with grupo_medicao("paciente_simulado"):
+        bruto, _ = complete_json(sistema, f"CONVERSA ATÉ AGORA:\n{conversa_segura}\n\nEscreva a sua próxima mensagem.",
+                                 ESQ_PACIENTE, gravar=False)
     return str(bruto.get("fala") or "").strip()[: conversa.MAX_CHARS] or "Não sei."
 
 
@@ -196,7 +197,8 @@ def simular(regras, task, p) -> dict:
         if r.get("pronto") or reg["turnos"] > conversa.MAX_TURNOS:
             break
     ctx = f"quem preenche: {quem}"
-    reg["B_primeira_fala"], _ = decisao(regras, task, form_inicial, primeira or "", ctx, p)
+    with grupo_medicao("comparacao_primeira_fala"):
+        reg["B_primeira_fala"], _ = decisao(regras, task, form_inicial, primeira or "", ctx, p)
     if reg["192"]:
         return {**reg, "C_conversa": "imediato", "campos_encontrados": []}
 
@@ -300,7 +302,7 @@ def main() -> int:
                 "ACOLHE_USO_IA": "0", "ACOLHE_TETO_IA_MES": "",
                 "MARITACA_BASE_URL": MARITACA_URL_PADRAO, "LLM_RECORD": "0",
                 "PII_EXIGIR_NER": "1", "PII_NER_URL": "http://127.0.0.1:8766"}
-    uso = UsoMaritaca(httpx.post, gasto, intervalo, limite=TETO_F5)
+    uso = UsoMaritaca(httpx.post, gasto, intervalo, limite=TETO_F5, grupo_padrao="acolhimento_guiado")
     regs, falhas = [], []
     interrupcao = None
     try:
