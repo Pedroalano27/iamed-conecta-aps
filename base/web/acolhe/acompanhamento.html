@@ -27,16 +27,34 @@
     <div class="follow-grid">
       <section aria-labelledby="acompanhar-titulo">
         <h2 id="acompanhar-titulo">Casos em acompanhamento</h2>
+        <div class="followup-toolbar">
+          <div class="toolbar-filter">
+            <label for="acompanhar-filtro">Mostrar</label>
+            <select id="acompanhar-filtro">
+              <option value="">Todos os casos</option>
+              <option value="atencao">Precisa de atenção (piorou ou atrasado)</option>
+              <option value="avisos_sim">Com avisos no celular ligados</option>
+              <option value="avisos_nao">Sem avisos no celular</option>
+            </select>
+          </div>
+          <div class="toolbar-search">
+            <label for="acompanhar-busca">Buscar paciente ou nº do caso</label>
+            <input id="acompanhar-busca" type="search" placeholder="Ex.: Lúcia ou 12" autocomplete="off">
+          </div>
+          <button id="acompanhar-limpar-filtros" type="button" class="text-button toolbar-clear" hidden>Limpar filtros</button>
+        </div>
         <p id="acompanhar-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1">Carregando casos…</p>
+        <p id="acompanhar-atualizada" class="small muted"></p>
         <div id="acompanhamento-lista" class="queue-list"></div>
       </section>
       <aside aria-label="Auditoria da unidade">
         <section class="panel audit-panel" aria-labelledby="auditoria-titulo">
           <div class="section-heading">
             <div><h2 id="auditoria-titulo">Auditoria</h2></div>
-            <button id="atualizar-auditoria" type="button" class="text-button">Atualizar</button>
+            <button id="atualizar-auditoria" type="button" class="text-button">Atualizar agora</button>
           </div>
           <p id="auditoria-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p>
+          <p id="auditoria-atualizada" class="small muted"></p>
           <div id="auditoria-integridade"></div>
           <p class="small muted">Conferência automática de integridade dos registros. Exibimos os últimos 30 eventos salvos.</p>
           <div id="auditoria-registros" class="audit-list"></div>

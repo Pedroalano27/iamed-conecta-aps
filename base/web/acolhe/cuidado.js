@@ -84,13 +84,25 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     });
   }
 
+  const MSG_POS_CONSULTA = "A consulta por vídeo terminou. O médico está preparando as suas orientações. Quando ficarem prontas, elas aparecem sozinhas nesta tela — deixe a página aberta ou toque em Ver se já chegou.";
+  const MSG_POS_CONSULTA_NOVA = "A consulta por vídeo terminou. O médico está preparando as novas orientações. Quando ficarem prontas, elas aparecem sozinhas nesta tela — deixe a página aberta.";
   let sala = null;
   let modoVideo = null;
   let salaPollTimer = null;
   let salvandoConcordancia = false;
+  let abrindoVideo = false;
   let consulta = { concordancia_paciente: null, transcricao_ligada: false, sala_espera: "vazia" };
+  let transcricaoAnterior = false;
   let naEspera = false;  // sala de espera: o paciente só conecta o vídeo depois que o médico admite
   let semSalaDeEspera = false;  // servidor antigo (404): entra direto, como antes
+  let aguardandoPosConsulta = false;
+  let orientacaoAssinatura = "";
+  let assinaturaAntesPosConsulta = "";
+  const assinaturaOrientacao = ep => (ep?.estado === "orientacao_disponivel" && ep?.orientacao)
+    ? `${ep.orientacao.quando || ""}|${ep.orientacao.texto || ""}`
+    : "";
+  const msgPosConsultaAtual = () => (assinaturaAntesPosConsulta ? MSG_POS_CONSULTA_NOVA : MSG_POS_CONSULTA);
+  const definirEmChamada = sim => { $("cuidado-video")?.setAttribute("data-em-chamada", sim ? "true" : "false"); };
   const liberadoParaVideo = () => semSalaDeEspera || consulta.sala_espera === "admitido";
   let carregando = false;
   let carregadoUmaVez = false;
@@ -98,23 +110,68 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     clearTimeout(salaPollTimer);
     salaPollTimer = null;
   }
+  function mostrarPosConsulta(texto, chegou = false, focar = false) {
+    const box = $("cuidado-pos-consulta");
+    const p = $("cuidado-pos-consulta-texto");
+    if (!box || !p) return;
+    if (!texto) {
+      box.hidden = true;
+      p.textContent = "";
+      box.className = "vc-pos-consulta";
+      return;
+    }
+    p.textContent = texto;
+    box.className = `vc-pos-consulta${chegou ? " is-arrived" : ""}`;
+    box.hidden = false;
+    if (focar) box.focus?.({ preventScroll: true });
+  }
+  function atualizarBotaoEntrar() {
+    const btn = $("video-entrar");
+    const txt = $("video-entrar-texto");
+    if (!btn) return;
+    const emEspera = Boolean(sala && naEspera && !modoVideo && !abrindoVideo);
+    if ($("video-espera-box")) $("video-espera-box").hidden = !emEspera;
+    btn.disabled = abrindoVideo || emEspera;
+    if (emEspera) btn.setAttribute("aria-busy", "true");
+    else if (!abrindoVideo) btn.removeAttribute("aria-busy");
+    if (txt) {
+      txt.textContent = emEspera
+        ? "Aguardando o médico chamar…"
+        : consulta.sala_espera === "admitido"
+          ? "Entrar na consulta agora"
+          : "Entrar na consulta por vídeo";
+    }
+  }
   function atualizarConsultaUI(novaConsulta) {
     const conc = typeof novaConsulta?.concordancia_paciente === "boolean" ? novaConsulta.concordancia_paciente : null;
     const ligada = Boolean(sala && novaConsulta?.transcricao_ligada);
     const espera = sala ? (novaConsulta?.sala_espera || "vazia") : "vazia";
     consulta = { concordancia_paciente: conc, transcricao_ligada: ligada, sala_espera: espera };
-    if (naEspera && espera === "admitido") {
+    if (sala && espera === "na_espera" && !modoVideo) {
+      naEspera = true;
+    } else if (!sala) {
+      naEspera = false;
+    }
+    if (naEspera && espera === "admitido" && !modoVideo && !abrindoVideo) {
       naEspera = false;
       feedback("video-status", "O médico chamou você. Abrindo a consulta…", "success");
       abrirVideoPaciente();
-    } else if (naEspera && !sala) {
-      naEspera = false;
     }
     $("video-concordar-sim")?.setAttribute("aria-pressed", String(conc === true));
     $("video-concordar-nao")?.setAttribute("aria-pressed", String(conc === false));
     if ($("video-transcricao-badge")) $("video-transcricao-badge").hidden = !ligada;
+    if (sala && ligada !== transcricaoAnterior) {
+      const anuncio = $("video-transcricao-anuncio");
+      if (anuncio) {
+        anuncio.textContent = ligada
+          ? "Transcrição ligada. A fala da consulta será passada para texto para o médico."
+          : "Transcrição desligada.";
+      }
+    }
+    transcricaoAnterior = ligada;
     // A opção alternativa (Jitsi) também respeita a sala de espera: só aparece depois que o médico admite.
     if ($("video-alt-jitsi")) $("video-alt-jitsi").hidden = !window.AcolheJitsi || !sala || !liberadoParaVideo();
+    atualizarBotaoEntrar();
     window.AcolheVideo?.ativa?.()?.definirTranscricaoLigada?.(ligada);
   }
   function iniciarPollSala() {
@@ -122,27 +179,36 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     if (!sala || !token) return;
     const agendar = () => {
       if (!sala || !token) return;
+      const intervalo = naEspera ? 1500 : 3500;
       salaPollTimer = setTimeout(async () => {
         if (!sala || !token) return;
         try {
           const ep = await api("/api/paciente/episodio");
+          const salaAnterior = sala;
           const salaNova = ep.sala_video || null;
-          const tinhaSalaAntes = Boolean(sala);
+          const tinhaSalaAntes = Boolean(salaAnterior);
           sala = salaNova;
+          if (salaNova !== salaAnterior) {
+            feedback("video-concordancia-status", "");
+            if (salaNova) feedback("video-status", "");
+          }
           atualizarConsultaUI(ep.consulta);
+          const novaAss = assinaturaOrientacao(ep);
           if (tinhaSalaAntes && !salaNova) {
             pararPollSala();
             $("cuidado-video").hidden = true;
             sairVideo({ enviarBye: false });
-            feedback("video-status", "A consulta por vídeo foi encerrada pelo médico. Quando as orientações ficarem prontas, elas aparecem aqui.");
-            if (ep.estado === "orientacao_disponivel" && ep.orientacao) {
+            assinaturaAntesPosConsulta = orientacaoAssinatura;
+            aguardandoPosConsulta = true;
+            if (novaAss && novaAss !== assinaturaAntesPosConsulta) {
               await carregar(false);
             } else {
+              mostrarPosConsulta(msgPosConsultaAtual(), false, true);
               esperarOrientacao();
             }
             return;
           }
-          if (ep.estado === "orientacao_disponivel" && ep.orientacao && $("cuidado-orientacao").hidden) {
+          if (novaAss && ($("cuidado-orientacao").hidden || novaAss !== orientacaoAssinatura)) {
             await carregar(false);
           }
         } catch (error) {
@@ -152,7 +218,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
           }
         }
         if (sala && token) agendar();
-      }, 3500);
+      }, intervalo);
     };
     agendar();
   }
@@ -166,9 +232,17 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       if (!token || Date.now() > limite) return;
       try {
         const ep = await api("/api/paciente/episodio");
-        if (ep.estado === "orientacao_disponivel" && ep.orientacao) {
+        if (ep.sala_video) {
+          // O médico reabriu a sala de vídeo para este caso: exibe a chamada de volta automaticamente.
+          aguardandoPosConsulta = false;
+          assinaturaAntesPosConsulta = "";
           await carregar(false);
-          feedback("video-status", "As orientações do médico chegaram. Estão logo abaixo.", "success");
+          return;
+        }
+        const novaAss = assinaturaOrientacao(ep);
+        if (novaAss && novaAss !== assinaturaAntesPosConsulta) {
+          aguardandoPosConsulta = true;
+          await carregar(false);
           return;
         }
       } catch (error) {
@@ -197,7 +271,9 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       $("cuidado-erro-acoes").hidden = false;
       return;
     }
-    const tinhaSala = Boolean(sala);
+    const salaAnterior = sala;
+    const tinhaSala = Boolean(salaAnterior);
+    const assAnterior = orientacaoAssinatura;
     let ep;
     try { ep = await api("/api/paciente/episodio"); }
     catch (error) {
@@ -225,21 +301,40 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     else $("cuidado-alerta").replaceChildren();
 
     sala = ep.sala_video || null;
+    if (sala !== salaAnterior) {
+      feedback("video-concordancia-status", "");
+      if (sala) feedback("video-status", "");
+    }
     $("cuidado-video").hidden = !sala;
     atualizarConsultaUI(ep.consulta);
     if (!sala) {
       pararPollSala();
       sairVideo({ enviarBye: false });
     } else {
+      aguardandoPosConsulta = false;
+      assinaturaAntesPosConsulta = "";
+      mostrarPosConsulta("");
       if ($("video-alt-jitsi")) $("video-alt-jitsi").hidden = !window.AcolheJitsi || !liberadoParaVideo();
       iniciarPollSala();
     }
-    const temOrientacao = ep.estado === "orientacao_disponivel" && ep.orientacao;
+    const novaAss = assinaturaOrientacao(ep);
+    orientacaoAssinatura = novaAss;
+    const temOrientacao = Boolean(novaAss);
+    const chegouOrientacaoNova = Boolean(temOrientacao && novaAss !== assinaturaAntesPosConsulta);
     $("cuidado-estado").hidden = temOrientacao;
     $("cuidado-orientacao").hidden = !temOrientacao;
     $("cuidado-checkin").hidden = !temOrientacao;
     $("cuidado-duvidas").hidden = !temOrientacao;
     if (temOrientacao) {
+      if (!aguardandoPosConsulta || chegouOrientacaoNova) {
+        clearTimeout(orientTimer);
+        orientTimer = null;
+        if (aguardandoPosConsulta && chegouOrientacaoNova) {
+          aguardandoPosConsulta = false;
+          assinaturaAntesPosConsulta = "";
+          mostrarPosConsulta("As orientações da sua consulta chegaram logo abaixo.", true);
+        }
+      }
       feedback("estado-status", "");
       // Texto aprovado pelo médico, exatamente como foi enviado. Quebras de linha preservadas, nada interpretado como HTML.
       $("orientacao-texto").innerHTML = ep.orientacao.texto.split("\n").filter(l => l.trim())
@@ -277,7 +372,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
           : `Conferido às ${agora}. Ainda não chegaram orientações novas.`);
       }
     }
-    const chegouNovidade = Boolean(ep.ligar_192 || temOrientacao || (!tinhaSala && sala));
+    const chegouNovidade = Boolean(ep.ligar_192 || (temOrientacao && novaAss !== assAnterior) || (!tinhaSala && sala));
     if (!manual || chegouNovidade) {
       $(ep.ligar_192 ? "cuidado-192" : sala ? "video-titulo" : temOrientacao ? "orientacao-titulo" : "estado-titulo")?.focus();
     }
@@ -286,10 +381,12 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
   // Consulta por vídeo: WebRTC 1:1 pelo link (HTTPS), sem conta e sem app; Jitsi permanece como alternativa.
   function sairVideo(opts = {}) {
     modoVideo = null;
+    definirEmChamada(false);
     window.AcolheVideo?.fechar?.({ silencioso: true, restaurarFoco: false, enviarBye: Boolean(opts.enviarBye), origem: opts.origem || "local" });
     window.AcolheJitsi?.fechar({ silencioso: true, restaurarFoco: false });
     $("video-palco").replaceChildren();
     $("video-entrar").hidden = false; $("video-sair").hidden = true;
+    atualizarBotaoEntrar();
   }
   async function entrarJitsi() {
     if (!sala) return;
@@ -305,55 +402,84 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     });
     $("video-entrar").disabled = false;
     if ($("video-usar-jitsi")) $("video-usar-jitsi").disabled = false;
-    if (r.ok) { modoVideo = "jitsi"; $("video-entrar").hidden = true; $("video-sair").hidden = false; feedback("video-status", ""); }
-    else feedback("video-status", "Não foi possível abrir o vídeo aqui. Se continuar sem funcionar, a equipe da UBS fala com você por telefone.", "error");
+    if (r.ok) { modoVideo = "jitsi"; definirEmChamada(true); $("video-entrar").hidden = true; $("video-sair").hidden = false; feedback("video-status", ""); }
+    else feedback("video-status", "Não foi possível abrir o vídeo aqui. Se continuar sem funcionar, fale com a UBS para combinar o atendimento por telefone.", "error");
+    atualizarBotaoEntrar();
   }
   async function abrirVideoPaciente() {
-    if (!sala) return;
+    if (!sala || abrindoVideo) return;
     if (!window.AcolheVideo) {
       if (window.AcolheJitsi) { await entrarJitsi(); return; }
       feedback("video-status", "A consulta por vídeo não abriu neste aparelho. Tente recarregar a página ou fale com a UBS.", "error");
       return;
     }
-    $("video-entrar").disabled = true;
+    abrindoVideo = true;
+    atualizarBotaoEntrar();
     if ($("video-usar-jitsi")) $("video-usar-jitsi").disabled = true;
     feedback("video-status", "Abrindo a consulta por vídeo…");
-    const r = await window.AcolheVideo.abrir($("video-palco"), {
-      papel: "paciente",
-      api,
-      elementoRetornoFoco: $("video-entrar"),
-      onAlternativaJitsi: window.AcolheJitsi ? entrarJitsi : undefined,
-      onEstado: (_estado, msg) => {
-        if (msg) feedback("video-status", msg);
-      },
-      onSaiu: ({ origem }) => {
-        modoVideo = null;
-        $("video-entrar").hidden = false;
-        $("video-sair").hidden = true;
-        if (origem === "sala_fechada" || origem === "remoto") {
-          feedback("video-status", "O médico encerrou a consulta por vídeo. Quando as orientações ficarem prontas, elas aparecem aqui.");
-        } else if (origem === "local") {
-          feedback("video-status", "Você saiu da consulta. Pode entrar de novo pelo botão.");
+    let r;
+    try {
+      r = await window.AcolheVideo.abrir($("video-palco"), {
+        papel: "paciente",
+        api,
+        elementoRetornoFoco: $("video-entrar"),
+        onTentarNovamente: () => abrirVideoPaciente(),
+        onAlternativaJitsi: window.AcolheJitsi ? entrarJitsi : undefined,
+        onEstado: (est, msg) => {
+          // Quando o palco WebRTC está aberto, .vc-estado já anuncia o status no topo do vídeo sem duplicar #video-status.
+          if (modoVideo !== "webrtc" && msg) feedback("video-status", msg);
+          if (est === "conectado" && modoVideo === "webrtc") feedback("video-status", "");
+        },
+        onSaiu: ({ origem }) => {
+          modoVideo = null;
+          definirEmChamada(false);
+          $("video-palco").replaceChildren();
+          $("video-entrar").hidden = false;
+          $("video-sair").hidden = true;
+          if (origem === "sala_fechada" || origem === "remoto") {
+            sala = null;
+            pararPollSala();
+            atualizarConsultaUI(null);
+            feedback("video-concordancia-status", "");
+            $("cuidado-video").hidden = true;
+            assinaturaAntesPosConsulta = orientacaoAssinatura;
+            aguardandoPosConsulta = true;
+            mostrarPosConsulta(msgPosConsultaAtual(), false, true);
+            esperarOrientacao();
+          } else if (origem === "local") {
+            atualizarBotaoEntrar();
+            feedback("video-status", "Você saiu da consulta. Pode entrar de novo pelo botão acima.");
+          } else if (origem === "erro") {
+            pararPollSala();
+            atualizarBotaoEntrar();
+          } else {
+            atualizarBotaoEntrar();
+          }
+        },
+        onErro: ({ mensagem }) => {
+          if (mensagem) feedback("video-status", mensagem, "error");
         }
-      },
-      onErro: ({ mensagem }) => {
-        if (mensagem) feedback("video-status", mensagem, "error");
-      }
-    });
-    $("video-entrar").disabled = false;
-    if ($("video-usar-jitsi")) $("video-usar-jitsi").disabled = false;
-    if (r.ok) {
+      });
+    } finally {
+      abrindoVideo = false;
+      if ($("video-usar-jitsi")) $("video-usar-jitsi").disabled = false;
+    }
+    if (r?.ok) {
       modoVideo = "webrtc";
+      definirEmChamada(true);
       $("video-entrar").hidden = true;
-      $("video-sair").hidden = false;
+      // No WebRTC o botão grande "Sair da consulta" já está nos controles do vídeo; evita botão duplicado.
+      $("video-sair").hidden = true;
+      feedback("video-status", "");
       r.sessao?.definirTranscricaoLigada?.(consulta.transcricao_ligada);
-    } else if (r.mensagem || r.erro?.message) {
+    } else if (r?.mensagem || r?.erro?.message) {
       // Mensagem amigável (ex.: microfone bloqueado) em vez do texto técnico do navegador ("Permission denied").
       feedback("video-status", r.mensagem || r.erro.message, "error");
     }
+    atualizarBotaoEntrar();
   }
   $("video-entrar").onclick = async () => {
-    if (!sala) return;
+    if (!sala || abrindoVideo) return;
     if (naEspera) { feedback("video-status", "Você já está na sala de espera. O médico vai chamar você."); return; }
     $("video-entrar").disabled = true;
     try {
@@ -361,13 +487,16 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       atualizarConsultaUI(r);
       if (r.sala_espera === "admitido") { await abrirVideoPaciente(); return; }
       naEspera = true;
-      feedback("video-status", "Você está na sala de espera. O médico vai chamar você em instantes. Deixe esta tela aberta.");
+      atualizarBotaoEntrar();
+      feedback("video-status", "");
+      $("video-espera-box")?.focus?.({ preventScroll: true });
+      iniciarPollSala();
     } catch (error) {
       // Servidor antigo sem sala de espera: entra direto, como antes.
       if (error?.status === 404) { semSalaDeEspera = true; await abrirVideoPaciente(); return; }
       feedback("video-status", error.message, "error");
     } finally {
-      $("video-entrar").disabled = false;
+      atualizarBotaoEntrar();
     }
   };
   if ($("video-usar-jitsi")) $("video-usar-jitsi").onclick = () => entrarJitsi();
@@ -408,6 +537,8 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
   if ($("video-concordar-nao")) $("video-concordar-nao").onclick = () => responderConcordanciaPaciente(false);
   window.addEventListener("pagehide", () => {
     pararPollSala();
+    clearTimeout(orientTimer);
+    orientTimer = null;
     pararFala();
     window.AcolheVideo?.fechar?.({ silencioso: true, restaurarFoco: false, enviarBye: true });
     window.AcolheJitsi?.fechar({ silencioso: true, restaurarFoco: false });
@@ -426,6 +557,12 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       if (piorou || r.ligar_192) {
         sala = null;
         pararPollSala();
+        clearTimeout(orientTimer);
+        orientTimer = null;
+        aguardandoPosConsulta = false;
+        assinaturaAntesPosConsulta = "";
+        mostrarPosConsulta("");
+        feedback("video-concordancia-status", "");
         atualizarConsultaUI(null);
         $("cuidado-video").hidden = true;
         sairVideo({ enviarBye: modoVideo === "webrtc" });

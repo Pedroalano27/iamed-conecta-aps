@@ -15,7 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, FiniteFloat, TypeAdapter, ValidationError, field_validator
 
-from . import audit, painel, pec, sessao
+from . import audit, fhir, fora_da_linha, painel, pec, sessao
 from . import identificacao as _ident
 from .identificacao import Identificacao
 from .config import ROOT, env, load_task
@@ -316,6 +316,11 @@ def linhas_ativas():
     return {"ativas": [LINHA_ATIVA.id]}
 
 
+@app.get("/api/saude")
+def saude():
+    return {"ok": True}
+
+
 @app.get("/api/acolhe/perguntas")
 def acolhe_perguntas():
     r = LINHA_ATIVA.carregar_regras()
@@ -573,6 +578,7 @@ def acolhe_fila(s: dict = Depends(sessao.equipe)):
                           if x.get("identificacao") else None),
              "barreira": (x.get("barreira") or {}).get("rotulo"), "risco_alto": x["decisao"].get("risco_alto", False),
              "alarme_contradito": any(a.get("tipo") == "alarme_contradito" for a in x["decisao"].get("avisos", [])),
+             **({"aviso_fora_da_linha": aviso} if (aviso := fora_da_linha.aviso_equipe(x)) else {}),
              "ia_indisponivel": bool(x.get("erro_ia")), "ia_em_andamento": bool(x.get("ia_em_andamento")), "pedido_humano": bool(x["entrada"].get("pedido_humano")),
              "checkin_agendado": _agenda_publica(x),
              "lembrete_ativo": bool((x.get("lembrete") or {}).get("inscricoes")),
@@ -586,6 +592,8 @@ def acolhe_fila(s: dict = Depends(sessao.equipe)):
 def acolhe_item(item_id: str, s: dict = Depends(sessao.equipe)):
     with _TRAVA_ESTADO:
         item = deepcopy(_caso_da_ubs(item_id, s))
+    if aviso := fora_da_linha.aviso_equipe(item):
+        item["decisao"].setdefault("avisos", []).append({"tipo": "fora_da_linha", "mensagem": aviso})
     item["remedios_citados"] = remedios_citados(item.get("relato_mascarado") or "")
     item["identificacao"] = _ident.para_equipe(item.get("identificacao"))  # com idade calculada hoje
     return item
@@ -601,6 +609,18 @@ def acolhe_exportar_pec(item_id: str, s: dict = Depends(sessao.clinico)):
     except (OSError, ValueError, KeyError) as erro:
         raise HTTPException(503, "Não foi possível registrar a exportação para o PEC. Tente novamente.") from erro
     return JSONResponse(conteudo, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/acolhe/fila/{item_id}/fhir")
+def acolhe_exportar_fhir(item_id: str, s: dict = Depends(sessao.clinico)):
+    with _TRAVA_ESTADO:
+        item = _caso_da_ubs(item_id, s)
+        conteudo = fhir.exportar(item, item.get("linha") or LINHA_PADRAO)
+    try:
+        audit.registrar("exportacao_fhir", s["usuario"], {"id": item_id})
+    except (OSError, ValueError, KeyError) as erro:
+        raise HTTPException(503, "Não foi possível registrar a exportação FHIR. Tente novamente.") from erro
+    return JSONResponse(conteudo, media_type="application/fhir+json")
 
 
 @app.post("/api/acolhe/{item_id}/reclassificar")
@@ -977,7 +997,7 @@ def sala_abrir(item_id: str, s: dict = Depends(sessao.medico)):
     if not item.get("sala_video"):
         item["sala_video"] = {"nome": f"acolheaps-{secrets.token_hex(8)}", "criada": datetime.now(timezone.utc).isoformat()}
         audit.registrar("sala_video_aberta", s["usuario"], {"id": item_id})
-    return {"sala": item["sala_video"]["nome"]}
+    return {"sala": item["sala_video"]["nome"], "modo": "webrtc"}
 
 
 @app.post("/api/acolhe/{item_id}/sala/encerrar")

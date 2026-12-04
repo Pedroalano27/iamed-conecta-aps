@@ -208,6 +208,44 @@ async function fluxoCuidado() {
   e.close();
 }
 
+async function fluxoTeleconsultaComAudioSimulado() {
+  const caso = await entry({relato: 'Quero renovar a receita.', pa_referida: '130x80', dias_desde_presencial: 20});
+  const url = '/api/acolhe/' + caso.id;
+  const consulta = url + '/consulta';
+  const paciente = {'X-Episodio': caso.token_paciente};
+  const sala = await api(url + '/sala', {});
+  assert.match(sala.sala, /^acolheaps-/);
+  assert.equal(sala.modo, 'webrtc');
+  assert.deepEqual(await api(url + '/sala', {}), sala);
+  await api('/api/paciente/consulta/entrar', {}, paciente);
+  await api(consulta + '/admitir', {});
+  await api(consulta + '/concordancia', {concorda: true});
+  await api('/api/paciente/consulta/concordancia', {concorda: true}, paciente);
+
+  for (const [falante, offset] of [['medico', 0], ['paciente', 0.5]]) {
+    const upload = await fetch(`${base}${consulta}/audio?falante=${falante}&seq=0&offset_s=${offset}`, {
+      method: 'POST',
+      headers: {'Content-Type': 'audio/webm', Authorization: 'Bearer ' + token},
+      body: Buffer.from(`trilha-${falante}`),
+    });
+    assert.equal(upload.status, 200, await upload.text());
+  }
+  assert.equal((await api(consulta + '/encerrar', {})).estado, 'transcrevendo');
+  let estado = await api(consulta);
+  for (let tentativa = 0; tentativa < 100 && ['transcrevendo', 'gerando'].includes(estado.estado); tentativa++) {
+    await new Promise(resolve => setTimeout(resolve, 20));
+    estado = await api(consulta);
+  }
+  assert.equal(estado.estado, 'pronto', estado.erro);
+  assert.deepEqual(estado.segmentos.map(seg => [seg.falante, seg.inicio]), [['medico', 0], ['paciente', 0.5], ['medico', 2]]);
+  const resumo = await api(url + '/resumo-consulta');
+  assert.equal(resumo.decisoes[0].evidencia, estado.segmentos[0].texto);
+  const orientacao = await api('/api/orientacoes/' + estado.orientacoes_id);
+  assert.equal(orientacao.aprovacao, null);
+  assert.equal(orientacao.itens.length, 2);
+  assert(orientacao.itens.every(item => item.status === 'ok'));
+}
+
 async function main() {
   // Telas da equipe exigem sessão (login de demonstração); o perfil médico cobre fila, revisão e teleconsulta.
   const sessao = await api('/api/login', {perfil: 'medico', pin: process.env.ACOLHE_DEMO_PIN || '2026'});
@@ -434,6 +472,8 @@ async function main() {
   pass('JS compartilhado: quatro demos v2, lacunas, fatos com autoria, cadeia de prioridade, fila com foco estável e auditoria amigável');
   await fluxoCuidado();
   pass('Link do paciente: espera, orientação e áudio simulado, dúvidas com foco no 192 e check-in com rollback');
-  console.log(`\n${checks.length} grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais.`);
+  await fluxoTeleconsultaComAudioSimulado();
+  pass('API da teleconsulta: sala WebRTC, trilhas sintéticas com concordância e dois rascunhos com evidência');
+  console.log(`\n${checks.length} grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais.`);
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

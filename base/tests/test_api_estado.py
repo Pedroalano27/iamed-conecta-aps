@@ -39,6 +39,12 @@ def entrada(**extra):
     return r.json()
 
 
+def test_saude_publica_devolve_apenas_estado_da_api():
+    r = TestClient(main.app).get("/api/saude")
+    assert r.status_code == 200
+    assert r.json() == {"ok": True}
+
+
 # ---------- PA ----------
 def test_ler_pa_pega_a_mais_grave_de_todas_as_fontes():
     assert triagem.ler_pa("120x80", "190x120") == (190, 120)

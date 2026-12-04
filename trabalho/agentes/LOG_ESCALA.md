@@ -5,3 +5,61 @@
 - Ambiente: o sandbox do Windows negou a abertura dos diretórios temporários com a ACL criada pelo pytest. Executei a suíte completa com diretório temporário exclusivo e a permissão padrão de criação, ajustada só no processo de teste. Um diretório vazio da tentativa inicial (`base/.pytest-escala-d9d135d5-2c5f-44f1-9528-4f149421f046`) ficou inacessível para remoção.
 - Pedidos feitos ao outro / perguntas ao Godoy: comuniquei ao Codex de prompts as três falhas preexistentes em `test_eval_conversa.py`. As três passaram na verificação final. Nenhuma pergunta ao Godoy.
 - Próximo na fila: E2, medir carga local com mock e calcular custos com uso observado e preço publicado.
+
+## Rodada 5 — 2026-12-04 04:52
+- Feito: faltava medir fila e painel com volume de uma UBS → acrescentei o ensaio `--fila-painel`, com 1.000 acolhimentos sintéticos, SQLite e auditoria temporários → `base/tools/carga.py:91`. Em 30 leituras por rota, fila p50/p95 de 333,62/422,23 ms e painel de 289,49/332,78 ms, com zero erros. Consolidei os números, a medição de custo existente, os limites e o caminho de expansão → `trabalho/entregas/ESCALABILIDADE.md:11`.
+- Feito: o registro manual precisava de uma opção estruturada → disponibilizei um Bundle FHIR R4 para enfermagem e medicina da mesma UBS, com dados mínimos e auditoria por ID → `base/app/main.py:607`, `base/app/fhir.py:26`. A condição de HAS fica a confirmar. Atribuí o relato ao paciente quando há declaração explícita no texto preenchido por ele. A homologação RNDS fica pendente.
+- Testes: pytest 263 passed · contratos 5 OK · fluxos 11 grupos OK em 8800, servidor encerrado. O modo anterior de carga também passou com 12 acolhimentos, 4 simultâneos e zero erros. Usei dados sintéticos e IA simulada. Sem teste visual nem de áudio real.
+- Ambiente: a primeira execução do pytest encontrou uma ACL inacessível no diretório temporário. A segunda passou com o modo padrão de criação nos diretórios temporários do processo de teste. O diretório vazio `acolhe-r5-tests-6972sc0y`, na pasta temporária do Windows, continuou inacessível para remoção.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada.
+- Próximo na fila: E3 (Docker, configuração e health check). Depois, atender o pedido da teleconsulta para simular ASR e resumo no servidor de testes e declarar `modo` na resposta de abertura de sala.
+
+## Rodada 6 — 2026-12-04 05:00
+- Feito: faltava um roteiro de implantação com configuração isolada → acrescentei Dockerfile e Compose para a API em modo replay, NER com modelo montado à parte e ASR opcional por CPU. SQLite e auditoria ficam em volume próprio. Documentei o ensaio com dados sintéticos e acrescentei `GET /api/saude` → `base/Dockerfile:1`, `base/docker-compose.yml:3`, `base/infra/ubs/README.md:1`, `base/app/main.py:319`.
+- Feito: o servidor de teste dependia de ASR vivo no fluxo de gravação → simulei as trilhas e o resumo médico e cobri em HTTP a concordância, o envio do áudio, o encerramento e os dois rascunhos ancorados → `base/web/acolhe/tests/servidor.py:55`, `base/web/acolhe/tests/fluxos.cjs:211`.
+- Feito: a abertura da sala dependia do valor padrão do front → explicitei `modo: webrtc` na resposta e conferi a reabertura idempotente → `base/app/main.py:989`.
+- Testes: pytest 266 passed · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado. O Compose validou a configuração com e sem o perfil ASR. Build e inicialização dos contêineres não testados. A tentativa de build foi bloqueada por permissão no arquivo de lock do Buildx e o Docker também negou acesso ao daemon. Inspeção visual, áudio real e LLM real não testados.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum. Atendidos os dois pedidos de teleconsulta registrados para o Escala.
+- Próximo na fila: E5, aviso de queixa fora da linha com chave desligada por padrão.
+
+## Rodada 7 — 2026-12-04 05:06
+
+- Feito: queixas explicitamente fora da linha HAS precisavam de sinalização à equipe → adicionei um aviso experimental calculado localmente a partir do relato mascarado. O detalhe do caso já renderiza o aviso e a lista da API oferece o campo opcional `aviso_fora_da_linha`. A chave `ACOLHE_FORA_DA_LINHA` fica desligada por padrão e aguarda revisão do Godoy. Cobri o isolamento por UBS, a resposta ao paciente, relatos mistos e o 192 com falha da IA → `base/app/fora_da_linha.py:24`, `base/app/main.py:581`, `base/app/main.py:595`, `base/tests/test_fora_da_linha.py:37`. Registrei a configuração e o alcance da detecção → `base/infra/ubs/.env.example:5`, `trabalho/entregas/ESCALABILIDADE.md:11`.
+- Testes: pytest 280 passed · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado. Antes da mudança, 271 testes passaram e as cinco falhas da verificação anterior não se repetiram. Validei a configuração do Compose com a chave ligada e o perfil ASR. Build, inspeção visual, áudio real e IA real não testados.
+- Ambiente: na primeira tentativa, uma ACL local bloqueou a pasta temporária `tmpedpxnych` e sua remoção. Os dois resultados do pytest vieram de novas execuções com pasta temporária exclusiva e permissões padrão, removida ao fim de cada execução.
+- Pedidos feitos ao outro / perguntas ao Godoy: pedi à Usabilidade o selo opcional na lista da fila. Segue aberta a consulta de 02:00 ao Godoy sobre a sinalização.
+- Próximo na fila: medir o isolamento por UBS sob carga simultânea e revisar o alcance das cotas públicas.
+
+## Rodada 8 — 2026-12-04 05:16
+
+- Feito: faltava medir se fila e painel mantêm a UBS da sessão em leituras simultâneas → acrescentei `--multi-ubs`, com 600 casos sintéticos na UBS Demo Centro e 400 na UBS Demo Norte. Cada sessão consultou as duas rotas 30 vezes enviando a outra UBS no parâmetro `ubs`. Os IDs da fila, os totais do painel e a integridade da auditoria conferiram nas 120 leituras, com zero erros. O p95 de fila/painel foi 720/575 ms no Centro e 602/619 ms no Norte → `base/tools/carga.py:91`, `base/tools/carga.py:120`, `trabalho/entregas/ESCALABILIDADE.md:22`.
+- Feito: o limite de conexões compartilhadas precisava constar na entrega → documentei as duas cotas de 60 requisições por IP por minuto, o alcance por rota e a resposta de segurança com a cota esgotada → `trabalho/entregas/ESCALABILIDADE.md:45`.
+- Testes: pytest 283 passed · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado. Os modos anteriores também passaram, com 12 acolhimentos em até 4 envios simultâneos e 60 leituras em uma UBS com 1.000 casos, ambos com zero erros. Ensaios locais com dados sintéticos e IA simulada. Capacidade sustentada, novos acolhimentos durante a leitura em várias UBS, conferência visual e áudio real não testados.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada.
+- Próximo na fila: medir acolhimentos simultâneos em duas UBS com a cota por IP vigente.
+
+## Rodada 9 — 2026-12-04 05:27
+
+- Feito: faltava medir acolhimentos concorrendo com leituras da fila em duas UBS → acrescentei `--entradas-multi-ubs`, com envios alternados, sessões independentes e conferência dos IDs durante e depois da carga. Em localhost, 60 acolhimentos sintéticos foram criados em 1,919 s, com até oito envios simultâneos e p95 de 308 ms. Os 30 casos de cada UBS conferiram e as 21 leituras terminaram sem erros. As duas sondas extras pelo mesmo IP receberam HTTP 429 com `Retry-After: 59` e as filas conservaram 30 casos cada → `base/tools/carga.py:132`, `base/tools/carga.py:285`, `trabalho/entregas/ESCALABILIDADE.md:31`.
+- Testes: pytest 296 passed · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado. Os modos de carga anteriores passaram com zero erros em 12 entradas em uma UBS e em 180 leituras de fila e painel nos dois cenários com 1.000 casos. Usei SQLite temporário, dados sintéticos e IA simulada. Capacidade sustentada, painel concorrendo com novos acolhimentos, inspeção visual e áudio real não testados.
+- Ambiente: o pytest usou uma pasta temporária exclusiva com a permissão padrão do Windows aplicada apenas aos diretórios daquele processo. A pasta foi removida ao fim.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada.
+- Próximo na fila: medir fila e painel sob novos acolhimentos em duas UBS com uma base inicial de 1.000 casos.
+
+## Rodada 10 — 2026-12-04 05:30
+
+- Feito: faltava medir fila e painel enquanto chegavam casos às duas UBS → acrescentei `--carga-mista`, com 600 casos sintéticos no Centro, 400 no Norte, até oito envios simultâneos e leituras pelas sessões de cada unidade. Às 05:37, os 60 novos acolhimentos terminaram em 15,596 s e as 28 leituras concorrentes passaram sem erros. As filas e os painéis fecharam com 630 e 430 casos, com a auditoria íntegra. As duas sondas após a carga receberam HTTP 429 com `Retry-After: 45` → `base/tools/carga.py:137`, `base/tools/carga.py:325`.
+- Feito: a entrega ainda não tinha números para esse cenário → documentei a reprodução, os tempos p50/p95 e as limitações da amostra. O p95 foi 2,24 s na entrada, 2,30/2,27 s nas filas e 3,69/3,66 s nos painéis, Centro/Norte → `trabalho/entregas/ESCALABILIDADE.md:41`.
+- Testes: pytest 301 passed · contratos 5 OK · fluxos 12 grupos OK. Dois ensaios mistos e os modos anteriores de entrada com 12 e 60 acolhimentos passaram em 8800. Confirmei o encerramento do servidor. Usei dados sintéticos, IA simulada e SQLite temporário na carga. Capacidade sustentada, inspeção visual e áudio real não testados.
+- Ambiente: o pytest usou uma pasta temporária exclusiva com a permissão padrão do Windows aplicada apenas aos diretórios temporários daquele processo. A pasta foi removida ao fim.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada. Os pedidos de teste da teleconsulta já estavam atendidos.
+- Próximo na fila: medir quanto do tempo do painel sob carga vem da cópia dos casos e da leitura e verificação da auditoria.
+
+## Rodada 11 — 2026-12-04 05:40
+
+- Feito: a latência do painel sob carga ainda estava agregada → acrescentei `--detalhar-painel` ao ensaio misto para medir as etapas do servidor. Com 1.000 casos iniciais em duas UBS, 60 novos acolhimentos em até oito envios simultâneos terminaram em 20,381 s. As 18 leituras de fila e as 12 de painel passaram sem erros, com os totais finais de 630 e 430 casos e a auditoria íntegra → `base/tools/carga.py:67`, `base/tools/carga.py:388`.
+- Feito: faltava registrar a contribuição de cada etapa → documentei p50/p95 de 541/2.257 ms para cópia, 453/2.026 ms para leitura e filtro da auditoria e 104/151 ms para releitura e verificação dos hashes. O painel completo no servidor teve p50/p95 de 3.376/4.672 ms. O p95 é o máximo observado de 12 leituras e os tempos de espera pelo bloqueio e de processamento ainda não foram medidos separadamente → `trabalho/entregas/ESCALABILIDADE.md:53`.
+- Testes: pytest 306 passed · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado. A carga instrumentada e o modo padrão com 12 acolhimentos passaram com zero erros. Usei SQLite temporário, dados sintéticos e IA simulada nos ensaios. Capacidade sustentada, conferência visual e áudio real não testados.
+- Ambiente: o pytest usou uma pasta exclusiva com a permissão padrão do Windows aplicada aos diretórios temporários do processo de teste. A pasta foi removida ao fim.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada. Os pedidos registrados para a Escala já estavam atendidos.
+- Próximo na fila: separar o tempo de espera pelo bloqueio do tempo de cópia e de filtragem para orientar a próxima otimização do painel.

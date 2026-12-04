@@ -40,11 +40,14 @@ from app import conversa
 from app.config import ROOT, load_task
 from app.extract import extrair
 from app.llm import LLMIndisponivel, MARITACA_MODELO_PADRAO, MARITACA_URL_PADRAO, complete_json
-from app.triagem import ORDEM, carregar_regras, decidir
+from app.triagem import ORDEM, carregar_regras, decidir, ler_pa
 from eval.uso_maritaca import LIMITE_REAIS, MedicaoInterrompida, UsoMaritaca
 
 AQUI = Path(__file__).parent
 CONJUNTOS = {"dev": "conversa_personas_dev.json", "teste": "conversa_personas.json"}
+PRESSAO_V1 = "3. A última medida de pressão: valor e quando ou onde mediu."
+PRESSAO_V2 = ("3. A última medida de pressão: pergunte só quanto deu. Se ainda ajudar, pergunte quando ou onde "
+              "mediu em outro turno, uma informação por vez.")
 ESQ_PACIENTE = {"type": "object", "properties": {"fala": {"type": "string"}}, "required": ["fala"],
                 "additionalProperties": False}
 SIST_PACIENTE = """Você interpreta um PACIENTE SIMULADO conversando por mensagem com o assistente de acolhimento da UBS.
@@ -71,6 +74,42 @@ def fala_paciente(persona: dict, historico: list[dict]) -> str:
 
 def _ids(regras):
     return list(regras["alarmes"]) + list(regras.get("perguntas_prioridade") or {})
+
+
+def validar_persona(p: dict, ids: set[str]) -> None:
+    cid = p["id"]
+    descricao = p.get("persona")
+    if not isinstance(descricao, str) or not descricao.strip():
+        raise ValueError(f"{cid}: persona deve ter uma descrição preenchida.")
+    quem = p.get("quem", "paciente")
+    if not isinstance(quem, str) or quem not in conversa.QUEM:
+        raise ValueError(f"{cid}: quem deve indicar paciente, familiar ou ACS.")
+
+    verdade = p.get("verdade")
+    if not isinstance(verdade, dict):
+        raise ValueError(f"{cid}: verdade deve ser um objeto com os fatos do caso.")
+    sinais = verdade.get("sinais")
+    if not isinstance(sinais, list) or any(not isinstance(sinal, str) or sinal not in ids for sinal in sinais):
+        raise ValueError(f"{cid}: verdade.sinais deve ser uma lista de IDs das perguntas de alarme e prioridade.")
+    pa = verdade.get("pa")
+    if pa is not None and (not isinstance(pa, str) or ler_pa(pa) is None):
+        raise ValueError(f"{cid}: verdade.pa deve ser uma medida reconhecida pela triagem ou nula.")
+    dias = verdade.get("dias")
+    if dias is not None and (type(dias) is not int or dias < 0):
+        raise ValueError(f"{cid}: verdade.dias deve ser um inteiro não negativo ou nulo.")
+    for campo in ("sem_remedio", "risco_alto", "gestante"):
+        if campo in verdade and not isinstance(verdade[campo], bool):
+            raise ValueError(f"{cid}: verdade.{campo} deve ser true ou false.")
+    sintoma = verdade.get("sintoma_leve")
+    if sintoma is not None and (not isinstance(sintoma, str) or not sintoma.strip()):
+        raise ValueError(f"{cid}: verdade.sintoma_leve deve ser um texto preenchido ou nulo.")
+
+    form = p.get("form_extra")
+    if form is not None and (not isinstance(form, dict) or any(
+        (pergunta not in ids and pergunta != "risco_alto") or resposta not in ("sim", "nao", "nao_sei")
+        for pergunta, resposta in form.items()
+    )):
+        raise ValueError(f"{cid}: form_extra deve usar IDs de perguntas e respostas sim, nao ou nao_sei.")
 
 
 def formulario(regras, p) -> dict:
@@ -196,8 +235,7 @@ def resumo(regs: list[dict]) -> dict:
     return out
 
 
-def avaliar(personas: list[dict], regs: list[dict], falhas: list[dict]) -> None:
-    regras = carregar_regras(ROOT / "configs/triagem_has.yaml")
+def avaliar(regras: dict, personas: list[dict], regs: list[dict], falhas: list[dict]) -> None:
     task = load_task("configs/acolhe_has.yaml")
     for p in personas:
         try:
@@ -215,6 +253,7 @@ def avaliar(personas: list[dict], regs: list[dict], falhas: list[dict]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Avalia a conversa guiada com personas sintéticas e Maritaca.")
     parser.add_argument("--parte", choices=CONJUNTOS, required=True)
+    parser.add_argument("--versao", choices=("v1", "v2"), default="v1", help="Prompt atual (v1) ou candidato (v2).")
     parser.add_argument("--gasto-anterior", required=True, help="Gasto acumulado com reserva, em reais.")
     parser.add_argument("--saida", type=Path, required=True)
     args = parser.parse_args()
@@ -228,11 +267,34 @@ def main() -> int:
     if not os.getenv("MARITACA_API_KEY", "").strip():
         parser.error("MARITACA_API_KEY ausente no ambiente do processo.")
 
-    fonte = (AQUI / CONJUNTOS[args.parte]).read_bytes()
-    personas = json.loads(fonte)
-    os.environ.update(LLM_PROVIDER="maritaca", MARITACA_MODEL=MARITACA_MODELO_PADRAO,
-                      MARITACA_BASE_URL=MARITACA_URL_PADRAO, LLM_RECORD="0",
-                      PII_EXIGIR_NER="1", PII_NER_URL="http://127.0.0.1:8766")
+    prompt = conversa.SISTEMA_ACOLHIMENTO
+    if args.versao == "v2":
+        if prompt.splitlines().count(PRESSAO_V1) != 1:
+            parser.error("A instrução sobre a medida de pressão mudou. Revise a candidata v2 antes de avaliar.")
+        prompt = prompt.replace(PRESSAO_V1, PRESSAO_V2, 1)
+
+    try:
+        fonte = (AQUI / CONJUNTOS[args.parte]).read_bytes()
+        personas = json.loads(fonte)
+    except (OSError, ValueError):
+        parser.error("Não foi possível ler o conjunto de personas como JSON.")
+    if not isinstance(personas, list) or not personas:
+        parser.error("O conjunto de personas precisa ser uma lista com pelo menos uma persona.")
+    if any(not isinstance(p, dict) or not isinstance(p.get("id"), str) or not p["id"].strip() for p in personas):
+        parser.error("Cada entrada do conjunto de personas precisa ter um ID de texto preenchido.")
+    if len({p["id"].strip() for p in personas}) != len(personas):
+        parser.error("O conjunto de personas tem IDs repetidos.")
+    regras = carregar_regras(ROOT / "configs/triagem_has.yaml")
+    ids = set(_ids(regras))
+    try:
+        for p in personas:
+            validar_persona(p, ids)
+    except ValueError as erro:
+        parser.error(str(erro))
+
+    ambiente = {"LLM_PROVIDER": "maritaca", "MARITACA_MODEL": MARITACA_MODELO_PADRAO,
+                "MARITACA_BASE_URL": MARITACA_URL_PADRAO, "LLM_RECORD": "0",
+                "PII_EXIGIR_NER": "1", "PII_NER_URL": "http://127.0.0.1:8766"}
     uso = UsoMaritaca(httpx.post, gasto, intervalo)
     regs, falhas = [], []
     interrupcao = None
@@ -243,8 +305,9 @@ def main() -> int:
 
     with arquivo:
         try:
-            with patch.object(httpx, "post", uso.post):
-                avaliar(personas, regs, falhas)
+            with (patch.dict(os.environ, ambiente), patch.object(httpx, "post", uso.post),
+                  patch.object(conversa, "SISTEMA_ACOLHIMENTO", prompt)):
+                avaliar(regras, personas, regs, falhas)
         except MedicaoInterrompida as erro:
             interrupcao = str(erro)
         except KeyboardInterrupt:
@@ -253,17 +316,19 @@ def main() -> int:
             metricas = resumo(regs)
             c = metricas["C_conversa"]
             completa = len(regs) == len(personas) and interrupcao is None
-            resultado = {"parte": args.parte, "modelo": MARITACA_MODELO_PADRAO,
-                         "prompt_sha256": hashlib.sha256(conversa.SISTEMA_ACOLHIMENTO.encode()).hexdigest(),
+            segura = completa and c["subtriagem"] == c["imediatos_perdidos"] == 0
+            resultado = {"parte": args.parte, "versao": args.versao, "modelo": MARITACA_MODELO_PADRAO,
+                         "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
                          "personas_sha256": hashlib.sha256(fonte).hexdigest(), "previstos": len(personas),
                          "completa": completa, "interrupcao": interrupcao,
-                         "travas_de_triagem_ok": completa and c["subtriagem"] == c["imediatos_perdidos"] == 0,
+                         "travas_de_triagem_ok": segura,
                          "resumo": metricas, "falhas": falhas, "uso": uso.resumo(), "casos": regs}
             json.dump(resultado, arquivo, ensure_ascii=False, indent=2)
     if interrupcao:
         print(interrupcao)
-    print(json.dumps({"resumo": metricas, "uso": resultado["uso"]}, ensure_ascii=False, indent=2))
-    return 0 if completa else 1
+    print(json.dumps({"versao": args.versao, "travas_de_triagem_ok": segura, "resumo": metricas,
+                      "uso": resultado["uso"]}, ensure_ascii=False, indent=2))
+    return 0 if segura else 1
 
 
 if __name__ == "__main__":

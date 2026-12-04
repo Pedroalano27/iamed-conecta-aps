@@ -1,4 +1,6 @@
+import hashlib
 import json
+import sys
 from decimal import Decimal
 
 import httpx
@@ -67,6 +69,30 @@ def test_medicao_reserva_custo_quando_usage_falta_e_respeita_o_teto():
         uso.post("https://provedor.example")
     assert len(chamadas) == 1
     assert Decimal(uso.resumo()["gasto_acumulado_com_reserva_reais"]) == Decimal("149.90")
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_medicao_conta_usage_em_resposta_de_erro_antes_de_repetir(monkeypatch, status):
+    chamadas = []
+
+    def post(url):
+        chamadas.append(url)
+        return httpx.Response(status, json={"usage": {"prompt_tokens": 100, "completion_tokens": 20}})
+
+    monkeypatch.setattr(uso_maritaca, "sleep", lambda _: None)
+    uso = uso_maritaca.UsoMaritaca(post, Decimal("149.09999"), intervalo=0.5)
+
+    if status == 429:
+        with pytest.raises(uso_maritaca.MedicaoInterrompida, match="Saldo insuficiente"):
+            uso.post("https://provedor.example")
+    else:
+        assert uso.post("https://provedor.example").status_code == status
+
+    registro = uso.resumo()
+    assert len(chamadas) == 1
+    assert (registro["tokens_entrada"], registro["tokens_saida"]) == (100, 20)
+    assert Decimal(registro["custo_estimado_reais"]) == Decimal("0.00013")
+    assert Decimal(registro["reserva_sem_usage_reais"]) == 0
 
 
 @pytest.fixture
@@ -158,3 +184,106 @@ def test_resumo_calcula_mediana_e_p90_das_latencias(metrica, esperado):
                 "latencias": [2, 3, 1, 10, 4, 9, 5, 8, 6, 7]}
 
     assert run_conversa.resumo([registro])[metrica] == esperado
+
+
+@pytest.mark.parametrize(("versao", "prioridade", "codigo"), [
+    ("v1", "programado", 1),
+    ("v2", "imediato", 0),
+])
+def test_cli_registra_prompt_avaliado_e_sinaliza_subtriagem(tmp_path, monkeypatch, versao, prioridade, codigo):
+    fonte = tmp_path / run_conversa.CONJUNTOS["dev"]
+    persona = {"id": "sintetico", "persona": "Estou com dor no peito.", "verdade": {"sinais": ["dor_peito"]}}
+    fonte.write_text(json.dumps([persona]), encoding="utf-8")
+    saida = tmp_path / "saida.json"
+    argv = ["run_conversa", "--parte", "dev", "--gasto-anterior", "0", "--saida", str(saida)]
+    if versao == "v2":
+        argv += ["--versao", versao]
+    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setattr(run_conversa, "AQUI", tmp_path)
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    original = run_conversa.conversa.SISTEMA_ACOLHIMENTO
+    prompts = []
+
+    def avaliar(_regras, personas, regs, _falhas):
+        prompts.append(run_conversa.conversa.SISTEMA_ACOLHIMENTO)
+        regs.append({**personas[0], "oraculo": "imediato", "A_so_formulario": "programado",
+                     "B_primeira_fala": "programado", "C_conversa": prioridade, "turnos": 1,
+                     "192": prioridade == "imediato", "192_no_formulario": False,
+                     "fixas_refeitas": [], "bloqueadas": [], "latencias": []})
+
+    monkeypatch.setattr(run_conversa, "avaliar", avaliar)
+
+    assert run_conversa.main() == codigo
+    resultado = json.loads(saida.read_text(encoding="utf-8"))
+    assert resultado["completa"]
+    assert resultado["travas_de_triagem_ok"] == (codigo == 0)
+    assert resultado["versao"] == versao
+    assert resultado["prompt_sha256"] == hashlib.sha256(prompts[0].encode()).hexdigest()
+    if versao == "v1":
+        assert prompts == [original]
+    else:
+        alteradas = [(antes, depois) for antes, depois in zip(original.splitlines(), prompts[0].splitlines(), strict=True)
+                     if antes != depois]
+        assert len(alteradas) == 1
+        assert "última medida de pressão" in alteradas[0][0]
+        assert "outro turno" in alteradas[0][1]
+    assert run_conversa.conversa.SISTEMA_ACOLHIMENTO == original
+    assert run_conversa.os.environ["LLM_PROVIDER"] == "mock"
+
+
+@pytest.mark.parametrize("conteudo", [
+    "[]", '[{"id": "repetida"}, {"id": "repetida"}]', '[{"id": " "}]', '{"id": "solta"}', "[",
+])
+def test_cli_rejeita_conjunto_invalido_antes_de_avaliar(tmp_path, monkeypatch, capsys, conteudo):
+    fonte = tmp_path / run_conversa.CONJUNTOS["dev"]
+    fonte.write_text(conteudo, encoding="utf-8")
+    saida = tmp_path / "saida.json"
+    monkeypatch.setattr(sys, "argv", ["run_conversa", "--parte", "dev", "--gasto-anterior", "0", "--saida", str(saida)])
+    monkeypatch.setattr(run_conversa, "AQUI", tmp_path)
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+
+    def inesperado(*_):
+        pytest.fail("O conjunto inválido não deve iniciar a avaliação.")
+
+    monkeypatch.setattr(run_conversa, "avaliar", inesperado)
+
+    with pytest.raises(SystemExit) as erro:
+        run_conversa.main()
+
+    assert erro.value.code == 2
+    assert "conjunto de personas" in capsys.readouterr().err
+    assert not saida.exists()
+
+
+@pytest.mark.parametrize(("alteracao", "campo"), [
+    ({"persona": " "}, "persona"),
+    ({"verdade": None}, "verdade"),
+    ({"verdade": {"sinais": "dor_peito"}}, "verdade.sinais"),
+    ({"verdade": {"sinais": ["sinal_inexistente"]}}, "verdade.sinais"),
+    ({"verdade": {"sinais": [], "pa": 160}}, "verdade.pa"),
+    ({"verdade": {"sinais": [], "dias": "60"}}, "verdade.dias"),
+    ({"verdade": {"sinais": [], "sem_remedio": "false"}}, "verdade.sem_remedio"),
+    ({"quem": []}, "quem"),
+    ({"form_extra": {"dor_peito": True}}, "form_extra"),
+])
+def test_cli_valida_ultima_persona_antes_de_avaliar(tmp_path, monkeypatch, capsys, alteracao, campo):
+    persona = {"id": "sintetico", "persona": "Quer renovar a receita.", "verdade": {"sinais": []}}
+    fonte = tmp_path / run_conversa.CONJUNTOS["dev"]
+    fonte.write_text(json.dumps([persona, {**persona, "id": "ultima", **alteracao}]), encoding="utf-8")
+    saida = tmp_path / "saida.json"
+    monkeypatch.setattr(sys, "argv", ["run_conversa", "--parte", "dev", "--gasto-anterior", "0", "--saida", str(saida)])
+    monkeypatch.setattr(run_conversa, "AQUI", tmp_path)
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+
+    def inesperado(*_):
+        pytest.fail("Uma persona inválida precisa impedir o início da avaliação.")
+
+    monkeypatch.setattr(run_conversa, "avaliar", inesperado)
+
+    with pytest.raises(SystemExit) as erro:
+        run_conversa.main()
+
+    assert erro.value.code == 2
+    assert f"ultima: {campo} " in capsys.readouterr().err
+    assert not saida.exists()

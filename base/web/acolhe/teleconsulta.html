@@ -9,15 +9,17 @@
       <!-- Mesa de trabalho do médico (1366×768): vídeo + estado da transcrição à esquerda e resumo pré-consulta à direita, sem rolar. -->
       <div class="tele-cockpit">
         <div class="tele-cockpit-video">
-          <section class="panel video-panel" aria-labelledby="video-titulo">
+          <section id="video-painel" class="panel video-panel" aria-labelledby="video-titulo" data-sala-aberta="false">
             <div class="vc-panel-head">
               <h2 id="video-titulo">Vídeo da teleconsulta</h2>
               <div class="vc-status-strip">
-                <span id="consulta-estado-pill" class="vc-status-pill" role="status" aria-live="polite">Transcrição: aguardando sala</span>
-                <span id="video-transcricao-badge" class="vc-transcricao-badge" role="status" aria-live="polite" hidden><span class="vc-dot" aria-hidden="true"></span><span>Transcrição ligada</span></span>
+                <span id="consulta-estado-pill" class="vc-status-pill">Transcrição: aguardando sala</span>
+                <span id="video-transcricao-badge" class="vc-transcricao-badge" hidden><span class="vc-dot" aria-hidden="true"></span><span>Transcrição ligada</span></span>
                 <span id="consulta-gravacao-tempo" class="vc-rec-timer" hidden>00:00</span>
               </div>
             </div>
+            <p id="consulta-anuncio" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+            <p id="consulta-espera-anuncio" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></p>
             <p class="small muted vc-intro-hint">Chamada direta pelo navegador: o paciente entra no celular pelo link "Meu atendimento" (HTTPS), sem conta e sem aplicativo. O vídeo não é gravado.</p>
             <div class="fact-actions vc-main-actions">
               <button id="video-abrir" type="button">Abrir sala de vídeo</button>
@@ -27,28 +29,33 @@
             </div>
             <p id="video-status" class="feedback" role="status" aria-live="polite"></p>
             <div id="consulta-espera-box" class="vc-wait-box" hidden>
-              <p id="consulta-espera-texto" role="status" aria-live="assertive"><strong>O paciente está na sala de espera.</strong> Ele só entra na chamada depois que você admitir.</p>
+              <p id="consulta-espera-texto"><strong>O paciente está na sala de espera.</strong> Ele só entra na chamada depois que você admitir.</p>
               <button id="consulta-admitir" type="button">Admitir paciente</button>
             </div>
             <div id="video-palco"></div>
             <div id="consulta-concordancia-box" class="vc-consent-box" hidden>
               <div class="vc-consent-head">
                 <h3 id="consulta-concordancia-titulo">Concordância para transcrição</h3>
-                <div class="vc-consent-pills" aria-label="Situação da concordância dos participantes">
-                  <span id="consulta-concordancia-medico" class="vc-consent-pill">Médico(a): aguardando</span>
-                  <span id="consulta-concordancia-paciente" class="vc-consent-pill">Paciente: aguardando</span>
+                <div class="vc-consent-head-right">
+                  <div class="vc-consent-pills" aria-label="Situação da concordância dos participantes">
+                    <span id="consulta-concordancia-medico" class="vc-consent-pill">Médico(a): aguardando</span>
+                    <span id="consulta-concordancia-paciente" class="vc-consent-pill">Paciente: aguardando</span>
+                  </div>
+                  <button id="consulta-concordancia-alterar" type="button" class="text-button vc-consent-toggle" aria-expanded="false" aria-controls="consulta-concordancia-corpo" hidden>Alterar</button>
                 </div>
               </div>
-              <p class="small vc-consent-question">O áudio desta consulta será transformado em texto para o médico. O áudio não é guardado. Você concorda?</p>
-              <div class="fact-actions vc-consent-actions" role="group" aria-labelledby="consulta-concordancia-titulo">
-                <button id="consulta-concordar-sim" type="button" class="secondary" aria-pressed="false">Sim, concordo</button>
-                <button id="consulta-concordar-nao" type="button" class="secondary" aria-pressed="false">Não concordo</button>
+              <div id="consulta-concordancia-corpo">
+                <p class="small vc-consent-question">O áudio desta consulta será transformado em texto para o médico. O áudio não é guardado. Você concorda?</p>
+                <div class="fact-actions vc-consent-actions" role="group" aria-labelledby="consulta-concordancia-titulo">
+                  <button id="consulta-concordar-sim" type="button" class="secondary" aria-pressed="false">Sim, concordo</button>
+                  <button id="consulta-concordar-nao" type="button" class="secondary" aria-pressed="false">Não concordo</button>
+                </div>
+                <p id="consulta-concordancia-status" class="feedback" role="status" aria-live="polite"></p>
+                <p class="small muted vc-consent-footnote">A captura em duas trilhas só começa quando você e o paciente concordarem. Se alguém recusar, a chamada segue sem gravar.</p>
               </div>
-              <p id="consulta-concordancia-status" class="feedback" role="status" aria-live="polite"></p>
-              <p class="small muted vc-consent-footnote">A captura em duas trilhas só começa quando você e o paciente concordarem. Se alguém recusar, a chamada segue sem gravar.</p>
             </div>
             <div id="consulta-progresso-box" class="vc-progress-box" hidden aria-labelledby="consulta-progresso-titulo">
-              <h3 id="consulta-progresso-titulo">Processamento automático pós-consulta</h3>
+              <h3 id="consulta-progresso-titulo" tabindex="-1">Processamento automático pós-consulta</h3>
               <ol id="consulta-progresso-etapas" class="workflow vc-progress-steps" aria-label="Etapas do processamento da consulta">
                 <li data-consulta-step="gravando">Gravando</li>
                 <li data-consulta-step="transcrevendo">Transcrevendo áudio</li>
@@ -56,11 +63,14 @@
                 <li data-consulta-step="pronto">Pronto para revisão</li>
               </ol>
               <p id="consulta-progresso-texto" class="feedback" role="status" aria-live="polite"></p>
+              <div class="fact-actions vc-progress-actions">
+                <button id="consulta-resumo-manual" type="button" class="secondary" hidden>Escrever resumo manualmente</button>
+              </div>
             </div>
           </section>
         </div>
         <div class="tele-cockpit-rpc">
-          <section id="resumo-pre-consulta" class="panel rpc-panel" aria-labelledby="rpc-titulo" hidden>
+          <section id="resumo-pre-consulta" class="panel rpc-panel" aria-labelledby="rpc-titulo" tabindex="0" hidden>
             <div class="section-heading rpc-head">
               <div><h2 id="rpc-titulo">Resumo pré-consulta</h2><p id="rpc-subtitulo" class="small muted"></p></div>
               <div id="rpc-prioridade" class="rpc-priority-box"></div>
@@ -103,6 +113,7 @@
           <label for="resumo-consulta-texto">Texto final editável do resumo (só para você)</label>
           <textarea id="resumo-consulta-texto" rows="12" aria-describedby="resumo-consulta-ajuda"></textarea>
           <p id="resumo-consulta-ajuda" class="small muted">Uso exclusivo do profissional para conferência e registro manual no PEC. Este resumo nunca vai para o link "Meu atendimento" do paciente.</p>
+          <p id="resumo-consulta-nao-salvo" class="small warning" hidden>Você alterou este resumo. Clique em "Salvar resumo" para registrar a versão editada.</p>
           <div class="fact-actions">
             <button id="resumo-consulta-salvar" type="button">Salvar resumo</button>
             <button id="resumo-consulta-copiar" type="button" class="secondary">Copiar resumo para o PEC</button>

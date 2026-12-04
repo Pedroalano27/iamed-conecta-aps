@@ -517,3 +517,175 @@ def test_persistencia_sqlite_nao_grava_audio_e_preserva_resumo_e_orientacoes(mon
         assert est2["resumo_medico"]["texto_final"] == "Resumo revisado e salvo pelo médico."
         assert c2.get(f"/api/orientacoes/{rid}", headers=med).status_code == 200
         assert c2.get("/api/paciente/episodio", headers=pac).json()["orientacao"] is None
+
+
+def test_trilha_remota_silenciosa_e_falha_parcial_de_ia_preserva_rascunho_pronto(api, monkeypatch):
+    med = entrar_equipe(api, "medico")
+
+    # 1) Trilha do paciente só com silêncio (ASR devolve segmentos=[] sem erro) e trilha do médico com fala:
+    # conclui em "pronto" sem pendência espúria de erro de ASR.
+    caso1 = criar_caso_elegivel(api)
+    cid1 = caso1["id"]
+    pac1 = {"X-Episodio": caso1["token_paciente"]}
+    assert api.post(f"/api/acolhe/{cid1}/sala", headers=med).status_code == 200
+    admitir(api, cid1, med, pac1)
+    assert api.post(f"/api/acolhe/{cid1}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac1, json={"concorda": True}).status_code == 200
+    assert api.post(f"/api/acolhe/{cid1}/consulta/audio?falante=medico&seq=0", headers=med, content=b"fala-m").status_code == 200
+    assert api.post(f"/api/acolhe/{cid1}/consulta/audio?falante=paciente&seq=0", headers=med, content=b"silencio-p").status_code == 200
+
+    monkeypatch.setattr(videochamada, "transcrever_audio", lambda audio, _tipo: (
+        {"segmentos": [], "duracao": 5.0, "segundos": 0.1}
+        if audio == b"silencio-p"
+        else {
+            "segmentos": [{"inicio": 0.0, "fim": 3.0, "texto": "Manter losartana 50 mg. Se tiver dor no peito ligue 192."}],
+            "duracao": 5.0,
+            "segundos": 0.1,
+        }
+    ))
+    monkeypatch.setattr(resumo_consulta, "complete_json", lambda *a, **k: ({
+        "motivo": [],
+        "pontos": [],
+        "decisoes": [{"texto": "Manter losartana 50 mg.", "segmento": "s1", "evidencia": "Manter losartana 50 mg"}],
+        "pendencias": [],
+    }, "teste"))
+    monkeypatch.setattr(orientacoes, "complete_json", lambda *a, **k: ({
+        "itens": [
+            {"tipo": "decisao", "texto_paciente": "Continue a losartana 50 mg.", "segmento": "s1", "evidencia": "Manter losartana 50 mg"},
+            {"tipo": "sinal_alerta", "texto_paciente": "Dor no peito: ligue 192.", "segmento": "s1", "evidencia": "dor no peito ligue 192"},
+        ],
+        "pendencias": [],
+    }, "teste"))
+
+    assert api.post(f"/api/acolhe/{cid1}/consulta/encerrar", headers=med).status_code == 202
+    est1 = api.get(f"/api/acolhe/{cid1}/consulta", headers=med).json()
+    assert est1["estado"] == "pronto"
+    assert len(est1["segmentos"]) == 1 and est1["segmentos"][0]["falante"] == "medico"
+    assert est1["resumo_medico"]["pendencias"] == []
+
+    # 2) Falha parcial de IA: resumo gera, orientações falha -> estado="erro", mas resumo fica salvo e disponível.
+    caso2 = criar_caso_elegivel(api)
+    cid2 = caso2["id"]
+    pac2 = {"X-Episodio": caso2["token_paciente"]}
+    assert api.post(f"/api/acolhe/{cid2}/sala", headers=med).status_code == 200
+    admitir(api, cid2, med, pac2)
+    assert api.post(f"/api/acolhe/{cid2}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac2, json={"concorda": True}).status_code == 200
+    assert api.post(f"/api/acolhe/{cid2}/consulta/audio?falante=medico&seq=0", headers=med, content=b"fala-m").status_code == 200
+
+    def falhar_orient(*_a, **_k):
+        raise llm.LLMIndisponivel("orientacoes fora")
+
+    monkeypatch.setattr(orientacoes, "complete_json", falhar_orient)
+    assert api.post(f"/api/acolhe/{cid2}/consulta/encerrar", headers=med).status_code == 202
+    est2 = api.get(f"/api/acolhe/{cid2}/consulta", headers=med).json()
+    assert est2["estado"] == "erro"
+    assert "orientações" in est2["erro"].lower()
+    assert est2["resumo_medico"] is not None
+    assert est2["orientacoes_id"] is None
+    assert api.get(f"/api/acolhe/{cid2}/resumo-consulta", headers=med).status_code == 200
+    # Paciente continua sem ver nada.
+    assert api.get("/api/paciente/episodio", headers=pac2).json()["orientacao"] is None
+
+
+def test_encerrar_sala_ou_piora_durante_gravacao_descarta_audio_e_limpa_estado_fantasma(api):
+    med = entrar_equipe(api, "medico")
+
+    # 1) Médico fecha a sala por /sala/encerrar no meio da gravação: limpa _AUDIOS/_SINAIS e não fica "gravando".
+    caso1 = criar_caso_elegivel(api)
+    cid1 = caso1["id"]
+    pac1 = {"X-Episodio": caso1["token_paciente"]}
+    assert api.post(f"/api/acolhe/{cid1}/sala", headers=med).status_code == 200
+    admitir(api, cid1, med, pac1)
+    assert api.post(f"/api/acolhe/{cid1}/sinal", headers=med, json={"tipo": "offer", "dados": {"sdp": "O1"}}).status_code == 200
+    assert api.post(f"/api/acolhe/{cid1}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac1, json={"concorda": True}).status_code == 200
+    assert api.post(f"/api/acolhe/{cid1}/consulta/audio?falante=medico&seq=0", headers=med, content=b"audio-efemero").status_code == 200
+    assert cid1 in videochamada._AUDIOS and cid1 in videochamada._SINAIS
+    assert api.get(f"/api/acolhe/{cid1}/consulta", headers=med).json()["estado"] == "gravando"
+
+    assert api.post(f"/api/acolhe/{cid1}/sala/encerrar", headers=med).status_code == 200
+    est1 = api.get(f"/api/acolhe/{cid1}/consulta", headers=med).json()
+    assert est1["estado"] == "aguardando"
+    assert est1["sala_espera"] == "vazia"
+    assert cid1 not in videochamada._AUDIOS
+    assert cid1 not in videochamada._SINAIS
+    assert api.get("/api/paciente/episodio", headers=pac1).json()["consulta"]["transcricao_ligada"] is False
+
+    # 2) Paciente relata "piorou" durante a gravação: sala fecha, estado não fica "gravando" e áudio é descartado.
+    caso2 = criar_caso_elegivel(api)
+    cid2 = caso2["id"]
+    pac2 = {"X-Episodio": caso2["token_paciente"]}
+    assert api.post(f"/api/acolhe/{cid2}/sala", headers=med).status_code == 200
+    admitir(api, cid2, med, pac2)
+    assert api.post(f"/api/acolhe/{cid2}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac2, json={"concorda": True}).status_code == 200
+    assert api.post(f"/api/acolhe/{cid2}/consulta/audio?falante=medico&seq=0", headers=med, content=b"audio-piora").status_code == 200
+    assert cid2 in videochamada._AUDIOS
+
+    assert api.post("/api/paciente/checkin", headers=pac2, json={"resposta": "piorou"}).status_code == 200
+    est2 = api.get(f"/api/acolhe/{cid2}/consulta", headers=med).json()
+    assert est2["estado"] == "aguardando"
+    assert est2["sala_espera"] == "vazia"
+    assert cid2 not in videochamada._AUDIOS
+    assert cid2 not in videochamada._SINAIS
+    assert api.post(f"/api/acolhe/{cid2}/consulta/audio?falante=medico&seq=1", headers=med, content=b"mais").status_code == 409
+
+
+def test_revogacao_rapida_exige_novo_seq0_e_impede_audio_orfao_sem_cabecalho(api, monkeypatch):
+    caso = criar_caso_elegivel(api)
+    cid = caso["id"]
+    med = entrar_equipe(api, "medico")
+    pac = {"X-Episodio": caso["token_paciente"]}
+
+    assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+    admitir(api, cid, med, pac)
+    assert api.post(f"/api/acolhe/{cid}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": True}).status_code == 200
+    assert api.post(f"/api/acolhe/{cid}/consulta/audio?falante=medico&seq=0", headers=med, content=b"HEADER_ANTIGO").status_code == 200
+    assert api.post(f"/api/acolhe/{cid}/consulta/audio?falante=medico&seq=1", headers=med, content=b"-PARTE1").status_code == 200
+
+    # Paciente revoga e rapidamente volta a concordar antes do próximo poll do médico:
+    # o áudio anterior é descartado e qualquer pedaço órfão (seq > 0) do MediaRecorder antigo é recusado com 409.
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": False}).status_code == 200
+    assert cid not in videochamada._AUDIOS
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": True}).status_code == 200
+
+    orfao_m = api.post(f"/api/acolhe/{cid}/consulta/audio?falante=medico&seq=2", headers=med, content=b"-ORFAO")
+    assert orfao_m.status_code == 409 and "reiniciada" in orfao_m.json()["detail"]
+    orfao_p = api.post(f"/api/acolhe/{cid}/consulta/audio?falante=paciente&seq=1", headers=med, content=b"-ORFAO-P")
+    assert orfao_p.status_code == 409 and "reiniciada" in orfao_p.json()["detail"]
+    assert cid not in videochamada._AUDIOS
+
+    # Quando o MediaRecorder reinicia emitindo novo seq=0, os pedaços seguintes voltam a ser aceitos normalmente.
+    assert api.post(f"/api/acolhe/{cid}/consulta/audio?falante=medico&seq=0", headers=med, content=b"NOVO_HDR").status_code == 200
+    assert api.post(f"/api/acolhe/{cid}/consulta/audio?falante=medico&seq=1", headers=med, content=b"-OK").status_code == 200
+    # A trilha do paciente ainda exige seu próprio seq=0 antes de aceitar seq > 0.
+    assert api.post(f"/api/acolhe/{cid}/consulta/audio?falante=paciente&seq=1", headers=med, content=b"-SEM-HDR").status_code == 409
+    assert api.post(f"/api/acolhe/{cid}/consulta/audio?falante=paciente&seq=0", headers=med, content=b"PAC_HDR").status_code == 200
+    assert cid not in videochamada._REINICIAR_TRILHAS
+
+    recebidos = []
+    monkeypatch.setattr(videochamada, "transcrever_audio", lambda audio, _tipo: (
+        recebidos.append(audio) or {
+            "segmentos": [{"inicio": 0.0, "fim": 1.0, "texto": "Manter losartana. Se dor no peito ligue 192."}],
+            "duracao": 1.0,
+            "segundos": 0.1,
+        }
+    ))
+    monkeypatch.setattr(resumo_consulta, "complete_json", lambda *a, **k: ({
+        "motivo": [], "pontos": [],
+        "decisoes": [{"texto": "Manter losartana.", "segmento": "s1", "evidencia": "Manter losartana"}],
+        "pendencias": [],
+    }, "teste"))
+    monkeypatch.setattr(orientacoes, "complete_json", lambda *a, **k: ({
+        "itens": [
+            {"tipo": "decisao", "texto_paciente": "Continue a losartana.", "segmento": "s1", "evidencia": "Manter losartana"},
+            {"tipo": "sinal_alerta", "texto_paciente": "Dor no peito: ligue 192.", "segmento": "s1", "evidencia": "dor no peito ligue 192"},
+        ],
+        "pendencias": [],
+    }, "teste"))
+
+    assert api.post(f"/api/acolhe/{cid}/consulta/encerrar", headers=med).status_code == 202
+    assert recebidos == [b"NOVO_HDR-OK", b"PAC_HDR"]
+    assert all(b"HEADER_ANTIGO" not in a and b"ORFAO" not in a for a in recebidos)

@@ -58,14 +58,17 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       tile(tempo(e.mediana_min_ate_primeira_acao), "tempo mediano até a 1ª ação da equipe", esperaExplica),
     ].join("");
     const esperaMap = e.espera_por_prioridade || {};
-    $("painel-espera").querySelector("tbody").innerHTML = Object.entries(esperaMap).map(([p, v]) => {
-      const qtd = Number(v?.casos) || 0;
-      const casosCell = qtd > 0
-        ? `<a class="painel-espera-link" href="fila.html?prioridade=${encodeURIComponent(p)}">${esc(plural(qtd, "caso", "casos"))} · ver na fila</a>`
-        : "0";
-      const esperaCell = qtd > 0 ? esc(tempo(v?.mais_antigo_min)) : '<span aria-label="Sem casos aguardando">—</span>';
-      return `<tr><th scope="row">${badge(p)}</th><td>${casosCell}</td><td>${esperaCell}</td></tr>`;
-    }).join("");
+    const esperaRows = Object.entries(esperaMap);
+    $("painel-espera").querySelector("tbody").innerHTML = esperaRows.length
+      ? esperaRows.map(([p, v]) => {
+        const qtd = Number(v?.casos) || 0;
+        const casosCell = qtd > 0
+          ? `<a class="painel-espera-link" href="fila.html?prioridade=${encodeURIComponent(p)}">${esc(plural(qtd, "caso", "casos"))} · ver na fila</a>`
+          : "0";
+        const esperaCell = qtd > 0 ? esc(tempo(v?.mais_antigo_min)) : '<span aria-label="Sem casos aguardando">—</span>';
+        return `<tr><th scope="row">${badge(p)}</th><td>${casosCell}</td><td>${esperaCell}</td></tr>`;
+      }).join("")
+      : '<tr><td colspan="3" class="muted">Nenhum dado de espera disponível.</td></tr>';
     const integra = s.auditoria_integra !== false;
     $("painel-seguranca").innerHTML = [
       tile(num(s.orientados_192 ?? 0), "orientados a ligar 192 na hora", "sem esperar a IA nem a equipe", s.orientados_192 ? "critico" : ""),
@@ -115,6 +118,7 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       return;
     }
     loading = true;
+    let hadError = false;
     const botao = $("painel-atualizar");
     const conteudo = $("painel-conteudo");
     botao.hidden = false;
@@ -143,6 +147,7 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       }
       feedback("painel-mensagem", total ? (manual ? "Indicadores atualizados." : "") : (manual ? "Indicadores atualizados. Ainda não há acolhimentos nesta unidade." : ""));
     } catch (error) {
+      hadError = true;
       if (!loadedOnce) {
         if (conteudo) conteudo.hidden = true;
         if ($("painel-estado")) {
@@ -160,6 +165,7 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       botao.removeAttribute("aria-busy");
       if (conteudo) conteudo.removeAttribute("aria-busy");
       botao.textContent = "Atualizar agora";
+      if (manual && !hadError && !botao.hidden) botao.focus?.();
     }
   }
 
@@ -169,8 +175,9 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       return;
     }
     if (event.target?.closest?.("[data-switch-profile]") && entrar) {
-      await entrar("Entre com perfil de enfermagem ou médico(a) para ver o Painel da UBS.");
-      await carregar(true);
+      const nextSession = await entrar("Entre com perfil de enfermagem ou médico(a) para ver o Painel da UBS.");
+      if (nextSession) await carregar(true);
+      else $("painel-trocar-perfil")?.focus?.();
     }
   });
   $("painel-atualizar").addEventListener("click", () => carregar(true));

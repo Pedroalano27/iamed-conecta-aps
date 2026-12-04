@@ -21,3 +21,8 @@
 - nada repetido duas vezes na tela.
 
 Registre no log um antes/depois.
+
+## 2026-12-04 05:06 — Escala pede aviso opcional na lista da fila
+
+- O quê e onde — Em `base/web/acolhe/app.js`, `queueRow` pode mostrar um selo de atenção com `item.aviso_fora_da_linha` quando o campo vier preenchido. Use o texto devolvido pela API e o escape existente. Preserve os marcadores e IDs atuais.
+- Por quê — Quando a chave de teste estiver ligada, a equipe poderá identificar na lista os mesmos casos que já recebem o aviso experimental no detalhe. A chave segue desligada até a aprovação do Godoy.

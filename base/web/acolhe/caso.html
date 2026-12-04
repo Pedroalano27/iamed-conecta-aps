@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>AcolheAPS · Revisão do caso</title><link rel="stylesheet" href="styles.css"><script defer src="app.js"></script></head>
 <body data-page="caso"><a class="skip" href="#conteudo">Pular para o conteúdo</a><div id="cabecalho"></div>
-  <main id="conteudo" class="container"><div class="page-heading"><div><h1>Revisão do caso</h1><p id="caso-identidade" class="muted">Confira cada informação e sua fonte.</p></div><a href="fila.html" class="button secondary">Voltar à fila</a></div><div id="seletor-caso"></div><p id="caso-mensagem" class="feedback" role="status" aria-live="polite"></p>
+  <main id="conteudo" class="container"><div class="page-heading"><div><h1>Revisão do caso</h1><p id="caso-identidade" class="muted">Confira cada informação e sua fonte.</p></div><a href="fila.html" class="button secondary">Voltar à fila</a></div><div id="seletor-caso"></div><p id="caso-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p>
     <div id="caso-conteudo" hidden>
       <section id="resumo-pre-consulta" class="panel rpc-panel" aria-labelledby="rpc-titulo" hidden>
         <div class="section-heading rpc-head">
@@ -74,7 +74,8 @@
           <div class="review-grid review-evidence-grid">
             <section class="review-source panel-inner" aria-labelledby="relato-titulo">
               <h3 id="relato-titulo">Relato mascarado</h3>
-              <p class="small muted">Selecione um trecho nos campos ao lado para destacar no relato.</p>
+              <p class="small muted">Selecione um trecho nos campos extraídos para destacar no relato.</p>
+              <p id="relato-destaque-status" class="feedback small" data-inline-feedback role="status" aria-live="polite"></p>
               <div id="relato-mascarado" class="source-text" tabindex="0" aria-label="Relato com evidências grifadas"></div>
               <div id="pii-chips" class="chips" aria-label="Dados pessoais mascarados"></div>
               <div id="conversa-caso"></div>

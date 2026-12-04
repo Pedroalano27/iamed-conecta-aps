@@ -15,6 +15,17 @@
   const priorityLabels = { imediato: "Imediato", prioritario: "Prioritário", no_dia: "No dia", programado: "Programado" };
   const places = { samu_upa: "SAMU / UPA", presencial_ubs: "Presencial na UBS", teleconsulta: "Teleconsulta", agendamento: "Agendamento" };
   const authors = { paciente: "A própria pessoa", familiar: "Familiar", acs: "ACS" };
+  const roleLabels = {
+    paciente: "A própria pessoa",
+    familiar: "Familiar/acompanhante",
+    acompanhante: "Familiar/acompanhante",
+    acs: "ACS",
+    enfermeiro: "Enfermagem",
+    medico: "Médico(a)",
+    equipe: "Equipe",
+    sistema: "Sistema"
+  };
+  const roleLabel = (value) => roleLabels[String(value || "").trim().toLowerCase()] || (value ? String(value) : "Não informado");
   const states = { presente: "Presente", negado: "Negado", nao_informado: "Não informado", contraditorio: "Contraditório" };
   const statuses = { encontrado: "Encontrado", ausente: "Ausente", incerto: "Incerto · revisar", sem_evidencia: "IA afirmou sem evidência: bloqueado" };
   const checkins = { melhorou: "Melhorou", igual: "Igual", piorou: "Piorou", barreira: "Barreira", sem_resposta: "Sem resposta" };
@@ -46,8 +57,11 @@
     lembrete_ativado: "Paciente ligou avisos no celular", lembrete_desativado: "Paciente desligou avisos no celular",
     lembrete_enviado: "Lembrete enviado ao celular do paciente",
     exportacao_pec: "Exportação gerada para o PEC",
+    exportacao_fhir: "Exportação estruturada (FHIR) gerada",
     acolhimento_relato_interrompido: "Leitura do relato interrompida (revisão manual necessária)",
     video_sinal: "Sinalização da chamada de vídeo",
+    sala_espera_entrou: "Paciente entrou na sala de espera da teleconsulta",
+    paciente_admitido: "Médico admitiu paciente na sala de vídeo",
     consulta_concordancia: "Concordância da transcrição na videochamada",
     consulta_gravacao_iniciada: "Gravação temporária da consulta iniciada",
     consulta_encerrada: "Consulta por vídeo encerrada",
@@ -225,9 +239,9 @@
       const valText = states[field.valor] || display(field.valor);
       const bodyHTML = isBlocked
         ? `<p class="small">A IA sugeriu “${esc(states[field.valor_proposto_pelo_modelo] || display(field.valor_proposto_pelo_modelo))}” sem trecho literal no relato. Sugestão bloqueada.</p>`
-        : `<p class="field-value"><strong>No relato:</strong> ${esc(valText)}</p>${field.evidencia ? `<button type="button" class="text-button" data-evidence-index="${index}">Ver no relato: “${esc(field.evidencia)}”</button>` : '<p class="small muted">Sem trecho literal posicionado no relato.</p>'}`;
+        : `<p class="field-value"><strong>No relato:</strong> ${esc(valText)}</p>${field.evidencia ? `<button type="button" class="text-button" data-evidence-index="${index}" aria-pressed="false">Ver no relato: “${esc(field.evidencia)}”</button>` : '<p class="small muted">Sem trecho literal posicionado no relato.</p>'}`;
       const corrHTML = corr ? `<p class="small"><strong>Correção registrada:</strong> ${esc(states[corr.valor] || display(corr.valor))}</p>` : "";
-      reportFindings.push(`<article class="field-card${isBlocked ? " blocked" : isUncertain ? " attention" : ""}" id="campo-${index}"><div class="field-card-head"><h4>${esc(field.rotulo || field.id)}</h4><span class="field-status ${statusClass}">${esc(statusText)}</span></div>${bodyHTML}${corrHTML}</article>`);
+      reportFindings.push(`<article class="field-card${isBlocked ? " blocked" : isUncertain ? " attention" : ""}" id="campo-${index}"><div class="field-card-head"><h5>${esc(field.rotulo || field.id)}</h5><span class="field-status ${statusClass}">${esc(statusText)}</span></div>${bodyHTML}${corrHTML}</article>`);
     }
 
     // 2) Sinais de alarme e prioridade: cruzar formulário + relato.
@@ -279,7 +293,7 @@
         ? `<p class="field-divergence-alert"><strong>${esc(info.divergenceTitle)}.</strong> ${esc(info.divergenceDetail)}</p>`
         : "";
       const evButtonHTML = info.field && !info.isBlocked && info.field.evidencia && info.fieldIndex >= 0
-        ? `<button type="button" class="text-button" data-evidence-index="${info.fieldIndex}">Ver no relato: “${esc(info.field.evidencia)}”</button>`
+        ? `<button type="button" class="text-button" data-evidence-index="${info.fieldIndex}" aria-pressed="false">Ver no relato: “${esc(info.field.evidencia)}”</button>`
         : "";
       const corrHTML = info.corrected
         ? `<p class="small"><strong>Correção registrada:</strong> ${esc(states[info.corrected.valor] || display(info.corrected.valor))}</p>`
@@ -287,7 +301,7 @@
       const cardId = info.fieldIndex >= 0 ? ` id="campo-${info.fieldIndex}"` : "";
       signalHighlights.push({
         rank,
-        html: `<article class="field-card${cardClass}"${cardId}><div class="field-card-head"><h4>${esc(info.label)}</h4><span class="field-status ${statusClass}">${esc(statusText)}</span></div>${alertHTML}<div class="field-sources"><p class="field-source-line"><strong>Formulário:</strong> ${esc(info.formLabel)}</p><p class="field-source-line"><strong>No relato:</strong> ${esc(info.relatoLabel)}</p></div>${evButtonHTML}${corrHTML}</article>`
+        html: `<article class="field-card${cardClass}"${cardId}><div class="field-card-head"><h5>${esc(info.label)}</h5><span class="field-status ${statusClass}">${esc(statusText)}</span></div>${alertHTML}<div class="field-sources"><p class="field-source-line"><strong>Formulário:</strong> ${esc(info.formLabel)}</p><p class="field-source-line"><strong>No relato:</strong> ${esc(info.relatoLabel)}</p></div>${evButtonHTML}${corrHTML}</article>`
       });
     }
     signalHighlights.sort((a, b) => a.rank - b.rank);
@@ -346,7 +360,7 @@
     const alarm = alarmNames[parts.join("_")];
     if (alarm && prefix === "duvida") return `Dúvida sobre ${alarm}`;
     if (alarm && prefix === "alarme") return `Sinal de alarme: ${alarm}`;
-    return "Critério de triagem";
+    return "Critério de prioridade";
   }
   // Todo texto externo inserido em HTML passa por esc(); relatos nunca viram HTML executável.
   function reasonsHTML(reasons = [], item) {
@@ -409,13 +423,22 @@
     const nascDate = id.nascimento ? new Date(`${id.nascimento}T12:00:00`) : null;
     const nasc = nascDate && !Number.isNaN(nascDate.getTime()) ? nascDate.toLocaleDateString("pt-BR") : "";
     const texto = "Olá! Aqui é a equipe da sua UBS. Recebemos o seu acolhimento pelo AcolheAPS e queremos falar com você sobre o atendimento.";
-    const zap = id.celular ? `<a class="button secondary" target="_blank" rel="noopener noreferrer" href="https://wa.me/55${encodeURIComponent(id.celular)}?text=${encodeURIComponent(texto)}">Abrir WhatsApp<span class="sr-only"> (abre em nova aba)</span></a>` : "";
-    const mail = id.email ? `<a class="button secondary" href="mailto:${encodeURIComponent(id.email)}?subject=${encodeURIComponent("Sua UBS · atendimento")}&body=${encodeURIComponent(texto)}">Escrever e-mail</a>` : "";
+    const celularDigitos = String(id.celular || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+    const prefZap = id.canal === "whatsapp";
+    const prefMail = id.canal === "email";
+    const nomeAria = id.nome ? ` para ${id.nome}` : "";
+    const zap = celularDigitos
+      ? `<a class="button ${prefZap ? "rpc-ident-preferred" : "secondary"}" target="_blank" rel="noopener noreferrer" aria-label="${esc(`Abrir WhatsApp${nomeAria}${prefZap ? " (canal preferido)" : ""} (abre em nova aba)`)}" href="https://wa.me/55${encodeURIComponent(celularDigitos)}?text=${encodeURIComponent(texto)}">${prefZap ? "Abrir WhatsApp (preferido)" : "Abrir WhatsApp"}<span class="sr-only"> (abre em nova aba)</span></a>`
+      : "";
+    const mail = id.email
+      ? `<a class="button ${prefMail ? "rpc-ident-preferred" : "secondary"}" aria-label="${esc(`Escrever e-mail${nomeAria}${prefMail ? " (canal preferido)" : ""}`)}" href="mailto:${encodeURIComponent(id.email)}?subject=${encodeURIComponent("Sua UBS · atendimento")}&body=${encodeURIComponent(texto)}">${prefMail ? "Escrever e-mail (preferido)" : "Escrever e-mail"}</a>`
+      : "";
     const contato = [id.celular_formatado, id.email].filter(Boolean).join(" · ");
     const idadeText = id.idade != null ? `${id.idade} anos${nasc ? ` (nasc. ${nasc})` : ""}` : (nasc ? `Nasc. ${nasc}` : "");
     return `<div class="rpc-ident-linha"><strong class="rpc-ident-nome">${esc(id.nome || "Nome não informado")}</strong>${idadeText ? `<span>${esc(idadeText)}</span>` : ""}${id.sexo_rotulo ? `<span>${esc(id.sexo_rotulo)}</span>` : ""}${id.quem_rotulo ? `<span>Preenchido por: ${esc(id.quem_rotulo)}</span>` : ""}</div>`
       + (id.menor_de_idade ? '<p class="warning small"><strong>Menor de 18 anos.</strong> O fluxo foi pensado para adultos: a equipe confere a conduta.</p>' : "")
-      + `<div class="rpc-ident-linha">${contato ? `<span>Contato: ${esc(contato)}</span>` : ""}${id.canal_rotulo ? `<span>Prefere: <strong>${esc(id.canal_rotulo)}</strong></span>` : ""}${zap}${mail}</div>`
+      + `<div class="rpc-ident-linha">${contato ? `<span>Contato: ${esc(contato)}</span>` : ""}${id.canal_rotulo ? `<span>Prefere: <strong>${esc(id.canal_rotulo)}</strong></span>` : ""}</div>`
+      + (zap || mail ? `<div class="rpc-ident-acoes">${zap}${mail}</div>` : "")
       + '<p class="small muted">Visível só para a equipe. Os botões abrem o seu aplicativo com um texto pronto; nada é enviado automaticamente.</p>';
   }
 
@@ -449,7 +472,7 @@
     const lastReclass = [...(item.historico || [])].reverse().find(h => h.de && h.para);
     const teleTag = d.ligar_192 ? "SAMU 192 · sem teleconsulta" : d.elegivel_teleconsulta ? "Elegível para teleconsulta" : "Atendimento presencial";
     const mainEv = mainReason ? `${reasonEvidence(mainReason, item)}${mainReason.fonte ? ` · Fonte: ${mainReason.fonte}` : ""}` : "";
-    $("rpc-prioridade").innerHTML = `<div class="rpc-prio-row">${badge(d.prioridade)}<span class="rpc-tag neutro">${esc(places[d.local] || d.local || "Local a definir")}</span><span class="rpc-tag ${d.ligar_192 ? "critico" : d.elegivel_teleconsulta ? "positivo" : "neutro"}">${esc(teleTag)}</span></div>${mainReason ? `<p class="rpc-main-reason"><strong>Motivo principal:</strong> ${esc(ruleName(mainReason.regra))}${mainReason.detalhe ? ` — ${esc(mainReason.detalhe)}` : ""}</p>${rpcEvidenceHTML(mainEv, "Evidência da prioridade")}` : '<p class="small muted">Sem outros motivos além do formulário.</p>'}${lastReclass ? `<p class="small muted">Reclassificado pela equipe: ${esc(priorityName(lastReclass.de))} → ${esc(priorityName(lastReclass.para))}${lastReclass.papel ? ` (${esc(lastReclass.papel)})` : ""}</p>${lastReclass.justificativa ? rpcEvidenceHTML(lastReclass.justificativa, "Justificativa") : ""}` : ""}`;
+    $("rpc-prioridade").innerHTML = `<div class="rpc-prio-row">${badge(d.prioridade)}<span class="rpc-tag neutro">${esc(places[d.local] || d.local || "Local a definir")}</span><span class="rpc-tag ${d.ligar_192 ? "critico" : d.elegivel_teleconsulta ? "positivo" : "neutro"}">${esc(teleTag)}</span></div>${mainReason ? `<p class="rpc-main-reason"><strong>Motivo principal:</strong> ${esc(ruleName(mainReason.regra))}${mainReason.detalhe ? ` — ${esc(mainReason.detalhe)}` : ""}</p>${rpcEvidenceHTML(mainEv, "Evidência da prioridade")}` : '<p class="small muted">Sem outros motivos além do formulário.</p>'}${lastReclass ? `<p class="small muted">Reclassificado pela equipe: ${esc(priorityName(lastReclass.de))} → ${esc(priorityName(lastReclass.para))}${lastReclass.papel ? ` (${esc(roleLabel(lastReclass.papel))})` : ""}</p>${lastReclass.justificativa ? rpcEvidenceHTML(lastReclass.justificativa, "Justificativa") : ""}` : ""}`;
 
     // 3a) Analisa os 9 sinais antes dos alertas para destacar divergências entre formulário e relato também no topo.
     const alarmItems = [];
@@ -497,6 +520,7 @@
     const iaWarn = iaWarning(item);
     if (iaWarn) alertParts.push(iaWarn);
     const hasAlarmeContradito = (d.avisos || []).some(a => a.tipo === "alarme_contradito");
+    const foraDaLinha = (d.avisos || []).find(a => a.tipo === "fora_da_linha");
     const flags = [
       [relatoContradizFormulario, "critico", "O relato contradiz o formulário: confira"],
       [hasAlarmeContradito, "critico", "Alarme contradito entre formulário e relato: confira"],
@@ -504,6 +528,7 @@
       [d.gestante, "critico", "Gestante · presencial obrigatória"],
       [(d.avisos || []).some(a => a.tipo === "pedido_dose_recusado"), "atencao", "Pediu alteração de dose (recusado)"],
       [(d.avisos || []).some(a => a.tipo === "fora_escopo"), "atencao", "Pedido fora do escopo (recepção)"],
+      [Boolean(foraDaLinha), "atencao", foraDaLinha?.mensagem || "Fora da linha de cuidado: equipe avalia"],
       [entrada.pedido_humano, "atencao", "Solicitou atendimento humano"]
     ].filter(([show]) => show).map(([, tone, text]) => `<span class="rpc-tag ${tone}">${esc(text)}</span>`).join("");
     if (flags) alertParts.push(`<div class="rpc-flags">${flags}</div>`);
@@ -597,7 +622,7 @@
         teleconsulta: "Teleconsulta permitida (≤ 180 dias).",
         presencial_necessario: "Presencial obrigatória: ACS combina visita ou horário."
       })[bBtn.caso] || "";
-      barreiraList.push(`<li><span class="rpc-tag atencao">Não consegue ir à UBS</span> <strong>${esc(bBtn.rotulo || bBtn.motivo)}</strong>${casoResumo ? `<br><span class="small muted">${esc(casoResumo)}</span>` : ""}${rpcEvidenceHTML(`Registrado por ${bBtn.quem || "paciente"}${bBtn.quando ? ` em ${dateText(bBtn.quando)}` : ""}.`, "Origem")}</li>`);
+      barreiraList.push(`<li><span class="rpc-tag atencao">Não consegue ir à UBS</span> <strong>${esc(bBtn.rotulo || bBtn.motivo)}</strong>${casoResumo ? `<br><span class="small muted">${esc(casoResumo)}</span>` : ""}${rpcEvidenceHTML(`Registrado por ${roleLabel(bBtn.quem || "paciente")}${bBtn.quando ? ` em ${dateText(bBtn.quando)}` : ""}.`, "Origem")}</li>`);
     }
     if (bText) {
       barreiraList.push(`<li><strong>Relato:</strong> ${esc(bText.valor)}${rpcEvidenceHTML(bText.evidencia ? `Relato: “${bText.evidencia}”` : "", "Evidência")}</li>`);
@@ -618,7 +643,7 @@
     // 9) Últimos check-ins + check-in agendado
     const histCheckins = (item.historico || []).filter(h => h.checkin).slice(-3).reverse();
     const agenda = item.checkin_agendado;
-    const quemCheckin = q => q === "paciente" ? "paciente (link)" : q === "sistema" ? "sistema (sem resposta)" : q || "equipe";
+    const quemCheckin = q => q === "paciente" ? "paciente (link)" : q === "sistema" ? "sistema (sem resposta)" : q ? roleLabel(q) : "Equipe";
     const checkinParts = [];
     if (agenda?.quando) {
       const resp = agenda.respondido ?? !!agenda.respondido_em;
@@ -649,7 +674,13 @@
     return (item.fatos || []).length ? `<ol class="history-list">${item.fatos.map(f => `<li><strong>${esc(item.extracao?.campos?.find(c => c.id === f.campo)?.rotulo || ({ pa: "Pressão arterial", ultima_consulta_presencial: "Última consulta presencial" })[f.campo] || f.campo.replaceAll("_", " "))}</strong><p>${esc(actions[f.acao] || f.acao)}${f.valor == null ? "" : `: ${esc(states[f.valor] || f.valor)}`}</p><p class="small">${esc(f.rotulo || "Autoria não informada")} · ${esc(dateText(f.quando))}</p></li>`).join("")}</ol>` : '<p class="small muted">Nenhuma confirmação factual registrada.</p>';
   }
   function warningsHTML(warnings = []) {
-    return warnings.map((w) => `<div class="warning"><strong>${w.tipo === "pedido_dose_recusado" ? "Pedido de dose recusado" : "Atenção"}</strong><p>${esc(w.mensagem)}</p></div>`).join("");
+    const titles = {
+      pedido_dose_recusado: "Pedido de dose recusado",
+      alarme_contradito: "Alarme contradito entre formulário e relato",
+      fora_escopo: "Pedido fora do escopo do acolhimento",
+      fora_da_linha: "Queixa fora da linha de hipertensão"
+    };
+    return warnings.map((w) => `<div class="warning"><strong>${esc(titles[w.tipo] || "Atenção")}</strong><p>${esc(w.mensagem)}</p></div>`).join("");
   }
   function iaWarning(item) {
     if (item.ia_em_andamento) return `<div class="warning"><strong>A IA ainda está lendo o relato</strong><p>O "Ligue 192" já foi mostrado ao paciente. Atualize em instantes para ver os fatos extraídos.</p></div>`;
@@ -684,7 +715,10 @@
   function entrar(mensagem) {
     if (loginPromise) return loginPromise;
     loginPromise = (async () => {
+      const currentSession = sessaoAtual();
+      const hasActiveSession = Boolean(currentSession?.token);
       const { ubs: ubsList, padrao: ubsPadrao } = await loadUbsOptions();
+      const ubsInicial = currentSession?.ubs && ubsList.includes(currentSession.ubs) ? currentSession.ubs : ubsPadrao;
       return new Promise((resolve) => {
         const d = document.createElement("dialog");
         d.className = "login-dialog";
@@ -692,47 +726,80 @@
         d.setAttribute("aria-labelledby", "login-titulo");
         d.setAttribute("aria-describedby", "login-descricao");
         const padrao = page === "teleconsulta" ? "medico" : "enfermeiro";
-        d.innerHTML = `<form class="login-form"><h2 id="login-titulo">Entrar como equipe</h2><p id="login-descricao" class="small">${esc(mensagem || "Esta tela é só para a equipe da UBS. Se você é paciente, volte para o início.")}</p><p class="small muted">Demonstração: unidades e perfis fictícios com PIN de teste. Num piloto, o login é o do município.</p><label for="login-ubs">UBS</label><select id="login-ubs">${ubsList.map((u) => `<option value="${esc(u)}"${u === ubsPadrao ? " selected" : ""}>${esc(u)}</option>`).join("")}</select><label for="login-perfil">Perfil</label><select id="login-perfil">${[["enfermeiro", "Enfermagem"], ["medico", "Médico(a)"], ["acs", "ACS"]].map(([v, l]) => `<option value="${v}"${v === padrao ? " selected" : ""}>${l}</option>`).join("")}</select><label for="login-pin">PIN</label><input id="login-pin" type="password" inputmode="numeric" autocomplete="off" required><p class="small login-erro" role="alert"></p><div class="modal-actions"><button type="submit" id="login-entrar" class="button">Entrar</button><a class="button secondary" href="index.html">Voltar para o início</a></div></form>`;
+        const exitAction = hasActiveSession
+          ? '<button type="button" id="login-cancelar" class="secondary">Cancelar</button>'
+          : '<a class="button secondary" href="index.html">Voltar para o início</a>';
+        d.innerHTML = `<form class="login-form" novalidate><h2 id="login-titulo">Entrar como equipe</h2><p id="login-descricao" class="small">${esc(mensagem || "Esta tela é só para a equipe da UBS. Se você é paciente, volte para o início.")}</p><p class="small muted">Demonstração: unidades e perfis fictícios com PIN de teste. Num piloto, o login é o do município.</p><label for="login-ubs">UBS</label><select id="login-ubs">${ubsList.map((u) => `<option value="${esc(u)}"${u === ubsInicial ? " selected" : ""}>${esc(u)}</option>`).join("")}</select><label for="login-perfil">Perfil</label><select id="login-perfil">${[["enfermeiro", "Enfermagem"], ["medico", "Médico(a)"], ["acs", "ACS"]].map(([v, l]) => `<option value="${v}"${v === padrao ? " selected" : ""}>${l}</option>`).join("")}</select><label for="login-pin">PIN</label><input id="login-pin" type="password" inputmode="numeric" autocomplete="off" aria-describedby="login-erro" required><p id="login-erro" class="small login-erro" role="alert"></p><div class="modal-actions"><button type="submit" id="login-entrar" class="button">Entrar</button>${exitAction}</div></form>`;
         document.body.append(d);
-        d.addEventListener("cancel", (ev) => ev.preventDefault());
+        let settled = false;
+        const finish = (value) => {
+          if (settled) return;
+          settled = true;
+          d.close();
+          d.remove();
+          resolve(value);
+        };
+        d.addEventListener("cancel", (ev) => {
+          ev.preventDefault();
+          if (hasActiveSession) finish(null);
+        });
+        d.querySelector("#login-cancelar")?.addEventListener("click", () => finish(null));
+        const pinInput = d.querySelector("#login-pin");
+        const errNode = d.querySelector("#login-erro");
+        const clearLoginErr = () => {
+          pinInput.removeAttribute("aria-invalid");
+          if (errNode.textContent) errNode.textContent = "";
+        };
+        pinInput.addEventListener("input", clearLoginErr);
+        d.querySelector("#login-ubs")?.addEventListener("change", clearLoginErr);
+        d.querySelector("#login-perfil")?.addEventListener("change", clearLoginErr);
         let sending = false;
         d.querySelector("form").addEventListener("submit", async (ev) => {
           ev.preventDefault();
           if (sending) return;
           const ubs = d.querySelector("#login-ubs");
           const perfil = d.querySelector("#login-perfil");
-          const pin = d.querySelector("#login-pin");
+          const pin = pinInput;
           const submit = d.querySelector("#login-entrar");
-          const err = d.querySelector(".login-erro");
+          const cancelBtn = d.querySelector("#login-cancelar");
+          const err = errNode;
           if (!pin.value.trim()) {
             err.textContent = "Digite o PIN para entrar.";
+            pin.setAttribute("aria-invalid", "true");
             pin.focus();
             return;
           }
           sending = true;
           err.textContent = "";
+          pin.removeAttribute("aria-invalid");
           ubs.disabled = true;
           perfil.disabled = true;
           pin.disabled = true;
           submit.disabled = true;
+          if (cancelBtn) cancelBtn.disabled = true;
+          submit.setAttribute("aria-busy", "true");
           submit.textContent = "Entrando…";
           try {
             const s = await apiOnce("/api/login", { perfil: perfil.value, pin: pin.value, ubs: ubs.value });
             sessionStorage.setItem(SESSAO_KEY, JSON.stringify(s));
-            d.close(); d.remove(); header(); resolve(s);
+            header();
+            finish(s);
           } catch (error) {
             err.textContent = error.message;
+            pin.setAttribute("aria-invalid", "true");
             ubs.disabled = false;
             perfil.disabled = false;
             pin.disabled = false;
             submit.disabled = false;
+            if (cancelBtn) cancelBtn.disabled = false;
+            submit.removeAttribute("aria-busy");
             submit.textContent = "Entrar";
             pin.value = "";
             pin.focus();
           } finally { sending = false; }
         });
         d.showModal();
-        d.querySelector("#login-pin").focus();
+        pinInput.focus();
       });
     })().finally(() => { loginPromise = null; });
     return loginPromise;
@@ -740,10 +807,12 @@
   async function api(path, body) {
     try { return await apiOnce(path, body); }
     catch (error) {
-      // 401: sem sessão; 403: perfil sem permissão (ex.: enfermagem na teleconsulta). Entra e tenta de novo, uma vez.
+      // 401: sem sessão ou sessão expirada; 403: perfil sem permissão (ex.: enfermagem na teleconsulta). Entra e tenta de novo, uma vez.
       if ((error.status === 401 || error.status === 403) && path !== "/api/login" && !patientPage) {
-        if (error.status === 403) sessionStorage.setItem(SESSAO_KEY, "");
-        await entrar(error.status === 403 ? error.message : undefined);
+        sessionStorage.setItem(SESSAO_KEY, "");
+        header();
+        const next = await entrar(error.status === 403 ? error.message : undefined);
+        if (!next) throw error;
         return apiOnce(path, body);
       }
       throw error;
@@ -774,15 +843,31 @@
             : typeof data?.mensagem === "string" && data.mensagem.trim()
               ? data.mensagem
               : "";
+        const retryRaw = Number.parseInt(String(response.headers?.get?.("Retry-After") || ""), 10);
+        const retryAfter = Number.isFinite(retryRaw) && retryRaw > 0 ? retryRaw : null;
+        const ligar192 = Boolean(data?.ligar_192);
         const fallback = response.status === 404
           ? (patientPage
             ? "Este atendimento não foi encontrado ou o link venceu. Comece um novo acolhimento ou procure a UBS."
             : "Este caso não foi encontrado. Ele pode ter sido removido ao reiniciar o protótipo.")
-          : (patientPage
-            ? "Não foi possível enviar agora. Confira o que você escreveu e tente de novo."
-            : `Não foi possível concluir a ação agora (código ${response.status}). Confira os dados e tente novamente.`);
-        const error = new Error(apiMessage || fallback);
-        error.status = response.status; error.detail = detail; throw error;
+          : response.status === 429
+            ? "Muitos pedidos pela mesma conexão. Aguarde um pouco e tente novamente."
+            : (patientPage
+              ? "Não foi possível enviar agora. Confira o que você escreveu e tente de novo."
+              : `Não foi possível concluir a ação agora (código ${response.status}). Confira os dados e tente novamente.`);
+        let finalMessage = apiMessage || fallback;
+        if (response.status === 429 && retryAfter && !ligar192 && !/\bsegundo/i.test(finalMessage)) {
+          const waitPhrase = `cerca de ${retryAfter} ${retryAfter === 1 ? "segundo" : "segundos"}`;
+          finalMessage = /aguarde um pouco/i.test(finalMessage)
+            ? finalMessage.replace(/aguarde um pouco/i, (m) => `${m[0] === "A" ? "Aguarde" : "aguarde"} ${waitPhrase}`)
+            : `${finalMessage.replace(/\.$/, "")}. Aguarde ${waitPhrase} e tente novamente.`;
+        }
+        const error = new Error(finalMessage);
+        error.status = response.status;
+        error.detail = detail;
+        if (retryAfter) error.retryAfter = retryAfter;
+        if (ligar192) error.ligar_192 = true;
+        throw error;
       }
       return data;
     } catch (error) {
@@ -819,6 +904,12 @@
   async function initDemo() {
     const shortcut = $("atalho-cuidado");
     if (shortcut) shortcut.hidden = !episodio();
+    const ubsNote = $("demo-ubs-nota");
+    const activeUbs = sessaoAtual()?.ubs;
+    if (ubsNote && activeUbs) {
+      ubsNote.textContent = `Sessão ativa em ${activeUbs}: os exemplos serão criados nesta unidade.`;
+      ubsNote.hidden = false;
+    }
     $("carregar-demo").addEventListener("click", async () => {
       const button = $("carregar-demo");
       const goQueue = $("demo-ir-fila");
@@ -829,6 +920,7 @@
       $("demo-resultados").replaceChildren();
       let success = 0;
       let failures = 0;
+      let fatalError = false;
       try {
         feedback("demo-mensagem", "Buscando perguntas de alarme…");
         const questions = await api("/api/acolhe/perguntas");
@@ -859,11 +951,17 @@
         }
         if (goQueue && success > 0) goQueue.hidden = false;
         feedback("demo-mensagem", `${success} de ${samples.length} casos criados${sessionUbs ? ` em ${sessionUbs}` : ""}.${failures ? ` ${failures} envio(s) sem confirmação; confira a fila antes de carregar novamente.` : " A fila está pronta para revisão."}`, failures ? "error" : "success");
-      } catch (error) { feedback("demo-mensagem", error.message, "error"); }
+      } catch (error) {
+        fatalError = true;
+        feedback("demo-mensagem", error.message, "error");
+      }
       finally {
         button.disabled = false;
         button.removeAttribute("aria-busy");
         button.textContent = "Carregar demo";
+        if (fatalError || failures > 0) $("demo-mensagem")?.focus?.();
+        else if (goQueue && !goQueue.hidden) goQueue.focus?.();
+        else button.focus?.();
       }
     });
   }
@@ -894,6 +992,7 @@
       [ultimo?.resposta === "piorou", "critico", "Check-in: piorou"],
       [checkinAtrasado, "critico", "Check-in atrasado (busca ativa)"],
       [menor18, "atencao", "Menor de 18 anos"],
+      [item.aviso_fora_da_linha, "atencao", item.aviso_fora_da_linha],
       [item.pedido_humano, "atencao", "Pediu atendimento humano"],
       [item.ia_em_andamento, "atencao", "IA lendo"],
       [item.barreira, "atencao", item.barreira && `Barreira para ir à UBS: ${item.barreira}`],
@@ -925,7 +1024,21 @@
     const refresh = $("atualizar-fila");
     const searchInput = $("filtro-busca");
     const pendingToggle = $("filtro-aguardando");
+    const clearFiltersBtn = $("fila-limpar-filtros");
     let lastMarkup;
+    let lastSummaryMarkup;
+    let searchAnnounceTimer = null;
+    const cancelSearchAnnounce = () => {
+      if (searchAnnounceTimer) { clearTimeout(searchAnnounceTimer); searchAnnounceTimer = null; }
+    };
+    const announceSearchResult = () => {
+      cancelSearchAnnounce();
+      const { filter, query, onlyPending, visible } = filterItems();
+      const hasAnyFilter = Boolean(filter || query || onlyPending);
+      feedback("fila-mensagem", hasAnyFilter
+        ? `Busca aplicada: exibindo ${visible.length} de ${items.length} caso(s).`
+        : `Busca limpa. ${items.length} caso(s) na fila.`);
+    };
     const initialPriority = new URLSearchParams(window.location.search || "").get("prioridade");
     if (initialPriority && priorities.includes(initialPriority)) $("filtro-prioridade").value = initialPriority;
     const normSearch = (value) => String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
@@ -941,6 +1054,7 @@
         places[item.local],
         authors[item.quem_preenche],
         item.barreira,
+        item.aviso_fora_da_linha,
         motivoText
       ].filter(Boolean).join(" "));
       return haystack.includes(term) || (cleanTerm && haystack.includes(cleanTerm));
@@ -970,15 +1084,26 @@
         : `${items.length} caso(s) (${pendingTotal} aguardando revisão)`;
       $("fila-atualizada").textContent = `${countText}. Atualizado às ${lastUpdated}.`;
     }
-    function render() {
+    function render(announceFilter = false) {
       const state = filterItems();
       const { filter, query, onlyPending, visible } = state;
-      summary.innerHTML = priorities.map((key) => {
+      const summaryMarkup = priorities.map((key) => {
         const count = items.filter((i) => i.prioridade === key).length;
         const active = filter === key;
         return `<button type="button" class="stat ${key}" data-filter-priority="${key}" aria-pressed="${active}"><span class="badge ${key}">${esc(priorityName(key))}</span><strong>${count}</strong></button>`;
       }).join("");
+      if (summaryMarkup !== lastSummaryMarkup) {
+        const focusedPriority = document.activeElement?.dataset?.filterPriority;
+        lastSummaryMarkup = summaryMarkup;
+        summary.innerHTML = summaryMarkup;
+        if (focusedPriority) {
+          const replacementBtn = Array.from(summary.querySelectorAll?.("[data-filter-priority]") || [])
+            .find((b) => b.dataset?.filterPriority === focusedPriority);
+          replacementBtn?.focus?.({ preventScroll: true });
+        }
+      }
       const hasAnyFilter = Boolean(filter || query || onlyPending);
+      if (clearFiltersBtn) clearFiltersBtn.hidden = !hasAnyFilter;
       const emptyTitle = query || onlyPending
         ? "Nenhum caso encontrado com estes filtros"
         : filter
@@ -990,8 +1115,13 @@
       const emptyAction = query || onlyPending ? "Limpar filtros" : filter ? "Ver todas as prioridades" : "Ir para o início";
       const markup = visible.length
         ? `<ul class="queue-rows" role="list">${visible.map(queueRow).join("")}</ul>`
-        : `<div class="empty"><h3>${emptyTitle}</h3><p>${emptyDesc}</p><a data-queue-link=""${hasAnyFilter ? ' data-clear-filter="true"' : ""} href="${hasAnyFilter ? "fila.html" : "index.html"}">${emptyAction}</a></div>`;
+        : `<div class="empty"><h3>${emptyTitle}</h3><p>${emptyDesc}</p><a class="button secondary" data-queue-link=""${hasAnyFilter ? ' data-clear-filter="true"' : ""} href="${hasAnyFilter ? "fila.html" : "index.html"}">${emptyAction}</a></div>`;
       updateStatusLine(state);
+      if (announceFilter) {
+        feedback("fila-mensagem", hasAnyFilter
+          ? `Filtro aplicado: exibindo ${visible.length} de ${items.length} caso(s).`
+          : `Filtros limpos. ${items.length} caso(s) na fila.`);
+      }
       if (markup === lastMarkup) return;
       const focusedCase = document.activeElement?.dataset.queueLink;
       lastMarkup = markup;
@@ -1003,8 +1133,9 @@
       }
     }
     async function load(manual = false) {
-      if (loading) return;
+      if (loading) return false;
       loading = true;
+      let ok = false;
       refresh.setAttribute("aria-disabled", "true");
       refresh.setAttribute("aria-busy", "true");
       list.setAttribute("aria-busy", "true");
@@ -1017,6 +1148,7 @@
         lastUpdated = new Date().toLocaleTimeString("pt-BR");
         render();
         feedback("fila-mensagem", manual ? "Fila atualizada." : "");
+        ok = true;
       } catch (error) {
         const message = `${error.message} ${items.length ? "Os dados abaixo são da última atualização bem-sucedida." : "Use Atualizar agora para tentar novamente."}`;
         if (manual || $("fila-mensagem").textContent !== message) feedback("fila-mensagem", message, "error");
@@ -1032,27 +1164,50 @@
         list.removeAttribute("aria-busy");
         refresh.textContent = "Atualizar agora";
       }
+      return ok;
     }
     summary.addEventListener("click", (event) => {
       const btn = event.target?.closest?.("[data-filter-priority]");
       if (!btn) return;
+      cancelSearchAnnounce();
       const key = btn.dataset.filterPriority;
       $("filtro-prioridade").value = $("filtro-prioridade").value === key ? "" : key;
-      render();
+      render(true);
     });
+    function clearAllFilters() {
+      cancelSearchAnnounce();
+      $("filtro-prioridade").value = "";
+      if (searchInput) searchInput.value = "";
+      if (pendingToggle) pendingToggle.checked = false;
+      try {
+        if (window.history?.replaceState && window.location?.search) {
+          const params = new URLSearchParams(window.location.search);
+          if (params.has("prioridade")) {
+            params.delete("prioridade");
+            const qs = params.toString();
+            window.history.replaceState(null, "", `${window.location.pathname || "fila.html"}${qs ? `?${qs}` : ""}`);
+          }
+        }
+      } catch { /* ambiente sem history */ }
+      render(true);
+      $("filtro-prioridade").focus();
+    }
     list.addEventListener("click", (event) => {
       const clearLink = event.target?.closest?.("[data-clear-filter]");
       if (clearLink) {
         event.preventDefault();
-        $("filtro-prioridade").value = "";
-        if (searchInput) searchInput.value = "";
-        if (pendingToggle) pendingToggle.checked = false;
-        render();
-        $("filtro-prioridade").focus();
+        clearAllFilters();
         return;
       }
-      if (event.target?.closest?.("[data-retry-queue]")) load(true);
+      if (event.target?.closest?.("[data-retry-queue]")) {
+        load(true).then((ok) => {
+          if (!ok) return;
+          const firstLink = list.querySelector?.("[data-queue-link]");
+          (firstLink || refresh)?.focus?.();
+        });
+      }
     });
+    clearFiltersBtn?.addEventListener("click", clearAllFilters);
     list.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.target.dataset.queueLink) return;
@@ -1061,12 +1216,20 @@
       event.preventDefault();
       links[next]?.focus();
     });
-    $("filtro-prioridade").addEventListener("change", render);
-    searchInput?.addEventListener("input", render);
-    pendingToggle?.addEventListener("change", render);
-    refresh.addEventListener("click", () => load(true));
+    $("filtro-prioridade").addEventListener("change", () => { cancelSearchAnnounce(); render(true); });
+    searchInput?.addEventListener("input", () => {
+      render(false);
+      cancelSearchAnnounce();
+      searchAnnounceTimer = setTimeout(announceSearchResult, 500);
+    });
+    searchInput?.addEventListener("search", () => { render(false); announceSearchResult(); });
+    searchInput?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); render(false); announceSearchResult(); }
+    });
+    pendingToggle?.addEventListener("change", () => { cancelSearchAnnounce(); render(true); });
+    refresh.addEventListener("click", () => { cancelSearchAnnounce(); load(true); });
     const timer = setInterval(() => { if ($("auto-refresh").checked && !document.hidden) load(); }, 10000);
-    window.addEventListener("pagehide", () => clearInterval(timer), { once: true });
+    window.addEventListener("pagehide", () => { clearInterval(timer); cancelSearchAnnounce(); }, { once: true });
     await load();
   }
 
@@ -1074,25 +1237,36 @@
   async function selectCase(messageId, load) {
     const id = new URLSearchParams(window.location.search).get("id");
     const picker = $("seletor-caso");
-    async function choose() {
+    async function choose(preserveMessage = false, focusPicker = false) {
+      if (!preserveMessage) feedback(messageId, "Carregando lista de casos…");
+      picker?.setAttribute?.("aria-busy", "true");
       try {
         const items = await api("/api/acolhe/fila");
-        if (!items.length) { picker.innerHTML = '<div class="empty"><h2>Nenhum caso disponível</h2><p>Crie um acolhimento ou carregue os quatro exemplos.</p><a class="button" href="index.html">Ir para o início</a></div>'; return; }
+        if (!preserveMessage) feedback(messageId, "");
+        if (!items.length) {
+          picker.innerHTML = '<div class="empty"><h2>Nenhum caso disponível</h2><p>Crie um acolhimento ou carregue os quatro exemplos.</p><a class="button" href="index.html">Ir para o início</a></div>';
+          if (focusPicker) picker.querySelector?.("a")?.focus?.();
+          return;
+        }
         picker.innerHTML = `<form class="case-picker panel"><div><label for="caso-selecionado">Escolha um caso</label><select id="caso-selecionado">${items.map((item) => {
           const pessoa = item.paciente?.nome ? `${item.paciente.nome}${item.paciente.idade != null ? `, ${item.paciente.idade} anos` : ""} · ` : "";
           return `<option value="${esc(item.id)}">${esc(pessoa)}#${esc(item.id)} · ${esc(priorityName(item.prioridade))} · ${esc(places[item.local] || item.local)} · ${item.status === "revisado" ? "Revisado" : "Aguardando"} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</option>`;
         }).join("")}</select></div><button type="submit">Abrir caso</button></form>`;
         picker.querySelector("form").addEventListener("submit", (event) => { event.preventDefault(); window.location.href = caseURL(page, $("caso-selecionado").value); });
+        if (focusPicker) $("caso-selecionado")?.focus?.();
       } catch (error) {
         feedback(messageId, error.message, "error");
+        $(messageId)?.focus?.();
         picker.innerHTML = '<button type="button" class="secondary">Tentar carregar casos</button>';
-        picker.querySelector("button").addEventListener("click", choose);
+        picker.querySelector("button").addEventListener("click", () => choose(false, true));
+      } finally {
+        picker?.removeAttribute?.("aria-busy");
       }
     }
-    if (!id) { await choose(); return; }
+    if (!id) { await choose(false); return; }
     feedback(messageId, "Carregando caso…");
     try { await load(await api(`/api/acolhe/${encodeURIComponent(id)}`)); feedback(messageId, ""); }
-    catch (error) { feedback(messageId, error.message, "error"); await choose(); }
+    catch (error) { feedback(messageId, error.message, "error"); $(messageId)?.focus?.(); await choose(true); }
   }
 
   // Índices Python contam pontos Unicode; Array.from preserva posições mesmo com emoji.
@@ -1128,7 +1302,20 @@
   }
   function historyHTML(history = []) {
     if (!history.length) return '<p class="muted">Nenhuma mudança ou check-in registrado.</p>';
-    return `<ol class="history-list">${history.map((entry, index) => entry.barreira ? `<li><strong>${index + 1}. Não consegue ir à UBS</strong><p>${esc(barrierText(entry))}</p></li>` : `<li><strong>${index + 1}. ${entry.checkin ? `Check-in: ${esc(checkins[entry.checkin] || entry.checkin)}` : `${esc(priorityName(entry.de))} → ${esc(priorityName(entry.para))}`}</strong><p>${esc(entry.checkin ? actions[entry.acao] || entry.acao : entry.justificativa || "Sem justificativa adicional (prioridade mantida ou elevada).")}</p>${entry.papel ? `<span class="small muted">Papel: ${esc(entry.papel)}</span>` : ""}</li>`).join("")}</ol>`;
+    return `<ol class="history-list">${history.map((entry, index) => {
+      const when = entry.quando ? dateText(entry.quando) : "";
+      if (entry.barreira) {
+        const meta = [entry.quem ? `Por: ${roleLabel(entry.quem)}` : "", when].filter(Boolean).join(" · ");
+        return `<li><strong>${index + 1}. Não consegue ir à UBS</strong><p>${esc(barrierText(entry))}</p>${meta ? `<span class="small muted">${esc(meta)}</span>` : ""}</li>`;
+      }
+      if (entry.checkin) {
+        const meta = [entry.quem ? `Por: ${roleLabel(entry.quem)}` : "", when].filter(Boolean).join(" · ");
+        const detail = entry.detalhe ? `<p class="small"><strong>Detalhe:</strong> ${esc(entry.detalhe)}</p>` : "";
+        return `<li><strong>${index + 1}. Check-in: ${esc(checkins[entry.checkin] || entry.checkin)}</strong><p>${esc(actions[entry.acao] || entry.acao)}</p>${detail}${meta ? `<span class="small muted">${esc(meta)}</span>` : ""}</li>`;
+      }
+      const meta = [entry.papel ? `Papel: ${roleLabel(entry.papel)}` : "", when].filter(Boolean).join(" · ");
+      return `<li><strong>${index + 1}. ${esc(priorityName(entry.de))} → ${esc(priorityName(entry.para))}</strong><p>${esc(entry.justificativa || "Sem justificativa adicional (prioridade mantida ou elevada).")}</p>${meta ? `<span class="small muted">${esc(meta)}</span>` : ""}</li>`;
+    }).join("")}</ol>`;
   }
   async function initReview() {
     let current;
@@ -1140,7 +1327,10 @@
       const field = $("justificativa");
       if (!help || !field) return;
       if (!selected || !current) {
-        help.textContent = "Selecione a nova prioridade e confira o sentido da mudança antes de confirmar.";
+        const acsAtMax = sessaoAtual()?.perfil === "acs" && current?.decisao?.prioridade === "imediato";
+        help.textContent = acsAtMax
+          ? "Este caso já está na prioridade máxima. Só enfermagem ou médico(a) podem baixar."
+          : "Selecione a nova prioridade e confira o sentido da mudança antes de confirmar.";
         field.removeAttribute("aria-invalid");
         return;
       }
@@ -1165,6 +1355,9 @@
       selected = null;
       $("caso-conteudo").hidden = false;
       $("caso-identidade").textContent = `Caso #${item.id} · Recebido em ${dateText(item.criado)}`;
+      document.title = item.identificacao?.nome
+        ? `AcolheAPS · ${item.identificacao.nome} · Revisão`
+        : `AcolheAPS · Caso #${item.id} · Revisão`;
       renderPreConsulta(item);
       const extraction = item.extracao;
       const fields = extraction?.campos || [];
@@ -1181,18 +1374,31 @@
       const extractedView = buildExtractedFieldsView(item);
       $("campos-extraidos").innerHTML = extractedView.html;
       if ($("detalhes-evidencias-resumo")) $("detalhes-evidencias-resumo").innerHTML = extractedView.summaryHTML;
-      document.querySelectorAll("[data-evidence-index]").forEach((button) => button.addEventListener("click", () => {
+      feedback("relato-destaque-status", "");
+      const evidenceButtons = Array.from(document.querySelectorAll("[data-evidence-index]"));
+      evidenceButtons.forEach((button) => button.addEventListener("click", () => {
         const field = fields[Number(button.dataset.evidenceIndex)];
         if (!field) return;
+        const wasActive = (button.getAttribute ? button.getAttribute("aria-pressed") : button.attrs?.["aria-pressed"]) === "true";
+        if (wasActive) {
+          $("relato-mascarado").querySelectorAll("mark").forEach((mark) => mark.classList.remove("active"));
+          evidenceButtons.forEach((b) => b.setAttribute?.("aria-pressed", "false"));
+          feedback("relato-destaque-status", "Destaque limpo no relato mascarado.");
+          return;
+        }
         if ($("detalhes-evidencias")) $("detalhes-evidencias").open = true;
         let first;
         $("relato-mascarado").querySelectorAll("mark").forEach((mark) => { const active = JSON.parse(mark.dataset.fields).includes(String(field.id)); mark.classList.toggle("active", active); if (active && !first) first = mark; });
+        evidenceButtons.forEach((b) => b.setAttribute?.("aria-pressed", String(Boolean(first && b === button))));
         if (first) {
           first.scrollIntoView({ block: "center", behavior: "auto" });
           $("relato-mascarado").focus({ preventScroll: true });
-          feedback("caso-mensagem", `Trecho de “${field.rotulo || field.id}” destacado no relato mascarado.`);
+          const msg = `Trecho de “${field.rotulo || field.id}” destacado no relato mascarado.`;
+          feedback("relato-destaque-status", msg, "success");
         } else {
-          feedback("caso-mensagem", "Este campo não tem posição válida no relato mascarado. Confira o texto manualmente.");
+          const msg = "Este campo não tem posição válida no relato mascarado. Confira o texto manualmente.";
+          feedback("relato-destaque-status", msg, "caution");
+          $("relato-destaque-status")?.scrollIntoView?.({ block: "nearest" });
         }
       }));
       const original = item.entrada || {};
@@ -1209,13 +1415,19 @@
       const updated = (item.historico || []).some((entry) => entry.de || entry.checkin === "piorou");
       $("comparacao").innerHTML = `<div><p>Só formulário</p>${badge(formPriority)}</div><div><p>${extraction ? "Com IA" : "Sem extração de IA"}${updated ? " · decisão atual" : ""}</p>${badge(decision.prioridade)}</div>${updated ? '<p class="comparison-note small muted">A decisão atual inclui as mudanças registradas no histórico.</p>' : ""}`;
       const tasks = decision.tarefas || [];
+      const session = sessaoAtual();
+      const isDoctor = session?.perfil === "medico";
       const teleHint = decision.ligar_192
         ? "Caso com sinal de alarme (192): teleconsulta não se aplica."
         : decision.elegivel_teleconsulta
           ? "Elegível para teleconsulta pela regra atual."
           : "Não elegível para teleconsulta pela regra atual (atendimento presencial).";
-      $("tarefas-acs").innerHTML = `<div class="case-tele-action"><a class="button ${decision.elegivel_teleconsulta ? "" : "secondary"}" href="${esc(caseURL("teleconsulta", item.id))}">${decision.elegivel_teleconsulta ? "Abrir teleconsulta e orientações" : "Abrir painel de teleconsulta"}</a><p class="small muted">${esc(teleHint)}</p></div><h4 class="case-sub-title">Tarefas da equipe</h4>${tasks.length ? `<ul class="reasons">${tasks.map((task) => `<li><strong>${esc(task.tarefa)}</strong>${task.detalhe ? `<br>${esc(task.detalhe)}` : ""}<span class="source">Para: ${esc(task.para || "ACS")}</span></li>`).join("")}</ul>` : '<p class="small muted">Nenhuma tarefa pendente.</p>'}`;
-      const session = sessaoAtual();
+      const teleRoleHint = isDoctor ? "" : " Acesso exclusivo do perfil médico(a).";
+      const teleBtnClass = isDoctor && decision.elegivel_teleconsulta ? "" : "secondary";
+      const teleBtnLabel = isDoctor
+        ? (decision.elegivel_teleconsulta ? "Abrir teleconsulta e orientações" : "Abrir painel de teleconsulta")
+        : "Área médica: teleconsulta e orientações";
+      $("tarefas-acs").innerHTML = `<div class="case-tele-action"><a class="button ${teleBtnClass}" href="${esc(caseURL("teleconsulta", item.id))}">${esc(teleBtnLabel)}</a><p class="small muted">${esc(teleHint + teleRoleHint)}</p></div><h4 class="case-sub-title">Tarefas da equipe</h4>${tasks.length ? `<ul class="reasons">${tasks.map((task) => `<li><strong>${esc(task.tarefa)}</strong>${task.detalhe ? `<br>${esc(task.detalhe)}` : ""}<span class="source">Para: ${esc(task.para || "ACS")}</span></li>`).join("")}</ul>` : '<p class="small muted">Nenhuma tarefa pendente.</p>'}`;
       const mayLower = ["enfermeiro", "medico"].includes(session?.perfil);
       if ($("pec-painel")) $("pec-painel").hidden = !mayLower;
       if ($("pec-copia-manual")) $("pec-copia-manual").hidden = true;
@@ -1223,15 +1435,24 @@
       feedback("pec-mensagem", "");
       const currentRank = priorities.indexOf(decision.prioridade);
       const options = priorities.filter((_, rank) => mayLower || rank <= currentRank);
+      const canChangePriority = options.some((key) => key !== decision.prioridade);
       $("reclassificar-perfil").textContent = session?.perfil === "acs"
-        ? "Perfil da sessão: ACS. Você pode elevar a prioridade."
+        ? (canChangePriority
+          ? "Perfil da sessão: ACS. Você pode elevar a prioridade."
+          : "Perfil da sessão: ACS. Este caso já está na prioridade máxima (Imediato); só enfermagem ou médico(a) podem baixar a prioridade.")
         : `Perfil da sessão: ${session?.nome || "equipe"}.`;
       $("prioridade-botoes").innerHTML = options.map((key) => `<button type="button" class="${key}" data-priority="${key}" aria-pressed="false">${esc(priorityName(key))}${key === decision.prioridade ? " (atual)" : ""}</button>`).join("");
       $("confirmar-prioridade").disabled = true;
+      $("justificativa").disabled = !canChangePriority;
+      $("justificativa").placeholder = canChangePriority ? "Descreva brevemente o motivo da mudança." : "";
       $("justificativa").required = false;
       $("justificativa").minLength = 0;
       $("justificativa").removeAttribute("aria-invalid");
-      $("justificativa-exigencia").textContent = "(obrigatória ao baixar)";
+      $("justificativa-exigencia").textContent = !canChangePriority
+        ? "(não se aplica — prioridade máxima)"
+        : mayLower
+          ? "(obrigatória ao baixar)"
+          : "(opcional ao elevar)";
       updateJustificationHelp();
       feedback("mudanca-prevista", "");
       $("historico").innerHTML = historyHTML(item.historico);
@@ -1245,6 +1466,7 @@
         $("justificativa").minLength = lowering ? 10 : 0;
         $("justificativa-exigencia").textContent = lowering ? "(obrigatória · mínimo 10 caracteres)" : "(opcional nesta mudança)";
         $("confirmar-prioridade").disabled = selected === current.decisao.prioridade;
+        if ($("reclassificar-mensagem")?.className?.includes("error")) feedback("reclassificar-mensagem", "");
         updateJustificationHelp();
         feedback("mudanca-prevista", `${priorityName(current.decisao.prioridade)} → ${priorityName(selected)}. ${lowering ? "Você está baixando a prioridade. Informe a justificativa." : selected === current.decisao.prioridade ? "A prioridade já é esta." : "Você está elevando a prioridade."}`, lowering ? "caution" : "");
       }));
@@ -1264,7 +1486,10 @@
         });
       }
     }
-    $("justificativa").addEventListener("input", updateJustificationHelp);
+    $("justificativa").addEventListener("input", () => {
+      if ($("reclassificar-mensagem")?.className?.includes("error")) feedback("reclassificar-mensagem", "");
+      updateJustificationHelp();
+    });
     $("caso-copiar-pec")?.addEventListener("click", async () => {
       if (exporting || !current) return;
       if (!["enfermeiro", "medico"].includes(sessaoAtual()?.perfil)) {
@@ -1272,6 +1497,7 @@
         return;
       }
       const btn = $("caso-copiar-pec");
+      let copiedAutomatically = false;
       exporting = true;
       btn.disabled = true;
       btn.setAttribute("aria-busy", "true");
@@ -1295,6 +1521,7 @@
           } catch { copied = false; }
         }
         if (copied) {
+          copiedAutomatically = true;
           if ($("pec-copia-manual")) $("pec-copia-manual").hidden = true;
           if ($("pec-texto")) $("pec-texto").value = "";
           feedback("pec-mensagem", `Texto SOAP copiado para a área de transferência. Cole e registre manualmente no PEC.${ciapNote}`, "success");
@@ -1313,6 +1540,7 @@
         btn.disabled = false;
         btn.removeAttribute("aria-busy");
         btn.textContent = "Copiar para o PEC";
+        if (copiedAutomatically) btn.focus?.();
       }
     });
     $("form-reclassificar").addEventListener("submit", async (event) => {
@@ -1345,11 +1573,13 @@
           prioridade: result.para, local: result.local, ligar_192: result.ligar_192,
           elegivel_teleconsulta: result.elegivel_teleconsulta
         });
-        current.historico = [...(current.historico || []), { de: result.de, para: result.para, baixou: result.baixou, papel: result.papel, justificativa: justification }];
+        current.status = "revisado";
+        current.historico = [...(current.historico || []), { de: result.de, para: result.para, baixou: result.baixou, papel: result.papel, justificativa: justification, quando: new Date().toISOString() }];
         render(current);
         $("justificativa").value = "";
         updateJustificationHelp();
         feedback("reclassificar-mensagem", `Prioridade atualizada: ${priorityName(result.de)} → ${priorityName(result.para)}. Registro #${result.registro}.`, "success");
+        $("reclassificar-mensagem")?.focus?.();
       } catch (error) {
         feedback("reclassificar-mensagem", error.message, "error");
         $("confirmar-prioridade").disabled = false;
@@ -1385,11 +1615,28 @@
   async function initFollowup() {
     let loading = false;
     let auditLoading = false;
+    let allItems = [];
+    let lastUpdated = "";
     let itemMap = new Map();
     const results = new Map();
     const reminderState = new Map();
     const reminderResults = new Map();
+    const draftDetails = new Map();
     const pendingCards = new Set();
+    let searchAnnounceTimer = null;
+    const cancelSearchAnnounce = () => {
+      if (searchAnnounceTimer) { clearTimeout(searchAnnounceTimer); searchAnnounceTimer = null; }
+    };
+    const filterSelect = $("acompanhar-filtro");
+    const searchInput = $("acompanhar-busca");
+    const clearFiltersBtn = $("acompanhar-limpar-filtros");
+    const updatedNode = $("acompanhar-atualizada");
+    const normSearch = (value) => String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const isOverdue = (item) => {
+      const agenda = item?.checkin_agendado;
+      return !!(agenda && (agenda.sem_resposta || (!agenda.respondido && agenda.quando && !Number.isNaN(new Date(agenda.quando).getTime()) && new Date(agenda.quando).getTime() <= Date.now())));
+    };
+    const needsAttention = (item) => item?.ultimo_checkin?.resposta === "piorou" || isOverdue(item);
     // Extrai só o booleano de avisos ligados e a data do último envio: nunca retém nem exibe endpoint/keys do push.
     function extractReminderState(detail) {
       if (!detail || typeof detail !== "object") return { known: false, ativo: false, enviadoEm: null };
@@ -1404,51 +1651,138 @@
       if (!state?.known) return '<span class="queue-marker">Avisos ligados: não verificado</span>';
       const label = state.ativo ? "Avisos ligados: sim" : "Avisos ligados: não";
       const sent = state.enviadoEm ? ` <span class="small muted">· Último envio: ${esc(dateText(state.enviadoEm))}</span>` : "";
-      return `<span class="queue-marker${state.ativo ? " neutro" : ""}" data-reminder-state>${esc(label)}</span>${sent}`;
+      const note = !state.ativo ? '<span class="small muted followup-reminder-hint">O paciente ainda não ativou avisos no link do atendimento.</span>' : "";
+      return `<span class="queue-marker${state.ativo ? " neutro" : ""}" data-reminder-state>${esc(label)}</span>${sent}${note}`;
     }
     function followupMarkersHTML(item) {
-      const agenda = item.checkin_agendado;
       const ultimo = item.ultimo_checkin;
-      const atrasado = !!(agenda && (agenda.sem_resposta || (!agenda.respondido && agenda.quando && !Number.isNaN(new Date(agenda.quando).getTime()) && new Date(agenda.quando).getTime() <= Date.now())));
+      const atrasado = isOverdue(item);
+      const menor18 = item.paciente?.idade != null && Number(item.paciente.idade) < 18;
       const tags = [
         [ultimo?.resposta === "piorou", "critico", "Check-in: piorou"],
         [atrasado, "critico", "Check-in atrasado (busca ativa)"],
+        [menor18, "atencao", "Menor de 18 anos"],
+        [item.aviso_fora_da_linha, "atencao", item.aviso_fora_da_linha],
         [item.barreira, "atencao", item.barreira && `Barreira: ${item.barreira}`]
       ].filter(([show]) => show).map(([, tone, text]) => `<span class="queue-marker ${tone}">${esc(text)}</span>`).join("");
       return tags ? `<div class="followup-markers">${tags}</div>` : "";
     }
-    async function audit() {
+    function matchesFollowup(item, filter, query) {
+      if (filter === "atencao" && !needsAttention(item)) return false;
+      const rem = reminderState.get(item.id);
+      if (filter === "avisos_sim" && !rem?.ativo) return false;
+      if (filter === "avisos_nao" && (!rem?.known || rem.ativo)) return false;
+      if (!query) return true;
+      const cleanTerm = query.replace(/^#/, "");
+      const haystack = normSearch([
+        item.id,
+        `#${item.id}`,
+        item.paciente?.nome,
+        item.paciente?.sexo_rotulo,
+        places[item.local],
+        authors[item.quem_preenche],
+        item.aviso_fora_da_linha,
+        item.barreira
+      ].filter(Boolean).join(" "));
+      return haystack.includes(query) || (cleanTerm && haystack.includes(cleanTerm));
+    }
+    function renderCases(focusCaseId = null, announceFilter = false) {
+      const listNode = $("acompanhamento-lista");
+      const filter = filterSelect?.value || "";
+      const query = normSearch(searchInput?.value);
+      const hasFilter = Boolean(filter || query);
+      if (clearFiltersBtn) clearFiltersBtn.hidden = !hasFilter;
+      const visible = allItems.filter((item) => matchesFollowup(item, filter, query));
+      itemMap = new Map(visible.map((item, index) => [String(index), item]));
+      if (visible.length) {
+        listNode.innerHTML = visible.map((item, index) => {
+          const rem = reminderState.get(item.id) || { known: false, ativo: false, enviadoEm: null };
+          const remRes = reminderResults.get(item.id);
+          const pessoa = item.paciente || {};
+          const lastResp = item.ultimo_checkin?.resposta || "";
+          const identity = [pessoa.nome ? `${pessoa.nome} · #${item.id}` : `Caso #${item.id}`, pessoa.idade == null ? "" : `${pessoa.idade} anos`, pessoa.sexo_rotulo || ""].filter(Boolean).join(", ");
+          const savedDetail = draftDetails.get(item.id) || "";
+          return `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a data-followup-case="${esc(item.id)}" href="${esc(caseURL("caso", item.id))}">${esc(identity)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local || "Local a definir")} · ${esc(authors[item.quem_preenche] || item.quem_preenche || "Não informado")} · ${item.status === "revisado" ? "Revisado" : "Aguardando revisão"}</p>${followupMarkersHTML(item)}${agendaHTML(item)}<div class="followup-reminder"><div class="followup-reminder-status" data-reminder-info>${reminderBadgeHTML(rem)}</div><button type="button" class="secondary" data-send-reminder="true">Enviar lembrete ao celular</button></div><p class="feedback${remRes?.type ? ` ${remRes.type}` : ""}" data-reminder-result role="status" aria-live="polite">${esc(remRes?.text || "")}</p>${(item.tarefas || []).length ? `<details class="follow-tasks"><summary>Últimas tarefas (${item.tarefas.length})</summary><ul class="reasons">${item.tarefas.map(t => `<li><strong>${esc(t.tarefa)}</strong><span class="source">Para: ${esc(t.para || "equipe")}</span></li>`).join("")}</ul></details>` : ""}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do retorno (opcional)</label><input id="detalhe-${index}" data-detail-case="${esc(item.id)}" value="${esc(savedDetail)}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Registrar retorno por telefone ou visita do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}" aria-pressed="${String(lastResp === key)}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`;
+        }).join("");
+      } else if (hasFilter && allItems.length) {
+        listNode.innerHTML = '<div class="empty"><h3>Nenhum caso encontrado com estes filtros</h3><p>Altere a busca ou limpe os filtros para ver todos os casos em acompanhamento.</p><button type="button" class="secondary" data-clear-followup-filter="true">Limpar filtros</button></div>';
+      } else {
+        listNode.innerHTML = '<div class="empty"><h3>Nenhum caso para acompanhar</h3><p>Crie um acolhimento ou carregue os quatro exemplos na página inicial.</p><a class="button secondary" href="index.html">Ir para o início</a></div>';
+      }
+      if (lastUpdated) {
+        const atencaoCount = allItems.filter(needsAttention).length;
+        const countSummary = hasFilter
+          ? `Exibindo ${visible.length} de ${allItems.length} caso(s)`
+          : `${allItems.length} caso(s)${atencaoCount ? ` (${atencaoCount} precisa(m) de atenção)` : ""}`;
+        const summaryLine = `${countSummary}. Atualizado às ${lastUpdated}. As respostas do paciente pelo link entram sozinhas; use os botões para enviar lembrete ou registrar retorno.`;
+        if (updatedNode) updatedNode.textContent = summaryLine;
+        else feedback("acompanhar-mensagem", summaryLine);
+        if (announceFilter) {
+          feedback("acompanhar-mensagem", hasFilter
+            ? `Filtro aplicado: exibindo ${visible.length} de ${allItems.length} caso(s).`
+            : `Filtros limpos. ${allItems.length} caso(s) em acompanhamento.`);
+        }
+      }
+      if (focusCaseId != null) {
+        const target = listNode.querySelector?.(`[data-followup-case="${focusCaseId}"]`);
+        target?.focus?.({ preventScroll: true });
+      }
+    }
+    async function audit(manual = false) {
       if (auditLoading) return;
+      const auditUpdatedNode = $("auditoria-atualizada");
       if (sessaoAtual()?.perfil === "acs") {
         $("atualizar-auditoria").hidden = true;
         $("auditoria-integridade").replaceChildren();
         $("auditoria-registros").replaceChildren();
+        if (auditUpdatedNode) auditUpdatedNode.textContent = "";
         feedback("auditoria-mensagem", "A auditoria é restrita à enfermagem e ao médico(a). Você pode acompanhar casos, registrar retornos e enviar lembretes normalmente.");
         return;
       }
-      $("atualizar-auditoria").hidden = false;
+      const auditBtn = $("atualizar-auditoria");
+      let hadError = false;
+      auditBtn.hidden = false;
       auditLoading = true;
-      $("atualizar-auditoria").disabled = true;
-      $("atualizar-auditoria").setAttribute("aria-busy", "true");
-      $("atualizar-auditoria").textContent = "Atualizando…";
-      feedback("auditoria-mensagem", "Conferindo integridade dos registros…");
+      auditBtn.disabled = true;
+      auditBtn.setAttribute("aria-busy", "true");
+      if (manual) {
+        auditBtn.textContent = "Atualizando…";
+        feedback("auditoria-mensagem", "Conferindo integridade dos registros…");
+      }
       try {
         const response = await api("/api/auditoria");
         $("auditoria-integridade").innerHTML = `<div class="audit-integrity${response.integro ? "" : " broken"}">${response.integro ? "✓ Cadeia de auditoria íntegra (hash verificado)" : "! Cadeia de auditoria com falha de integridade"}</div>`;
         const records = (response.registros || []).slice(-30).reverse();
-        $("auditoria-registros").innerHTML = records.length ? records.map((record) => `<article class="audit-entry"><strong>${esc(auditLabels[record.evento || record.acao] || (record.evento || record.acao || "Registro").replaceAll("_", " "))}</strong><p>${esc(dateText(record.quando || record.criado))} · ${esc(record.usuario || "sistema")}</p><code>Código: ${esc(record.hash || "não informado")}</code><details><summary>Ver detalhes técnicos do registro</summary><pre>${esc(JSON.stringify(record, null, 2))}</pre></details></article>`).join("") : '<p class="small muted">Nenhum registro de auditoria.</p>';
-        feedback("auditoria-mensagem", `Atualizado às ${new Date().toLocaleTimeString("pt-BR")}.`);
-      } catch (error) { feedback("auditoria-mensagem", `${error.message} A integridade não foi verificada nesta tentativa.`, "error"); $("auditoria-integridade").replaceChildren(); }
-      finally {
+        $("auditoria-registros").innerHTML = records.length ? records.map((record) => {
+          const fullHash = record.hash || "";
+          const shortHash = fullHash ? (fullHash.length > 14 ? `${fullHash.slice(0, 12)}…` : fullHash) : "não informado";
+          return `<article class="audit-entry"><strong>${esc(auditLabels[record.evento || record.acao] || (record.evento || record.acao || "Registro").replaceAll("_", " "))}</strong><p>${esc(dateText(record.quando || record.criado))} · ${esc(record.usuario || "sistema")}</p><code${fullHash ? ` title="${esc(fullHash)}"` : ""}>Código: ${esc(shortHash)}</code><details><summary>Ver detalhes técnicos do registro</summary><pre>${esc(JSON.stringify(record, null, 2))}</pre></details></article>`;
+        }).join("") : '<p class="small muted">Nenhum registro de auditoria.</p>';
+        const stamp = `Atualizado às ${new Date().toLocaleTimeString("pt-BR")}.`;
+        if (auditUpdatedNode) {
+          auditUpdatedNode.textContent = stamp;
+          feedback("auditoria-mensagem", manual ? "Auditoria atualizada." : "");
+        } else {
+          feedback("auditoria-mensagem", stamp);
+        }
+      } catch (error) {
+        hadError = true;
+        if (auditUpdatedNode) auditUpdatedNode.textContent = "";
+        feedback("auditoria-mensagem", `${error.message} A integridade não foi verificada nesta tentativa.`, "error");
+        $("auditoria-integridade").replaceChildren();
+        if (manual) $("auditoria-mensagem")?.focus?.();
+      } finally {
         auditLoading = false;
-        $("atualizar-auditoria").disabled = false;
-        $("atualizar-auditoria").removeAttribute("aria-busy");
-        $("atualizar-auditoria").textContent = "Atualizar";
+        auditBtn.disabled = false;
+        auditBtn.removeAttribute("aria-busy");
+        auditBtn.textContent = "Atualizar agora";
+        if (manual && !hadError && !auditBtn.hidden) auditBtn.focus?.();
       }
     }
-    async function loadCases(manual = false) {
+    async function loadCases(manual = false, focusCaseId = null) {
       if (loading) return;
       loading = true;
+      let hadError = false;
       const refreshBtn = $("atualizar-acompanhamento");
       const listNode = $("acompanhamento-lista");
       refreshBtn.disabled = true;
@@ -1476,18 +1810,14 @@
             reminderState.set(item.id, extractReminderState(item));
           }
         });
-        itemMap = new Map(items.map((item, index) => [String(index), item]));
-        listNode.innerHTML = items.length ? items.map((item, index) => {
-          const rem = reminderState.get(item.id) || { known: false, ativo: false, enviadoEm: null };
-          const remRes = reminderResults.get(item.id);
-          const pessoa = item.paciente || {};
-          const identity = [pessoa.nome ? `${pessoa.nome} · #${item.id}` : `Caso #${item.id}`, pessoa.idade == null ? "" : `${pessoa.idade} anos`, pessoa.sexo_rotulo || ""].filter(Boolean).join(", ");
-          return `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a href="${esc(caseURL("caso", item.id))}">${esc(identity)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local || "Local a definir")} · ${esc(authors[item.quem_preenche] || item.quem_preenche || "Não informado")} · ${item.status === "revisado" ? "Revisado" : "Aguardando revisão"}</p>${followupMarkersHTML(item)}${agendaHTML(item)}<div class="followup-reminder"><div class="followup-reminder-status" data-reminder-info>${reminderBadgeHTML(rem)}</div><button type="button" class="secondary" data-send-reminder="true">Enviar lembrete ao celular</button></div><p class="feedback${remRes?.type ? ` ${remRes.type}` : ""}" data-reminder-result role="status" aria-live="polite">${esc(remRes?.text || "")}</p>${(item.tarefas || []).length ? `<details class="follow-tasks"><summary>Últimas tarefas (${item.tarefas.length})</summary><ul class="reasons">${item.tarefas.map(t => `<li><strong>${esc(t.tarefa)}</strong><span class="source">Para: ${esc(t.para || "equipe")}</span></li>`).join("")}</ul></details>` : ""}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do retorno (opcional)</label><input id="detalhe-${index}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Registrar retorno por telefone ou visita do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`;
-        }).join("") : '<div class="empty"><h3>Nenhum caso para acompanhar</h3><p>Crie um acolhimento ou carregue os quatro exemplos na página inicial.</p><a class="button secondary" href="index.html">Ir para o início</a></div>';
-        feedback("acompanhar-mensagem", `${items.length} caso(s). Atualizado às ${new Date().toLocaleTimeString("pt-BR")}. As respostas do paciente pelo link entram sozinhas; use os botões para enviar lembrete ou registrar retorno.`);
+        allItems = items;
+        lastUpdated = new Date().toLocaleTimeString("pt-BR");
+        renderCases(focusCaseId);
+        if (updatedNode) feedback("acompanhar-mensagem", manual ? "Casos em acompanhamento atualizados." : "");
       } catch (error) {
-        feedback("acompanhar-mensagem", `${error.message} ${itemMap.size ? "Os dados abaixo são da última atualização bem-sucedida." : "Use Atualizar agora para tentar novamente."}`, "error");
-        if (!itemMap.size) {
+        hadError = true;
+        feedback("acompanhar-mensagem", `${error.message} ${allItems.length ? "Os dados abaixo são da última atualização bem-sucedida." : "Use Atualizar agora para tentar novamente."}`, "error");
+        if (!allItems.length) {
           listNode.innerHTML = '<div class="empty"><h3>Não foi possível carregar os casos</h3><p>Confira a conexão e tente atualizar novamente.</p><button type="button" class="secondary" data-retry-followup="true">Tentar novamente</button></div>';
         }
         if (manual) $("acompanhar-mensagem")?.focus?.();
@@ -1497,9 +1827,38 @@
         refreshBtn.removeAttribute("aria-busy");
         listNode.removeAttribute("aria-busy");
         refreshBtn.textContent = "Atualizar agora";
+        if (manual && !hadError && focusCaseId == null && !refreshBtn.disabled) refreshBtn.focus?.();
       }
     }
+    function clearFollowupFilters() {
+      cancelSearchAnnounce();
+      if (filterSelect) filterSelect.value = "";
+      if (searchInput) searchInput.value = "";
+      renderCases(null, true);
+      filterSelect?.focus?.();
+    }
+    const announceFollowupSearch = () => {
+      cancelSearchAnnounce();
+      const filter = filterSelect?.value || "";
+      const query = normSearch(searchInput?.value);
+      const hasFilter = Boolean(filter || query);
+      const visibleCount = allItems.filter((item) => matchesFollowup(item, filter, query)).length;
+      feedback("acompanhar-mensagem", hasFilter
+        ? `Busca aplicada: exibindo ${visibleCount} de ${allItems.length} caso(s).`
+        : `Busca limpa. ${allItems.length} caso(s) em acompanhamento.`);
+    };
+    $("acompanhamento-lista").addEventListener("input", (event) => {
+      const input = event.target?.closest?.("[data-detail-case]");
+      if (!input) return;
+      const caseId = input.dataset.detailCase;
+      if (input.value) draftDetails.set(caseId, input.value);
+      else draftDetails.delete(caseId);
+    });
     $("acompanhamento-lista").addEventListener("click", async (event) => {
+      if (event.target?.closest?.("[data-clear-followup-filter]")) {
+        clearFollowupFilters();
+        return;
+      }
       if (event.target?.closest?.("[data-retry-followup]")) {
         await loadCases(true);
         await audit();
@@ -1548,6 +1907,7 @@
           reminderBtn.removeAttribute("aria-busy");
           reminderBtn.textContent = "Enviar lembrete ao celular";
           $("atualizar-acompanhamento").disabled = pendingCards.size > 0;
+          reminderBtn.focus?.();
         }
         return;
       }
@@ -1558,16 +1918,25 @@
       if (!item || pendingCards.has(item.id)) return;
       const resultNode = card.querySelector("[data-checkin-result]");
       const response = button.dataset.checkin;
+      const originalLabel = checkins[response] || button.textContent;
+      let reloadedList = false;
       pendingCards.add(item.id);
       // Mantém os índices de casos estáveis durante a gravação.
       $("atualizar-acompanhamento").disabled = true;
       card.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      button.setAttribute("aria-busy", "true");
+      button.textContent = "Registrando…";
       resultNode.className = "feedback";
       resultNode.textContent = "Registrando check-in…";
       try {
-        const result = await api(`/api/acolhe/${encodeURIComponent(item.id)}/checkin`, { resposta: response, detalhe: card.querySelector("input").value.trim() || null });
+        const detailInput = card.querySelector("input");
+        const result = await api(`/api/acolhe/${encodeURIComponent(item.id)}/checkin`, { resposta: response, detalhe: detailInput?.value?.trim() || null });
+        draftDetails.delete(item.id);
+        if (detailInput) detailInput.value = "";
         const message = `${checkins[response]}: ${actions[result.acao] || result.acao}`;
         results.set(item.id, message);
+        item.ultimo_checkin = { resposta: response, quem: "equipe", quando: new Date().toISOString() };
+        card.querySelectorAll("[data-checkin]").forEach((b) => b.setAttribute?.("aria-pressed", String(b.dataset?.checkin === response)));
         resultNode.className = "feedback success";
         resultNode.textContent = message;
         if (result.acao === "volta_para_fila_prioritario" && priorities.indexOf(item.prioridade) > 1) {
@@ -1576,20 +1945,36 @@
           card.querySelector(".badge").outerHTML = badge("prioritario");
         }
         await audit();
-        if (result.acao !== "segue_acompanhamento") { pendingCards.delete(item.id); await loadCases(); }  // tarefas e local novos aparecem sem F5
+        if (result.acao !== "segue_acompanhamento") { reloadedList = true; pendingCards.delete(item.id); await loadCases(false, item.id); }  // tarefas e local novos aparecem sem F5, preservando o foco
       } catch (error) { resultNode.className = "feedback error"; resultNode.textContent = error.message; }
       finally {
         pendingCards.delete(item.id);
         card.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+        button.removeAttribute("aria-busy");
+        button.textContent = originalLabel;
         $("atualizar-acompanhamento").disabled = pendingCards.size > 0;
+        if (!reloadedList) button.focus?.();
       }
     });
+    clearFiltersBtn?.addEventListener("click", clearFollowupFilters);
+    filterSelect?.addEventListener("change", () => { cancelSearchAnnounce(); renderCases(null, true); });
+    searchInput?.addEventListener("input", () => {
+      renderCases(null, false);
+      cancelSearchAnnounce();
+      searchAnnounceTimer = setTimeout(announceFollowupSearch, 500);
+    });
+    searchInput?.addEventListener("search", () => { renderCases(null, false); announceFollowupSearch(); });
+    searchInput?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); renderCases(null, false); announceFollowupSearch(); }
+    });
+    window.addEventListener("pagehide", cancelSearchAnnounce, { once: true });
     $("atualizar-acompanhamento").addEventListener("click", async () => {
       if (pendingCards.size) return;
+      cancelSearchAnnounce();
       await loadCases(true);
-      await audit();
+      await audit(false);
     });
-    $("atualizar-auditoria").addEventListener("click", audit);
+    $("atualizar-auditoria").addEventListener("click", () => audit(true));
     await loadCases();
     await audit();
   }

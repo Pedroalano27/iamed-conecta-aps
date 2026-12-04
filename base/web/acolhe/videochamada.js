@@ -151,7 +151,7 @@
     const rodape = document.createElement("p");
     rodape.className = "small muted";
     rodape.textContent = ehPaciente
-      ? "Se não conseguir liberar o vídeo, a equipe da UBS fala com você por telefone."
+      ? "Se não conseguir liberar o vídeo, fale com a UBS para combinar o atendimento por telefone."
       : "Se o problema continuar, siga o contato por telefone com o paciente.";
     caixa.append(rodape);
 
@@ -231,6 +231,9 @@
 
     const root = document.createElement("div");
     root.className = "vc-root";
+    root.setAttribute("role", "region");
+    root.setAttribute("aria-label", ehPaciente ? "Área da consulta por vídeo" : "Área da teleconsulta por vídeo");
+    root.tabIndex = -1;
     root.dataset.papel = opcoes.papel;
     root.dataset.estado = "conectando";
 
@@ -476,16 +479,21 @@
       ? opcoes.intervaloPollingMs
       : POLL_PADRAO_MS;
 
+    const aguardarAdmissao = Boolean(opcoes.aguardarAdmissao && opcoes.papel === "medico");
     let encerrada = false;
     let jaNotificouSaida = false;
+    let conexaoIniciada = !aguardarAdmissao;
+    let conexaoPromise = null;
     let pc = null;
     let remoteStream = null;
     let ultimoSeq = 0;
     let pollTimer = null;
     let reconexaoTimer = null;
     let emPoll = false;
+    let falhasPollRede = 0;
     let estadoAtual = "conectando";
     let ofertaAtualId = null;
+    let ofertaEnviadaN = 0;
     let contadorOferta = 0;
     let renegociacoes = 0;
     let ultimaRenegociacaoMs = 0;
@@ -498,6 +506,10 @@
     let camLigada = !soAudio && localStream.getVideoTracks().some((t) => t.enabled !== false);
 
     function definirEstado(novoEstado, mensagem, mostrarReconectar = false) {
+      const mudou = estadoAtual !== novoEstado
+        || ui.estadoEl.textContent !== mensagem
+        || ui.auxActions.hidden !== !mostrarReconectar
+        || (!temRemotoConectado && ui.placeholderText.textContent !== mensagem);
       estadoAtual = novoEstado;
       ui.root.dataset.estado = novoEstado;
       ui.estadoEl.textContent = mensagem;
@@ -506,7 +518,7 @@
         ui.placeholder.hidden = false;
         ui.placeholderText.textContent = mensagem;
       }
-      chamarSeguro(opcoes.onEstado, novoEstado, mensagem);
+      if (mudou) chamarSeguro(opcoes.onEstado, novoEstado, mensagem);
     }
 
     function atualizarBotaoMic() {
@@ -530,6 +542,10 @@
       } catch (erro) {
         if (encerrada) return null;
         if (erro?.status === 409) {
+          if (ehPaciente && /admitir/i.test(erro?.message || "")) {
+            definirEstado("aguardando", "Aguardando o médico admitir você na consulta…", false);
+            return null;
+          }
           tratarSalaFechada();
           return null;
         }
@@ -583,15 +599,38 @@
     function anexarStreamRemoto(stream) {
       remoteStream = stream;
       try {
-        ui.remoteVideo.srcObject = stream;
+        if (ui.remoteVideo.srcObject !== stream) {
+          ui.remoteVideo.srcObject = stream;
+        }
         const p = ui.remoteVideo.play?.();
-        if (p && typeof p.catch === "function") {
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            if (!encerrada) ui.unmuteBtn.hidden = true;
+          }).catch(() => {
+            if (!encerrada) ui.unmuteBtn.hidden = false;
+          });
+        } else if (p && typeof p.catch === "function") {
           p.catch(() => {
             if (!encerrada) ui.unmuteBtn.hidden = false;
           });
         }
       } catch { /* Ambiente DOM mínimo */ }
       chamarSeguro(opcoes.onStreamRemoto, stream);
+    }
+
+    function adicionarTrackRemota(track) {
+      if (!track || !remoteStream || typeof remoteStream.addTrack !== "function") return;
+      const existentes = typeof remoteStream.getTracks === "function" ? remoteStream.getTracks() : [];
+      for (const antiga of existentes) {
+        if (antiga.readyState === "ended" && typeof remoteStream.removeTrack === "function") {
+          try { remoteStream.removeTrack(antiga); } catch { /* já removida */ }
+        }
+      }
+      const jaTem = (typeof remoteStream.getTracks === "function" ? remoteStream.getTracks() : [])
+        .some((t) => t === track || (t.id && t.id === track.id));
+      if (!jaTem) {
+        try { remoteStream.addTrack(track); } catch { /* já anexada */ }
+      }
     }
 
     async function drenarIcePendentes(peer) {
@@ -639,11 +678,14 @@
       peer.ontrack = (event) => {
         if (encerrada || pc !== peer) return;
         const stream = event?.streams?.[0];
-        if (stream) {
-          anexarStreamRemoto(stream);
-        } else if (event?.track && remoteStream && typeof remoteStream.addTrack === "function") {
-          remoteStream.addTrack(event.track);
+        if (remoteStream && typeof remoteStream.addTrack === "function") {
+          if (stream && typeof stream.getTracks === "function") {
+            stream.getTracks().forEach(adicionarTrackRemota);
+          }
+          if (event?.track) adicionarTrackRemota(event.track);
           anexarStreamRemoto(remoteStream);
+        } else if (stream) {
+          anexarStreamRemoto(stream);
         }
         temRemotoConectado = true;
         ui.placeholder.hidden = true;
@@ -662,6 +704,7 @@
         if (ice === "connected" || ice === "completed" || conn === "connected") {
           clearTimeout(reconexaoTimer);
           reconexaoTimer = null;
+          renegociacoes = 0;
           temRemotoConectado = true;
           ui.placeholder.hidden = true;
           definirEstado(
@@ -717,6 +760,10 @@
             : "Sala aberta. Aguardando o paciente entrar…",
           false
         );
+      } else if (motivo === "admissao") {
+        definirEstado("aguardando", "Conectando com o paciente…", false);
+      } else if (motivo === "paciente_saiu") {
+        definirEstado("aguardando", "O paciente saiu da chamada. Aguardando voltar…", false);
       } else {
         definirEstado("reconectando", "Reconectando com o paciente…", true);
       }
@@ -726,7 +773,16 @@
         await peer.setLocalDescription(offer);
         if (encerrada || pc !== peer) return;
         const publicado = await enviarSinal("offer", { type: offer.type, sdp: offer.sdp, oferta_id: novaOfertaId });
-        if (publicado) await enviarIceLocaisEnfileirados(peer, novaOfertaId);
+        if (publicado) {
+          if (typeof publicado.n === "number") {
+            ofertaEnviadaN = publicado.n;
+            if ((motivo === "inicial" || motivo === "admissao") && publicado.n > ultimoSeq) {
+              // Ignora sinais históricos (como bye antigo) publicados antes desta nova oferta na mesma sala.
+              ultimoSeq = publicado.n;
+            }
+          }
+          await enviarIceLocaisEnfileirados(peer, novaOfertaId);
+        }
       } catch (erro) {
         if (!encerrada) {
           definirEstado("erro", "Não foi possível iniciar a conexão de vídeo. Tente reconectar.", true);
@@ -785,6 +841,7 @@
       if (dados.oferta_id && ofertaAtualId && dados.oferta_id !== ofertaAtualId) return;
       // Se o médico já tinha aplicado uma resposta nesta oferta (ex.: paciente recarregou o celular), gera oferta nova.
       if (!pc || pc.signalingState === "stable") {
+        renegociacoes = 0;
         await renegociarMedico("reentrada_paciente");
         return;
       }
@@ -813,22 +870,26 @@
 
     async function processarBye(sinal) {
       if (encerrada) return;
+      if (opcoes.papel === "medico" && typeof sinal.n === "number" && sinal.n < ofertaEnviadaN) return;
       const motivo = sinal.dados?.motivo || "";
       if (opcoes.papel === "medico") {
         temRemotoConectado = false;
         ui.placeholder.hidden = false;
+        ui.unmuteBtn.hidden = true;
         try { ui.remoteVideo.srcObject = null; } catch { /* DOM mínimo */ }
         if (motivo === "reconectar") {
-          await renegociarMedico("pedido_paciente");
+          renegociacoes = 0;
+          ultimaRenegociacaoMs = 0;
+          await enviarOfertaMedico("pedido_paciente");
         } else {
           renegociacoes = 0;
-          definirEstado("aguardando", "O paciente saiu da chamada. Aguardando voltar…", false);
           await enviarOfertaMedico("paciente_saiu");
         }
       } else {
         // Médico encerrou ou saiu da chamada.
         temRemotoConectado = false;
         ui.placeholder.hidden = false;
+        ui.unmuteBtn.hidden = true;
         try { ui.remoteVideo.srcObject = null; } catch { /* DOM mínimo */ }
         if (motivo === "encerrar" || motivo === "sala_encerrada" || motivo === "consulta_encerrada") {
           definirEstado("encerrado", "O médico encerrou a consulta por vídeo.", false);
@@ -898,6 +959,17 @@
       try {
         const res = await opcoes.api(`${rotas.ler}?desde=${ultimoSeq}`);
         if (encerrada) return;
+        const recuperouRede = falhasPollRede >= 3;
+        falhasPollRede = 0;
+        if (recuperouRede && estadoAtual === "reconectando") {
+          definirEstado(
+            temRemotoConectado ? "conectado" : "aguardando",
+            temRemotoConectado
+              ? (ehPaciente ? "Conexão restabelecida com o médico(a)." : "Conexão restabelecida com o paciente.")
+              : `Conexão restabelecida. Aguardando o ${outroNome}…`,
+            false
+          );
+        }
         if (typeof res?.ultimo === "number" && res.ultimo > ultimoSeq) {
           ultimoSeq = res.ultimo;
         }
@@ -907,6 +979,11 @@
       } catch (erro) {
         if (encerrada) return;
         if (erro?.status === 409) {
+          falhasPollRede = 0;
+          if (ehPaciente && /admitir/i.test(erro?.message || "")) {
+            definirEstado("aguardando", "Aguardando o médico admitir você na consulta…", false);
+            return;
+          }
           tratarSalaFechada();
           return;
         }
@@ -917,10 +994,15 @@
           controle._encerrarInterno({ origem: "erro", enviarBye: false, silencioso: false, restaurarFoco: false });
           return;
         }
+        falhasPollRede += 1;
+        if (falhasPollRede >= 3) {
+          definirEstado("reconectando", "Sem conexão com o servidor. Tentando voltar…", true);
+        }
       } finally {
         emPoll = false;
         if (!encerrada) {
-          pollTimer = setTimeout(pollSinais, pollMs);
+          const esperaMs = falhasPollRede > 0 ? Math.min(pollMs * (falhasPollRede + 1), 4000) : pollMs;
+          pollTimer = setTimeout(pollSinais, esperaMs);
         }
       }
     }
@@ -948,15 +1030,46 @@
     };
 
     ui.unmuteBtn.onclick = () => {
-      ui.unmuteBtn.hidden = true;
-      try { ui.remoteVideo.play?.().catch?.(() => {}); } catch { /* DOM mínimo */ }
+      try {
+        ui.remoteVideo.muted = false;
+        const p = ui.remoteVideo.play?.();
+        if (p && typeof p.then === "function") {
+          p.then(() => { if (!encerrada) ui.unmuteBtn.hidden = true; })
+            .catch(() => { if (!encerrada) ui.unmuteBtn.hidden = false; });
+        } else {
+          ui.unmuteBtn.hidden = true;
+        }
+      } catch {
+        ui.unmuteBtn.hidden = true;
+      }
     };
+
+    function iniciarConexaoMedico(forcar = false) {
+      if (encerrada || opcoes.papel !== "medico") return Promise.resolve();
+      if (conexaoIniciada && !forcar) return conexaoPromise || Promise.resolve();
+      const primeira = !conexaoIniciada;
+      const motivo = aguardarAdmissao || !primeira ? "admissao" : "inicial";
+      conexaoIniciada = true;
+      renegociacoes = 0;
+      ultimaRenegociacaoMs = 0;
+      conexaoPromise = (async () => {
+        await enviarOfertaMedico(motivo);
+        if (!encerrada && !pollTimer && !emPoll) {
+          pollSinais();
+        }
+      })();
+      return conexaoPromise;
+    }
 
     ui.btnReconnect.onclick = async () => {
       if (encerrada) return;
       renegociacoes = 0;
       ultimaRenegociacaoMs = 0;
       if (opcoes.papel === "medico") {
+        if (!conexaoIniciada) {
+          await iniciarConexaoMedico(false);
+          return;
+        }
         await enviarOfertaMedico("manual");
       } else {
         definirEstado("reconectando", "Pedindo nova conexão ao médico…", false);
@@ -968,6 +1081,8 @@
       getStreamLocal: () => (encerrada ? null : localStream),
       getStreamRemoto: () => (encerrada ? null : remoteStream),
       getEstado: () => estadoAtual,
+      conexaoIniciada: () => conexaoIniciada,
+      iniciarConexao: (forcar = false) => iniciarConexaoMedico(forcar),
       alternarMicrofone: () => { ui.btnMic.click(); return micLigado; },
       alternarCamera: () => { ui.btnCam.click(); return camLigada; },
       definirTranscricaoLigada: (ativa) => {
@@ -1004,7 +1119,7 @@
             p.className = "vc-estado";
             p.setAttribute("role", "status");
             p.setAttribute("aria-live", "polite");
-            p.textContent = opts.origem === "sala_fechada" || opts.origem === "remoto"
+            p.textContent = opts.origem === "sala_fechada" || opts.origem === "remoto" || opts.origem === "encerrar"
               ? (ehPaciente ? "A consulta por vídeo foi encerrada pelo médico." : "A consulta por vídeo foi encerrada.")
               : "Você saiu da chamada de vídeo.";
             alvo.replaceChildren(p);
@@ -1025,7 +1140,17 @@
     sessaoAtiva = controle;
 
     if (opcoes.papel === "medico") {
-      await enviarOfertaMedico("inicial");
+      if (aguardarAdmissao) {
+        definirEstado(
+          "aguardando",
+          soAudio
+            ? "Sala aberta sem câmera (só áudio). Aguardando o paciente entrar na sala de espera…"
+            : "Sala aberta. Aguardando o paciente entrar na sala de espera…",
+          false
+        );
+      } else {
+        await enviarOfertaMedico("inicial");
+      }
     } else {
       definirEstado(
         "aguardando",
@@ -1036,8 +1161,11 @@
       );
     }
 
-    if (!encerrada) {
+    if (!encerrada && conexaoIniciada) {
       pollSinais();
+    }
+    if (!encerrada) {
+      ui.root.focus?.({ preventScroll: true });
     }
 
     return { ok: true, sessao: controle, soAudio };

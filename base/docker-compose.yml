@@ -1,0 +1,79 @@
+name: acolhe-ubs
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: base/Dockerfile
+      target: app
+    environment:
+      ACOLHE_LINHA: ${ACOLHE_LINHA:-has}
+      ACOLHE_FORA_DA_LINHA: ${ACOLHE_FORA_DA_LINHA:-0}
+      ACOLHE_DEMO_PIN: ${ACOLHE_DEMO_PIN:?Defina o PIN de teste no arquivo de configuração}
+      LLM_PROVIDER: ${LLM_PROVIDER:-replay}
+      LLM_MODEL: ${LLM_MODEL:-}
+      MARITACA_MODEL: ${MARITACA_MODEL:-S5-br-sp}
+      MARITACA_API_KEY: ${MARITACA_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PII_NER_URL: http://127.0.0.1:8766/entidades
+      PII_EXIGIR_NER: "1"
+      ASR_URL: http://127.0.0.1:8767
+      ACOLHE_LEMBRETES_AUTO: ${ACOLHE_LEMBRETES_AUTO:-0}
+      ACOLHE_VAPID_PEM: ${ACOLHE_VAPID_PEM:-}
+      STUN_URL: ${STUN_URL:-}
+      TURN_URL: ${TURN_URL:-}
+      TURN_USER: ${TURN_USER:-}
+      TURN_PASS: ${TURN_PASS:-}
+      LLM_RECORD: "0"
+      LLM_RECORD_ORIENTACOES: "0"
+    ports:
+      - "127.0.0.1:${ACOLHE_HTTP_PORT:-8080}:8080"
+    volumes:
+      - estado:/state
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/saude', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  ner:
+    build:
+      context: ..
+      dockerfile: base/Dockerfile
+      target: ner
+    network_mode: service:app
+    volumes:
+      - type: bind
+        source: ${NER_MODELO_DIR:-../ml/runs/bertimbau/modelo}
+        target: /modelo
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "from socket import create_connection; create_connection(('127.0.0.1', 8766), timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
+
+  asr:
+    profiles: [asr]
+    build:
+      context: ..
+      dockerfile: base/Dockerfile
+      target: asr
+    network_mode: service:app
+    command: ["--modelo", "${ASR_MODELO:-small}"]
+    volumes:
+      - modelos_asr:/modelos
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8767/saude', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5m
+
+volumes:
+  estado:
+  modelos_asr:

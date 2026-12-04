@@ -111,10 +111,26 @@ def renderizar(
     return "\n\n".join(partes)
 
 
+def _normalizar_seg_id(valor: Any, por_id: dict[str, dict[str, Any]]) -> str | None:
+    """Aceita formatos como '[s2]' ou ' s2 ' devolvidos por LLMs reais sem afrouxar a verificação."""
+    if not isinstance(valor, str):
+        return None
+    limpo = valor.strip()
+    if not limpo:
+        return None
+    if limpo in por_id:
+        return limpo
+    if limpo.startswith("[") and limpo.endswith("]"):
+        interno = limpo[1:-1].strip()
+        if interno in por_id:
+            return interno
+    return limpo
+
+
 def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, Any]:
     """Gera e verifica o rascunho de resumo clínico para o médico a partir da transcrição."""
-    linhas = [re.sub(r"\s*\n\s*", " ", str(s.get("texto", ""))) for s in segmentos] + [
-        re.sub(r"\s*\n\s*", " ", notas_medico or "")
+    linhas = [re.sub(r"\s*[\r\n]+\s*", " ", str(s.get("texto") or "")) for s in segmentos] + [
+        re.sub(r"\s*[\r\n]+\s*", " ", notas_medico or "")
     ]
     try:
         texto_m, _, ner = mascarar_com_status("\n".join(linhas))
@@ -138,13 +154,14 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
         bruto = {}
 
     pendencias: list[dict[str, Any]] = []
-    for p in bruto.get("pendencias") or []:
+    pendencias_brutas = bruto.get("pendencias")
+    for p in pendencias_brutas if isinstance(pendencias_brutas, list) else []:
         if not isinstance(p, dict):
             continue
         texto = str(p.get("texto") or "").strip()
         if not texto:
             continue
-        seg_id = p.get("segmento") if isinstance(p.get("segmento"), str) and p.get("segmento").strip() else None
+        seg_id = _normalizar_seg_id(p.get("segmento"), por_id)
         seg = por_id.get(seg_id) if seg_id else None
         evid_raw = str(p.get("evidencia") or "").strip()
         if seg:
@@ -168,14 +185,15 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
     resultado_secoes: dict[str, list[dict[str, Any]]] = {secao: [] for secao in SECOES}
     for secao in SECOES:
         prefixo = PREFIXOS[secao]
-        lista_bruta = bruto.get(secao) or []
+        bruto_secao = bruto.get(secao)
+        lista_bruta = bruto_secao if isinstance(bruto_secao, list) else []
         for it in lista_bruta:
             if not isinstance(it, dict):
                 continue
             texto = str(it.get("texto") or "").strip()
             if not texto:
                 continue
-            seg_id = it.get("segmento") if isinstance(it.get("segmento"), str) else None
+            seg_id = _normalizar_seg_id(it.get("segmento"), por_id)
             evid = str(it.get("evidencia") or "").strip()
             seg = por_id.get(seg_id) if seg_id else None
             problemas: list[str] = []
@@ -186,7 +204,7 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
             elif score < LIMIAR_EVIDENCIA:
                 problemas.append("trecho citado não encontrado no segmento")
 
-            falante = (seg or {}).get("falante", "incerto")
+            falante = str((seg or {}).get("falante") or "incerto")
             if secao == "decisoes" and seg and falante.lower() not in FALANTE_PROFISSIONAL:
                 problemas.append(f"origem é fala de '{falante}', não do profissional")
 
@@ -202,7 +220,7 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
                 vizinhas = [
                     x["texto"]
                     for x in segs[max(0, pos - 3):pos]
-                    if pos >= 0 and x.get("falante", "").lower() in FALANTE_PROFISSIONAL
+                    if pos >= 0 and str(x.get("falante") or "").lower() in FALANTE_PROFISSIONAL
                 ]
             else:
                 vizinhas = [x["texto"] for x in segs[max(0, pos - 3):pos] if pos >= 0]
@@ -232,7 +250,7 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
                 pendencias.append({
                     "id": f"pd{len(pendencias) + 1}",
                     "texto": f"Item não confirmado em {TITULOS[secao]} ({'; '.join(problemas)}): {texto}",
-                    "segmento": seg_id,
+                    "segmento": seg_id if seg else None,
                     "evidencia": (seg or {}).get("texto", "")[:160] or None,
                     "falante": falante if seg else None,
                     "inicio": (seg or {}).get("inicio"),
