@@ -76,4 +76,4 @@ Contrato em `TELECONSULTA_E2E.md`. Tudo com **dados fictícios**.
 
 ### Limites desta validação
 - Abas no mesmo computador, com fala sintética no lugar do microfone. Eco, ruído e rede móvel só aparecem no teste com celular (seção B).
-- O fallback Jitsi **não** tem sala de espera configurada no app; a sala de espera vale para a videochamada própria (WebRTC), que é o caminho padrão.
+- A alternativa Jitsi só aparece para o paciente depois da admissão (conferido ao vivo às 03h). O servidor Jitsi local, porém, não tem lobby próprio; no piloto, ativar o lobby ou usar só a sala própria (WebRTC), que é o caminho padrão.

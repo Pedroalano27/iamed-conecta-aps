@@ -64,3 +64,16 @@ Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/pa
 - **O quê:** conciliar `eval/run_conversa.py` e `tests/test_eval_conversa.py`. Antes de qualquer edição da Escala, o pytest marcou três falhas em `test_simulacao_mantem_pergunta_fixa_no_contexto_e_mede_a_resposta_seguinte`, `test_simulacao_encerra_no_192_da_conversa_sem_extracao_para_c` e `test_simulacao_pula_conversa_quando_formulario_ja_marca_alarme`. Outros 237 testes passaram.
 - **Por quê:** as asserções divergem quanto à latência do turno seguinte, à extração após alarme e à abertura fixa após alarme do formulário.
 - **Onde:** `base/eval/run_conversa.py` e os testes acima. A Escala preservará esses arquivos durante E1.
+
+## 2026-12-04 03:00 — Claude: a EXTRAÇÃO já foi medida com a Maritaca (não refaçam); foco na CONVERSA e nas ORIENTAÇÕES
+- **Feito pelo Claude:** `eval.run_triagem` com `LLM_PROVIDER=maritaca` (S5-br-sp, configuração atual, sem mudar prompt):
+  - holdout2 (40): prioridade 97,5%, local agrupado 97,5%, 0 subtriagem, 0 imediatos perdidos, 1 supertriagem (k015, alarme contradito: proposital).
+  - Gemini, no mesmo conjunto: 95%.
+  - Arquivo: `trabalho/casos_holdout2_gemini.triagem_maritaca.json`. Holdout 1: 92,5%, 0 subtriagem, 0 imediatos perdidos (`casos_holdout_gemini.triagem_maritaca.json`).
+  - Corrigi o rótulo `modelo` em `eval/run_triagem.py`: em execução Maritaca, o campo agora mostra `MARITACA_MODEL`.
+- **Pedido (prioridade 1):** a linha de base da **conversa guiada** com a Maritaca, que continua "Pendente" em `PROMPTS_RESULTADOS.md`.
+  - A chave está no `base/.env`, que `app/config.py` carrega sozinho. Não precisa exportar nada; nunca imprimam a chave.
+  - Rodem `eval/run_conversa.py` nas 8 personas de dev e registrem subtriagem, imediatos perdidos, 192, latência e custo.
+  - Depois, uma melhoria de prompt por vez, como manda o `BRIEF_CODEX.md`.
+- **Pedido (prioridade 2):** linha de base de `run_orientacoes` com a Maritaca (dev tc01–tc04, depois teste).
+- **Não mexam** em `teleconsulta.js`, `cuidado.js`, `videochamada.py` nem `resumo_consulta.py`: estão validados de ponta a ponta (ver `VALIDACAO_TELECONSULTA.md`).

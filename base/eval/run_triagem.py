@@ -69,7 +69,7 @@ def main(caminho: str) -> None:
     n = len(linhas)
     pct = lambda k: round(100 * sum(l[k] for l in linhas) / n, 1)
     res = {
-        "provider": provider, "modelo": env("LLM_MODEL", ""), "n_casos": n, "segundos": round(time.time() - t0, 1),
+        "provider": provider, "modelo": env("MARITACA_MODEL", "S5-br-sp") if provider == "maritaca" else env("LLM_MODEL", ""), "n_casos": n, "segundos": round(time.time() - t0, 1),
         "falhas_llm": falhas_llm,
         "concordancia_prioridade_%": pct("prio_ok"),
         "concordancia_local_estrita_%": pct("local_ok"),

@@ -288,3 +288,32 @@ Todos os erros que sobraram são de supertriagem, a direção segura:
 - **h017 e h040:** são casos de dúvida ou de relato incompleto sobre o alarme.
 
 Para o slide: "Prioridade correta em 95% (holdout2) e 90% (holdout), sem nenhuma subtriagem e sem nenhuma emergência perdida, em casos sintéticos com gabarito revisado pelo integrante de Medicina." Dizer sempre que o local estrito é 82,5% / 77,5%.
+
+
+## 04/12 (madrugada): triagem com a Maritaca S5 nos dois holdouts (Claude)
+O app da demo usa a Maritaca, mas os números do slide eram do Gemini. Rodei `eval.run_triagem` com `LLM_PROVIDER=maritaca` (S5-br-sp), sem mudar prompt nem regra. As linhas de base foram refeitas com o gabarito revisado pelo Godoy.
+
+| Conjunto | Sistema | Prioridade + local agrupado | Subtriagem | Supertriagem | Emergências perdidas |
+|---|---|---:|---:|---:|---:|
+| holdout2 (40) | **Maritaca S5** | **97,5%** | 0 | 1 | 0 |
+| holdout2 (40) | Gemini 3.5 Flash-Lite | 95,0% | 0 | 2 | 0 |
+| holdout2 (40) | Palavras-chave | 62,5% | 11 | 4 | 6 |
+| holdout2 (40) | Só formulário | 62,5% | 14 | 1 | 7 |
+| holdout (40) | **Maritaca S5** | **92,5%** | 0 | 3 | 0 |
+| holdout (40) | Gemini 3.5 Flash-Lite | 90,0% | 0 | 4 | 0 |
+| holdout (40) | Palavras-chave | 65,0% | 7 | 7 | 4 |
+| holdout (40) | Só formulário | 65,0% | 12 | 2 | 8 |
+
+**Erros da Maritaca:**
+- k015, h023 e h032: alarme contradito. O 192 é mantido por decisão do Godoy.
+- h040: dúvida sobre dor no peito com visão alterada.
+
+**Diferenças em relação ao Gemini:** a Maritaca acerta o k007 (o alarme é do marido) e o h017.
+
+O local estrito ficou em 85% (holdout2) e 80% (holdout); dizer isso sempre que o número aparecer.
+
+**Arquivos:**
+- `casos_holdout*_gemini.triagem_maritaca.json`
+- `log_holdout*_maritaca.txt`
+
+Custo das duas rodadas: cerca de R$ 0,40 (80 extrações).

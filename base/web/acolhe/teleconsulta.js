@@ -559,7 +559,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       } else {
         // A sala já foi aberta no servidor: permite tentar novamente, usar Jitsi ou encerrar.
         $("video-encerrar").hidden = false;
-        if (r.erro?.message) feedback("video-status", r.erro.message, "error");
+        if (r.mensagem || r.erro?.message) feedback("video-status", r.mensagem || r.erro.message, "error");
       }
     } catch (error) { feedback("video-status", error.message, "error"); }
     finally {

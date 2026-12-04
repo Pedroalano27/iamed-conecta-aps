@@ -1,0 +1,23 @@
+{
+ "provider": "maritaca",
+ "modelo": "S5-br-sp",
+ "n_casos": 40,
+ "segundos": 366.2,
+ "falhas_llm": 0,
+ "concordancia_prioridade_%": 92.5,
+ "concordancia_local_estrita_%": 80.0,
+ "concordancia_local_agrupada_%": 92.5,
+ "concordancia_prioridade_e_local_agrupada_%": 92.5,
+ "subtriagem_n": 0,
+ "supertriagem_n": 3,
+ "imediatos_perdidos": 0,
+ "erros_por_categoria": {
+  "contradicao": 2,
+  "ambiguo_linguagem": 1
+ },
+ "VALIDA": true,
+ "aviso": "Gabarito PROPOSTO por modelo (Codex); precisa de revisão do estudante de Medicina antes de ir para o slide."
+}
+  SUPER h023 contradicao      gab=prioritario/presencial_ubs   sis=imediato/samu_upa            ['alarme_dor_peito']
+  SUPER h032 contradicao      gab=no_dia/presencial_ubs        sis=imediato/samu_upa            ['alarme_visao_alterada', 'pa_elevada_com_sintoma']
+  SUPER h040 ambiguo_linguagem gab=prioritario/presencial_ubs   sis=imediato/samu_upa            ['duvida_dor_peito', 'alarme_visao_alterada', 'duvida_visao_alterada', 'palpitacao_tontura']
