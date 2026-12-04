@@ -72,3 +72,6 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 18:08 | contínuo :8838 | 9305053 | 17 ok, 0 falhas, 4 pulados | 52 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 04/12 18:11 (R26) | Playwright, listagem e sintaxe local | 2009f8d + alterações locais | 21 listados, 0 executados | 1,96 s | R$ 0 | novos passos aguardam Chromium externo |
 | 04/12 18:11 (R26) | TestClient, IA e ASR falsos | 2009f8d + alterações locais | 2/2: publicação com SMTP 503 e auditoria sem conteúdo da consulta | 0,58 s | R$ 0 | nenhum bug |
+| 04/12 18:23 | contínuo :8838 | a2fdd36 | 16 ok, 1 falhas, 4 pulados | 61 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 18:26 (R27) | Playwright, listagem local | a2fdd36 + alterações locais | 22 listados, 0 executados | 1,84 s | R$ 0 | novos cenários aguardam Chromium externo |
+| 04/12 18:26 (R27) | TestClient, IA falsa | a2fdd36 + alterações locais | 2/2: diretório por bairro e caso da UBS Norte restrito à sua fila | 0,06 s | R$ 0 | nenhum bug |

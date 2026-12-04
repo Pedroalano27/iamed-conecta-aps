@@ -2,10 +2,15 @@ const { expect } = require('@playwright/test');
 
 const app = '/static/acolhe';
 
-async function openQuestionnaire(page, press = selector => page.locator(selector).click(), { phone } = {}) {
+async function openQuestionnaire(page, press = selector => page.locator(selector).click(), { phone, ubs } = {}) {
   const questionsResponse = page.waitForResponse(response =>
     new URL(response.url()).pathname === '/api/acolhe/perguntas');
-  await page.goto(`${app}/paciente.html`);
+  if (ubs) {
+    await page.goto(`${app}/index.html?ubs=${encodeURIComponent(ubs)}`);
+    await page.getByRole('link', { name: /^Começar meu acolhimento/ }).click();
+  } else {
+    await page.goto(`${app}/paciente.html`);
+  }
   const questions = await (await questionsResponse).json();
   await press('#consentimento');
   await press('#consentir');
