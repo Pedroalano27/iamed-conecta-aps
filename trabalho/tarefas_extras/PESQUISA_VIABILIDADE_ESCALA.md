@@ -148,4 +148,69 @@
 
 ---
 
-*(Voltas 3 a 5 em andamento — serão acrescentadas nos próximos commits, culminando em "Slide 7 em 30 segundos" e "6 perguntas da banca".)*
+---
+
+## Volta 3 — Financiamento, compras públicas no SUS e regulação de implantação (Temas 5 e 6)
+
+### Tema 5: Financiamento e caminho de compra no SUS
+
+#### Achados (fontes oficiais, acesso 04/12/2026)
+1. **Novo Cofinanciamento Federal da APS (Portaria GM/MS nº 3.493/2024 — `oficial`):**
+   - Substituiu o Previne Brasil e **revogou o Informatiza APS** (Portaria 2.983/2019). Passou a estruturar os repasses em componentes fixo, de vínculo/acompanhamento territorial e **Componente de Qualidade** (repasses mensais recalculados quadrimestralmente em faixas *ótimo, bom, suficiente ou regular*, com incentivo anual adicional às equipes).
+   - No Componente de Qualidade, o **Indicador C5 (Cuidado da Pessoa com Hipertensão Arterial)** avalia 4 boas práticas: **(A)** consulta presencial ou remota a cada 6 meses; **(B)** aferição de PA a cada 6 meses; **(C)** 2 visitas domiciliares do ACS em 12 meses (intervalo ≥ 30 dias); e **(D)** peso e altura uma vez ao ano.
+   - Fontes: [Ministério da Saúde — Portaria GM/MS nº 3.493/2024](https://www.gov.br/saude/pt-br) · [Conasems — Nota metodológica C5](https://www.conasems.org.br/) (acesso 04/12/2026).
+2. **Programa SUS Digital (Portaria GM/MS nº 3.232/2024 e Portaria GM/MS nº 3.333/2024 — `oficial`):**
+   - Instituiu incentivo financeiro federal de **custeio** (fundo a fundo, em parcelas) para transformação digital municipal e estadual — cobrindo telessaúde, prontuários interoperáveis (RNDS), análise de dados, segurança da informação e capacitação.
+   - A liberação da 2ª parcela condiciona-se à entrega do **PAISD (Plano de Ação de Transformação para a Saúde Digital)** pactuado na CIB, que exige **diagnóstico situacional do território** e elevação do Índice Nacional de Maturidade em Saúde Digital (INMSD).
+   - Fontes: [Ministério da Saúde — Programa SUS Digital](https://www.gov.br/saude/pt-br/composicao/seidigi/sus-digital) · [Conass — Portaria 3.232/2024](https://www.conass.org.br/) (acesso 04/12/2026).
+3. **Consórcios públicos intermunicipais (Lei nº 11.107/2005 — `oficial`):**
+   - Permitem que municípios de pequeno e médio porte compartilhem infraestrutura (ex.: 1 VM + equipe de suporte nível 2) e façam compras/contratações conjuntas com rateio de custo, reduzindo o custo por UBS.
+   - Fonte: [Planalto — Lei nº 11.107/2005](https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2005/lei/l11107.htm) (acesso 04/12/2026).
+4. **Caminhos jurídicos de contratação no SUS (`oficial`):**
+   - **Marco Legal das Startups — LC nº 182/2021 (arts. 12–15, CPSI — Contrato Público para Solução Inovadora):** modalidade especial de licitação baseada em *desafio/problema* (dispensando requisitos inviáveis para startups nascentes), permitindo testar a solução em ambiente real por **12 meses (+12)** com teto legal de **R$ 1.600.000,00** e celebrar **contrato de fornecimento posterior sem nova licitação** (até 24+24 meses) se o piloto cumprir metas.
+   - **Lei nº 14.133/2021 (Nova Lei de Licitações) e Lei de Inovação (Lei nº 10.973/2004):** dispensa por valor (para implantações/pilotos pequenos), pregão/concorrência (para operação gerenciada em nuvem/suporte) ou encomenda tecnológica / parceria com ICT pública (como o CEIA Saúde / UFG). Inexigibilidade (art. 74 da Lei 14.133) só se aplica com demonstração rigorosa de inviabilidade de competição (não deve ser assumida como atalho).
+   - **Código aberto (bem público):** licença aberta zera o custo de software para o município (que paga apenas nuvem/VM e eventual suporte).
+   - Fontes: [Planalto — LC nº 182/2021](https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp182.htm) · [Planalto — Lei nº 14.133/2021](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm) (acesso 04/12/2026).
+
+#### O que significa para nós (forças, buracos e riscos)
+- **Forças:**
+  - Alinhamento duplo a fontes de recurso **vigentes** em 2024–2026: **C5 da Portaria 3.493/2024** (teleconsulta remota + busca ativa do ACS + acompanhamento semestral) e **SUS Digital (Portaria 3.232/2024)** (telessaúde + interoperabilidade FHIR + diagnóstico territorial alinhado ao PAISD).
+  - **CPSI (LC 182/2021)** resolve exatamente a trava clássica de "como a prefeitura contrata uma solução ainda em validação clínica sem licitação tradicional engessada".
+  - Código-fonte próprio e pilha aberta (Python/FastAPI/Docker) permitem adoção sem *lock-in* de licença.
+- **Buraco real no repositório:** o projeto ainda **não possui arquivo `LICENSE` na raiz** (decisão pendente do Pedro entre Apache-2.0 e AGPL-3.0 — item V8/M5 do dossiê). Sem licença explícita, juridicamente o código é *all rights reserved* e um município não pode legalmente copiar/instalar como bem público.
+
+#### Ação proposta / executada
+- Atualizar `VIABILIDADE_ESCALA_DOSSIE.md` (§2 e §8) com o tripé de financiamento vigente (**Portaria 3.493/2024 C5 + SUS Digital 3.232/2024 + Consórcios Lei 11.107/2005**) e os caminhos reais de contratação (**CPSI LC 182/2021**, **parceria ICT/CEIA Lei 10.973/2004**, **Lei 14.133/2021** e **código aberto após criação do `LICENSE`**).
+
+---
+
+### Tema 6: Regulação que afeta a implantação (telessaúde e IA/SaMD)
+
+#### Achados (fontes oficiais, acesso 04/12/2026)
+1. **Telessaúde — Lei nº 14.510/2022 e Resolução CFM nº 2.314/2022 (`oficial`):**
+   - A **Lei nº 14.510/2022** autoriza a telessaúde em todo o território nacional para todas as profissões da saúde regulamentadas, exigindo autonomia do profissional, consentimento livre e esclarecido, sigilo/LGPD e dispensa de inscrição secundária em conselho de outro estado.
+   - A **Res. CFM nº 2.314/2022** (art. 6º, § 3º) autoriza o início da relação médico-paciente por teleconsulta desde que cumpridos critérios técnicos e éticos e garantido seguimento presencial em doenças crônicas (recomendação a cada 180 dias), além de registro em prontuário e assinatura digital **ICP-Brasil** em receitas/atestados.
+   - Fontes: [Planalto — Lei nº 14.510/2022](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/lei/l14510.htm) · [CFM — Resolução nº 2.314/2022](https://sistemas.cfm.org.br/normas/visualizar/resolucoes/BR/2022/2314) (acesso 04/12/2026).
+2. **IA em Saúde e Software como Dispositivo Médico (Anvisa RDC nº 657/2022 e CFM nº 2.454/2026 — `oficial`):**
+   - Pela **Anvisa RDC nº 657/2022** (art. 1º, § 2º), ficam **excluídos** do regime SaMD softwares de bem-estar, administrativos/financeiros ou que tratam apenas dados demográficos/epidemiológicos sem finalidade clínica individual.
+   - Contudo, segundo o entendimento oficial da Anvisa (*Perguntas & Respostas da RDC 657/2022*), softwares que executam **triagem/classificação de risco** ou **suporte à decisão clínica (CDSS)** com impacto na conduta sobre pacientes **enquadram-se como SaMD**, sujeitos a classificação de risco (Classes I a IV), comprovação de validade clínica, gestão de risco, cibersegurança e **notificação ou registro na Anvisa** antes de uso assistencial de rotina.
+   - A **Res. CFM nº 2.454/2026** (referenciada também na pesquisa de LGPD/Segurança do Eduardo) reforça que a IA atua apenas como apoio, mantendo a decisão clínica exclusivamente humana e vedando comunicação autônoma de diagnóstico ao paciente.
+   - Fontes: [Anvisa — RDC nº 657/2022 e Q&A SaMD](https://www.gov.br/anvisa/pt-br) · [trabalho/tarefas_extras/PESQUISA_LGPD_SEGURANCA.md](PESQUISA_LGPD_SEGURANCA.md) (acesso 04/12/2026).
+
+#### O que significa para nós (comparação com o build atual)
+- **O que já está alinhado no código:**
+  - **CFM 2.314/2022:** dupla concordância na transcrição (`videochamada.py`), aviso e orientação de acompanhamento presencial ≥ 180 dias sem bloquear o acesso inicial à teleconsulta (PR #22, `triagem.py`, `pec.py:83-87`), registro SOAP estruturado para o PEC (`pec.py`).
+  - **CFM 2.454/2026 e Lei 14.510/2022:** consentimento explícito antes da coleta (`paciente.html`), IA nunca decide prioridade nem dose, aprovação explícita por versão e hash antes de qualquer envio ao paciente (`orientacoes.py`), e rótulo claro de **protótipo não validado clinicamente** (edital item 14).
+  - **Separação de escopo regulatório (RDC 657/2022):**
+    - A aba **Diagnóstico do Território** (`diagnostico_territorio.py`) trata apenas agregados epidemiológicos sem ação clínica individual → tende a **fora de SaMD** (art. 1º, § 2º).
+    - Já o núcleo de **acolhimento/triagem e suporte à decisão clínica** (`triagem.py`, `extract.py`, `orientacoes.py`) **precisa passar por consulta formal de enquadramento na Anvisa (RDC 657/2022)** e validação clínica (CEP/CONEP + fase sombra) antes de sair de protótipo/pesquisa para operação clínica rotineira!
+- **Limites explícitos (o que o sistema NÃO faz — edital item 26):**
+  - Não emite prescrição médica nem atestado com assinatura ICP-Brasil (o médico continua prescrevendo no e-SUS PEC ou Prescrição Eletrônica CFM).
+  - Não possui registro/notificação Anvisa hoje (previsto na Fase 0 do plano de piloto — `IMPLANTACAO_PILOTO_CUSTOS.md` §3).
+
+#### Ação proposta / executada
+- Atualizar `VIABILIDADE_ESCALA_DOSSIE.md` e `IMPLANTACAO_PILOTO_CUSTOS.md` para refletir a decisão clínica vigente do PR #22 (CFM 2.314/2022 art. 6º § 3º: 180 dias avisa e orienta presencial, sem bloquear teleconsulta) e deixar cristalina a distinção regulatória da **RDC 657/2022** entre o painel epidemiológico agregado e o módulo clínico sujeito a enquadramento SaMD antes do uso assistencial real.
+
+---
+
+*(Voltas 4 e 5 em andamento — serão acrescentadas nos próximos commits, culminando em "Slide 7 em 30 segundos" e "6 perguntas da banca".)*
