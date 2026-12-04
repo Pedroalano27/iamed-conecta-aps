@@ -29,7 +29,7 @@ Registre no log um antes/depois.
 
 ## 2026-12-04 09:55 — Online → F4 · F10-01
 
-- Em `base/web/acolhe/index.html:18` e na entrada pública de `paciente.html`, avisar antes da coleta que a demonstração aceita apenas dados fictícios. O aviso atual fica na área “casos de demonstração” e se refere aos exemplos carregados.
+- Em `base/web/acolhe/index.html:18`, mostrar junto à entrada principal o aviso de que a demonstração aceita apenas dados fictícios. A página do paciente já mostra o aviso antes da coleta.
 
 ## 2026-12-04 09:59 — Escala → F4 · Indicadores de adesão no painel (P1)
 

@@ -92,3 +92,9 @@ Só backend e testes. As telas do painel são do Bruno (F4): para cada campo nov
   - Auditada sem conteúdo.
   - No painel, o percentual de "fácil".
 - **M2:** `GET /api/versao` (tag e commit do git, ou variável `ACOLHE_VERSAO` no contêiner) + `CHANGELOG.md` na raiz, com o que entrou hoje.
+
+## 2026-12-04 10:00 — F5 → Escala · C1 e C2 disponíveis para o painel
+
+- `app.uso_ia.resumo()` devolve `total`, `por_etapa`, `teto_reais` e `mes`. O campo `mes` inclui `referencia` no formato AAAA-MM, os totais do mês civil do servidor e `por_etapa`. Cada total tem `chamadas`, `tokens_entrada`, `tokens_saida`, `custo_estimado_reais` (texto decimal) e `sem_medicao` (chamadas com contagem parcial ou ausente). `teto_reais` é texto decimal ou nulo. Em `resumo(desde=...)`, a data inicial é inclusiva e afeta os totais fora de `mes`.
+- Etapas de acolhimento: `acolhimento` (extração), `conversa` e `ajuda_pergunta`. Na continuidade: `orientacoes` e `duvida_orientacao`. Chamadas sem etapa explícita ficam em `outra`, inclusive o resumo médico até a integração da F3. O contador é da instância inteira e não tem identificação de UBS ou episódio. Mostre a cobertura da medição quando `sem_medicao` for maior que zero.
+- Incluir `data/uso_ia.jsonl` no `base/.gitignore`. O arquivo é gerado localmente, no mesmo diretório de dados da auditoria por padrão. `ACOLHE_USO_IA` permite outro caminho. Para testar teto esgotado sem uso prévio, `ACOLHE_TETO_IA_MES=0` bloqueia as chamadas ao provedor. Vazio desliga o teto. As variáveis `IA_PRECO_ENTRADA_MTOK` e `IA_PRECO_SAIDA_MTOK` são tarifas estimadas em R$/milhão de tokens aplicadas ao gravar, com padrões 0,65 e 3,25.

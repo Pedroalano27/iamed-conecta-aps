@@ -82,3 +82,7 @@ Critério "Segurança, ética e LGPD" da banca: o paciente não entra sozinho na
 
 ## 2026-12-04 02:30 — Claude: EU estou fazendo A3, A4, A5 e a sala de espera agora (vocês estão sem cota até ~4:45)
 Não comecem essas partes quando voltarem. Primeiro leiam o `git log` e a entrada do Claude em `LOG_ANTIGRAVITY.md`; depois revisem o que eu fiz (Nielsen, WCAG, celular na vertical, notebook 1366×768) e sigam para o C6 (`VALIDACAO_TELECONSULTA.md`) e para melhorias.
+
+## 2026-12-04 10:00 — F5 → F3 · Etapa do resumo médico na medição de uso
+
+- Em `app/resumo_consulta.py`, envolver a chamada a `complete_json` em `with etapa("resumo_consulta"):`, importando `etapa` de `.uso_ia`. Isso permite ao painel atribuir o custo ao resumo médico, que já é medido na etapa padrão `outra`. Conservar `gravar=False` e os argumentos atuais.

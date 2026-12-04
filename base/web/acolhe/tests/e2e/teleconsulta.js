@@ -1,0 +1,216 @@
+const { expect } = require('@playwright/test');
+
+const UBS = 'UBS Demo Centro';
+const app = '/static/acolhe';
+const patientName = 'Paciente Sintético F11';
+
+function monitor(page) {
+  const errors = [];
+  const allowed = [];
+  const match = (url, pattern) => url && pattern.test(new URL(url, page.url()).pathname);
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', msg => {
+    if (msg.type() !== 'error') return;
+    // Chromium também anuncia no console o 503 intencional do e-mail.
+    if (allowed.some(({ path, status }) => match(msg.location().url, path) && msg.text().includes(`(${status}`))) return;
+    errors.push(msg.text());
+  });
+  page.on('response', response => {
+    const url = new URL(response.url());
+    if (response.status() < 500 || allowed.some(({ path, status }) => path.test(url.pathname) && status === response.status())) return;
+    errors.push(`${response.status()} ${response.request().method()} ${url.pathname}`);
+  });
+  return { errors, allow: (path, status) => allowed.push({ path, status }) };
+}
+
+async function createCase(request) {
+  const questions = await request.get('/api/acolhe/perguntas');
+  await expect(questions).toBeOK();
+  const { alarmes } = await questions.json();
+  const response = await request.post('/api/acolhe/entrada', { data: {
+    consentimento: true,
+    ubs: UBS,
+    alarmes: Object.fromEntries(Object.keys(alarmes).map(id => [id, 'nao'])),
+    pa_referida: '130x80',
+    dias_desde_presencial: 30,
+    relato: 'Quero renovar a receita de losartana.',
+    identificacao: {
+      nome: patientName,
+      nascimento: '1968-05-14',
+      sexo: 'nao_informado',
+      email: 'acolheaps-f11@example.invalid',
+      canal: 'email',
+      quem_preenche: 'paciente',
+    },
+  } });
+  await expect(response).toBeOK();
+  const episode = await response.json();
+  expect(episode.prioridade).toBe('programado');
+  return episode.id;
+}
+
+async function loginDoctor(page, caseId) {
+  await page.goto(`${app}/teleconsulta.html?id=${encodeURIComponent(caseId)}`);
+  await page.locator('#login-ubs').selectOption(UBS);
+  await page.locator('#login-perfil').selectOption('medico');
+  await page.locator('#login-pin').fill(process.env.E2E_PIN);
+  await page.locator('#login-entrar').click();
+  await expect(page.locator('#video-abrir')).toBeVisible();
+}
+
+async function openCall(doctor, patient, baseURL, capture) {
+  await doctor.locator('#video-abrir').click();
+  await doctor.locator('#video-compartilhar').click();
+  const link = doctor.locator('#video-link-paciente');
+  await expect(link).toHaveValue(/\/static\/acolhe\/cuidado\.html#[\w-]{40,80}$/);
+  const patientUrl = new URL(await link.inputValue());
+  expect(patientUrl.origin).toBe(new URL(baseURL).origin);
+  await patient.goto(patientUrl.href);
+  await patient.locator('#video-entrar').click();
+  await expect(patient.locator('#video-espera-box')).toBeVisible();
+  await expect(patient.locator('video.vc-remote')).toHaveCount(0);
+  await expect(doctor.locator('#consulta-espera-box')).toBeVisible();
+  await capture(patient, '01-paciente-na-espera');
+  await capture(doctor, '02-medico-pode-admitir');
+  await doctor.locator('#consulta-admitir').click();
+  await expect(patient.locator('#video-espera-box')).toBeHidden();
+  for (const page of [doctor, patient]) {
+    await expect.poll(() => page.locator('video.vc-remote').evaluate(video =>
+      video.srcObject?.getAudioTracks().some(track => track.readyState === 'live' && !track.muted),
+    ), { timeout: 20000 }).toBe(true);
+  }
+}
+
+async function assertEvidence(panel) {
+  const evidence = panel.locator('details').filter({ has: panel.page().locator('blockquote') }).first();
+  await evidence.locator('summary').click();
+  const quote = (await evidence.locator('blockquote').innerText()).trim();
+  expect(quote.length).toBeGreaterThan(0);
+  const jump = evidence.getByRole('button', { name: 'Ver na transcrição' });
+  const segment = await jump.getAttribute('data-ir-trecho');
+  expect(segment).toMatch(/^s\d+$/);
+  await jump.click();
+  const source = panel.page().locator(`#seg-${segment}`);
+  await expect(source).toBeFocused();
+  expect((await source.innerText()).toLocaleLowerCase('pt-BR')).toContain(quote.toLocaleLowerCase('pt-BR'));
+}
+
+async function teleconsultation({ doctor, patient, baseURL, capture, expectNoSmtp, step }) {
+  const doctorLog = monitor(doctor);
+  const patientLog = monitor(patient);
+  const audioBeforeConsent = [];
+  const trackUploads = new Set();
+  let secondConsentRequested = false;
+  patient.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/paciente/consulta/concordancia' &&
+        request.postDataJSON()?.concorda === true) {
+      secondConsentRequested = true;
+    }
+  });
+  doctor.on('request', request => {
+    const url = new URL(request.url());
+    if (!url.pathname.endsWith('/consulta/audio')) return;
+    if (!secondConsentRequested) audioBeforeConsent.push(url.searchParams.get('falante'));
+  });
+  doctor.on('response', response => {
+    const url = new URL(response.url());
+    if (response.ok() && url.pathname.endsWith('/consulta/audio')) trackUploads.add(url.searchParams.get('falante'));
+  });
+
+  await step('Abrir a sala, gerar link pessoal, esperar e admitir', async () => {
+    const caseId = await createCase(doctor.request);
+    await loginDoctor(doctor, caseId);
+    await openCall(doctor, patient, baseURL, capture);
+  });
+
+  await step('Gravar as duas trilhas após dupla concordância', async () => {
+    const doctorBadge = doctor.locator('#video-transcricao-badge');
+    const patientBadge = patient.locator('#video-transcricao-badge');
+    await expect(doctorBadge).toBeHidden();
+    await expect(patientBadge).toBeHidden();
+    await doctor.locator('#consulta-concordar-sim').click();
+    await expect(doctor.locator('#consulta-concordancia-medico')).toContainText('concordou');
+    await expect(doctorBadge).toBeHidden();
+    await expect(patientBadge).toBeHidden();
+    expect(audioBeforeConsent).toEqual([]);
+    await patient.locator('#video-concordar-sim').click();
+    await expect(doctorBadge).toBeVisible();
+    await expect(patientBadge).toBeVisible();
+    await expect.poll(() => [...trackUploads].sort(), { timeout: 20000 }).toEqual(['medico', 'paciente']);
+    await capture(doctor, '03-gravando-duas-trilhas');
+    await capture(patient, '04-paciente-transcricao-ligada');
+  });
+
+  const draft = doctor.locator('#orient-texto');
+  const patientPlan = patient.locator('#cuidado-orientacao');
+  const privateNote = 'Nota interna de revisão do ensaio F11.';
+  let approvedText;
+  await step('Encerrar e conferir as evidências dos dois rascunhos', async () => {
+    await doctor.locator('#consulta-encerrar').click();
+    await expect(patient.locator('#cuidado-pos-consulta')).toBeVisible();
+    const summary = doctor.locator('#resumo-consulta-painel');
+    const plan = doctor.locator('#rascunho-painel');
+    await expect(summary).toBeVisible({ timeout: 45000 });
+    await expect(plan).toBeVisible({ timeout: 45000 });
+    await assertEvidence(summary);
+    await assertEvidence(plan.locator('#itens-orientacoes'));
+    await expect(patientPlan).toBeHidden();
+    await capture(doctor, '05-dois-rascunhos');
+    await capture(patient, '06-paciente-aguarda-publicacao');
+    const summaryText = doctor.locator('#resumo-consulta-texto');
+    await summaryText.fill(`${await summaryText.inputValue()}\n${privateNote}`);
+    await doctor.locator('#resumo-consulta-salvar').click();
+    await expect(doctor.locator('#resumo-consulta-meta')).toContainText('Versão 2');
+  });
+
+  await step('Bloquear aprovação com [PENDENTE] e aprovar a versão revisada', async () => {
+    const approve = doctor.locator('#orient-aprovar');
+    const original = await draft.inputValue();
+    await draft.fill(`${original}\n[PENDENTE] Conferir a redação.`);
+    await doctor.locator('#declaracao').check();
+    await expect(doctor.locator('#orient-restricao')).toBeVisible();
+    await expect(approve).toBeDisabled();
+    await capture(doctor, '07-aprovacao-bloqueada');
+
+    approvedText = original.replace(/^.*\[PENDENTE\].*$/gmi, '').trim() + '\nTexto conferido no ensaio F11.';
+    await draft.fill(approvedText);
+    await doctor.locator('#orient-salvar').click();
+    await expect(doctor.locator('#orient-estado')).toHaveText(/em revisão/i);
+    await doctor.locator('#declaracao').check();
+    await approve.click();
+    await expect(doctor.locator('#aprovadas-texto')).toHaveText(approvedText);
+    const refresh = patient.waitForResponse(r => new URL(r.url()).pathname === '/api/paciente/episodio');
+    await patient.locator('#cuidado-atualizar').click();
+    const episode = await (await refresh).json();
+    expect(episode.orientacao).toBeNull();
+    await expect(patientPlan).toBeHidden();
+    await capture(doctor, '08-aprovado-ainda-nao-publicado');
+  });
+
+  await step('Publicar e conferir a orientação no mesmo link', async () => {
+    if (expectNoSmtp) {
+      const emailPath = /^\/api\/orientacoes\/[^/]+\/email$/;
+      doctorLog.allow(emailPath, 503);
+      const response = doctor.waitForResponse(r => r.request().method() === 'POST' && emailPath.test(new URL(r.url()).pathname));
+      await doctor.locator('#orient-email').click();
+      expect((await response).status()).toBe(503);
+      await expect(doctor.locator('#aprovadas-mensagem')).toContainText(/e-mail não foi enviado.*SMTP/i);
+      await capture(doctor, '09-publicado-smtp-indisponivel');
+    } else {
+      await doctor.locator('#orient-enviar').click();
+    }
+    await expect(patientPlan).toBeVisible({ timeout: 20000 });
+    const lines = approvedText.split('\n').map(line => line.trim()).filter(Boolean)
+      .map(line => /^[-•]/.test(line) ? line.replace(/^[-•]\s*/, '') : line.replace(/:$/, ''));
+    await expect(patient.locator('#orientacao-texto > *')).toHaveText(lines);
+    await expect(patient.locator('main')).not.toContainText(privateNote);
+    await expect(patient.getByRole('heading', { name: /Resumo da consulta|Transcrição da consulta/i })).toHaveCount(0);
+    await capture(patient, '10-orientacao-publicada');
+  });
+
+  expect(audioBeforeConsent).toEqual([]);
+  expect(doctorLog.errors, 'Erros no navegador do médico').toEqual([]);
+  expect(patientLog.errors, 'Erros no navegador do paciente').toEqual([]);
+}
+
+module.exports = { createCase, loginDoctor, monitor, openCall, teleconsultation };

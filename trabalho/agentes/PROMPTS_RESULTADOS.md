@@ -44,3 +44,5 @@ Desde a Rodada 24, a cobertura lexical das orientações usa o maior número de 
 Desde a Rodada 25, quando o gabarito informa uma quantidade, a orientação precisa conter os mesmos números reconhecidos. A regra aceita formas equivalentes como «sete dias» e «7 dias». Unidades, negações e o sentido das instruções continuam sujeitos à conferência humana.
 
 Desde a Rodada 26, cada consulta no relatório inclui `pares_cobertos`. O campo mostra qual orientação passou pelo verificador e cobriu cada entrada do gabarito, com o segmento e a evidência citados. Isso permite conferir manualmente os pares que compõem a contagem de cobertura.
+
+Na Rodada 49, o teste da conversa v1 nas 30 personas reservadas e o dev das orientações encerraram antes de abrir os relatórios. A credencial da Maritaca estava ausente do ambiente do processo. Gasto adicional de R$ 0,00, com R$ 0,74672385 acumulados com reserva. Os dois avaliadores continuam usando a medição própria, com intervalo e reserva por chamada, separada do contador de uso da aplicação.
