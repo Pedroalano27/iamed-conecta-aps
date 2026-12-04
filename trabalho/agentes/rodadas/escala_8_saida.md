@@ -1,0 +1,3 @@
+Rodada 8 concluída. O ensaio local com `--multi-ubs` usou 1.000 casos sintéticos e IA simulada. As **120 leituras simultâneas de fila e painel** respeitaram a UBS da sessão, mesmo quando a requisição indicava a outra unidade. Foram **zero erros**, com p95 entre **575 e 720 ms**. [ESCALABILIDADE.md](</C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/entregas/ESCALABILIDADE.md:22>)
+
+**Verificação:** 283 testes pytest, 5 contratos e 12 grupos de fluxos passaram. A porta 8800 ficou livre. A rodada mediu leituras concorrentes com a base já preenchida. Acolhimentos simultâneos nas duas UBS ficam para o próximo ensaio. [LOG_ESCALA.md](</C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/agentes/LOG_ESCALA.md:33>)

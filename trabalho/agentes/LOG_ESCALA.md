@@ -29,3 +29,11 @@
 - Ambiente: na primeira tentativa, uma ACL local bloqueou a pasta temporária `tmpedpxnych` e sua remoção. Os dois resultados do pytest vieram de novas execuções com pasta temporária exclusiva e permissões padrão, removida ao fim de cada execução.
 - Pedidos feitos ao outro / perguntas ao Godoy: pedi à Usabilidade o selo opcional na lista da fila. Segue aberta a consulta de 02:00 ao Godoy sobre a sinalização.
 - Próximo na fila: medir o isolamento por UBS sob carga simultânea e revisar o alcance das cotas públicas.
+
+## Rodada 8 — 2026-12-04 05:16
+
+- Feito: faltava medir se fila e painel mantêm a UBS da sessão em leituras simultâneas → acrescentei `--multi-ubs`, com 600 casos sintéticos na UBS Demo Centro e 400 na UBS Demo Norte. Cada sessão consultou as duas rotas 30 vezes enviando a outra UBS no parâmetro `ubs`. Os IDs da fila, os totais do painel e a integridade da auditoria conferiram nas 120 leituras, com zero erros. O p95 de fila/painel foi 720/575 ms no Centro e 602/619 ms no Norte → `base/tools/carga.py:91`, `base/tools/carga.py:120`, `trabalho/entregas/ESCALABILIDADE.md:22`.
+- Feito: o limite de conexões compartilhadas precisava constar na entrega → documentei as duas cotas de 60 requisições por IP por minuto, o alcance por rota e a resposta de segurança com a cota esgotada → `trabalho/entregas/ESCALABILIDADE.md:45`.
+- Testes: pytest 283 passed · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado. Os modos anteriores também passaram, com 12 acolhimentos em até 4 envios simultâneos e 60 leituras em uma UBS com 1.000 casos, ambos com zero erros. Ensaios locais com dados sintéticos e IA simulada. Capacidade sustentada, novos acolhimentos durante a leitura em várias UBS, conferência visual e áudio real não testados.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada.
+- Próximo na fila: medir acolhimentos simultâneos em duas UBS com a cota por IP vigente.

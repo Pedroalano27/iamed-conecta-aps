@@ -9,3 +9,5 @@
 2026-12-04 05:01:27 rodada 6 terminou (saída 0) · pytest: 5 failed, 266 passed in 30.77s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 05:01:27 rodada 6 NÃO commitada (testes não verdes)
 2026-12-04 05:08:12 rodada 7 terminou (saída 0) · pytest: 283 passed in 27.93s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 05:08:16 rodada 7 commitada
+2026-12-04 05:17:42 rodada 8 terminou (saída 0) · pytest: 295 passed in 27.94s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 

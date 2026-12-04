@@ -19,7 +19,16 @@ Ensaio de 04/12/2026 às 04:49 BRT em Windows 11 com Intel Core i7-12650HX, uma 
 | `GET /api/acolhe/fila` | 30 | 334 ms | 422 ms | 0 |
 | `GET /api/painel` | 30 | 289 ms | 333 ms | 0 |
 
-O ensaio anterior do orquestrador registrou 60 acolhimentos sintéticos com até 8 envios simultâneos, p95 de 295 ms e 0 erros. Capacidade sustentada em várias UBS, filas com históricos longos, latência de rede externa e demanda simultânea de vídeo, ASR e NER seguem como **não medidas**. [Medição anterior e plano de piloto](IMPLANTACAO_PILOTO_CUSTOS.md#infraestrutura).
+Às 05:13 BRT, na mesma máquina e configuração, o ensaio dividiu 1.000 casos sintéticos em 600 na UBS Demo Centro e 400 na UBS Demo Norte. Duas sessões simultâneas, uma por UBS, alternaram 30 leituras de cada rota por unidade. Cada requisição também enviou a outra UBS no parâmetro `ubs`. As 120 respostas respeitaram a unidade da sessão. O ensaio conferiu os IDs e a UBS de cada caso na fila, o total distinto no painel de cada UBS e a integridade da auditoria. Reproduzir em `base` com `.venv/Scripts/python.exe -B tools/carga.py --multi-ubs`.
+
+| UBS e rota em leitura simultânea | Casos na UBS | p50 | p95 | Erros em 30 leituras |
+| --- | ---: | ---: | ---: | ---: |
+| Centro, fila | 600 | 541 ms | 720 ms | 0 |
+| Centro, painel | 600 | 466 ms | 575 ms | 0 |
+| Norte, fila | 400 | 499 ms | 602 ms | 0 |
+| Norte, painel | 400 | 516 ms | 619 ms | 0 |
+
+O ensaio anterior do orquestrador registrou 60 acolhimentos sintéticos com até 8 envios simultâneos, p95 de 295 ms e 0 erros. Capacidade sustentada em várias UBS, leituras concorrendo com novos acolhimentos em várias unidades, filas com históricos longos, latência de rede externa e demanda simultânea de vídeo, ASR e NER seguem como **não medidas**. [Medição anterior e plano de piloto](IMPLANTACAO_PILOTO_CUSTOS.md#infraestrutura).
 
 ## Custo marginal da IA
 
@@ -31,7 +40,9 @@ O ensaio com S5-br-sp registrou **R$ 0,017 por acolhimento** e **R$ 0,013 por te
 | --- | --- |
 | SQLite com um processo responsável pelas escritas e cópias do estado em memória. Fila e painel percorrem os casos. O painel lê e verifica a auditoria JSONL. | Migrar estado e auditoria para PostgreSQL com transações e índices por UBS. Paginar a fila e medir a agregação de indicadores com volumes representativos. |
 | Cotas por IP e sinalização WebRTC ficam em memória por processo. As trilhas temporárias de áudio também ficam na instância que as recebeu. | Compartilhar cotas e sinalização com Redis e expiração. Preservar a afinidade da sessão de áudio durante a chamada e o descarte ao encerrá-la. Repetir os ensaios com mais de uma instância antes de ampliar o piloto. |
-| O ambiente de demonstração oferece duas UBS e login por PIN. | Integrar a identidade da equipe ao município, vincular perfis às UBS e verificar o isolamento sob carga em várias unidades. |
+| O ambiente de demonstração oferece duas UBS e login por PIN. | Integrar a identidade da equipe ao município, vincular perfis às UBS e repetir o ensaio com mais unidades e novos acolhimentos em paralelo. |
+
+Cada IP tem até 60 requisições por minuto na entrada e outras 60 compartilhadas entre a conversa do acolhimento e a ajuda com perguntas. O limite usa o IP reconhecido pelo servidor, de modo que pessoas na mesma rede podem dividir a cota mesmo escolhendo UBS diferentes. Quando a cota se esgota, o formulário ainda pode mostrar o 192 e a conversa pode devolver a pergunta fixa ou o alerta pelas regras locais. O tira-dúvidas da orientação aprovada exige o token do episódio e fica fora dessas duas cotas.
 
 ## Interoperabilidade
 
