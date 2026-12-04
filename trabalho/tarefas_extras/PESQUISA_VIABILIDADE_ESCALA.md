@@ -213,4 +213,100 @@
 
 ---
 
-*(Voltas 4 e 5 em andamento — serão acrescentadas nos próximos commits, culminando em "Slide 7 em 30 segundos" e "6 perguntas da banca".)*
+## Volta 4 — Escala (1 UBS → Goiânia → Goiás) e Medição Real de Carga Local (Temas 7 e 8)
+
+### Tema 7 — Escala: 1 UBS piloto → Goiânia → Estado de Goiás
+
+#### Fontes oficiais consultadas (acesso em 04/12/2026)
+- **IBGE — Censo Demográfico 2022 (População residente total e de 18+ anos):**
+  - **Goiânia (GO):** **1.437.366 habitantes**, dos quais **1.124.734 adultos (18+ anos)** (`oficial`).
+  - **Estado de Goiás (246 municípios):** **7.055.228 habitantes**, dos quais **5.323.988 adultos (18+ anos)** (`oficial`).
+  - Fonte: [IBGE Cidades / Panorama Censo 2022](https://cidades.ibge.gov.br/brasil/go/goiania/panorama) (acesso 04/12/2026).
+- **Censo Nacional das UBS 2024 (SAPS/MS, CONASS, CONASEMS, OPAS, Abrasco):**
+  - No estado de **Goiás**, foram mapeadas **1.402 UBS** no escopo do censo, com **1.255 unidades respondentes válidas** integradas à base final (`oficial`).
+  - Fonte: [Ministério da Saúde — Censo Nacional das UBS 2024](https://www.gov.br/saude/pt-br/composicao/saps/censo-das-ubs) / relatório estadual Goiás (acesso 04/12/2026).
+- **Rede de APS em Goiânia (SMS Goiânia / CNES / PNCP 2024–2025):**
+  - A APS de Goiânia organiza-se em **7 Distritos Sanitários** (Campinas-Centro, Leste, Noroeste, Norte, Oeste, Sudoeste e Sul), com cerca de **193 Equipes de Saúde da Família (eSF)** registradas em documentos de contratação da SMS no PNCP (2024–2025), distribuídas entre Unidades de Saúde da Família (USF) e Centros de Saúde (CS).
+  - *Nota de honestidade:* a contagem exata de estabelecimentos varia conforme o recorte (cerca de **74–75 USF/CS** principais em informes operacionais até **~106–107 estabelecimentos de atenção básica** no CNES/auditorias); antes de qualquer contrato municipal, deve-se extrair a lista nominal vigente do CNES código `02` (`munic_res=520870`).
+  - Fontes: [CNES DATASUS](https://cnes.datasus.gov.br/), [PNCP — SMS Goiânia](https://www.gov.br/pncp/pt-br) e [SES-GO — 246 municípios](https://www.saude.go.gov.br/) (acesso 04/12/2026).
+- **Epidemiologia e desfechos SIH/SUS (`oficial`, `trabalho/numeros/numeros_goiania.md`):**
+  - **Vigitel 2023 Goiânia:** **24,0%** dos adultos declaram HAS (**68,6%** nos 65+ anos).
+  - **PNS 2019 Brasil (proxy para divisão SUS/UBS):** **23,9%** dos adultos com HAS; **66,1%** recebem assistência no SUS (**45,8%** em UBS).
+  - **SIH/SUS 2025 (ICSAP ligadas à HAS — Portaria SAS/MS 221/2008):** **Goiânia** = **4.969 internações**, **R$ 18,2 milhões** em AIH, **426 óbitos hospitalares**; **Goiás** = **20.692 internações**, **R$ 62,4 milhões** em AIH, **1.777 óbitos hospitalares**.
+
+#### Tabela de dimensionamento: 1 UBS → Goiânia → Goiás
+
+> **Convenção explícita:** `oficial` = IBGE/MS/DATASUS/tabela pública OCI · `medido` = benchmark local deste repositório (`custo_2026-12-04.json`, `DIAGNOSTICO_MODELOS.md`, `DEPLOY_ONLINE.md`) · `estimado` / `hipótese` = projeção explícita, não prometida como resultado.
+
+| Dimensão | 1 UBS piloto (referência) | Município de Goiânia | Estado de Goiás (246 municípios) |
+|---|---|---|---|
+| **Unidades / equipes** | 1 UBS (3 eSF, referência do dossiê) (`hipótese`) | ~75–107 unidades básicas / ~193 eSF em 7 Distritos Sanitários (`faixa reportada` — validar no CNES) | **1.402 UBS mapeadas** (**1.255 válidas**, Censo UBS 2024) (`oficial`) |
+| **População adulta (18+)** | ~6.300 adultos (3 eSF × 3.000 × 70%) (`hipótese`) | **1.124.734** (Censo IBGE 2022) (`oficial`) | **5.323.988** (Censo IBGE 2022) (`oficial`) |
+| **Hipertensos estimados (total / UBS-SUS)** | ~1.600 cadastrados na UBS (~300 ativos/mês na fase inicial) (`estimado`) | ~270 mil adultos com HAS (24,0% Vigitel); **~124 mil (UBS, 45,8%) a ~178 mil (SUS, 66,1%)** (`estimado`) | ~1,27 mi adultos com HAS (23,9% PNS); **~583 mil (UBS) a ~841 mil (SUS)** (`estimado`) |
+| **Internações ICSAP-HAS (SIH/SUS 2025)** | *(não desagregado por UBS)* | **4.969 internações · R$ 18,2 mi · 426 óbitos** (`oficial`) | **20.692 internações · R$ 62,4 mi · 1.777 óbitos** (`oficial`) |
+| **Arquitetura de infraestrutura** | **MVP atual:** 1 VM Linux Brasil (4 vCPU, 8 GB, 50 GB) com Docker Compose (API 1 worker + SQLite + NER + ASR CPU + Caddy + coturn) (`medido` em partes) | **Evolução obrigatória pós-piloto:** PostgreSQL gerenciado (estado + auditoria), Redis (cotas + sinalização WebRTC), 2–4 réplicas da API + pool dedicado de ASR/NER + TURN dimensionado (`hipótese` arquitetural) | **Federação por controlador LGPD:** instâncias próprias nos maiores municípios (Goiânia, Aparecida, Anápolis) + clusters regionais via **Consórcios (Lei 11.107/2005)** ou macrorregiões da SES-GO com Postgres/Redis/ASR (`hipótese`) |
+| **Custo mensal de IA (Maritaca `S5-br-sp`, sobre `medido`)** | ~**R$ 5,10–6,50/mês** (300 ativos) até **~R$ 31,40/mês** (1.600 ativos, 20% teleconsulta + diagnóstico) (`estimado`) | 30% adesão UBS (~37 mil/mês): **~R$ 727/mês**; 100% UBS (~124 mil/mês): **~R$ 2.432/mês** (~R$ 29 mil/ano = 0,16% da AIH ICSAP-HAS) (`estimado`) | 30% adesão UBS (~175 mil/mês): **~R$ 3.430/mês**; 100% UBS (~583 mil/mês): **~R$ 11.430/mês** (~R$ 137 mil/ano = 0,22% da AIH ICSAP-HAS) (`estimado`) |
+| **Custo mensal de infraestrutura** | **US$ 47,39/mês** OCI São Paulo (~**R$ 284/mês** a R$ 6/USD `hipótese`); rateada por 10 UBS ≈ **R$ 28/UBS/mês** | **~R$ 2.500–6.000/mês** em nuvem BR com Postgres+Redis+ASR (`hipótese`, não cotada) ou datacenter municipal | **Não cotado (`hipótese`)** — dezenas de mil R$/mês rateados por 1.255–1.402 UBS (ordem de dezenas de R$/UBS/mês) + equipe de sustentação N2 |
+
+#### Capacidade de 1 VM de referência (combinando API + ASR medido em `DEPLOY_ONLINE.md`)
+- **Hardware de referência cotado (`oficial` 04/12/2026):** OCI `VM.Standard.E4.Flex` São Paulo (2 OCPUs AMD = 4 vCPU, 8 GB RAM, 50 GB disco, 10 TB egresso/mês) = **US$ 47,39/mês** (~R$ 284/mês a R$ 6,00/USD `hipótese`).
+- **ASR em CPU (`medido` em `DEPLOY_ONLINE.md`):** `faster-whisper small` = **1,50 min de áudio/min de CPU** (5,80 min de áudio/min de relógio em 4 threads); `base` = **4,28 min de áudio/min de CPU** (16,49 min/min de relógio).
+- **Estimativa de quantas UBS cabem em 1 VM (`estimado` — depende da correção do gargalo de `audit.jsonl` do Tema 8):**
+  - Considerando **10 min de áudio transcrito por teleconsulta** (`hipótese`) e ~320 teleconsultas/mês/UBS (~16/dia útil ≈ 2/hora útil/UBS), `small` em CPU suporta ~25–35 teleconsultas/hora em fila contínua (ou ~70–90/hora em `base`), ou seja, **5 a 15 UBS por VM** quanto à CPU de ASR (`estimado`).
+  - **Limite real mais restritivo hoje:** não é o ASR nem o custo de IA — é a **arquitetura de processo único (SQLite + `audit.jsonl` linear + memória local)** demonstrada no Tema 8 abaixo!
+
+---
+
+### Tema 8 — Medição Real de Carga Local nesta Máquina (`LLM_PROVIDER=mock`, porta `8854`)
+
+#### Melhoria segura realizada no código
+- Em `base/tools/carga.py`, a porta `8800` era fixa no módulo. Adicionamos a opção CLI `--porta` (padrão `8800`, mantendo 100% de compatibilidade retroativa, validada em `1024..65535`) e testes unitários em `base/tests/test_carga_cli.py` (2/2 passando). Isso permitiu executar toda a bateria de carga isolada na **porta `8854`** (faixa segura `8850–8859`, sem tocar em nenhuma porta reservada).
+
+#### Ambiente da medição local (04/12/2026, 19h52–20h00 BRT)
+- **Máquina:** AMD Ryzen 7 7800X3D (8 núcleos físicos / 16 threads lógicos), **30,9 GB RAM**, Microsoft Windows 11 Pro (`10.0.26300`), Python **3.11.9**.
+- **Configuração isolada:** servidor local efêmero em `127.0.0.1:8854`, SQLite + `audit.jsonl` temporários por rodada, `LLM_PROVIDER=mock`, `PII_EXIGIR_NER=0`, `ACOLHE_LEMBRETES_AUTO=0`, dados 100% sintéticos.
+
+#### Resultados medidos (6 ensaios, 0 erros em todos)
+
+| # | Ensaio (`tools/carga.py --porta 8854`) | Base inicial | Concorrência | Duração | Sucessos (Erros) | Entrada p50 / p95 | Fila p50 / p95 | Painel p50 / p95 | Vazão extrapolada |
+|---:|---|---:|---:|---:|---|---:|---:|---:|---:|
+| 1 | `--entradas-multi-ubs --acolhimentos 60 --concorrencia 8` | 0 | 8 | 0,998 s | 60 POST + 21 GET (0) | 120 / 171 ms | 90–95 / 131–146 ms | — | 3.605,5 /min |
+| 2 | `--entradas-multi-ubs --acolhimentos 60 --concorrencia 30` | 0 | 30 | 1,084 s | 60 POST + 7 GET (0) | 465 / 564 ms | 204–465 / 440–605 ms | — | 3.320,5 /min |
+| 3 | `--fila-painel` (1 UBS, 30 leituras cada) | 1.000 | 1 | — | 30 fila + 30 painel (0) | — | 302 / 357 ms | 276 / 339 ms | — |
+| 4 | `--multi-ubs` (600 Centro + 400 Norte, 2 sessões simultâneas) | 1.000 | 2 | — | 60 fila + 60 painel (0) | — | 427–441 / 506–509 ms | 435–440 / 622–627 ms | — |
+| 5 | `--carga-mista --acolhimentos 60 --concorrencia 8 --detalhar-painel` | 1.000 | 8 + 4 leitores | 18,362 s | 60 POST + 18 fila + 14 painel (0) | **2.275 / 2.780 ms** | 2.139–2.200 / 2.597–2.869 ms | **2.928–3.156 / 3.439–3.929 ms** | 196,1 /min |
+| 6 | `--carga-mista --acolhimentos 60 --concorrencia 24 --detalhar-painel` | 1.000 | 24 + 4 leitores | 14,364 s | 60 POST + 9 fila + 6 painel (0) | **4.860 / 5.995 ms** | 2.727–4.257 / 4.716–5.099 ms | **6.230–6.642 / 6.665–6.853 ms** | 250,6 /min |
+
+- **Verificações de segurança e integridade em todos os ensaios:**
+  - Isolamento multi-UBS: **100% respeitado** (inclusive enviando a outra UBS no parâmetro `ubs` em todas as leituras de fila e painel).
+  - Integridade da cadeia SHA-256 (`auditoria_integra: true`) e contagem final exata (`630` Centro / `430` Norte): **100% conferidas**.
+  - Proteção contra abuso (cota compartilhada de 60 POST/min/IP): todas as sondas pós-ensaio receberam **HTTP 429** com `Retry-After` entre `42 s` e `60 s`.
+
+#### Detalhamento interno do servidor em `GET /api/painel` sob carga mista (`--detalhar-painel`)
+
+| Etapa interna do `GET /api/painel` | Ensaio 5 (c=8, n=14) p50 / p95 | Ensaio 6 (c=24, n=6) p50 / p95 |
+|---|---:|---:|
+| `copia_casos` (`_copiar_fila`, cópia profunda sob trava) | 767 / 1.144 ms | 1.303 / 3.064 ms |
+| `leitura_e_filtro_auditoria` (`_registros_da_ubs`, lê `audit.jsonl` inteiro) | 995 / 1.367 ms | 1.163 / 2.692 ms |
+| `verificacao_auditoria` (`audit.verificar_integridade`, relê e recalcula SHA-256) | 38 / 131 ms | 78 / 141 ms |
+| **Total no servidor (`total_servidor`)** | **2.929 / 3.890 ms** | **6.017 / 6.843 ms** |
+
+#### Diagnóstico exato dos gargalos (comprovados no código-fonte)
+1. **Gargalo #1 — Escrita `O(N)` por evento em `base/app/audit.py:18-48` (efeito `O(N²)` acumulado):**
+   - Ao comparar o Ensaio 1 (base vazia, c=8) com o Ensaio 5 (1.000 casos, c=8), os mesmos 60 acolhimentos saltaram de **0,998 s → 18,362 s** (**18,4× mais lentos**; entrada p50 de **120 ms → 2.275 ms**).
+   - **Causa raiz exata no código:** toda chamada a `audit.registrar()` segura `_TRAVA` (`threading.Lock`) e chama `_ultimo_hash()` → `listar(1)` → `LOG.read_text(encoding="utf-8").strip().split("\n")[-1:]`. Ou seja, **cada único evento gravado lê e quebra em linhas o arquivo `audit.jsonl` inteiro do disco dentro de uma trava global!** Além disso, `GET /api/painel` lê o arquivo **duas vezes** (`_registros_da_ubs` e `verificar_integridade`).
+   - **Correção cirúrgica futura (pós-MVP):** manter o último hash em memória (validado na inicialização) ou ler apenas a última linha por `seek` reverso; em escala municipal, gravar a auditoria em tabela append-only no **PostgreSQL**.
+2. **Gargalo #2 — Serialização de escrita em processo único (`base/app/persistencia.py:14-60` + `_TRAVA_ESTADO`):**
+   - Aumentar a concorrência de 8 → 30 na fila vazia (**3,75×**) não aumentou a vazão (3.605 → 3.321/min) e elevou o p50 em **3,86×** (120 → 465 ms). Na base de 1.000 casos, subir de 8 → 24 levou o painel a **p95 de 6,85 s**.
+   - **Causa raiz:** SQLite em modo rollback journal padrão (`PRAGMA secure_delete = ON`, `BEGIN IMMEDIATE`), com verificação explícita de `PRAGMA data_version` que impede múltiplos workers (`BancoIndisponivel`), somado a cópia profunda da fila (`_copiar_fila`) sob trava em memória.
+3. **Gargalo #3 — Componentes não incluídos neste ensaio `mock` (a medir com servidor dedicado):**
+   - Latência de API externa de IA (Maritaca S5-br-sp: mediana **3,7 s** por chamada no acolhimento e **8,2 s** na teleconsulta — `custo_2026-12-04.json`, rodando em I/O paralelo);
+   - Tempo de NER BERTimbau + ASR `faster-whisper` em CPU sob teleconsultas concorrentes;
+   - Tráfego de relay TURN em 4G/Wi-Fi (`base/infra/online/medir_turn.py`, pendente de VM pública).
+
+#### Ação proposta / executada
+- Adicionado `--porta` em `base/tools/carga.py` + testes unitários em `base/tests/test_carga_cli.py`; resultados registrados aqui e incorporados em `trabalho/entregas/ESCALABILIDADE.md`.
+
+---
+
+*(Volta 5 em andamento — Temas 9 e 10, atualização de `VIABILIDADE_ESCALA_DOSSIE.md` / `IMPLANTACAO_PILOTO_CUSTOS.md`, "Slide 7 em 30 segundos" e "6 perguntas da banca".)*
