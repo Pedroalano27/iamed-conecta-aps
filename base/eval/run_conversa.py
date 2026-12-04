@@ -238,8 +238,18 @@ def main() -> int:
             parser.error("A instrução sobre a medida de pressão mudou. Revise a candidata v2 antes de avaliar.")
         prompt = prompt.replace(PRESSAO_V1, PRESSAO_V2, 1)
 
-    fonte = (AQUI / CONJUNTOS[args.parte]).read_bytes()
-    personas = json.loads(fonte)
+    try:
+        fonte = (AQUI / CONJUNTOS[args.parte]).read_bytes()
+        personas = json.loads(fonte)
+    except (OSError, ValueError):
+        parser.error("Não foi possível ler o conjunto de personas como JSON.")
+    if not isinstance(personas, list) or not personas:
+        parser.error("O conjunto de personas precisa ser uma lista com pelo menos uma persona.")
+    if any(not isinstance(p, dict) or not isinstance(p.get("id"), str) or not p["id"].strip() for p in personas):
+        parser.error("Cada entrada do conjunto de personas precisa ter um ID de texto preenchido.")
+    if len({p["id"].strip() for p in personas}) != len(personas):
+        parser.error("O conjunto de personas tem IDs repetidos.")
+
     ambiente = {"LLM_PROVIDER": "maritaca", "MARITACA_MODEL": MARITACA_MODELO_PADRAO,
                 "MARITACA_BASE_URL": MARITACA_URL_PADRAO, "LLM_RECORD": "0",
                 "PII_EXIGIR_NER": "1", "PII_NER_URL": "http://127.0.0.1:8766"}

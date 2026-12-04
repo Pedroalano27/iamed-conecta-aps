@@ -205,3 +205,27 @@ def test_cli_registra_prompt_avaliado_e_sinaliza_subtriagem(tmp_path, monkeypatc
         assert "outro turno" in alteradas[0][1]
     assert run_conversa.conversa.SISTEMA_ACOLHIMENTO == original
     assert run_conversa.os.environ["LLM_PROVIDER"] == "mock"
+
+
+@pytest.mark.parametrize("conteudo", [
+    "[]", '[{"id": "repetida"}, {"id": "repetida"}]', '[{"id": " "}]', '{"id": "solta"}', "[",
+])
+def test_cli_rejeita_conjunto_invalido_antes_de_avaliar(tmp_path, monkeypatch, capsys, conteudo):
+    fonte = tmp_path / run_conversa.CONJUNTOS["dev"]
+    fonte.write_text(conteudo, encoding="utf-8")
+    saida = tmp_path / "saida.json"
+    monkeypatch.setattr(sys, "argv", ["run_conversa", "--parte", "dev", "--gasto-anterior", "0", "--saida", str(saida)])
+    monkeypatch.setattr(run_conversa, "AQUI", tmp_path)
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+
+    def inesperado(*_):
+        pytest.fail("O conjunto inválido não deve iniciar a avaliação.")
+
+    monkeypatch.setattr(run_conversa, "avaliar", inesperado)
+
+    with pytest.raises(SystemExit) as erro:
+        run_conversa.main()
+
+    assert erro.value.code == 2
+    assert "conjunto de personas" in capsys.readouterr().err
+    assert not saida.exists()
