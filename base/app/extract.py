@@ -72,9 +72,6 @@ Regras inegociáveis:
 
 ELIPSE = re.compile(r"\s*(?:\[\s*(?:\.{2,}|…)\s*\]|\.{3,}|…)\s*")
 _NUM_RX = re.compile(r"\d+(?:[.,]\d+)?")
-_NEG_INICIO = re.compile(r"^(?:nao|nunca|jamais|nega|nenhum[a]?)\b")
-_NEG_ANTES = re.compile(r"\b(?:nao|nunca|jamais|sem|nega)\s+(?:(?:estou|esta|to)\s+com\s+|sinto\s+|tive\s+|tenho\s+)?$")
-_QUEBRA_CLAUSULA = re.compile(r"[.,;!?]|\b(?:mas|porem)\b")
 
 
 def _fragmentos(evid: str) -> list[str]:
@@ -84,25 +81,6 @@ def _fragmentos(evid: str) -> list[str]:
 
 def _numeros_em(texto_norm: str) -> set[str]:
     return {n.replace(",", ".") for n in _NUM_RX.findall(texto_norm)}
-
-
-def _evidencia_negada(evid: str, fonte_norm: str, campo_id: str) -> bool:
-    """Detecta quando o modelo afirma 'presente' citando (ou recortando) uma frase diretamente negada."""
-    if not evid or campo_id == "sem_remedio":
-        return False
-    frags = [_norm(f) for f in (_fragmentos(evid) or [evid]) if _norm(f)]
-    if not frags:
-        return False
-    primeiro = frags[0]
-    if _NEG_INICIO.search(primeiro) or (campo_id != "sem_remedio" and re.match(r"^sem\s+", primeiro)):
-        return True
-    pos = fonte_norm.find(primeiro)
-    if pos > 0:
-        antes = fonte_norm[max(0, pos - 30):pos]
-        clausula = _QUEBRA_CLAUSULA.split(antes)[-1]
-        if _NEG_ANTES.search(clausula):
-            return True
-    return False
 
 
 def _verifica(evid: str, fonte_norm: str) -> int:
@@ -153,11 +131,10 @@ def extrair(task: TaskConfig, texto: str, contexto: str = "") -> dict:
         if status == "ausente" and valor not in (None, "", "nao_informado"):
             # "Ausente" com valor afirmado é contradição do modelo: nunca vale como "negado" nem como "presente".
             valor = "nao_informado" if c.tipo == "estado" else None
-        if status in ("encontrado", "incerto") and (
-            score < LIMIAR_EVIDENCIA
-            or (c.tipo == "estado" and valor == "presente" and _evidencia_negada(evid or "", fonte_norm, c.id))
-        ):
-            # O modelo afirmou algo sem evidência válida (ou recortou uma negação como 'presente'): bloqueia.
+        if status in ("encontrado", "incerto") and score < LIMIAR_EVIDENCIA:
+            # O modelo afirmou algo que não conseguimos achar no texto: bloqueia.
+            # Negação NÃO bloqueia aqui: "não consigo mexer o braço" e "não tenho força" são sinais de AVC, e
+            # bloquear sintoma derruba a prioridade. Na dúvida, sobe (decisão clínica pendente com o Godoy).
             bloqueado = True
             status = "sem_evidencia"
         campos.append({

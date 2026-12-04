@@ -370,7 +370,7 @@ def _ler_relato(a: Acolhimento, linha: LinhaDeCuidado, regras: dict) -> tuple[di
             relato_mascarado = mascarar(sem_id(a.relato), uso_local=True)[0]  # o relato nunca se perde: fica mascarado para o profissional ler
     dec = linha.modulo.decidir(
         regras, a.alarmes, (extr or {}).get("campos"), a.pa_referida, a.dias_desde_presencial, a.gestante,
-        cobrar_alarmes=True, relato_nao_lido=bool(erro_ia),
+        cobrar_alarmes=True, relato_nao_lido=bool(erro_ia) or bool(a.pedido_humano and a.relato.strip()),
     )
     if (extr or {}).get("ner") == "falhou" or (extr is not None and ner_contexto == "falhou"):
         # NER fora do ar: o relato foi à IA só com a regex (nomes podem ter passado). Não é silencioso.
@@ -408,7 +408,7 @@ def _recuperar_leituras_interrompidas() -> None:
 def _tarefa_humano(a: Acolhimento, dec: dict) -> None:
     if a.pedido_humano:
         dec["tarefas"].append({"para": "Enfermagem", "tarefa": "Pediu atendimento humano: ligar e fazer o acolhimento",
-                               "detalhe": "Perguntar os sinais de alarme que ficaram sem resposta."})
+                               "detalhe": "Perguntar os sinais de alarme que ficaram sem resposta. Se escreveu um relato, a IA não o leu: leia hoje."})
 
 
 def _completar_relato(item_id: str, a: Acolhimento) -> None:

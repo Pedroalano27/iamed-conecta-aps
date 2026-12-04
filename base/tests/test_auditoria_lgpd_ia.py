@@ -97,9 +97,9 @@ def test_ocultar_identificacao_mascara_data_de_nascimento_declarada():
     assert "150x90" in oculto
 
 
-def test_pii_mascara_nascimento_contextual_endereco_e_telefone_variacoes():
-    """Achados 1.2 e 1.3 (Classe A): camada regex do pii.py deve mascarar data de nascimento contextual,
-    endereço residencial e variações de telefone (+55 e espaço após o 9), preservando dados clínicos."""
+def test_pii_mascara_nascimento_contextual_e_telefone_variacoes():
+    """Achados 1.2 e 1.3 (Classe A): camada regex do pii.py deve mascarar data de nascimento contextual
+    endereço formal e variações de telefone (+55 e espaço após o 9), preservando dados clínicos."""
     from app.pii import mascarar
 
     texto = (
@@ -394,26 +394,66 @@ def test_evidencia_literal_bloqueia_numeros_trocados_180_e_108(monkeypatch):
     assert pa["valor"] is None
 
 
-def test_evidencia_literal_bloqueia_negacao_recortada_como_presente(monkeypatch):
-    """Achado 10.2 (Classe A): quando o relato diz 'não tenho dor no peito', o modelo não pode
-    passar 'presente' recortando 'tenho dor no peito' (ou citando a própria frase negada)."""
+def test_regex_nao_apaga_sintoma_perto_de_rua():
+    """Revisão do PO: o regex de endereço engolia até 6 palavras depois de "rua" e apagava sintomas
+    ("rua hoje de manhã com dor no peito"). Sem ele, o sintoma chega inteiro à IA."""
+    from app.pii import mascarar
+
+    for frase, sintoma in (
+        ("desmaiei na rua hoje de manhã com dor no peito", "dor no peito"),
+        ("caí na rua e bati a cabeça, estou com tontura", "bati a cabeça"),
+        ("moro na Rua das Flores 120 e minha pressão deu 180 por 110", "pressão deu 180 por 110"),
+        ("passei mal na Rua e senti fraqueza no braço", "senti fraqueza no braço"),
+        ("na Avenida senti a boca torta e a fala enrolada", "a boca torta e a fala enrolada"),
+    ):
+        assert sintoma in mascarar(frase)[0], frase
+    assert "Rua das Flores" not in mascarar("moro na Rua das Flores 120 e minha pressão deu 180 por 110")[0]
+
+
+def test_negacao_na_evidencia_nao_bloqueia_sinal_de_avc(monkeypatch):
+    """Revisão do PO: bloquear evidência que começa com "não" derrubava sinais de AVC para dúvida.
+    "Não consigo mexer o braço" e "não tenho força no braço" são fraqueza presente."""
     from app import extract
 
-    relato = "Estou tranquilo, não tenho dor no peito, só vim renovar receita."
     task = main.load_task(main.LINHA_ATIVA.caminho_extracao)
+    for relato in ("Desde cedo não consigo mexer o braço direito.",
+                   "Não tenho força no braço esquerdo desde ontem.",
+                   "Não consigo falar direito, a boca entortou."):
+        evid = relato.rstrip(".")
 
-    for evid_modelo in ("tenho dor no peito", "não tenho dor no peito"):
-        def fake_complete(system: str, user: str, schema: dict, gravar: bool = True, _ev=evid_modelo):
+        def fake_complete(system: str, user: str, schema: dict, gravar: bool = True, _ev=evid):
             out = {c.id: {"valor": "nao_informado" if c.tipo == "estado" else None, "evidencia": None, "status": "ausente"}
                    for c in task.campos}
-            out["dor_peito"] = {"valor": "presente", "evidencia": _ev, "status": "encontrado"}
+            out["boca_torta_fraqueza_fala"] = {"valor": "presente", "evidencia": _ev, "status": "encontrado"}
             return out, "mock"
 
         monkeypatch.setattr(extract, "complete_json", fake_complete)
         res = extract.extrair(task, relato)
-        dor = next(c for c in res["campos"] if c["id"] == "dor_peito")
-        assert dor["status"] == "sem_evidencia", f"deveria bloquear evidência {evid_modelo!r}"
-        assert dor["valor"] is None
+        campo = next(c for c in res["campos"] if c["id"] == "boca_torta_fraqueza_fala")
+        assert campo["status"] == "encontrado", relato
+        assert campo["valor"] == "presente", relato
+
+
+def test_pedido_humano_com_relato_sobe_para_leitura_hoje(monkeypatch):
+    """Revisão do PO: com pedido humano o relato não vai à IA; então o caso não pode ficar como rotina
+    sem ninguém ler. Sobe para prioritário pela regra de relato não lido."""
+    from app import extract
+
+    monkeypatch.setattr(extract, "complete_json", lambda *a, **k: ({}, "mock"))
+    client = TestClient(main.app)
+    resp = client.post("/api/acolhe/entrada", json={
+        "consentimento": True,
+        "ubs": "UBS Demo Centro",
+        "alarmes": {"dor_peito": "nao", "falta_ar": "nao", "deficit_neurologico": "nao",
+                    "alteracao_visual": "nao", "desmaio_confusao": "nao"},
+        "relato": "Estou com uma dor forte no peito desde ontem, prefiro que me liguem.",
+        "pedido_humano": True,
+    })
+    assert resp.status_code == 200
+    caso = client.get(f"/api/acolhe/{resp.json()['id']}", headers=_headers_medico(client)).json()
+    assert caso["extracao"] is None
+    assert caso["decisao"]["prioridade"] in ("imediato", "prioritario")
+    assert any("relato" in t["detalhe"].lower() for t in caso["decisao"]["tarefas"])
 
 
 def test_falha_ia_por_teto_de_gasto_cai_para_revisao_manual_prioritaria(monkeypatch, tmp_path):

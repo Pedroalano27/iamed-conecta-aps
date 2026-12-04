@@ -23,12 +23,13 @@ PADROES: list[tuple[str, re.Pattern]] = [
         r"\b(?:nascid[oa]\s+em|data\s+de\s+nascimento|nascimento|nasc\.?|dn)\s*[:\-]?\s*\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}\b",
         re.IGNORECASE,
     )),
+    # Endereço só no formato formal (tipo de via e nomes com maiúscula + número). Escrito solto ("caí na rua e bati
+    # a cabeça") fica com o NER: um regex frouxo aqui engolia sintomas antes de a IA ler.
     ("ENDERECO", re.compile(
-        r"\b(?:Rua|Avenida|Av\.|Travessa|Alameda|Rodovia|Estrada|Pra[çc]a)\s+"
-        r"(?:[A-Za-zÀ-ÿ0-9][\wÀ-ÿ.\-']*(?:\s+(?:da|de|do|das|dos|e|[A-Za-zÀ-ÿ0-9][\wÀ-ÿ.\-']*)){0,5})"
-        r"(?:,?\s*(?:n[º°o.]?\s*)?\d{1,5})?"
-        r"(?:,?\s*(?:Qd\.?|Quadra|Lt\.?|Lote|Bl\.?|Bloco|Ap\.?|Apto\.?|Casa|Setor)\s*[\wÀ-ÿ.\-]+)*",
-        re.IGNORECASE,
+        r"\b(?:Rua|R\.|Avenida|Av\.|Travessa|Alameda|Rodovia|Estrada|Pra[çc]a)\s+"
+        r"(?:[A-ZÀ-Ý0-9][\wÀ-ÿ'.\-]*|d[aeo]s?)(?:\s+(?:[A-ZÀ-Ý0-9][\wÀ-ÿ'.\-]*|d[aeo]s?)){0,5}"
+        r",?\s*(?:n[º°o.]?\s*)?\d{1,5}\b"
+        r"(?:,?\s*(?:Qd\.?|Quadra|Lt\.?|Lote|Bl\.?|Bloco|Ap\.?|Apto\.?|Casa)\s*[\w.\-]{1,6})*"
     )),
 ]
 
