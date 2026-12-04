@@ -217,6 +217,12 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       if (!token || Date.now() > limite) return;
       try {
         const ep = await api("/api/paciente/episodio");
+        if (ep.sala_video) {
+          // O médico reabriu a sala de vídeo para este caso: exibe a chamada de volta automaticamente.
+          aguardandoPosConsulta = false;
+          await carregar(false);
+          return;
+        }
         if (ep.estado === "orientacao_disponivel" && ep.orientacao) {
           aguardandoPosConsulta = true;
           await carregar(false);
@@ -385,6 +391,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
         papel: "paciente",
         api,
         elementoRetornoFoco: $("video-entrar"),
+        onTentarNovamente: () => abrirVideoPaciente(),
         onAlternativaJitsi: window.AcolheJitsi ? entrarJitsi : undefined,
         onEstado: (est, msg) => {
           // Quando o palco WebRTC está aberto, .vc-estado já anuncia o status no topo do vídeo sem duplicar #video-status.

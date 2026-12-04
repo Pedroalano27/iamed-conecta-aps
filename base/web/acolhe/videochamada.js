@@ -493,6 +493,7 @@
     let falhasPollRede = 0;
     let estadoAtual = "conectando";
     let ofertaAtualId = null;
+    let ofertaEnviadaN = 0;
     let contadorOferta = 0;
     let renegociacoes = 0;
     let ultimaRenegociacaoMs = 0;
@@ -505,6 +506,10 @@
     let camLigada = !soAudio && localStream.getVideoTracks().some((t) => t.enabled !== false);
 
     function definirEstado(novoEstado, mensagem, mostrarReconectar = false) {
+      const mudou = estadoAtual !== novoEstado
+        || ui.estadoEl.textContent !== mensagem
+        || ui.auxActions.hidden !== !mostrarReconectar
+        || (!temRemotoConectado && ui.placeholderText.textContent !== mensagem);
       estadoAtual = novoEstado;
       ui.root.dataset.estado = novoEstado;
       ui.estadoEl.textContent = mensagem;
@@ -513,7 +518,7 @@
         ui.placeholder.hidden = false;
         ui.placeholderText.textContent = mensagem;
       }
-      chamarSeguro(opcoes.onEstado, novoEstado, mensagem);
+      if (mudou) chamarSeguro(opcoes.onEstado, novoEstado, mensagem);
     }
 
     function atualizarBotaoMic() {
@@ -598,7 +603,13 @@
           ui.remoteVideo.srcObject = stream;
         }
         const p = ui.remoteVideo.play?.();
-        if (p && typeof p.catch === "function") {
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            if (!encerrada) ui.unmuteBtn.hidden = true;
+          }).catch(() => {
+            if (!encerrada) ui.unmuteBtn.hidden = false;
+          });
+        } else if (p && typeof p.catch === "function") {
           p.catch(() => {
             if (!encerrada) ui.unmuteBtn.hidden = false;
           });
@@ -758,7 +769,16 @@
         await peer.setLocalDescription(offer);
         if (encerrada || pc !== peer) return;
         const publicado = await enviarSinal("offer", { type: offer.type, sdp: offer.sdp, oferta_id: novaOfertaId });
-        if (publicado) await enviarIceLocaisEnfileirados(peer, novaOfertaId);
+        if (publicado) {
+          if (typeof publicado.n === "number") {
+            ofertaEnviadaN = publicado.n;
+            if ((motivo === "inicial" || motivo === "admissao") && publicado.n > ultimoSeq) {
+              // Ignora sinais históricos (como bye antigo) publicados antes desta nova oferta na mesma sala.
+              ultimoSeq = publicado.n;
+            }
+          }
+          await enviarIceLocaisEnfileirados(peer, novaOfertaId);
+        }
       } catch (erro) {
         if (!encerrada) {
           definirEstado("erro", "Não foi possível iniciar a conexão de vídeo. Tente reconectar.", true);
@@ -845,6 +865,7 @@
 
     async function processarBye(sinal) {
       if (encerrada) return;
+      if (opcoes.papel === "medico" && typeof sinal.n === "number" && sinal.n < ofertaEnviadaN) return;
       const motivo = sinal.dados?.motivo || "";
       if (opcoes.papel === "medico") {
         temRemotoConectado = false;
@@ -1001,8 +1022,18 @@
     };
 
     ui.unmuteBtn.onclick = () => {
-      ui.unmuteBtn.hidden = true;
-      try { ui.remoteVideo.play?.().catch?.(() => {}); } catch { /* DOM mínimo */ }
+      try {
+        ui.remoteVideo.muted = false;
+        const p = ui.remoteVideo.play?.();
+        if (p && typeof p.then === "function") {
+          p.then(() => { if (!encerrada) ui.unmuteBtn.hidden = true; })
+            .catch(() => { if (!encerrada) ui.unmuteBtn.hidden = false; });
+        } else {
+          ui.unmuteBtn.hidden = true;
+        }
+      } catch {
+        ui.unmuteBtn.hidden = true;
+      }
     };
 
     function iniciarConexaoMedico(forcar = false) {

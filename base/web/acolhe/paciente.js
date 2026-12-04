@@ -104,7 +104,9 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     $("passo-visivel").textContent = `Passo ${step} de ${panels.length} · ${stepNames[name] || ""}`;
     $("trocar-modo").hidden = false;
     updateModeIndicator();
-    $("humano").hidden = step === 1 || submitted;
+    const hideHuman = step === 1 || submitted;
+    $("humano").hidden = hideHuman;
+    if ($("humano-dica")) $("humano-dica").hidden = hideHuman;
     showModes(name === "autor");
     $(name === "perguntas" ? "pergunta-titulo" : `${name}-titulo`).focus();
     if (name === "relato" && chat.ativo && !chat.iniciado) { chat.iniciado = true; turno(); }
@@ -675,9 +677,9 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       if (limpo.length <= 4) return `${limpo.slice(0, 2)}/${limpo.slice(2)}`;
       return `${limpo.slice(0, 2)}/${limpo.slice(2, 4)}/${limpo.slice(4)}`;
     }
-    if (/^\d{2}\/\d{3,6}$/.test(bruto)) {
-      const resto = bruto.slice(3);
-      return `${bruto.slice(0, 2)}/${resto.slice(0, 2)}/${resto.slice(2)}`;
+    if (/^\d{2}\/\d{3,6}$/.test(limpo)) {
+      const resto = limpo.slice(3);
+      return `${limpo.slice(0, 2)}/${resto.slice(0, 2)}/${resto.slice(2)}`;
     }
     return bruto;
   }
@@ -735,6 +737,11 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   function textosIdentificacao() {
     const quem = marcado("quem", QUEM) || data.quem_preenche;
     const sobreOutro = quem && quem !== "paciente";
+    if ($("autor-instrucao")) {
+      $("autor-instrucao").textContent = sobreOutro
+        ? "Responda sobre a pessoa que precisa de atendimento."
+        : "Na próxima tela, pedimos seu nome, data de nascimento e contato, depois fazemos perguntas rápidas.";
+    }
     $("ident-intro").textContent = sobreOutro
       ? "Use dados inventados nesta demonstração. Escreva os dados da pessoa que precisa de atendimento. Não pedimos CPF, endereço nem senha."
       : "Use dados inventados nesta demonstração. A equipe precisa saber quem será atendido e como falar com você. Não pedimos CPF, endereço nem senha.";
@@ -946,9 +953,10 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (conversaErroVazio) { conversaErroVazio = false; feedback("conversa-status", ""); }
   }
   function renderChat() {
-    if (speakingButton?.dataset?.ouvir != null) speakingButton = null;
+    if (speakingButton?.dataset?.ouvir != null) stopSpeech();
     const podeOuvir = Boolean(window.speechSynthesis || window.Audio);
-    $("conversa-log").innerHTML = chat.msgs.map((m, i) => `<div class="chat-msg ${m.papel === "pessoa" ? "chat-pessoa" : "chat-assistente"}"><p class="chat-quem">${m.papel === "pessoa" ? "Você" : "Assistente da UBS"}</p><p>${esc(m.texto)}</p>${m.papel === "assistente" && podeOuvir ? `<button type="button" class="text-button chat-ouvir" data-ouvir="${i}" aria-pressed="false" aria-label="Ouvir fala do assistente">Ouvir</button>` : ""}</div>`).join("")
+    const pessoaLabel = data.quem_preenche === "paciente" ? "Você" : "Você (ajudando)";
+    $("conversa-log").innerHTML = chat.msgs.map((m, i) => `<div class="chat-msg ${m.papel === "pessoa" ? "chat-pessoa" : "chat-assistente"}"><p class="chat-quem">${m.papel === "pessoa" ? pessoaLabel : "Assistente da UBS"}</p><p>${esc(m.texto)}</p>${m.papel === "assistente" && podeOuvir ? `<button type="button" class="text-button chat-ouvir" data-ouvir="${i}" aria-pressed="false" aria-label="Ouvir fala do assistente">Ouvir</button>` : ""}</div>`).join("")
       + (chat.pendente ? '<p class="chat-digitando">O assistente está escrevendo…</p>' : "");
     $("conversa-log").scrollTop = $("conversa-log").scrollHeight || 0;
   }

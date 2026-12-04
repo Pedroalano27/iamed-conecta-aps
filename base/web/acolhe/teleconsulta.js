@@ -82,8 +82,11 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     $("rascunho-id").textContent = `Rascunho #${draft.id} · versão ${draft.versao}`;
     $("orient-texto").value = draft.texto_atual || "";
     $("declaracao").checked = false;
-    $("itens-orientacoes").innerHTML = (draft.itens || []).map(item => `<article class="field-card ${item.status === "bloqueado" ? "blocked" : ""}"><h3>${esc(types[item.tipo] || item.tipo)} ${item.status === "bloqueado" ? "— Bloqueado" : ""}</h3><p>${esc(item.texto_paciente)}</p><p class="small">Quem falou: ${esc(speakerName(item.falante))}<br>Origem: ${esc(sourceName(item))}${item.segmento ? ` (trecho ${esc(item.segmento)})` : ""}</p>${item.status === "bloqueado" ? `<ul class="error">${(item.problemas || []).map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}${item.evidencia ? `<details><summary>Conferir trecho de origem</summary><blockquote>${esc(item.evidencia)}</blockquote><p class="small muted">Uma citação existente não garante interpretação correta. Confira também o falante.</p></details>` : '<p class="small muted">Trecho de origem indisponível ou descartado.</p>'}</article>`).join("") || '<p>Sem itens organizados pela IA. Escreva e revise o texto final.</p>';
-    $("orient-pendencias").innerHTML = (draft.pendencias || []).length ? `<div class="warning"><h3>Pendências para revisão</h3><p>Resolva, remova ou trate cada pendência no texto final. Marcadores [PENDENTE: …] impedem a aprovação.</p><ul>${draft.pendencias.map(p => `<li>${esc(p.descricao)}<span class="source">Segmento: ${esc(p.segmento || "não informado")} · Origem: ${esc(p.origem || "geração")}</span>${p.trecho ? `<details><summary>Conferir trecho da pendência</summary><blockquote>${esc(p.trecho)}</blockquote></details>` : ""}</li>`).join("")}</ul></div>` : '<p class="small muted">Sem pendências apontadas pelo gerador. A revisão integral continua obrigatória.</p>';
+    const btnVerTransc = segId => (segId && ultimosSegmentosConsulta.some(s => s.id === segId))
+      ? `<button type="button" class="text-button" data-ir-trecho="${esc(segId)}">Ver na transcrição</button>`
+      : "";
+    $("itens-orientacoes").innerHTML = (draft.itens || []).map(item => `<article class="field-card ${item.status === "bloqueado" ? "blocked" : ""}"><h3>${esc(types[item.tipo] || item.tipo)} ${item.status === "bloqueado" ? "— Bloqueado" : ""}</h3><p>${esc(item.texto_paciente)}</p><p class="small">Quem falou: ${esc(speakerName(item.falante))}<br>Origem: ${esc(sourceName(item))}${item.segmento ? ` (trecho ${esc(item.segmento)})` : ""}</p>${item.status === "bloqueado" ? `<ul class="error">${(item.problemas || []).map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}${item.evidencia ? `<details><summary>Conferir trecho de origem</summary><blockquote>${esc(item.evidencia)}</blockquote>${btnVerTransc(item.segmento)}<p class="small muted">Uma citação existente não garante interpretação correta. Confira também o falante.</p></details>` : '<p class="small muted">Trecho de origem indisponível ou descartado.</p>'}</article>`).join("") || '<p>Sem itens organizados pela IA. Escreva e revise o texto final.</p>';
+    $("orient-pendencias").innerHTML = (draft.pendencias || []).length ? `<div class="warning"><h3>Pendências para revisão</h3><p>Resolva, remova ou trate cada pendência no texto final. Marcadores [PENDENTE: …] impedem a aprovação.</p><ul>${draft.pendencias.map(p => `<li>${esc(p.descricao)}<span class="source">Segmento: ${esc(p.segmento || "não informado")} · Origem: ${esc(p.origem || "geração")}</span>${p.trecho ? `<details><summary>Conferir trecho da pendência</summary><blockquote>${esc(p.trecho)}</blockquote>${btnVerTransc(p.segmento)}</details>` : ""}</li>`).join("")}</ul></div>` : '<p class="small muted">Sem pendências apontadas pelo gerador. A revisão integral continua obrigatória.</p>';
     $("trechos-status").textContent = draft.trechos_retidos ? "Trechos de origem retidos temporariamente para revisão. Descarte ao encerrá-la." : "Trechos de origem descartados pela aplicação. O documento final aprovado permanece disponível.";
     const ap = draft.aprovacao;
     $("aprovadas-painel").hidden = !approved();
@@ -553,6 +556,8 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
   function videoReset(opts = {}) {
     pararPollConsulta();
     pararGravacao({ descartar: true });
+    encerrandoConsulta = false;
+    gravacaoFinalizadaSala = false;
     $("consulta-encerrar").hidden = true;
     modoVideoAtivo = null;
     video?.fechar?.({ silencioso: true, restaurarFoco: false, enviarBye: Boolean(opts.enviarBye), origem: opts.origem || "fechar" });
@@ -586,6 +591,11 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       });
       if (r.ok) {
         modoVideoAtivo = "jitsi";
+        encerrandoConsulta = false;
+        gravacaoFinalizadaSala = false;
+        pararPollPipeline();
+        progresso(null);
+        if ($("consulta-resumo-manual")) $("consulta-resumo-manual").hidden = true;
         videoUI(true);
         if ($("consulta-concordancia-box")) $("consulta-concordancia-box").hidden = false;
         await consultarEstadoChamada();
@@ -601,9 +611,11 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       if ($("video-abrir-jitsi")) $("video-abrir-jitsi").disabled = false;
     }
   }
-  $("video-abrir").onclick = async () => {
-    if (!current) return;
+  let abrindoSala = false;
+  async function abrirSalaWebRTC() {
+    if (!current || abrindoSala) return;
     if (!video && !jitsi) { feedback("video-status", SEM_VIDEO, "error"); return; }
+    abrindoSala = true;
     prepararAudio();
     $("video-abrir").disabled = true;
     if ($("video-abrir-jitsi")) $("video-abrir-jitsi").disabled = true;
@@ -624,6 +636,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
         aguardarAdmissao: true,
         rotuloDesligar: "Encerrar consulta",
         elementoRetornoFoco: $("video-abrir"),
+        onTentarNovamente: () => abrirSalaWebRTC(),
         onAlternativaJitsi: jitsi ? () => abrirSalaJitsi(sala) : undefined,
         onDesligar: () => { $("consulta-encerrar")?.click(); },
         onStreamRemoto: () => { if (grav) conectarFontes(grav); },
@@ -658,6 +671,11 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       });
       if (r.ok) {
         modoVideoAtivo = "webrtc";
+        encerrandoConsulta = false;
+        gravacaoFinalizadaSala = false;
+        pararPollPipeline();
+        progresso(null);
+        if ($("consulta-resumo-manual")) $("consulta-resumo-manual").hidden = true;
         videoUI(true);
         $("consulta-encerrar").hidden = false;
         $("video-encerrar").hidden = true;
@@ -673,11 +691,13 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       }
     } catch (error) { feedback("video-status", error.message, "error"); }
     finally {
+      abrindoSala = false;
       setButtonBusy("video-abrir", false, "", "Abrir sala de vídeo");
       $("video-abrir").disabled = false;
       if ($("video-abrir-jitsi")) $("video-abrir-jitsi").disabled = false;
     }
-  };
+  }
+  $("video-abrir").onclick = () => abrirSalaWebRTC();
   if ($("video-abrir-jitsi")) $("video-abrir-jitsi").onclick = () => abrirSalaJitsi();
   $("video-encerrar").onclick = async () => {
     if (!current) return;
@@ -748,6 +768,8 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
   let audioCtx = null;
   let grav = null;
   let pipelineTimer = null;
+  let encerrandoConsulta = false;
+  let gravacaoFinalizadaSala = false;
   function prepararAudio() {  // chamado num clique: o navegador só libera o áudio depois de um gesto
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
@@ -927,6 +949,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     return g;
   }
   function sincronizarGravacao(ligada) {
+    if (encerrandoConsulta || gravacaoFinalizadaSala) return;
     if (ligada && modoVideoAtivo === "webrtc" && !grav) iniciarGravacao();
     else if (!ligada && grav) pararGravacao({ descartar: true });
   }
@@ -1074,18 +1097,23 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     };
   }
   $("consulta-encerrar").onclick = async () => {
-    if (!current) return;
+    if (!current || encerrandoConsulta) return;
     const casoId = current.id;
+    encerrandoConsulta = true;
+    // Para o polling da sala ANTES de parar a gravação para evitar que um poll concorrente reinicie seq=0
+    // e sobrescreva o cabeçalho WebM no servidor durante ou após uma falha transitória do /encerrar.
+    pararPollConsulta();
     $("consulta-encerrar").disabled = true;
     setButtonBusy("consulta-encerrar", true, "Encerrando…");
     feedback("video-status", "Encerrando a consulta e enviando o último trecho de áudio…");
     try {
       const g = await pararGravacao();
+      if (g) gravacaoFinalizadaSala = true;
       if (g?.falhas) feedback("video-status", `${g.falhas} trecho(s) de áudio não chegaram ao servidor. A transcrição pode ter lacunas.`, "error");
       const r = await api(`/api/acolhe/${encodeURIComponent(casoId)}/consulta/encerrar`, { notas_medico: $("notas-medico").value.trim() });
-      pararPollConsulta();
       video?.fechar?.({ silencioso: false, restaurarFoco: false, enviarBye: false, origem: "encerrar" });
       modoVideoAtivo = null;
+      gravacaoFinalizadaSala = false;
       videoUI(false);
       $("video-encerrar").hidden = true;
       $("consulta-encerrar").hidden = true;
@@ -1100,8 +1128,12 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
         await acompanharPipeline(casoId);
       }
     } catch (error) {
-      feedback("video-status", error.message, "error");
+      const extra = gravacaoFinalizadaSala
+        ? " O áudio já enviado continua pronto no servidor; clique em Encerrar consulta novamente."
+        : "";
+      feedback("video-status", `${error.message}${extra}`, "error");
     } finally {
+      encerrandoConsulta = false;
       setButtonBusy("consulta-encerrar", false, "", "Encerrar consulta");
       $("consulta-encerrar").disabled = false;
     }
@@ -1147,6 +1179,8 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
   function limparConsulta() {
     pararPollPipeline();
     pararGravacao({ descartar: true });
+    encerrandoConsulta = false;
+    gravacaoFinalizadaSala = false;
     ultimosSegmentosConsulta = [];
     resumoSalvoTexto = "";
     atualizarAvisoResumoNaoSalvo();

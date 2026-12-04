@@ -39,10 +39,11 @@
       </div>
       <div id="apoio-autor" hidden><label for="autor-ajuda">Quem está ajudando, com a permissão da pessoa?</label><select id="autor-ajuda"><option value="acs">Agente de saúde (ACS)</option><option value="familiar">Familiar ou acompanhante</option></select></div>
       <p id="voz-disponibilidade" class="small muted"></p><p id="modo-status" class="small" role="status"></p>
+      <p id="humano-dica" class="small muted human-shortcut-note" hidden>Prefere não responder pelo aplicativo?</p>
       <button id="humano" type="button" class="secondary full" hidden>Pedir atendimento humano</button>
       <button id="fechar-modos" type="button" class="text-button" hidden>Fechar opções</button>
     </section>
-    <div id="passo-autor" hidden><p>Responda sobre a pessoa que precisa de atendimento.</p><button type="button" id="iniciar-perguntas" class="full">Continuar</button><button type="button" id="voltar-consentimento" class="text-button">Voltar</button></div>
+    <div id="passo-autor" hidden><p id="autor-instrucao">Na próxima tela, pedimos seu nome, data de nascimento e contato, depois fazemos perguntas rápidas.</p><button type="button" id="iniciar-perguntas" class="full">Continuar</button><button type="button" id="voltar-consentimento" class="text-button">Voltar</button></div>
     <section id="passo-consentimento" class="panel patient-step" aria-labelledby="consentimento-titulo">
       <h2 id="consentimento-titulo" tabindex="-1" aria-describedby="passo-texto">Antes de começar</h2>
       <p>Use apenas informações inventadas nesta demonstração.</p>
@@ -172,7 +173,7 @@
       <div id="fatos-lista"></div>
       <details id="lacunas-paciente" class="patient-gaps"></details>
       <div id="resposta-conteudo"></div>
-      <button id="ouvir-final" data-tts type="button" class="secondary">Ouvir de novo</button>
+      <button id="ouvir-final" data-tts type="button" class="secondary" aria-pressed="false">Ouvir de novo</button>
       <div id="barreira" class="barrier" hidden>
         <button id="barreira-abrir" type="button" class="secondary full">Não consigo ir à UBS</button>
         <fieldset id="barreira-motivos" hidden><legend>O que dificulta ir à UBS?</legend><div id="barreira-opcoes" class="choice-stack"></div><button id="barreira-cancelar" type="button" class="text-button">Cancelar</button></fieldset>

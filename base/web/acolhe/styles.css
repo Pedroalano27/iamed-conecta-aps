@@ -456,6 +456,7 @@ input[type="checkbox"], input[type="radio"] {
 .voice-actions button { flex: 1 1 10rem; }
 #modo-status:empty, #voz-disponibilidade:empty, #voz-status:empty { margin: 0; }
 #modo-status:not(:empty), #voz-disponibilidade:not(:empty), #apoio-autor { margin: .65rem 0; }
+.human-shortcut-note { margin: .85rem 0 .25rem; padding-top: .65rem; border-top: 1px dashed var(--line); }
 #passo-autor { margin: .75rem 0; }
 
 .icon, .question-picture svg {
@@ -630,6 +631,13 @@ button.stat[aria-pressed="true"]::after { content: " ✓"; font-weight: 700; col
 .field-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .6rem; margin-bottom: .3rem; }
 .field-card-head h4, .field-card-head h5 { margin: 0; font-size: var(--size-base); line-height: 1.3; }
 .field-card .text-button { text-align: left; padding-left: 0; }
+.field-card .text-button[aria-pressed="true"] {
+  background: var(--soft);
+  border-color: var(--brand);
+  padding-inline: .55rem;
+  text-decoration: none;
+}
+.field-card .text-button[aria-pressed="true"]::before { content: "✓ "; font-weight: 700; }
 .field-value, .field-status { margin-bottom: .35rem; }
 .field-card-head .field-status { margin-bottom: 0; }
 .field-status.incerto { background: var(--amber-paper); color: var(--amber-ink); }
@@ -951,7 +959,7 @@ dialog::backdrop { background: #202827aa; }
 .rpc-tag.atencao { background: var(--amber-paper); color: var(--amber-ink); border-color: var(--amber); }
 .rpc-tag.positivo { background: var(--blue-paper); color: var(--blue); border-color: var(--blue); }
 .rpc-tag.neutro { background: var(--soft); color: var(--brand); border-color: var(--control-line); }
-.rpc-ev { margin-top: .1rem; }
+.rpc-ev { position: relative; margin-top: .1rem; }
 .rpc-ev-trigger {
   display: inline-flex;
   align-items: center;
@@ -983,9 +991,10 @@ dialog::backdrop { background: #202827aa; }
   .rpc-ev:not([open]) .rpc-ev-trigger:hover::after {
     content: attr(data-tip);
     position: absolute;
-    left: .5rem;
-    right: .5rem;
-    top: calc(100% - .15rem);
+    left: 0;
+    top: calc(100% + .1rem);
+    width: max-content;
+    max-width: min(22rem, 100%);
     z-index: 6;
     padding: .55rem .7rem;
     border-radius: var(--radius);
@@ -997,7 +1006,7 @@ dialog::backdrop { background: #202827aa; }
     text-decoration: none;
     white-space: normal;
     box-shadow: 0 6px 20px #20282744;
-    pointer-events: none;
+    pointer-events: auto;
   }
 }
 
