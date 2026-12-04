@@ -451,7 +451,7 @@ def test_ollama_suporta_num_ctx_e_think_desligado(monkeypatch, tmp_path):
 
 def test_verificador_numeros_pontuacao_milhar_extenso_e_cids():
     ag = dt.montar_agregados(CENTRO, {}, [])
-    # Números legítimos (milhar BR, decimal BR, CIDs, C5, <5) não geram falso positivo.
+    # Números legítimos (milhar BR, decimal BR, CIDs, C5, <5, ressalva 100%, código IBGE) não geram falso positivo.
     acoes_ok = [
         {
             "eixo": "promocao",
@@ -464,24 +464,24 @@ def test_verificador_numeros_pontuacao_milhar_extenso_e_cids():
     ]
     _, ver_ok = dt.verificar_diagnostico(
         ag,
-        "Em 2025 foram 4.969 internações (R$ 18,2 milhões) e PA aferida C5 em 58,0% (meta 70,0%). Células <5.",
-        ["Angina I20 teve 2.641 internações."],
+        "Em 2025 foram 4.969 internações (R$ 18,2 milhões) e PA aferida C5 em 58,0% (meta 70,0%). Células de 1 a 4 aparecem como <5.",
+        ["Angina I20 teve 2.641 internações em Goiânia (IBGE 520870)."],
         acoes_ok,
-        "Dados sintéticos de território e dados municipais de 2023 a 2026.",
+        "ICSAP não significa 100% evitável. Dados sintéticos de território e dados municipais de 2023 a 2026.",
     )
     assert ver_ok["numeros_inventados"] == []
     assert ver_ok["bloqueado"] is False
 
-    # Números inventados com ponto final, milhar e por extenso quantificado são pegos.
+    # Números inventados com ponto final, milhar e por extenso quantificado são pegos (180 não existe no Centro).
     _, ver_inv = dt.verificar_diagnostico(
         ag,
-        "A taxa chegou a 87. Foram 5.555 internações e trinta e sete casos extras.",
+        "A taxa chegou a 87. Foram 5.555 internações, retorno em 180 dias e trinta e sete casos extras.",
         [],
         acoes_ok,
         "Dados sintéticos.",
     )
     assert ver_inv["bloqueado_por_numero"] is True
-    assert {"87", "5555", "37"}.issubset(set(ver_inv["numeros_inventados"]))
+    assert {"87", "5555", "180", "37"}.issubset(set(ver_inv["numeros_inventados"]))
 
 
 def test_persistencia_sqlite_preserva_diagnostico_publicado_por_ubs(monkeypatch, tmp_path):

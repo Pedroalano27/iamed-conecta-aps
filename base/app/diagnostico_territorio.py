@@ -65,6 +65,8 @@ INDICADORES_ROTULOS = {
     "territorio_esus.equipes_esf": "Equipes de Saúde da Família na UBS",
     "territorio_esus.vulnerabilidade_social": "Vulnerabilidade social do território",
     "vigilancia_municipio.vigitel_2023.has_autorreferida_pct": "Vigitel 2023 Goiânia — HAS autorreferida em adultos (%)",
+    "vigilancia_municipio.vigitel_2023.has_18_44_pct": "Vigitel 2023 Goiânia — HAS em 18–44 anos (%)",
+    "vigilancia_municipio.vigitel_2023.has_45_64_pct": "Vigitel 2023 Goiânia — HAS em 45–64 anos (%)",
     "vigilancia_municipio.vigitel_2023.has_65_mais_pct": "Vigitel 2023 Goiânia — HAS em 65+ anos (%)",
     "vigilancia_municipio.vigitel_2023.hipertensos_usam_remedio_pct": "Vigitel 2023 Goiânia — hipertensos em uso de medicação (%)",
     "vigilancia_municipio.vigitel_2023.hipertensos_sem_remedio_pct": "Vigitel 2023 Goiânia — hipertensos sem uso de medicação (%)",
@@ -76,8 +78,10 @@ INDICADORES_ROTULOS = {
     "vigilancia_municipio.obitos_sim.2025.doencas_hipertensivas_i10_i15": "SIM 2025 Goiânia — óbitos por doenças hipertensivas (I10–I15)",
     "vigilancia_municipio.obitos_sim.2025.cerebrovasculares_i60_i69": "SIM 2025 Goiânia — óbitos por doenças cerebrovasculares",
     "vigilancia_municipio.obitos_sim.2025.isquemicas_i20_i25": "SIM 2025 Goiânia — óbitos por doenças isquêmicas do coração",
+    "vigilancia_municipio.obitos_sim.2025.aparelho_circulatorio_i00_i99": "SIM 2025 Goiânia — óbitos do aparelho circulatório (I00–I99)",
     "vigilancia_municipio.obitos_sim.variacao_hipertensivas_2023_2025_pct": "SIM Goiânia — variação de óbitos hipertensivos 2023–2025 (%)",
     "acolheaps_ubs.acolhimentos_total": "AcolheAPS UBS — total de acolhimentos digitais",
+    "acolheaps_ubs.com_ajuda_familiar_ou_acs": "AcolheAPS UBS — acolhimentos com ajuda de familiar ou ACS",
     "acolheaps_ubs.por_prioridade": "AcolheAPS UBS — distribuição por prioridade",
     "acolheaps_ubs.orientados_192": "AcolheAPS UBS — casos orientados ao 192",
     "acolheaps_ubs.barreiras_acesso": "AcolheAPS UBS — barreiras de acesso registradas",
@@ -86,6 +90,7 @@ INDICADORES_ROTULOS = {
     "acolheaps_ubs.piora_voltou_para_fila": "AcolheAPS UBS — retornos à fila por 'Piorei'",
     "acolheaps_ubs.orientacoes_publicadas": "AcolheAPS UBS — orientações pós-consulta publicadas",
     "acolheaps_ubs.orientacoes_lidas": "AcolheAPS UBS — orientações lidas pelos pacientes",
+    "acolheaps_ubs.checkins_agendados": "AcolheAPS UBS — check-ins agendados",
     "acolheaps_ubs.facilidade_acolhimento_pct": "AcolheAPS UBS — avaliação 'Foi fácil?' no acolhimento (%)",
     "acolheaps_ubs.facilidade_orientacao_pct": "AcolheAPS UBS — avaliação 'Foi fácil?' nas orientações (%)",
 }
@@ -370,7 +375,7 @@ def dados_graficos(agregados: dict) -> dict:
 
 
 def _numeros_na_entrada(agregados: dict) -> set[str]:
-    """Extrai o conjunto fechado de números autorizados presentes no JSON de agregados."""
+    """Extrai o conjunto fechado de números autorizados presentes nos valores do JSON de agregados."""
     permitidos: set[str] = set()
 
     def percorrer(obj):
@@ -379,7 +384,7 @@ def _numeros_na_entrada(agregados: dict) -> set[str]:
                 permitidos.add(n)
         elif isinstance(obj, dict):
             for k, v in obj.items():
-                if k in ("gerado_em", "codigo_ibge"):
+                if k in ("gerado_em", "indicadores_disponiveis"):
                     continue
                 if k in ("18_a_44", "45_a_64", "65_mais", "adultos_18_mais"):
                     for d in re.findall(r"\d+", k):
@@ -389,8 +394,8 @@ def _numeros_na_entrada(agregados: dict) -> set[str]:
         elif isinstance(obj, list):
             for item in obj:
                 percorrer(item)
-        elif isinstance(obj, str) and "<5" in obj:
-            permitidos.add("5")
+        elif isinstance(obj, str):
+            permitidos.update(extrair_numeros_texto(obj))
 
     percorrer(agregados)
     # 192 (SAMU) e 5 (limiar de privacidade <5) fazem parte explícita dos rótulos/regras da entrada.
