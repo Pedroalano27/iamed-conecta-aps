@@ -24,30 +24,95 @@
           <section id="rpc-checkins" class="rpc-card rpc-checkins" aria-labelledby="rpc-checkins-titulo"><h3 id="rpc-checkins-titulo">Últimos check-ins</h3><div id="rpc-checkins-lista"></div></section>
         </div>
       </section>
-      <div class="review-grid">
-        <div class="review-decision">
-          <section class="panel" aria-labelledby="decisao-titulo"><h2 id="decisao-titulo">Decisão sugerida</h2><div id="decisao-conteudo"></div><h3>Comparar fontes</h3><div id="comparacao" class="comparison"></div><div id="tarefas-acs"></div></section>
-          <section id="pec-painel" class="panel pec-panel" aria-labelledby="pec-titulo" hidden>
-            <h2 id="pec-titulo">Registro manual no e-SUS PEC</h2>
-            <p class="small muted">Gera o texto SOAP deste caso para colar no prontuário. O AcolheAPS não grava no PEC: o registro é manual. O código CIAP-2 (K86) aparece apenas como sugestão sujeita à confirmação clínica.</p>
-            <div class="fact-actions"><button type="button" id="caso-copiar-pec" class="secondary">Copiar para o PEC</button></div>
-            <p id="pec-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p>
-            <div id="pec-copia-manual" hidden>
-              <label for="pec-texto">Texto SOAP para cópia manual</label>
-              <p class="small muted">Selecione o texto abaixo e copie (Ctrl+C no computador ou toque e segure no celular) para colar no PEC.</p>
-              <textarea id="pec-texto" rows="12" readonly></textarea>
-            </div>
+
+      <section class="case-actions-section" aria-labelledby="caso-acoes-titulo">
+        <h2 id="caso-acoes-titulo">Ações da equipe</h2>
+        <div id="caso-atalho-contradito"></div>
+        <div class="case-actions-grid">
+          <section class="case-action-card" aria-labelledby="reclassificar-titulo">
+            <h3 id="reclassificar-titulo">Reclassificar prioridade</h3>
+            <p class="small muted">Subir a prioridade é livre; baixar exige enfermeiro(a) ou médico(a) e justificativa com pelo menos 10 caracteres.</p>
+            <p id="reclassificar-perfil" class="small muted"></p>
+            <form id="form-reclassificar">
+              <div id="prioridade-botoes" class="priority-actions" role="group" aria-label="Escolher nova prioridade"></div>
+              <p id="mudanca-prevista" class="feedback" role="status" aria-live="polite"></p>
+              <label for="justificativa">Justificativa <span id="justificativa-exigencia">(obrigatória ao baixar)</span></label>
+              <textarea id="justificativa" rows="3" aria-describedby="reclassificar-ajuda"></textarea>
+              <p id="reclassificar-ajuda" class="small muted">Selecione a nova prioridade e confira o sentido da mudança antes de confirmar.</p>
+              <button type="submit" id="confirmar-prioridade" disabled>Confirmar reclassificação</button>
+              <p id="reclassificar-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p>
+            </form>
           </section>
-          <section class="panel" aria-labelledby="reclassificar-titulo"><h2 id="reclassificar-titulo">Reclassificar prioridade</h2><p>A redução de prioridade exige enfermeiro(a) ou médico(a) e justificativa com pelo menos 10 caracteres.</p><p id="reclassificar-perfil" class="muted"></p><form id="form-reclassificar"><label for="justificativa">Justificativa <span id="justificativa-exigencia">(obrigatória ao baixar)</span></label><textarea id="justificativa" rows="3" aria-describedby="reclassificar-ajuda"></textarea><p id="reclassificar-ajuda" class="small muted">Selecione a nova prioridade e confira o sentido da mudança antes de confirmar.</p><div id="prioridade-botoes" class="priority-actions" role="group" aria-label="Escolher nova prioridade"></div><p id="mudanca-prevista" class="feedback" role="status" aria-live="polite"></p><button type="submit" id="confirmar-prioridade" disabled>Confirmar reclassificação</button><p id="reclassificar-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p></form></section>
-          <details class="panel"><summary>Lacunas a confirmar <span id="lacunas-total"></span></summary><div id="caso-lacunas"></div></details>
+          <div class="case-actions-side">
+            <section class="case-action-card" aria-labelledby="acoes-tele-titulo">
+              <h3 id="acoes-tele-titulo">Teleconsulta e tarefas</h3>
+              <div id="tarefas-acs"></div>
+            </section>
+            <section id="pec-painel" class="case-action-card pec-panel" aria-labelledby="pec-titulo" hidden>
+              <h3 id="pec-titulo">Exportar para o e-SUS PEC</h3>
+              <p class="small muted">Copia o resumo SOAP deste caso para colar no prontuário. O registro no PEC é manual e o CIAP-2 (K86) aparece só como sugestão sujeita à confirmação clínica.</p>
+              <div class="fact-actions"><button type="button" id="caso-copiar-pec" class="secondary">Copiar para o PEC</button></div>
+              <p id="pec-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p>
+              <div id="pec-copia-manual" hidden>
+                <label for="pec-texto">Texto SOAP para cópia manual</label>
+                <p class="small muted">Selecione o texto abaixo e copie (Ctrl+C no computador ou toque e segure no celular) para colar no PEC.</p>
+                <textarea id="pec-texto" rows="12" readonly></textarea>
+              </div>
+            </section>
+          </div>
         </div>
-        <div class="review-source">
-          <section class="panel" aria-labelledby="relato-titulo"><h2 id="relato-titulo">Relato mascarado</h2><p class="small muted">Selecione a evidência de um campo para localizar o trecho no relato.</p><div id="relato-mascarado" class="source-text" tabindex="0" aria-label="Relato com evidências grifadas"></div><div id="pii-chips" class="chips" aria-label="Dados pessoais mascarados"></div><div id="conversa-caso"></div><div id="formulario-original"></div></section>
-          <section class="panel" aria-labelledby="campos-titulo"><div class="section-heading"><h2 id="campos-titulo">Campos extraídos</h2><span id="extracao-origem" class="small muted"></span></div><div id="campos-extraidos" class="field-list"></div></section>
+      </section>
+
+      <section class="case-details-group" aria-labelledby="detalhes-caso-titulo">
+        <div class="case-details-head">
+          <h2 id="detalhes-caso-titulo">Detalhes para conferência</h2>
+          <p class="small muted">Abra só se precisar conferir o relato mascarado, cada campo extraído, as regras aplicadas ou o histórico.</p>
         </div>
-      </div>
-      <section class="panel" aria-labelledby="fatos-titulo"><h2 id="fatos-titulo">Fatos confirmados</h2><p class="small muted">Histórico de confirmações e correções factuais; não é validação clínica nem classificação de risco.</p><div id="caso-fatos"></div></section>
-      <section class="panel" aria-labelledby="historico-titulo"><h2 id="historico-titulo">Histórico do caso</h2><div id="historico"></div></section>
+
+        <details id="detalhes-evidencias" class="panel case-details">
+          <summary>Relato mascarado, formulário e campos extraídos <span id="detalhes-evidencias-resumo" class="details-meta"></span></summary>
+          <div class="review-grid review-evidence-grid">
+            <section class="review-source panel-inner" aria-labelledby="relato-titulo">
+              <h3 id="relato-titulo">Relato mascarado</h3>
+              <p class="small muted">Selecione um trecho nos campos ao lado para destacar no relato.</p>
+              <div id="relato-mascarado" class="source-text" tabindex="0" aria-label="Relato com evidências grifadas"></div>
+              <div id="pii-chips" class="chips" aria-label="Dados pessoais mascarados"></div>
+              <div id="conversa-caso"></div>
+              <div id="formulario-original"></div>
+            </section>
+            <section class="review-decision panel-inner" aria-labelledby="campos-titulo">
+              <div class="section-heading">
+                <h3 id="campos-titulo">Campos extraídos (formulário × relato)</h3>
+                <span id="extracao-origem" class="small muted"></span>
+              </div>
+              <div id="campos-extraidos" class="field-list"></div>
+            </section>
+          </div>
+        </details>
+
+        <details id="detalhes-decisao" class="panel case-details">
+          <summary><span id="decisao-titulo">Por que esta prioridade? (regras, fontes e comparação)</span> <span id="decisao-motivos-total" class="details-meta"></span></summary>
+          <div id="decisao-conteudo"></div>
+          <h3>Comparar fontes</h3>
+          <div id="comparacao" class="comparison"></div>
+        </details>
+
+        <details class="panel case-details">
+          <summary>Detalhe das lacunas a confirmar <span id="lacunas-total" class="details-meta"></span></summary>
+          <div id="caso-lacunas"></div>
+        </details>
+
+        <details class="panel case-details">
+          <summary><span id="fatos-titulo">Fatos confirmados e corrigidos</span> <span id="fatos-total" class="details-meta"></span></summary>
+          <p class="small muted">Histórico de confirmações e correções factuais; não é validação clínica nem classificação de risco.</p>
+          <div id="caso-fatos"></div>
+        </details>
+
+        <details class="panel case-details">
+          <summary><span id="historico-titulo">Histórico do caso</span> <span id="historico-total" class="details-meta"></span></summary>
+          <div id="historico"></div>
+        </details>
+      </section>
     </div>
   </main>
 </body>

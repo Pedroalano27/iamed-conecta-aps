@@ -85,8 +85,62 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
   }
 
   let sala = null;
+  let modoVideo = null;
+  let salaPollTimer = null;
+  let salvandoConcordancia = false;
+  let consulta = { concordancia_paciente: null, transcricao_ligada: false };
   let carregando = false;
   let carregadoUmaVez = false;
+  function pararPollSala() {
+    clearTimeout(salaPollTimer);
+    salaPollTimer = null;
+  }
+  function atualizarConsultaUI(novaConsulta) {
+    const conc = typeof novaConsulta?.concordancia_paciente === "boolean" ? novaConsulta.concordancia_paciente : null;
+    const ligada = Boolean(sala && novaConsulta?.transcricao_ligada);
+    consulta = { concordancia_paciente: conc, transcricao_ligada: ligada };
+    $("video-concordar-sim")?.setAttribute("aria-pressed", String(conc === true));
+    $("video-concordar-nao")?.setAttribute("aria-pressed", String(conc === false));
+    if ($("video-transcricao-badge")) $("video-transcricao-badge").hidden = !ligada;
+    window.AcolheVideo?.ativa?.()?.definirTranscricaoLigada?.(ligada);
+  }
+  function iniciarPollSala() {
+    pararPollSala();
+    if (!sala || !token) return;
+    const agendar = () => {
+      if (!sala || !token) return;
+      salaPollTimer = setTimeout(async () => {
+        if (!sala || !token) return;
+        try {
+          const ep = await api("/api/paciente/episodio");
+          const salaNova = ep.sala_video || null;
+          const tinhaSalaAntes = Boolean(sala);
+          sala = salaNova;
+          atualizarConsultaUI(ep.consulta);
+          if (tinhaSalaAntes && !salaNova) {
+            pararPollSala();
+            $("cuidado-video").hidden = true;
+            sairVideo({ enviarBye: false });
+            feedback("video-status", "A consulta por vídeo foi encerrada pelo médico. Quando as orientações ficarem prontas, elas aparecem aqui.");
+            if (ep.estado === "orientacao_disponivel" && ep.orientacao) {
+              await carregar(false);
+            }
+            return;
+          }
+          if (ep.estado === "orientacao_disponivel" && ep.orientacao && $("cuidado-orientacao").hidden) {
+            await carregar(false);
+          }
+        } catch (error) {
+          if (error?.status === 401 || error?.status === 404) {
+            pararPollSala();
+            return;
+          }
+        }
+        if (sala && token) agendar();
+      }, 3500);
+    };
+    agendar();
+  }
   async function carregar(manual = false) {
     if (carregando) return;
     carregando = true;
@@ -135,7 +189,14 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
 
     sala = ep.sala_video || null;
     $("cuidado-video").hidden = !sala;
-    if (!sala) sairVideo();
+    atualizarConsultaUI(ep.consulta);
+    if (!sala) {
+      pararPollSala();
+      sairVideo({ enviarBye: false });
+    } else {
+      if ($("video-alt-jitsi")) $("video-alt-jitsi").hidden = !window.AcolheJitsi;
+      iniciarPollSala();
+    }
     const temOrientacao = ep.estado === "orientacao_disponivel" && ep.orientacao;
     $("cuidado-estado").hidden = temOrientacao;
     $("cuidado-orientacao").hidden = !temOrientacao;
@@ -185,27 +246,115 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     }
   }
 
-  // Consulta por vídeo: a sala vem do servidor (aberta pelo médico). Sem conta, sem aplicativo, sem gravação.
-  function sairVideo() {
+  // Consulta por vídeo: WebRTC 1:1 pelo link (HTTPS), sem conta e sem app; Jitsi permanece como alternativa.
+  function sairVideo(opts = {}) {
+    modoVideo = null;
+    window.AcolheVideo?.fechar?.({ silencioso: true, restaurarFoco: false, enviarBye: Boolean(opts.enviarBye), origem: opts.origem || "local" });
     window.AcolheJitsi?.fechar({ silencioso: true, restaurarFoco: false });
     $("video-palco").replaceChildren();
     $("video-entrar").hidden = false; $("video-sair").hidden = true;
   }
-  $("video-entrar").onclick = async () => {
+  async function entrarJitsi() {
     if (!sala) return;
-    if (!window.AcolheJitsi) { feedback("video-status", "A consulta por vídeo não abriu neste aparelho. Tente recarregar a página ou fale com a UBS.", "error"); return; }
+    if (!window.AcolheJitsi) { feedback("video-status", "A sala alternativa não abriu neste aparelho. Tente recarregar a página ou fale com a UBS.", "error"); return; }
+    window.AcolheVideo?.fechar?.({ silencioso: true, restaurarFoco: false, enviarBye: false });
     $("video-entrar").disabled = true;
-    feedback("video-status", "Entrando…");
+    if ($("video-usar-jitsi")) $("video-usar-jitsi").disabled = true;
+    feedback("video-status", "Entrando pela opção alternativa…");
     const r = await window.AcolheJitsi.abrir($("video-palco"), {
-      sala, nomeExibicao: "Paciente", tituloIframe: "Consulta por vídeo com a equipe da UBS", altura: "70vh",
-      onEvento: tipo => { if (tipo === "saiu") { sairVideo(); feedback("video-status", "Você saiu da consulta. Pode entrar de novo pelo botão."); } }
+      sala, contexto: "paciente", nomeExibicao: "Paciente", tituloIframe: "Consulta por vídeo com a equipe da UBS", altura: "70vh",
+      onEvento: tipo => { if (tipo === "saiu") { sairVideo({ enviarBye: false }); feedback("video-status", "Você saiu da consulta. Pode entrar de novo pelo botão."); } }
     });
     $("video-entrar").disabled = false;
-    if (r.ok) { $("video-entrar").hidden = true; $("video-sair").hidden = false; feedback("video-status", ""); }
-    else feedback("video-status", "Não foi possível abrir o vídeo aqui. Tente de novo ou use a opção abaixo. Se continuar sem funcionar, fale com a UBS.", "error");
+    if ($("video-usar-jitsi")) $("video-usar-jitsi").disabled = false;
+    if (r.ok) { modoVideo = "jitsi"; $("video-entrar").hidden = true; $("video-sair").hidden = false; feedback("video-status", ""); }
+    else feedback("video-status", "Não foi possível abrir o vídeo aqui. Se continuar sem funcionar, a equipe da UBS fala com você por telefone.", "error");
+  }
+  $("video-entrar").onclick = async () => {
+    if (!sala) return;
+    if (!window.AcolheVideo) {
+      if (window.AcolheJitsi) { await entrarJitsi(); return; }
+      feedback("video-status", "A consulta por vídeo não abriu neste aparelho. Tente recarregar a página ou fale com a UBS.", "error");
+      return;
+    }
+    $("video-entrar").disabled = true;
+    if ($("video-usar-jitsi")) $("video-usar-jitsi").disabled = true;
+    feedback("video-status", "Abrindo a consulta por vídeo…");
+    const r = await window.AcolheVideo.abrir($("video-palco"), {
+      papel: "paciente",
+      api,
+      elementoRetornoFoco: $("video-entrar"),
+      onAlternativaJitsi: window.AcolheJitsi ? entrarJitsi : undefined,
+      onEstado: (_estado, msg) => {
+        if (msg) feedback("video-status", msg);
+      },
+      onSaiu: ({ origem }) => {
+        modoVideo = null;
+        $("video-entrar").hidden = false;
+        $("video-sair").hidden = true;
+        if (origem === "sala_fechada" || origem === "remoto") {
+          feedback("video-status", "O médico encerrou a consulta por vídeo. Quando as orientações ficarem prontas, elas aparecem aqui.");
+        } else if (origem === "local") {
+          feedback("video-status", "Você saiu da consulta. Pode entrar de novo pelo botão.");
+        }
+      },
+      onErro: ({ mensagem }) => {
+        if (mensagem) feedback("video-status", mensagem, "error");
+      }
+    });
+    $("video-entrar").disabled = false;
+    if ($("video-usar-jitsi")) $("video-usar-jitsi").disabled = false;
+    if (r.ok) {
+      modoVideo = "webrtc";
+      $("video-entrar").hidden = true;
+      $("video-sair").hidden = false;
+      r.sessao?.definirTranscricaoLigada?.(consulta.transcricao_ligada);
+    } else if (r.erro?.message) {
+      feedback("video-status", r.erro.message, "error");
+    }
   };
-  $("video-sair").onclick = () => { sairVideo(); feedback("video-status", "Você saiu da consulta. Pode entrar de novo pelo botão."); $("video-entrar").focus(); };
-  window.addEventListener("pagehide", () => { pararFala(); window.AcolheJitsi?.fechar({ silencioso: true, restaurarFoco: false }); });
+  if ($("video-usar-jitsi")) $("video-usar-jitsi").onclick = () => entrarJitsi();
+  $("video-sair").onclick = () => {
+    const eraWebrtc = modoVideo === "webrtc";
+    sairVideo({ enviarBye: eraWebrtc, origem: "local" });
+    feedback("video-status", "Você saiu da consulta. Pode entrar de novo pelo botão.");
+    $("video-entrar").focus();
+  };
+  async function responderConcordanciaPaciente(concorda) {
+    if (!sala || salvandoConcordancia) return;
+    salvandoConcordancia = true;
+    if ($("video-concordar-sim")) $("video-concordar-sim").disabled = true;
+    if ($("video-concordar-nao")) $("video-concordar-nao").disabled = true;
+    feedback("video-concordancia-status", "Salvando sua resposta…");
+    try {
+      const res = await api("/api/paciente/consulta/concordancia", { concorda });
+      atualizarConsultaUI(res);
+      if (concorda && res?.transcricao_ligada) {
+        feedback("video-concordancia-status", "Você concordou. A transcrição está ligada. O áudio não é guardado.", "success");
+      } else if (concorda) {
+        feedback("video-concordancia-status", "Você concordou. A transcrição só liga se o médico também concordar. Se mudar de ideia, toque em Não concordo.", "success");
+      } else {
+        feedback("video-concordancia-status", "Tudo bem. A consulta por vídeo acontece normalmente, sem gravar o áudio.");
+      }
+    } catch (error) {
+      const msg = error?.status === 404
+        ? "O registro de concordância ainda não está disponível neste servidor. Você pode entrar na consulta normalmente."
+        : error.message;
+      feedback("video-concordancia-status", msg, "error");
+    } finally {
+      salvandoConcordancia = false;
+      if ($("video-concordar-sim")) $("video-concordar-sim").disabled = false;
+      if ($("video-concordar-nao")) $("video-concordar-nao").disabled = false;
+    }
+  }
+  if ($("video-concordar-sim")) $("video-concordar-sim").onclick = () => responderConcordanciaPaciente(true);
+  if ($("video-concordar-nao")) $("video-concordar-nao").onclick = () => responderConcordanciaPaciente(false);
+  window.addEventListener("pagehide", () => {
+    pararPollSala();
+    pararFala();
+    window.AcolheVideo?.fechar?.({ silencioso: true, restaurarFoco: false, enviarBye: true });
+    window.AcolheJitsi?.fechar({ silencioso: true, restaurarFoco: false });
+  });
 
   document.querySelectorAll("[data-checkin]").forEach(b => b.addEventListener("click", async () => {
     const botoes = Array.from(document.querySelectorAll("[data-checkin]"));
@@ -219,8 +368,10 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       const piorou = b.dataset.checkin === "piorou";
       if (piorou || r.ligar_192) {
         sala = null;
+        pararPollSala();
+        atualizarConsultaUI(null);
         $("cuidado-video").hidden = true;
-        sairVideo();
+        sairVideo({ enviarBye: modoVideo === "webrtc" });
         alerta192(r.alerta_192, r.ligar_192, r.ligar_192);
       }
       $("checkin-alerta-192").hidden = !(piorou && !r.ligar_192);

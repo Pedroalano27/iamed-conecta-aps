@@ -8,6 +8,7 @@
   <title>AcolheAPS · Meu atendimento</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="jitsi.js"></script>
+  <script defer src="videochamada.js"></script>
   <script defer src="cuidado.js"></script>
   <script defer src="lembretes.js"></script>
   <script defer src="app.js"></script>
@@ -26,16 +27,37 @@
     </div>
 
     <section id="cuidado-video" class="panel patient-step" aria-labelledby="video-titulo" hidden>
-      <h2 id="video-titulo" tabindex="-1">Consulta por vídeo</h2>
-      <p class="lead">O médico abriu a sala. Toque no botão para entrar.</p>
-      <p>O celular vai pedir para usar a câmera e o microfone. Toque em <strong>Permitir</strong>.</p>
-      <p class="muted small">O vídeo não é gravado. Só se você concordar, o médico pode usar o computador da UBS para passar a fala para texto; o áudio é apagado logo depois.</p>
+      <div class="vc-panel-head">
+        <h2 id="video-titulo" tabindex="-1">Consulta por vídeo</h2>
+        <span id="video-transcricao-badge" class="vc-transcricao-badge" role="status" aria-live="polite" hidden><span class="vc-dot" aria-hidden="true"></span><span>Transcrição ligada</span></span>
+      </div>
+      <p class="lead">O médico abriu a sala. Toque no botão abaixo para entrar.</p>
+      <p>O celular vai pedir para usar a câmera e o microfone. Toque em <strong>Permitir</strong>. O vídeo não é gravado.</p>
+      <details class="vc-perm-help">
+        <summary>E se eu negar a câmera ou o microfone sem querer?</summary>
+        <p class="small">Toque no ícone de cadeado ou configurações perto do endereço lá em cima da tela, libere a Câmera e o Microfone e toque de novo em Entrar. Se não conseguir, a equipe da UBS fala com você por telefone.</p>
+      </details>
+      <div id="video-concordancia" class="vc-consent-box">
+        <h3 id="video-concordancia-titulo">Passar a fala para texto</h3>
+        <p>O áudio desta consulta será transformado em texto para o médico. O áudio não é guardado. Você concorda?</p>
+        <div class="choice-stack vc-consent-actions" role="group" aria-labelledby="video-concordancia-titulo">
+          <button id="video-concordar-sim" type="button" class="secondary full" aria-pressed="false">Sim, eu concordo</button>
+          <button id="video-concordar-nao" type="button" class="secondary full" aria-pressed="false">Não concordo</button>
+        </div>
+        <p id="video-concordancia-status" class="feedback" role="status" aria-live="polite"></p>
+        <p class="small muted">Se você não concordar, a consulta por vídeo acontece normalmente, só sem gravar o áudio.</p>
+      </div>
       <button id="video-entrar" type="button" class="full">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h12v10H3zm12 4 6-4v10l-6-4"/></svg>Entrar na consulta por vídeo
       </button>
       <button id="video-sair" type="button" class="secondary full" hidden>Sair da consulta</button>
       <p id="video-status" class="feedback" role="status" aria-live="polite"></p>
       <div id="video-palco"></div>
+      <details id="video-alt-jitsi" class="vc-alt-jitsi">
+        <summary>Não conseguiu abrir o vídeo? Outras opções</summary>
+        <p class="small muted">Se o vídeo principal não conectar neste aparelho, você pode tentar a sala alternativa (Jitsi). Se ainda não funcionar, a equipe da UBS fala com você por telefone.</p>
+        <button id="video-usar-jitsi" type="button" class="secondary full">Usar Jitsi</button>
+      </details>
     </section>
 
     <section id="cuidado-estado" class="panel patient-step" aria-labelledby="estado-titulo" hidden>
