@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles.css">
   <script defer src="jitsi.js"></script>
   <script defer src="cuidado.js"></script>
+  <script defer src="lembretes.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body data-page="cuidado" class="patient-page">
@@ -87,6 +88,21 @@
         <p>Se piorar muito ou tiver dor no peito, falta de ar, boca torta, fraqueza de um lado ou desmaio, ligue 192 agora.</p>
         <a class="button secondary full" href="tel:192">Ligar para 192</a>
       </div>
+    </section>
+
+    <section id="lembretes-bloco" class="panel patient-step" aria-labelledby="lembretes-titulo" hidden>
+      <h2 id="lembretes-titulo">Quer um lembrete?</h2>
+      <p>No dia combinado, a equipe vai querer saber como você está.</p>
+      <p id="lembrete-quando" class="lead" hidden></p>
+      <p id="lembrete-ativo" class="feedback success" hidden>Avisos ligados neste celular.</p>
+      <div class="choice-stack">
+        <button type="button" id="lembrete-ligar" class="secondary" hidden>Receber aviso neste celular</button>
+        <a id="lembrete-agenda" class="button secondary" hidden>Pôr o lembrete na agenda do celular</a>
+        <button type="button" id="lembrete-desligar" class="text-button" hidden>Desligar os avisos</button>
+      </div>
+      <p id="lembrete-sem-push" class="small muted" hidden>Este navegador não mostra avisos. Use o lembrete na agenda.</p>
+      <p class="small muted">O aviso não mostra nada sobre a sua saúde: só pede para você abrir o AcolheAPS.</p>
+      <p id="lembretes-status" class="feedback" role="status" aria-live="polite"></p>
     </section>
 
     <p class="muted">Esta demonstração usa só dados inventados. Ela não liga, não marca consulta e não chama socorro.</p>

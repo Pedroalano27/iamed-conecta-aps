@@ -979,3 +979,8 @@ app.include_router(rotas_publicas)
 # Painel de gestão da UBS (só contagens agregadas; ver app/painel.py).
 from . import painel as _painel  # noqa: E402
 app.include_router(_painel.rotas(_copiar_fila, _verificar_silencio))
+
+# Lembretes do check-in no celular (Web Push sem conteúdo; ver app/lembretes.py).
+# Recebe o FILA real (grava a inscrição do aparelho); toda mudança passa por _alterar_estado.
+from . import lembretes as _lembretes  # noqa: E402
+app.include_router(_lembretes.rotas(lambda: FILA, episodio, _alterar_estado))

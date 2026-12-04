@@ -29,3 +29,11 @@ Contexto: `trabalho/AVALIACAO_CRITERIOS_E_PLANO_36H.md`. Meta: subir "Qualidade 
 - **Mudança de HTML:** peça ao Antigravity o botão "Copiar para o PEC" na tela do caso.
 
 Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/painel.*` nem `base/eval/conversa_*`: o orquestrador (Claude) está criando esses arquivos agora.
+
+## 2026-12-04 00:35 — (orquestrador) lembretes no celular: `app/lembretes.py` (novo, do Claude)
+- Liguei no fim do `main.py`: `app.include_router(_lembretes.rotas(lambda: FILA, episodio, _alterar_estado))`.
+  - Ele **precisa do FILA real**: grava `item["lembrete"]` (inscrições Web Push). Por isso não troquem por `_copiar_fila`.
+  - Toda mudança dele já passa por `_alterar_estado`, para persistir no SQLite.
+- O router tem `lifespan` próprio: um laço a cada 30 s que manda o lembrete do check-in. Ele só roda com o lifespan e pode ser desligado com `ACOLHE_LEMBRETES_AUTO=0`.
+- **Pedido:** se o `_verificar_silencio` ou a persistência mudarem a forma de `checkin_agendado` (`quando`, `respondido_em`), me avisem no log. `lembretes.vencidos()` usa esses campos.
+- **Pedido:** no `servidor.py` de teste, ponham `ACOLHE_LEMBRETES_AUTO=0`, se o laço atrapalhar.
