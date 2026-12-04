@@ -19,10 +19,9 @@ from app.config import ROOT, env, load_task
 from app.llm import LLMIndisponivel, MARITACA_MODELO_PADRAO, MARITACA_URL_PADRAO
 from app.triagem import carregar_regras
 from eval.run_triagem import avaliar_caso, extrair_campos
-from eval.uso_maritaca import MedicaoInterrompida, PRECO_ENTRADA, PRECO_SAIDA, UsoMaritaca
+from eval.uso_maritaca import MedicaoInterrompida, PRECO_ENTRADA, PRECO_SAIDA, TETO_F5, UsoMaritaca
 
 REFERENCIA = Path(__file__).with_name("linha_de_base.json")
-TETO_F5 = Decimal(30)
 PRECOS = {
     "s5-br-sp": (PRECO_ENTRADA, PRECO_SAIDA),
     "s5": (Decimal("0.00000050"), Decimal("0.00000250")),
@@ -80,7 +79,7 @@ def main(argv=None) -> int:
         if not math.isfinite(intervalo) or any(not v.is_finite() or not 0 <= v <= TETO_F5 for v in (anterior, maximo)):
             raise ValueError
     except (InvalidOperation, ValueError):
-        parser.error("Informe gastos entre 0 e 30 reais e um EVAL_INTERVALO válido.")
+        parser.error(f"Informe gastos entre 0 e {TETO_F5} reais e um EVAL_INTERVALO válido.")
     try:
         conjuntos = carregar_conjuntos()
     except (OSError, KeyError, ValueError) as erro:

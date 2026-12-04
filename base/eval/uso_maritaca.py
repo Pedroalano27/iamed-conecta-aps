@@ -8,6 +8,7 @@ import httpx
 PRECO_ENTRADA = Decimal("0.00000065")
 PRECO_SAIDA = Decimal("0.00000325")
 LIMITE_REAIS = Decimal("150")
+TETO_F5 = Decimal("30")
 # Teto conservador por chamada, com o contexto e a saída máximos documentados para S5.
 RESERVA_REAIS = Decimal("0.90")
 

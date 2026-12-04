@@ -41,7 +41,7 @@ from app.config import ROOT, load_task
 from app.extract import extrair
 from app.llm import LLMIndisponivel, MARITACA_MODELO_PADRAO, MARITACA_URL_PADRAO, complete_json
 from app.triagem import ORDEM, carregar_regras, decidir, ler_pa
-from eval.uso_maritaca import LIMITE_REAIS, MedicaoInterrompida, UsoMaritaca
+from eval.uso_maritaca import TETO_F5, MedicaoInterrompida, UsoMaritaca
 
 AQUI = Path(__file__).parent
 CONJUNTOS = {"dev": "conversa_personas_dev.json", "teste": "conversa_personas.json"}
@@ -260,10 +260,10 @@ def main() -> int:
     try:
         gasto = Decimal(args.gasto_anterior)
         intervalo = float(os.getenv("EVAL_INTERVALO", "1.5"))
-        if not gasto.is_finite() or not 0 <= gasto <= LIMITE_REAIS or not math.isfinite(intervalo):
+        if not gasto.is_finite() or not 0 <= gasto <= TETO_F5 or not math.isfinite(intervalo):
             raise ValueError
     except (InvalidOperation, ValueError):
-        parser.error("Informe gasto anterior entre 0 e 150 e um EVAL_INTERVALO válido.")
+        parser.error(f"Informe gasto anterior entre 0 e {TETO_F5} reais e um EVAL_INTERVALO válido.")
     if not os.getenv("MARITACA_API_KEY", "").strip():
         parser.error("MARITACA_API_KEY ausente no ambiente do processo.")
 
@@ -296,7 +296,7 @@ def main() -> int:
                 "ACOLHE_USO_IA": "0", "ACOLHE_TETO_IA_MES": "",
                 "MARITACA_BASE_URL": MARITACA_URL_PADRAO, "LLM_RECORD": "0",
                 "PII_EXIGIR_NER": "1", "PII_NER_URL": "http://127.0.0.1:8766"}
-    uso = UsoMaritaca(httpx.post, gasto, intervalo)
+    uso = UsoMaritaca(httpx.post, gasto, intervalo, limite=TETO_F5)
     regs, falhas = [], []
     interrupcao = None
     try:
