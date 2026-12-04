@@ -1,0 +1,6 @@
+Rodada 7 concluída. Atualizei o Top 10, o slide 3 e a resposta à banca sobre adesão e pós-consulta. [Síntese do pitch](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/entregas/PESQUISA_PITCH.md>) · [Log da rodada](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/agentes/LOG_PESQUISA.md:15>)
+
+- A adesão a anti-hipertensivos foi estimada em **44,4%** numa metanálise de 104 estudos brasileiros, com grande variação entre eles. [Coelho et al.](https://www.scielo.br/j/csc/a/bX4JHVgJ3LTJzms4yv6xMDJ/?lang=pt)
+- Em uma clínica de atenção primária da Eslovênia, **32,0%** dos adultos esqueceram pelo menos uma orientação oral até o retorno. No ensaio brasileiro ESSENCE, acrescentar lembretes de dose ao SMS informativo não mostrou ganho estatisticamente significativo na adesão. O efeito do AcolheAPS ainda precisa ser medido em campo. [Estudo esloveno](https://link.springer.com/article/10.1186/1471-2296-12-141) · [Ensaio ESSENCE](https://cadernos.ensp.fiocruz.br/ojs/index.php/csp/article/download/8752/20150/55049#page=1)
+
+**Testes:** 379 no pytest, 5 contratos e 12 grupos de fluxos aprovados com IA simulada. Encerrei o servidor de teste e confirmei que a porta 8844 ficou livre. A política de execução bloqueou a limpeza dos dois diretórios temporários do pytest. Conferência visual e áudio real seguem manuais.
