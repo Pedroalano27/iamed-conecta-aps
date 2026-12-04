@@ -29,7 +29,9 @@ $SSH "$DESTINO" "IP=$IP VERSAO=$VERSAO bash -s" <<'REMOTO'
 set -euo pipefail
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
   sudo apt-get update -qq
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io docker-compose-v2 openssl
+  # Ubuntu chama o Compose v2 de docker-compose-v2; no Debian 13 ele é o pacote docker-compose (2.x).
+  COMPOSE=docker-compose-v2; apt-cache show docker-compose-v2 >/dev/null 2>&1 || COMPOSE=docker-compose
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io "$COMPOSE" openssl iptables
   sudo systemctl enable --now docker
 fi
 # Imagens Oracle vêm com iptables restritivo; no Google não muda nada.
@@ -42,7 +44,7 @@ command -v netfilter-persistent >/dev/null && sudo netfilter-persistent save >/d
 R=$HOME/acolhe
 mkdir -p "$R/ml/runs/bertimbau"
 tar -xzf /tmp/codigo.tgz -C "$R"
-rm -rf "$R/ml/runs/bertimbau/modelo"; tar -xzf /tmp/modelo.tgz -C "$R/ml/runs/bertimbau"
+sudo rm -rf "$R/ml/runs/bertimbau/modelo"; tar -xzf /tmp/modelo.tgz -C "$R/ml/runs/bertimbau"
 sudo chown -R 10001:10001 "$R/ml/runs/bertimbau/modelo"; sudo chmod -R a+rX "$R/ml/runs/bertimbau/modelo"
 rm -f /tmp/codigo.tgz /tmp/modelo.tgz
 
