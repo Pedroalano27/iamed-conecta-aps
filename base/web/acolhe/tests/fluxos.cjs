@@ -126,8 +126,8 @@ async function tele(item, request = api) {
   await e.window.AcolheTele({$:e.$,api:request,sessaoAtual:()=>JSON.parse(store.get('acolhe_sessao')),esc:e.esc,feedback:e.feedback,caseURL:()=>'',dateText:v=>v,badge:()=>'',places:{},iaWarning:()=>'',warningsHTML:()=>'',reasonsHTML:()=>'',gapsHTML:()=>'',factsHTML:()=>'',selectCase:async(_,load)=>load(item),readAgenda:()=>({}),agendaHTML:()=>'',agendaKey:'test'});
   return e;
 }
-async function patient(voice=false) {
-  const e=environment('paciente');
+async function patient(voice=false, search='') {
+  const e=environment('paciente','paciente',search);
   e.window.speechSynthesis={cancel(){},speak(u){e.window.lastUtterance=u}};
   e.context.SpeechSynthesisUtterance=e.window.SpeechSynthesisUtterance=class {constructor(text){this.text=text}};
   if (voice) e.window.SpeechRecognition=class {constructor(){e.window.recognition=this}start(){this.onstart()}stop(){this.onend()}};
@@ -353,6 +353,14 @@ async function main() {
   const previous=requests.length;e.answers[0].events.click();assert($('alarme-live').innerHTML.includes('Ligue 192 agora'));assert.equal(requests.length,previous);assert($('passo-relato').hidden);
   assert($('modos-persistentes').hidden);assert($('trocar-modo').hidden);assert.equal(e.document.activeElement.id,'emergencia-titulo');
   e.close();pass('Alarme Sim síncrono, sem rede e sem depender de TTS');
+  // Link da UBS (?ubs=norte): o acolhimento vai para a UBS escolhida, e a tela mostra qual é.
+  e=await patient(false,'?ubs=norte');$=e.$;
+  await until(()=>!$('ubs-paciente').hidden);assert($('ubs-paciente').innerHTML.includes('UBS Demo Norte'));
+  $('consentimento').checked=true;$('consentir').onclick();$('iniciar-perguntas').onclick();identificar($);
+  $('humano').onclick();await $('humano-confirmar').onclick();
+  assert.equal(requests.at(-1).url,'/api/acolhe/entrada');assert.equal(requests.at(-1).body.ubs,'UBS Demo Norte');
+  assert($('resposta-conteudo').innerHTML.includes('UBS Demo Norte'));
+  e.close();pass('Paciente pelo link da UBS: o envio leva a UBS escolhida e o resumo mostra endereço e telefone');
 
   // Conversa guiada: sinal citado volta como pergunta FIXA (Sim = 192 sem IA); dose da IA é barrada; IA fora = texto livre.
   async function relatoGuiado() {
@@ -444,7 +452,28 @@ async function main() {
   $('nova-entrada').onclick();$('notas-medico').value='FALHA_IA';await $('gerar-orientacoes').onclick();assert.equal($('manual-painel').hidden,false);
   $('manual-texto').value='Orientações manuais fictícias';$('manual-usar-notas').onclick();assert.equal($('notas-medico').value,'Orientações manuais fictícias');assert.equal($('concordancia').checked,false);
   e.close();pass('Bloqueio por fala do paciente, pendências e HTTP 503 com alternativa manual sem transcrição');
+  // Tela inicial do paciente: link da UBS (?ubs=slug), lista por bairro e troca.
+  e=environment('index','app','?ubs=norte');$=e.$;
+  await until(()=>!$('ubs-escolhida').hidden);
+  assert.equal($('ubs-escolhida-nome').textContent,'UBS Demo Norte');assert.equal($('ubs-escolha').hidden,true);
+  assert.equal($('ubs-comecar').attrs.href ?? 'paciente.html','paciente.html');
+  $('ubs-trocar').events.click();assert.equal($('ubs-escolhida').hidden,true);assert.equal($('ubs-escolha').hidden,false);
+  assert($('ubs-lista').innerHTML.includes('data-ubs="centro"')&&$('ubs-lista').innerHTML.includes('data-ubs="norte"'));
+  $('ubs-busca').value='AURORA';$('ubs-busca').events.input();
+  assert(!$('ubs-lista').innerHTML.includes('data-ubs="centro"')&&$('ubs-lista').innerHTML.includes('data-ubs="norte"'));
+  $('ubs-busca').value='bairro inexistente';$('ubs-busca').events.input();
+  assert.equal($('ubs-lista').innerHTML,'');assert($('ubs-contagem').textContent.includes('Nenhuma UBS'));
+  $('ubs-busca').value='';$('ubs-busca').events.input();
+  $('ubs-lista').events.click({target:{closest:()=>({dataset:{ubs:'centro'}})}});
+  assert.equal($('ubs-escolhida').hidden,false);assert.equal($('ubs-escolhida-nome').textContent,'UBS Demo Centro');
+  assert($('ubs-escolhida-detalhe').textContent.includes('fictício'));e.close();
   e=environment('index','app');$=e.$;
+  await until(()=>$('ubs-lista').innerHTML.includes('data-ubs="norte"'));
+  assert.equal($('ubs-escolhida').hidden,true);assert.equal($('ubs-padrao-nome').textContent,'UBS Demo Centro');e.close();
+  pass('Tela inicial do paciente: link por UBS, busca por bairro, troca e "não sei"');
+  e=environment('equipe','app');$=e.$;
+  await until(()=>$('links-ubs').innerHTML.includes('?ubs=norte'));
+  assert($('links-ubs').innerHTML.includes('Link geral'));assert($('links-ubs').innerHTML.includes('?ubs=centro'));
   await $('carregar-demo').events.click();
   assert($('demo-mensagem').textContent.includes('4 de 4'));assert.equal($('demo-resultados').children.length,4);
   assert($('demo-resultados').children[0].innerHTML.includes('Lúcia'));

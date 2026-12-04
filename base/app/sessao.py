@@ -23,6 +23,15 @@ PERFIS = {"enfermeiro": "Enfermagem (demo)", "medico": "Médico(a) (demo)", "acs
 UnidadeDemo = Literal["UBS Demo Centro", "UBS Demo Norte"]
 UNIDADES = get_args(UnidadeDemo)
 UBS_PADRAO = UNIDADES[0]
+# Dados FICTÍCIOS para o protótipo. No piloto, cada município troca por nome, endereço, telefone e área (CNES).
+# O slug vira o link divulgado em cartaz, QR code ou pelo ACS: index.html?ubs=<slug>.
+UNIDADES_INFO = {
+    "UBS Demo Centro": {"slug": "centro", "endereco": "Rua Exemplo, 100 · Centro (endereço fictício)",
+                        "telefone": "(62) 0000-0001", "bairros": ["Centro", "Setor Central", "Vila Exemplo"]},
+    "UBS Demo Norte": {"slug": "norte", "endereco": "Avenida Modelo, 200 · Jardim Norte (endereço fictício)",
+                       "telefone": "(62) 0000-0002", "bairros": ["Jardim Norte", "Vila Aurora", "Parque das Flores"]},
+}
+assert set(UNIDADES_INFO) == set(UNIDADES)
 DURACAO_S = 8 * 3600  # um turno
 SESSOES: dict[str, dict] = {}
 MAX_TENTATIVAS_PIN = 5

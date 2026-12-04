@@ -298,6 +298,28 @@ input[type="checkbox"], input[type="radio"] {
 .care-shortcut h2 { font-size: var(--size-subheading); margin-bottom: .35rem; }
 .care-shortcut p { margin-bottom: .75rem; }
 
+/* Tela inicial do paciente: escolha da UBS (link por UBS ou lista por bairro). */
+.home-container > .panel { margin: 1.25rem 0; }
+.ubs-card { padding: .9rem 1rem; border: 1px solid var(--brand); border-left: 4px solid var(--brand); border-radius: var(--radius-panel); background: var(--soft); }
+.ubs-card h2 { font-size: var(--size-subheading); margin-bottom: .2rem; }
+.ubs-name { font-size: var(--size-heading); font-weight: 700; margin-bottom: .2rem; }
+.home-start { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; margin-top: .75rem; }
+.home-start .home-door { flex-direction: column; align-items: flex-start; justify-content: center; gap: .25rem; min-height: 76px; padding: .9rem 1rem; text-align: left; }
+.home-start .text-button { min-height: 44px; }
+.ubs-list { list-style: none; padding: 0; margin: .75rem 0; display: grid; gap: .6rem; }
+.ubs-option { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; min-height: 64px; padding: .75rem 1rem; text-align: left; }
+.ubs-option .door-desc { color: var(--muted); }
+.ubs-help { margin-top: .5rem; }
+.ubs-help summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; color: var(--brand); }
+.ubs-help .button { margin-top: .25rem; }
+.ubs-links li { margin-bottom: .75rem; }
+.ubs-links code { display: block; overflow-wrap: anywhere; margin: .2rem 0 .35rem; }
+.home-doors-single { grid-template-columns: minmax(0, 1fr); }
+.ubs-patient { margin: .35rem 0 0; color: var(--muted); }
+.ubs-patient a { display: inline-flex; align-items: center; min-height: 44px; }
+.home-team-link { margin-top: 2rem; color: var(--muted); }
+.home-team-link a { display: inline-flex; align-items: center; min-height: 44px; }
+
 .demo-panel { border-top: 1px solid var(--control-line); padding-top: 1rem; }
 .demo-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .25rem; }
 .compact-list { padding-left: 1.2rem; }
