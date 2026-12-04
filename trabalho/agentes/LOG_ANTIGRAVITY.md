@@ -170,3 +170,53 @@
   1. Verificar `trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md` (incluindo eventuais pedidos do Codex para P2 `#login-ubs` ou P3 botão "Copiar para o PEC").
   2. Avaliação heurística de Nielsen + WCAG 2.2 AA da Tela 4: `fila.html` (incluindo corrigir texto desatualizado "três exemplos" → "quatro exemplos" em `app.js`) e correções de gravidade 3–4.
   3. Seguir a ordem das telas (`caso.html`, `teleconsulta.html` + fallback de `jitsi.js`, `acompanhamento.html`) e fechar pendências de gravidade 3 em `paciente.html` (indicador persistente do modo assistido/voz, foco em `#paciente-erro` e validação na correção de fatos).
+
+
+## Rodada 4 — 2026-12-04 00:32
+
+### Pedido A1 atendido (`trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md` — Plano das 36 h)
+- Implementado o cartão **Resumo pré-consulta** (`#resumo-pre-consulta` e filhos `#rpc-titulo`, `#rpc-subtitulo`, `#rpc-prioridade`, `#rpc-alertas`, `#rpc-motivo`, `#rpc-alarmes`, `#rpc-pa`, `#rpc-remedios`, `#rpc-presencial`, `#rpc-barreira`, `#rpc-perguntar`, `#rpc-perguntar-lista`, `#rpc-checkins`, `#rpc-checkins-lista`) no topo de `teleconsulta.html` e no começo de `caso.html`.
+- Mostra os 9 blocos em grade escaneável (3 colunas no desktop, 2 em telas médias, 1 em ≤ 680px / 375px / zoom 200%) sem diagnóstico, em linguagem clínica, atualizando automaticamente após reclassificação (`caso.html`) ou agendamento de check-in (`teleconsulta.html`), com evidência interativa acessível em cada item (`<details class="rpc-ev">` com alvo ≥ 44px para toque/teclado e popover CSS em hover desktop contido na largura do cartão para evitar rolagem horizontal).
+- Para **remédios citados**, o front já lê `item.remedios_citados` caso venha da API e, enquanto não há esse campo no backend, faz identificação determinística no `relato_mascarado` com a mesma lista clínica de `base/app/orientacoes.py` (com trecho literal do relato como evidência), além de destacar `sem_remedio` e `pedido_dose`. Pedido opcional registrado ao Codex para unificar na API.
+
+### Avaliação heurística de Nielsen + WCAG 2.2 AA — Tela 4: `fila.html` (`initQueue`, `queueRow`, `selectCase` em `app.js`)
+
+1. **Visibilidade do estado do sistema**
+   - [Gravidade 3] `queueRow()` omitia os selos de check-in atrasado (busca ativa), check-in "piorou" e check-in combinado que a API `/api/acolhe/fila` já devolve e o contrato da fila especifica (**corrigido nesta rodada**).
+   - [Gravidade 3] `#atualizar-fila` não mudava rótulo nem marcava `aria-busy` na atualização manual, e `#fila-atualizada` não mostrava a contagem de casos visíveis quando um filtro de prioridade estava ativo (**corrigido nesta rodada**).
+2. **Correspondência com o mundo real**
+   - [Gravidade 3] Estados vazios em `fila.html` e `selectCase()` citavam "os três exemplos" em vez de quatro; regra `pa_baixa` não tinha rótulo em `ruleNames` (caía no genérico "Critério de triagem") (**corrigido nesta rodada**).
+3. **Controle e liberdade do usuário**
+   - [Gravidade 3] Contadores em `#fila-resumo` eram `<span>` estáticos não clicáveis e o link "Ver todas as prioridades" no estado vazio filtrado recarregava a página inteira (**corrigido nesta rodada** com botões toggle `aria-pressed` sincronizados com `#filtro-prioridade` e limpeza instantânea do filtro sem reload, mantendo `href="fila.html"` como fallback).
+4. **Consistência e padrões**
+   - [Gravidade 3] Selos críticos da fila (`192 mostrado`, `Alarme contradito`, `IA não leu`, `Check-in atrasado`, `Check-in: piorou`) tinham o mesmo peso visual de uma linha fina que marcadores comuns; `<title>` dizia "Fila da enfermagem" embora ACS e médicos também usem a tela; `selectCase()` não exibia local nem status do caso (**corrigido nesta rodada**).
+5. **Prevenção de erros**
+   - [Gravidade 2] Status "Aguardando revisão" e "Revisado" tinham aparência idêntica (`<small>` apagado), dificultando distinguir rapidamente casos ainda sem revisão (**corrigido nesta rodada** com destaque em `--brand` negrito para `.queue-status.aguardando`).
+6. **Reconhecer em vez de lembrar**
+   - [Gravidade 3] Faltava indicar na fila casos com busca ativa/check-in vencido e piora no check-in, bem como no subtítulo que tocar na prioridade filtra e tocar no caso abre a revisão (**corrigido nesta rodada**).
+7. **Flexibilidade e eficiência de uso**
+   - [Gravidade 3] Enfermagem com pressa precisava abrir o `<select>` para filtrar por prioridade em vez de filtrar em 1 clique nos contadores de `#fila-resumo` (**corrigido nesta rodada**).
+8. **Estética e design minimalista (375px / zoom 200%)**
+   - [Gravidade 3] Em `.toolbar`, o bloco do filtro não tinha restrição de largura flexível (`.toolbar-filter`) e os marcadores `.queue-markers` não tinham contorno/fundo semântico de alto contraste (≥ 6,3:1 em crítico, ≥ 9,4:1 em atenção, ≥ 8,6:1 em neutro) (**corrigido nesta rodada**).
+9. **Ajudar a reconhecer, diagnosticar e recuperar erros**
+   - [Gravidade 3] Em falha no carregamento inicial da fila (`items.length === 0`), `#fila-lista` ficava em branco sem ação de recuperação próxima ao conteúdo (**corrigido nesta rodada** com bloco `.empty` e botão `Tentar novamente` `[data-retry-queue]`).
+10. **Ajuda e documentação**
+    - [Gravidade 2] Subtítulo de `fila.html` não explicava que tocar na prioridade filtra a lista nem que selecionar um caso abre a revisão (**corrigido nesta rodada**).
+
+### Mudanças aplicadas
+
+- **Feito:**
+  1. **Pedido A1 — Resumo pré-consulta em `caso.html` e `teleconsulta.html` (`base/web/acolhe/caso.html`, `teleconsulta.html`, `app.js`, `teleconsulta.js`, `styles.css`):**
+     - Ausência de resumo clínico consolidado em uma tela para leitura em 20 s antes/durante a consulta → adicionada seção `#resumo-pre-consulta` (e filhos `#rpc-*`) no começo de `caso.html` e no topo de `teleconsulta.html`, função compartilhada `renderPreConsulta(item)` + `rpcEvidenceHTML()` + `reasonEvidence()` + `extractMedicines()` + rótulo `pa_baixa` em `ruleNames`, integração segura em `initReview()` e `AcolheTele` (com default no-op preservando compatibilidade com `fluxos.cjs` e atualização automática após reclassificação e agendamento de check-in) e estilos responsivos `.rpc-*` com evidência em `<details>` (≥ 44px) + popover hover desktop contido na largura do card (`base/web/acolhe/caso.html:7-25`; `base/web/acolhe/teleconsulta.html:9-27`; `base/web/acolhe/app.js:78-360,795,913`; `base/web/acolhe/teleconsulta.js:3,346,353`; `base/web/acolhe/styles.css:759-873`).
+  2. **Usabilidade e WCAG 2.2 AA da Tela 4 (`base/web/acolhe/fila.html`, `app.js`, `styles.css`):**
+     - Selos faltantes na fila, filtros em 1 clique ausentes, texto desatualizado "três exemplos", falta de estado de carregamento/recuperação de erro e baixo contraste hierárquico dos marcadores → adicionados selos de `Check-in: piorou`, `Check-in atrasado (busca ativa)` e `Check-in: <data>` com estilos semânticos `.queue-marker.{critico,atencao,neutro}` e `.queue-status.aguardando`, botões toggle em `#fila-resumo` sincronizados com `#filtro-prioridade`, contagem de filtrados em `#fila-atualizada`, `aria-busy` + rótulo "Atualizando…" em `#atualizar-fila`, limpeza instantânea de filtro no estado vazio (`[data-clear-filter]`), botão inline `Tentar novamente` (`[data-retry-queue]`) em falha inicial, correção de "quatro exemplos" na fila e em `selectCase()` (com local e status nas opções), e `<title>`/subtítulo atualizados em `fila.html` (`base/web/acolhe/fila.html:3,6-10`; `base/web/acolhe/app.js:594-740`; `base/web/acolhe/styles.css:502-558,872`).
+- **Testes:** `pytest 162 passed` · `contratos OK (5/5)` · `fluxos 10 grupos OK` (servidor de teste na porta 8790 encerrado ao final) · `node --check base/web/acolhe/app.js` e `teleconsulta.js` OK.
+  - Verificação adicional local em script temporário (fora do repositório) exercitando `app.js` + `teleconsulta.js`: 3/3 grupos OK (todos os 9 blocos do `#resumo-pre-consulta` em `caso.html` com evidências, PA baixa, remédios citados, barreira, lacunas e check-ins; `teleconsulta.html` com `remedios_citados` via API, 5/5 alarmes negados e atualização pós-agendamento; `fila.html` com toggle em `#fila-resumo`, selos de check-in atrasado/piorou/`pa_baixa`, contagem filtrada, limpar filtro sem reload, "quatro exemplos" e botão de retry em erro).
+  - **Não testado / a conferir visualmente (sem navegador real):** conferência visual em desktop, 375px e zoom 200% do `#resumo-pre-consulta` em `caso.html` e `teleconsulta.html` (incluindo o popover hover `.rpc-ev-trigger:hover::after` em ≥ 900px e abertura do `<details class="rpc-ev">` sem sobreposição ou rolagem horizontal), e de `fila.html` (botões `button.stat` em `#fila-resumo`, `.queue-marker.{critico,atencao,neutro}` e `.toolbar-filter`), além da leitura real em leitor de tela (NVDA/TalkBack).
+- **Pedidos feitos ao outro / perguntas ao Godoy:** pedido opcional registrado em `trabalho/agentes/PEDIDOS_PARA_CODEX.md` sugerindo expor `remedios_citados` em `GET /api/acolhe/{id}` (para unificar com o fallback já pronto no front) e cobertura opcional de `#resumo-pre-consulta` em `fluxos.cjs`. Nenhuma pergunta nova ao Godoy.
+- **Próximo na fila:**
+  1. Atender novos pedidos em `trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md` (recebidos durante a Rodada 4):
+     - **P2 (Codex):** seletor de UBS `#login-ubs` no diálogo `entrar()`, exibição da UBS ativa no cabeçalho e envio de `ubs` na sessão em `initDemo()`.
+     - **A3 (orquestrador):** revisão Nielsen/WCAG do bloco `#lembretes-bloco` em `cuidado.html` (mantendo todos os IDs e sem tocar em `lembretes.js` nem `sw.js`).
+     - **A4 (orquestrador):** botão "Enviar lembrete ao celular" (`POST /api/acolhe/{id}/lembrete`) + indicador "avisos ligados: sim/não" em `acompanhamento.html` (junto com a avaliação heurística de `acompanhamento.html`).
+  2. Avaliações heurísticas de Nielsen + WCAG 2.2 AA restantes (`caso.html`, `teleconsulta.html` + `jitsi.js`, `acompanhamento.html`) e pendências de gravidade 3 em `paciente.html` (indicador persistente do modo assistido/voz, foco em `#paciente-erro` e validação na correção de fatos).

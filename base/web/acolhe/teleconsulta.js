@@ -1,6 +1,6 @@
 /* Orientações v2. O servidor é a autoridade sobre aprovação, versão e entrega. */
 "use strict";
-window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, badge, places, sessaoAtual, iaWarning, warningsHTML, reasonsHTML, gapsHTML, factsHTML, selectCase, agendaHTML }) {
+window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, badge, places, sessaoAtual, iaWarning, warningsHTML, reasonsHTML, gapsHTML, factsHTML, selectCase, agendaHTML, renderPreConsulta = () => {} }) {
   let current, draft, segments = [], busy = false, expiry, editedSinceApproval = false;
   const keys = new Map();
   const labels = { rascunho: "Rascunho", em_revisao: "Em revisão", aprovado: "Aprovado", envio_pendente: "Publicando", enviado: "Publicado", falha_envio: "Falha ao publicar" };
@@ -343,6 +343,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     try {
       const r = await api(`/api/acolhe/${encodeURIComponent(current.id)}/checkin/agendar`, { quando: date.toISOString(), nota: $("checkin-nota").value.trim() });
       current.checkin_agendado = r.checkin_agendado;
+      renderPreConsulta(current);
       feedback("agenda-mensagem", `Check-in combinado para ${dateText(r.checkin_agendado.quando)}. A data já aparece no link do paciente.`, "success");
     } catch (error) { feedback("agenda-mensagem", error.message, "error"); }
   };
@@ -350,6 +351,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
   await selectCase("tele-mensagem", async item => {
     if (current?.id !== item.id) { videoReset(); descartarGravacao(""); }  // trocar de caso nunca leva sala nem gravação junto
     current = item; $("tele-conteudo").hidden = false;
+    renderPreConsulta(item);
     $("tele-perfil").textContent = `Perfil da sessão: ${sessaoAtual()?.nome || "equipe"}.`;
     const d = item.decisao || {};
     videoBloqueio = d.ligar_192 ? "Caso com sinal de alarme: oriente ligar 192 agora. Sem teleconsulta."

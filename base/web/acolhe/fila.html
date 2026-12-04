@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="pt-BR">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>AcolheAPS · Fila da enfermagem</title><link rel="stylesheet" href="styles.css"><script defer src="app.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>AcolheAPS · Fila de acolhimento</title><link rel="stylesheet" href="styles.css"><script defer src="app.js"></script></head>
 <body data-page="fila"><a class="skip" href="#conteudo">Pular para o conteúdo</a><div id="cabecalho"></div>
   <main id="conteudo" class="container">
-    <div class="page-heading"><div><h1>Fila de acolhimento</h1><p class="muted">Por prioridade e ordem de chegada.</p></div><a href="paciente.html" class="button secondary">Novo acolhimento</a></div>
-    <div id="fila-resumo" class="queue-stats" role="group" aria-label="Casos por prioridade"></div>
+    <div class="page-heading"><div><h1>Fila de acolhimento</h1><p class="muted">Ordenada por prioridade e chegada. Selecione um caso para revisar ou toque em uma prioridade para filtrar.</p></div><a href="paciente.html" class="button secondary">Novo acolhimento</a></div>
+    <div id="fila-resumo" class="queue-stats" role="group" aria-label="Filtrar casos por prioridade"></div>
     <section aria-label="Casos na fila">
       <div class="toolbar">
-        <div><label for="filtro-prioridade">Filtrar prioridade</label><select id="filtro-prioridade"><option value="">Todas as prioridades</option><option value="imediato">Imediato</option><option value="prioritario">Prioritário</option><option value="no_dia">No dia</option><option value="programado">Programado</option></select></div>
+        <div class="toolbar-filter"><label for="filtro-prioridade">Filtrar prioridade</label><select id="filtro-prioridade"><option value="">Todas as prioridades</option><option value="imediato">Imediato</option><option value="prioritario">Prioritário</option><option value="no_dia">No dia</option><option value="programado">Programado</option></select></div>
         <div class="refresh"><label class="check-row"><input id="auto-refresh" type="checkbox" checked><span>Atualizar a cada 10 segundos</span></label><button id="atualizar-fila" class="secondary" type="button">Atualizar agora</button></div>
       </div>
       <p id="fila-mensagem" class="feedback" role="status" aria-live="polite">Carregando fila…</p>

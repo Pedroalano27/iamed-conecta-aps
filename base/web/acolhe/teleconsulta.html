@@ -6,6 +6,25 @@
     <div class="page-heading"><div><h1>Teleconsulta e orientações</h1><p class="muted">Da conversa ao plano aprovado pelo médico.</p></div><a href="fila.html" class="button secondary">Voltar à fila</a></div>
     <div id="seletor-caso"></div><p id="tele-mensagem" class="feedback" role="status" aria-live="polite"></p>
     <div id="tele-conteudo" hidden>
+      <section id="resumo-pre-consulta" class="panel rpc-panel" aria-labelledby="rpc-titulo" hidden>
+        <div class="section-heading rpc-head">
+          <div><h2 id="rpc-titulo">Resumo pré-consulta</h2><p id="rpc-subtitulo" class="small muted"></p></div>
+          <div id="rpc-prioridade" class="rpc-priority-box"></div>
+        </div>
+        <div id="rpc-alertas" class="rpc-alerts"></div>
+        <div class="rpc-grid">
+          <article id="rpc-motivo" class="rpc-card"></article>
+          <article id="rpc-alarmes" class="rpc-card"></article>
+          <article id="rpc-pa" class="rpc-card"></article>
+          <article id="rpc-remedios" class="rpc-card"></article>
+          <article id="rpc-presencial" class="rpc-card"></article>
+          <article id="rpc-barreira" class="rpc-card"></article>
+        </div>
+        <div class="rpc-bottom">
+          <section id="rpc-perguntar" class="rpc-card rpc-ask" aria-labelledby="rpc-perguntar-titulo"><h3 id="rpc-perguntar-titulo">O que ainda perguntar</h3><div id="rpc-perguntar-lista"></div></section>
+          <section id="rpc-checkins" class="rpc-card rpc-checkins" aria-labelledby="rpc-checkins-titulo"><h3 id="rpc-checkins-titulo">Últimos check-ins</h3><div id="rpc-checkins-lista"></div></section>
+        </div>
+      </section>
       <div class="tele-grid">
         <div class="tele-main">
           <section class="panel video-panel" aria-labelledby="video-titulo">

@@ -75,6 +75,12 @@
     visao_alterada: "alteração repentina da visão",
     desmaio_confusao: "desmaio ou confusão"
   };
+  const priorityQuestionNames = {
+    dor_cabeca_subita_forte: "dor de cabeça súbita forte",
+    gestacao: "gestação",
+    urina_inchaco: "sangue na urina, pouca urina ou inchaço súbito",
+    palpitacao_tontura: "coração disparado ou tontura forte ao levantar"
+  };
   const ruleNames = {
     alarme_nao_respondido: "Perguntas de alarme sem resposta",
     dor_cabeca_subita_forte: "Dor de cabeça súbita e forte",
@@ -85,11 +91,35 @@
     pa_muito_alta: "Pressão arterial muito alta",
     pa_alta: "Pressão arterial alta",
     pa_elevada_com_sintoma: "Pressão arterial elevada com sintomas",
+    pa_baixa: "Pressão arterial baixa",
     sem_remedio: "Sem o remédio da pressão",
     relato_nao_lido: "Relato precisa de leitura pela equipe",
     presencial_180d: "Intervalo desde a última consulta presencial",
     barreira_presencial_180d: "Barreira de acesso com necessidade de consulta presencial"
   };
+  // Mesma lista clínica usada no verificador de orientações (base/app/orientacoes.py) para identificar remédios citados no relato mascarado.
+  const knownMedicines = [
+    "losartana", "enalapril", "captopril", "lisinopril", "ramipril", "valsartana", "olmesartana", "candesartana",
+    "telmisartana", "hidroclorotiazida", "clortalidona", "indapamida", "furosemida", "espironolactona",
+    "anlodipino", "nifedipino", "diltiazem", "verapamil", "atenolol", "propranolol", "metoprolol", "carvedilol",
+    "bisoprolol", "nebivolol", "metildopa", "clonidina", "hidralazina", "metformina", "glibenclamida", "gliclazida",
+    "insulina", "sinvastatina", "atorvastatina", "rosuvastatina", "aas", "acido acetilsalicilico", "clopidogrel",
+    "varfarina", "dipirona", "paracetamol", "ibuprofeno", "diclofenaco", "nimesulida", "omeprazol"
+  ];
+  const formAnswerLabels = { sim: "Sim", nao: "Não", nao_sei: "Não sei" };
+  function reasonEvidence(m, item) {
+    if (!m || !item) return "";
+    const id = (m.regra || "").replace(/^(alarme|duvida)_/, "");
+    const fields = item.extracao?.campos || [];
+    const field = item.campos_corrigidos?.[id] || fields.find(f => f.id === id || (/^pa_/.test(id) && f.id === "pa_no_texto"));
+    const form = item.entrada?.alarmes?.[id];
+    if (m.fonte?.startsWith("formulário") && form) return `Resposta do formulário: ${formAnswerLabels[form] || form}`;
+    if (field?.status !== "sem_evidencia" && field?.evidencia) return field.evidencia;
+    if (form) return `Resposta do formulário: ${formAnswerLabels[form] || form}`;
+    if (id === "presencial_180d" || id === "barreira_presencial_180d") return `Dias desde presencial: ${display(item.entrada?.dias_desde_presencial)}`;
+    if (/^pa_/.test(id) && item.entrada?.pa_referida) return `PA no formulário: ${item.entrada.pa_referida}`;
+    return "Trecho literal não informado pela API; conferir a fonte.";
+  }
   function ruleName(rule = "") {
     if (Object.hasOwn(ruleNames, rule)) return ruleNames[rule];
     const [prefix, ...parts] = rule.split("_");
@@ -104,11 +134,250 @@
     if (item) return `<div class="reason-chain">${reasons.map(m => {
       const id = (m.regra || "").replace(/^(alarme|duvida)_/, "");
       const field = (item.extracao?.campos || []).find(f => f.id === id || (/^pa_/.test(id) && f.id === "pa_no_texto"));
-      const form = item.entrada?.alarmes?.[id];
-      const evidence = m.fonte?.startsWith("formulário") && form ? `Resposta do formulário: ${{ sim: "Sim", nao: "Não", nao_sei: "Não sei" }[form] || form}` : field?.status !== "sem_evidencia" && field?.evidencia ? field.evidencia : form ? `Resposta do formulário: ${{ sim: "Sim", nao: "Não", nao_sei: "Não sei" }[form] || form}` : id === "presencial_180d" ? `Dias desde presencial: ${display(item.entrada?.dias_desde_presencial)}` : /^pa_/.test(id) && item.entrada?.pa_referida ? `PA no formulário: ${item.entrada.pa_referida}` : "Trecho literal não informado pela API; conferir a fonte.";
+      const evidence = reasonEvidence(m, item);
       return `<details><summary>${esc(ruleName(m.regra))} ${badge(m.nivel)}</summary><dl class="data-list"><div><dt>Dado</dt><dd>${esc(m.detalhe || display(field?.valor))}</dd></div><div><dt>Regra</dt><dd>${esc(ruleName(m.regra))}</dd></div><div><dt>Fonte</dt><dd>${esc(m.fonte || "Não informada")}${/(p\.\s*\d|art\.)/.test(m.fonte || "") ? "" : ' <span class="small muted">(sem página citada)</span>'}</dd></div><div><dt>Trecho</dt><dd>${esc(evidence)}</dd></div></dl></details>`;
     }).join("")}</div>`;
     return `<ul class="reasons">${reasons.map(m => `<li><strong>${esc(ruleName(m.regra))}</strong>${m.detalhe ? `<br>${esc(m.detalhe)}` : ""}<span class="source">${esc(priorityName(m.nivel))} · Fonte: ${esc(m.fonte || "não informada")}</span></li>`).join("")}</ul>`;
+  }
+  function rpcEvidenceHTML(evidence, label = "Evidência") {
+    const clean = String(evidence || "").trim();
+    if (!clean) return "";
+    return `<details class="rpc-ev"><summary class="rpc-ev-trigger" data-tip="${esc(clean)}">${esc(label)}</summary><p class="rpc-ev-text">${esc(clean)}</p></details>`;
+  }
+  function formatMedicineName(name) {
+    const low = String(name || "").trim().toLowerCase();
+    if (low === "aas") return "AAS";
+    if (low === "acido acetilsalicilico") return "Ácido acetilsalicílico";
+    return low ? low[0].toLocaleUpperCase("pt-BR") + low.slice(1) : "";
+  }
+  function extractMedicines(item) {
+    const apiList = Array.isArray(item?.remedios_citados) ? item.remedios_citados : Array.isArray(item?.remedios) ? item.remedios : null;
+    if (apiList && apiList.length) {
+      return apiList.map(entry => typeof entry === "string"
+        ? { nome: formatMedicineName(entry), evidencia: "Listado pela API no relato do caso." }
+        : { nome: formatMedicineName(entry.nome || entry.remedio || ""), evidencia: entry.evidencia || "Listado pela API no relato do caso." }
+      ).filter(entry => entry.nome);
+    }
+    const raw = String(item?.relato_mascarado ?? item?.extracao?.texto ?? "");
+    if (!raw) return [];
+    let folded = "";
+    const map = [];
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      for (let k = 0; k < ch.length; k++) { folded += ch[k]; map.push(i); }
+    }
+    const found = [];
+    for (const med of knownMedicines) {
+      const rx = new RegExp(`(?:^|[^a-z])(${med.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?=$|[^a-z])`, "i");
+      const m = rx.exec(folded);
+      if (!m) continue;
+      const startFold = m.index + (m[0].length - m[1].length);
+      const endFold = startFold + m[1].length - 1;
+      const rawStart = map[startFold] ?? 0;
+      const rawEnd = (map[endFold] ?? rawStart) + 1;
+      const sliceStart = Math.max(0, rawStart - 40);
+      const sliceEnd = Math.min(raw.length, rawEnd + 45);
+      const snippet = `${sliceStart > 0 ? "…" : ""}${raw.slice(sliceStart, sliceEnd).trim()}${sliceEnd < raw.length ? "…" : ""}`;
+      found.push({ nome: formatMedicineName(med), evidencia: `Trecho do relato: “${snippet}”` });
+    }
+    return found;
+  }
+  // Resumo pré-consulta de 1 tela (teleconsulta.html e caso.html): leitura clínica rápida com evidências, sem diagnóstico.
+  function renderPreConsulta(item) {
+    const root = $("resumo-pre-consulta");
+    if (!root || !item) return;
+    const d = item.decisao || {};
+    const entrada = item.entrada || {};
+    const fields = item.extracao?.campos || [];
+    const corrected = item.campos_corrigidos || {};
+    const getField = (id) => corrected[id] || fields.find(f => f.id === id) || null;
+    const rawText = String(item.relato_mascarado ?? item.extracao?.texto ?? "").trim();
+    const who = authors[entrada.quem_preenche || item.quem_preenche] || "não informado";
+    root.hidden = false;
+    root.className = `panel rpc-panel ${priorities.includes(d.prioridade) ? d.prioridade : ""}`;
+    $("rpc-subtitulo").textContent = `Caso #${item.id} · Preenchido por: ${who} · Recebido em ${dateText(item.criado)} · Apoio à revisão (sem diagnóstico).`;
+
+    // 1) Prioridade + motivo principal + eventual reclassificação
+    const mainReason = (d.motivos || []).find(m => m.nivel === d.prioridade) || (d.motivos || [])[0];
+    const lastReclass = [...(item.historico || [])].reverse().find(h => h.de && h.para);
+    const teleTag = d.ligar_192 ? "SAMU 192 · sem teleconsulta" : d.elegivel_teleconsulta ? "Elegível para teleconsulta" : "Atendimento presencial";
+    const mainEv = mainReason ? `${reasonEvidence(mainReason, item)}${mainReason.fonte ? ` · Fonte: ${mainReason.fonte}` : ""}` : "";
+    $("rpc-prioridade").innerHTML = `<div class="rpc-prio-row">${badge(d.prioridade)}<span class="rpc-tag neutro">${esc(places[d.local] || d.local)}</span><span class="rpc-tag ${d.ligar_192 ? "critico" : d.elegivel_teleconsulta ? "positivo" : "neutro"}">${esc(teleTag)}</span></div>${mainReason ? `<p class="rpc-main-reason"><strong>Motivo principal:</strong> ${esc(ruleName(mainReason.regra))}${mainReason.detalhe ? ` — ${esc(mainReason.detalhe)}` : ""}</p>${rpcEvidenceHTML(mainEv, "Evidência da prioridade")}` : '<p class="small muted">Nenhum motivo principal informado pela API.</p>'}${lastReclass ? `<p class="small muted">Reclassificado pela equipe: ${esc(priorityName(lastReclass.de))} → ${esc(priorityName(lastReclass.para))}${lastReclass.papel ? ` (${esc(lastReclass.papel)})` : ""}</p>${lastReclass.justificativa ? rpcEvidenceHTML(lastReclass.justificativa, "Justificativa") : ""}` : ""}`;
+
+    // Faixa de alertas clínicos de topo (só exibe quando houver sinal relevante)
+    const alertParts = [];
+    if (d.ligar_192) alertParts.push('<div class="feedback error"><strong>Sinal de alarme imediato:</strong> orientar SAMU 192 agora. Teleconsulta não se aplica.</div>');
+    const iaWarn = iaWarning(item);
+    if (iaWarn) alertParts.push(iaWarn);
+    const flags = [
+      [d.risco_alto, "atencao", "Risco cardiovascular alto (referido)"],
+      [d.gestante, "critico", "Gestante · presencial obrigatória"],
+      [(d.avisos || []).some(a => a.tipo === "alarme_contradito"), "critico", "Alarme contradito entre formulário e relato"],
+      [(d.avisos || []).some(a => a.tipo === "pedido_dose_recusado"), "atencao", "Pediu alteração de dose (recusado)"],
+      [entrada.pedido_humano, "atencao", "Solicitou atendimento humano"]
+    ].filter(([show]) => show).map(([, tone, text]) => `<span class="rpc-tag ${tone}">${esc(text)}</span>`).join("");
+    if (flags) alertParts.push(`<div class="rpc-flags">${flags}</div>`);
+    $("rpc-alertas").innerHTML = alertParts.join("");
+
+    // 2) Motivo do contato
+    const motivoField = getField("motivo");
+    const sintomaLeve = getField("sintoma_leve");
+    let motivoVal = "";
+    let motivoEv = "";
+    let motivoMuted = false;
+    if (motivoField && motivoField.status !== "sem_evidencia" && motivoField.valor && motivoField.valor !== "nao_informado") {
+      motivoVal = String(motivoField.valor);
+      motivoEv = motivoField.evidencia ? `Trecho do relato: “${motivoField.evidencia}”` : rawText ? `Relato mascarado: “${rawText}”` : "";
+    } else if (entrada.pedido_humano) {
+      motivoVal = "Solicitou atendimento humano direto";
+      motivoEv = "A pessoa/acompanhante escolheu falar com a equipe sem preencher o relato.";
+    } else if (rawText) {
+      motivoVal = rawText.length > 150 ? `${rawText.slice(0, 147)}…` : rawText;
+      motivoEv = `Relato mascarado: “${rawText}”`;
+    } else {
+      motivoVal = "Não informado no acolhimento";
+      motivoMuted = true;
+    }
+    const leveHTML = sintomaLeve && sintomaLeve.status !== "sem_evidencia" && sintomaLeve.valor && sintomaLeve.valor !== "nao_informado"
+      ? `<p class="small">Sintoma leve referido: ${esc(sintomaLeve.valor)}</p>${rpcEvidenceHTML(sintomaLeve.evidencia ? `Relato: “${sintomaLeve.evidencia}”` : "", "Evidência")}`
+      : "";
+    $("rpc-motivo").innerHTML = `<h3>Motivo do contato</h3><p class="rpc-value${motivoMuted ? " muted" : ""}">${esc(motivoVal)}</p>${rpcEvidenceHTML(motivoEv, "Evidência")}${leveHTML}`;
+
+    // 3) Sinais de alarme (sim, não sei, relato presente/ambíguo) + perguntas prioritárias alteradas
+    const alarmItems = [];
+    let deniedAlarms = 0;
+    const inspectSignal = (id, label, isImmediate) => {
+      const formResp = (entrada.alarmes?.[id] || "").toLowerCase();
+      const field = getField(id);
+      const textVal = field?.status === "sem_evidencia"
+        ? (field.valor_proposto_pelo_modelo === "presente" ? "duvida_sem_evidencia" : "nao_informado")
+        : (field?.valor || "nao_informado");
+      const evBits = [];
+      if (formResp) evBits.push(`Formulário: ${formAnswerLabels[formResp] || formResp}`);
+      if (field?.status === "sem_evidencia") evBits.push(`Modelo propôs “${display(field.valor_proposto_pelo_modelo)}” sem trecho literal (bloqueado).`);
+      else if (field?.evidencia) evBits.push(`Relato: “${field.evidencia}”`);
+      const ev = evBits.join(" · ");
+      if (formResp === "sim" || textVal === "presente") {
+        const tag = formResp === "sim" && textVal === "negado"
+          ? "SIM · contradito no relato"
+          : formResp === "sim" && textVal === "presente"
+            ? "SIM · form. e relato"
+            : formResp === "sim" ? "SIM · formulário" : "Presente no relato";
+        alarmItems.push({ tone: isImmediate ? "critico" : "atencao", tag, label, ev });
+      } else if (formResp === "nao_sei" || textVal === "contraditorio" || textVal === "duvida_sem_evidencia" || (isImmediate && !formResp && textVal !== "negado")) {
+        const tag = formResp === "nao_sei"
+          ? "Não sei"
+          : textVal === "duvida_sem_evidencia"
+            ? "Sem evidência · revisar"
+            : textVal === "contraditorio"
+              ? "Relato ambíguo"
+              : "Sem resposta";
+        alarmItems.push({ tone: "atencao", tag, label, ev: ev || "Não respondido no formulário nem negado no relato." });
+      } else if (isImmediate) {
+        deniedAlarms++;
+      }
+    };
+    Object.entries(alarmNames).forEach(([id, label]) => inspectSignal(id, label, true));
+    Object.entries(priorityQuestionNames).forEach(([id, label]) => inspectSignal(id, label, false));
+    const totalImmediate = Object.keys(alarmNames).length;
+    $("rpc-alarmes").innerHTML = `<h3>Sinais de alarme (sim / não sei)</h3>${alarmItems.length
+      ? `<ul class="rpc-list">${alarmItems.map(a => `<li><span class="rpc-tag ${a.tone}">${esc(a.tag)}</span> <strong>${esc(a.label)}</strong>${rpcEvidenceHTML(a.ev, "Evidência")}</li>`).join("")}</ul>${deniedAlarms ? `<p class="small muted">${deniedAlarms} de ${totalImmediate} sinais imediatos negados.</p>` : ""}`
+      : `<p class="rpc-value">Nenhum sinal de alarme imediato (${deniedAlarms}/${totalImmediate} negados)</p>${rpcEvidenceHTML("Formulário de acolhimento: resposta Não nos 5 sinais de alarme.", "Evidência")}`}`;
+
+    // 4) PA referida
+    const paField = getField("pa_no_texto");
+    const paBaixa = (d.motivos || []).find(m => m.regra === "pa_baixa");
+    const paEvBits = [];
+    if (entrada.pa_referida) paEvBits.push(`Formulário: ${entrada.pa_referida}`);
+    if (paField && paField.status !== "sem_evidencia" && paField.evidencia) paEvBits.push(`Relato: “${paField.evidencia}”`);
+    if ((item.pa_corrigida || []).length) paEvBits.push(`Correção registrada: ${item.pa_corrigida.join(", ")}`);
+    const paEv = paEvBits.join(" · ");
+    let paHTML = "";
+    if (d.pa_lida) {
+      paHTML = `<p class="rpc-value rpc-big">${esc(d.pa_lida)} <span class="small muted">mmHg</span></p>${paBaixa ? `<p class="small"><span class="rpc-tag atencao">${esc(paBaixa.detalhe)}</span></p>` : ""}${rpcEvidenceHTML(paEv, "Evidência")}`;
+    } else if (entrada.pa_referida || (paField && paField.status !== "sem_evidencia" && paField.valor && paField.valor !== "nao_informado")) {
+      paHTML = `<p class="rpc-value">${esc(entrada.pa_referida || paField.valor)} <span class="small muted">(não numérica)</span></p>${rpcEvidenceHTML(paEv, "Evidência")}`;
+    } else {
+      paHTML = '<p class="rpc-value muted">Não informada</p><p class="small muted">Aferir ou perguntar última medida.</p>';
+    }
+    $("rpc-pa").innerHTML = `<h3>PA referida</h3>${paHTML}`;
+
+    // 5) Remédios citados + adesão (sem_remedio / pedido_dose)
+    const meds = extractMedicines(item);
+    const semRemedio = getField("sem_remedio");
+    const pedidoDose = getField("pedido_dose");
+    const medNotes = [];
+    if (semRemedio && semRemedio.status !== "sem_evidencia" && semRemedio.valor && semRemedio.valor !== "nao_informado") {
+      const tagMap = { presente: ["atencao", "Sem o anti-hipertensivo agora"], contraditorio: ["atencao", "Uso do remédio contraditório"], negado: ["neutro", "Relata estar com o remédio"] };
+      const [tone, text] = tagMap[semRemedio.valor] || ["neutro", `Remédio: ${semRemedio.valor}`];
+      medNotes.push(`<li><span class="rpc-tag ${tone}">${esc(text)}</span>${rpcEvidenceHTML(semRemedio.evidencia ? `Relato: “${semRemedio.evidencia}”` : "", "Evidência")}</li>`);
+    }
+    if (pedidoDose && pedidoDose.status !== "sem_evidencia" && pedidoDose.valor === "presente") {
+      medNotes.push(`<li><span class="rpc-tag critico">Pediu alteração de dose (recusado)</span>${rpcEvidenceHTML(pedidoDose.evidencia ? `Relato: “${pedidoDose.evidencia}”` : "", "Evidência")}</li>`);
+    }
+    $("rpc-remedios").innerHTML = `<h3>Remédios citados</h3>${meds.length
+      ? `<ul class="rpc-list">${meds.map(m => `<li><strong>${esc(m.nome)}</strong>${rpcEvidenceHTML(m.evidencia, "Trecho")}</li>`).join("")}${medNotes.join("")}</ul>`
+      : `<p class="rpc-value muted">Nenhum medicamento nomeado no relato</p>${medNotes.length ? `<ul class="rpc-list">${medNotes.join("")}</ul>` : ""}`}`;
+
+    // 6) Dias desde o último presencial
+    const dias = entrada.dias_desde_presencial;
+    let presHTML = "";
+    if (typeof dias === "number" && Number.isFinite(dias)) {
+      const ok180 = dias <= 180;
+      presHTML = `<p class="rpc-value rpc-big">${esc(dias)} ${dias === 1 ? "dia" : "dias"}</p><p class="small">${ok180 ? '<span class="rpc-tag positivo">≤ 180 dias · CFM 2.314/2022</span>' : '<span class="rpc-tag atencao">&gt; 180 dias · presencial necessária</span>'}</p>${rpcEvidenceHTML(`Informado no formulário de acolhimento: ${dias} dia(s).`, "Origem")}`;
+    } else {
+      presHTML = `<p class="rpc-value muted">Não informado</p><p class="small muted">Tratado como &gt; 180 dias · conferir no PEC.</p>${rpcEvidenceHTML("Campo de dias desde a última consulta presencial não informado no acolhimento.", "Origem")}`;
+    }
+    $("rpc-presencial").innerHTML = `<h3>Último presencial</h3>${presHTML}`;
+
+    // 7) Barreira de acesso (botão formal + relato)
+    const bBtn = item.barreira;
+    const bField = getField("barreira");
+    const bText = bField && bField.status !== "sem_evidencia" && bField.valor && bField.valor !== "nao_informado" ? bField : null;
+    const barreiraList = [];
+    if (bBtn) {
+      const casoResumo = ({
+        imediato: "Caso de 192: SAMU vai até a pessoa.",
+        prioritario: "Enfermagem liga hoje e decide presencial ou teleconsulta.",
+        teleconsulta: "Teleconsulta permitida (≤ 180 dias).",
+        presencial_necessario: "Presencial obrigatória: ACS combina visita ou horário."
+      })[bBtn.caso] || "";
+      barreiraList.push(`<li><span class="rpc-tag atencao">Não consegue ir à UBS</span> <strong>${esc(bBtn.rotulo || bBtn.motivo)}</strong>${casoResumo ? `<br><span class="small muted">${esc(casoResumo)}</span>` : ""}${rpcEvidenceHTML(`Registrado por ${bBtn.quem || "paciente"}${bBtn.quando ? ` em ${dateText(bBtn.quando)}` : ""}.`, "Origem")}</li>`);
+    }
+    if (bText) {
+      barreiraList.push(`<li><strong>Relato:</strong> ${esc(bText.valor)}${rpcEvidenceHTML(bText.evidencia ? `Relato: “${bText.evidencia}”` : "", "Evidência")}</li>`);
+    }
+    $("rpc-barreira").innerHTML = `<h3>Barreira de acesso</h3>${barreiraList.length ? `<ul class="rpc-list">${barreiraList.join("")}</ul>` : '<p class="rpc-value muted">Nenhuma barreira registrada</p>'}`;
+
+    // 8) O que ainda perguntar (lacunas devolvidas pela API)
+    const lacunas = d.lacunas || [];
+    const sitLabels = { nao_informado: "Não informado", nao_conclusivo: "Não conclusivo", contraditorio: "Contraditório", incerto: "Incerto" };
+    $("rpc-perguntar-lista").innerHTML = lacunas.length
+      ? `<ul class="rpc-list">${lacunas.map(g => {
+          const cleanQ = g.pergunta_sugerida?.replace(/^(?:Confirmar com o paciente|Perguntar durante a consulta|Esclarecer):\s*/i, "");
+          const text = cleanQ ? cleanQ[0].toLocaleUpperCase("pt-BR") + cleanQ.slice(1) : g.texto;
+          return `<li><span class="rpc-tag ${g.situacao === "contraditorio" ? "critico" : "atencao"}">${esc(sitLabels[g.situacao] || g.situacao)}</span> ${esc(text)}${rpcEvidenceHTML(g.evidencia ? `Relato: “${g.evidencia}”` : "", "Evidência")}</li>`;
+        }).join("")}</ul>`
+      : '<p class="small muted">Nenhuma lacuna automática apontada pelas regras.</p>';
+
+    // 9) Últimos check-ins + check-in agendado
+    const histCheckins = (item.historico || []).filter(h => h.checkin).slice(-3).reverse();
+    const agenda = item.checkin_agendado;
+    const quemCheckin = q => q === "paciente" ? "paciente (link)" : q === "sistema" ? "sistema (sem resposta)" : q || "equipe";
+    const checkinParts = [];
+    if (agenda?.quando) {
+      const resp = agenda.respondido ?? !!agenda.respondido_em;
+      const semResp = agenda.sem_resposta ?? !!agenda.sem_resposta_em;
+      const statusTag = resp ? ["positivo", "Respondido"] : semResp ? ["critico", "Sem resposta · busca ativa"] : ["neutro", "Agendado"];
+      checkinParts.push(`<li><span class="rpc-tag ${statusTag[0]}">${esc(statusTag[1])}</span> Próximo check-in: <strong>${esc(dateText(agenda.quando))}</strong>${agenda.nota ? rpcEvidenceHTML(`Nota: ${agenda.nota}`, "Nota") : ""}</li>`);
+    }
+    histCheckins.forEach(h => {
+      const tone = h.checkin === "piorou" ? "critico" : (h.checkin === "barreira" || h.checkin === "sem_resposta") ? "atencao" : "positivo";
+      checkinParts.push(`<li><span class="rpc-tag ${tone}">${esc(checkins[h.checkin] || h.checkin)}</span> <span class="small muted">${esc(quemCheckin(h.quem))}${h.quando ? ` · ${esc(dateText(h.quando))}` : ""}</span>${h.detalhe ? rpcEvidenceHTML(h.detalhe, "Detalhe") : ""}</li>`);
+    });
+    $("rpc-checkins-lista").innerHTML = checkinParts.length
+      ? `<ul class="rpc-list">${checkinParts.join("")}</ul>`
+      : '<p class="small muted">Nenhum check-in registrado.</p>';
   }
   function gapsHTML(gaps = []) {
     if (!gaps.length) return '<p class="small muted">Nenhuma lacuna apontada pelas regras. Confira as informações durante a avaliação.</p>';
@@ -327,20 +596,28 @@
     const reason = reasons.find(m => m.nivel === item.prioridade) || reasons[0];
     const formAlarm = reasons.some(m => m.regra?.startsWith("alarme_") &&
       Object.hasOwn(alarmNames, m.regra.slice(7)) && m.fonte?.startsWith("formulário"));
+    const agenda = item.checkin_agendado;
+    const ultimo = item.ultimo_checkin;
+    const checkinAtrasado = !!(agenda && (agenda.sem_resposta || (!agenda.respondido && agenda.quando && !Number.isNaN(new Date(agenda.quando).getTime()) && new Date(agenda.quando).getTime() <= Date.now())));
+    const checkinAgendado = !!(agenda?.quando && !agenda.respondido && !checkinAtrasado);
     const markers = [
-      [item.alarme_mostrado || formAlarm || item.ia_em_andamento || item.alarme_contradito, "192 mostrado"],
-      [item.pedido_humano, "Pediu atendimento humano"],
-      [item.ia_indisponivel, "IA não leu"],
-      [item.ia_em_andamento, "IA lendo"],
-      [item.alarme_contradito, "Alarme contradito"],
-      [item.barreira, item.barreira && `Barreira para ir à UBS: ${item.barreira}`],
-      [item.risco_alto, "Risco cardiovascular alto"]
-    ].filter(([show]) => show).map(([, label]) => `<span>${esc(label)}</span>`).join("");
+      [item.alarme_mostrado || formAlarm || item.ia_em_andamento || item.alarme_contradito, "critico", "192 mostrado"],
+      [item.alarme_contradito, "critico", "Alarme contradito"],
+      [item.ia_indisponivel, "critico", "IA não leu"],
+      [ultimo?.resposta === "piorou", "critico", "Check-in: piorou"],
+      [checkinAtrasado, "critico", "Check-in atrasado (busca ativa)"],
+      [item.pedido_humano, "atencao", "Pediu atendimento humano"],
+      [item.ia_em_andamento, "atencao", "IA lendo"],
+      [item.barreira, "atencao", item.barreira && `Barreira para ir à UBS: ${item.barreira}`],
+      [item.risco_alto, "atencao", "Risco cardiovascular alto"],
+      [checkinAgendado, "neutro", agenda?.quando && `Check-in: ${dateText(agenda.quando)}`]
+    ].filter(([show]) => show).map(([, tone, label]) => `<span class="queue-marker ${tone}">${esc(label)}</span>`).join("");
     const identity = [item.nome || `Caso #${item.id}`, item.idade == null ? "" : `${item.idade} anos`].filter(Boolean).join(", ");
+    const reviewed = item.status === "revisado";
     return `<li class="queue-item">
       <a class="queue-row ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-queue-link="${esc(item.id)}" href="${esc(caseURL("caso", item.id))}">
         <span class="queue-priority">${badge(item.prioridade)}</span>
-        <span class="queue-identity"><strong>${esc(identity)}</strong><small>${esc(item.status === "revisado" ? "Revisado" : "Aguardando revisão")}</small></span>
+        <span class="queue-identity"><strong>${esc(identity)}</strong><small class="queue-status ${reviewed ? "revisado" : "aguardando"}">${reviewed ? "Revisado" : "Aguardando revisão"}</small></span>
         <span class="queue-reason"><strong>${esc(reason ? ruleName(reason.regra) : "Motivo não informado")}</strong><small>${esc(places[item.local] || item.local)} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</small></span>
         ${markers ? `<span class="queue-markers">${markers}</span>` : '<span class="queue-markers" aria-hidden="true"></span>'}
         <span class="queue-wait" title="${esc(dateText(item.criado))}">${esc(waitText(item.criado))}</span>
@@ -351,16 +628,31 @@
   async function initQueue() {
     let items = [];
     let loading = false;
+    let lastUpdated = "";
     const list = $("fila-lista");
+    const summary = $("fila-resumo");
     const refresh = $("atualizar-fila");
     let lastMarkup;
-    function render() {
-      $("fila-resumo").innerHTML = priorities.map((key) => `<span class="stat ${key}"><span class="badge ${key}">${esc(priorityName(key))}</span><strong>${items.filter((i) => i.prioridade === key).length}</strong></span>`).join("");
+    function updateStatusLine() {
+      if (!lastUpdated) return;
       const filter = $("filtro-prioridade").value;
+      const visibleCount = filter ? items.filter((item) => item.prioridade === filter).length : items.length;
+      $("fila-atualizada").textContent = filter
+        ? `Exibindo ${visibleCount} de ${items.length} caso(s) (filtro: ${priorityName(filter)}). Atualizado às ${lastUpdated}.`
+        : `${items.length} caso(s). Atualizado às ${lastUpdated}.`;
+    }
+    function render() {
+      const filter = $("filtro-prioridade").value;
+      summary.innerHTML = priorities.map((key) => {
+        const count = items.filter((i) => i.prioridade === key).length;
+        const active = filter === key;
+        return `<button type="button" class="stat ${key}" data-filter-priority="${key}" aria-pressed="${active}"><span class="badge ${key}">${esc(priorityName(key))}</span><strong>${count}</strong></button>`;
+      }).join("");
       const visible = items.filter((item) => !filter || item.prioridade === filter);
       const markup = visible.length
         ? `<ul class="queue-rows" role="list">${visible.map(queueRow).join("")}</ul>`
-        : `<div class="empty"><h3>${filter ? "Nenhum caso nesta prioridade" : "A fila está vazia"}</h3><p>${filter ? "Selecione outra prioridade para ver os demais casos." : "Comece um acolhimento ou carregue os três exemplos na página inicial."}</p><a data-queue-link="" href="${filter ? "fila.html" : "index.html"}">${filter ? "Ver todas as prioridades" : "Ir para o início"}</a></div>`;
+        : `<div class="empty"><h3>${filter ? "Nenhum caso nesta prioridade" : "A fila está vazia"}</h3><p>${filter ? "Selecione outra prioridade ou limpe o filtro para ver todos os casos." : "Comece um acolhimento ou carregue os quatro exemplos na página inicial."}</p><a data-queue-link=""${filter ? ' data-clear-filter="true"' : ""} href="${filter ? "fila.html" : "index.html"}">${filter ? "Ver todas as prioridades" : "Ir para o início"}</a></div>`;
+      updateStatusLine();
       if (markup === lastMarkup) return;
       const focusedCase = document.activeElement?.dataset.queueLink;
       lastMarkup = markup;
@@ -375,19 +667,50 @@
       if (loading) return;
       loading = true;
       refresh.setAttribute("aria-disabled", "true");
+      refresh.setAttribute("aria-busy", "true");
+      list.setAttribute("aria-busy", "true");
+      if (manual) {
+        refresh.textContent = "Atualizando…";
+        feedback("fila-mensagem", "Atualizando fila…");
+      }
       try {
         items = await api("/api/acolhe/fila");
+        lastUpdated = new Date().toLocaleTimeString("pt-BR");
         render();
-        $("fila-atualizada").textContent = `${items.length} caso(s). Atualizado às ${new Date().toLocaleTimeString("pt-BR")}.`;
         feedback("fila-mensagem", manual ? "Fila atualizada." : "");
       } catch (error) {
         const message = `${error.message} ${items.length ? "Os dados abaixo são da última atualização bem-sucedida." : "Use Atualizar agora para tentar novamente."}`;
         if (manual || $("fila-mensagem").textContent !== message) feedback("fila-mensagem", message, "error");
+        if (!items.length) {
+          lastMarkup = "";
+          list.innerHTML = '<div class="empty"><h3>Não foi possível carregar a fila</h3><p>Confira a conexão e tente atualizar novamente.</p><button type="button" class="secondary" data-retry-queue="true">Tentar novamente</button></div>';
+        }
       } finally {
         loading = false;
         refresh.removeAttribute("aria-disabled");
+        refresh.removeAttribute("aria-busy");
+        list.removeAttribute("aria-busy");
+        refresh.textContent = "Atualizar agora";
       }
     }
+    summary.addEventListener("click", (event) => {
+      const btn = event.target?.closest?.("[data-filter-priority]");
+      if (!btn) return;
+      const key = btn.dataset.filterPriority;
+      $("filtro-prioridade").value = $("filtro-prioridade").value === key ? "" : key;
+      render();
+    });
+    list.addEventListener("click", (event) => {
+      const clearLink = event.target?.closest?.("[data-clear-filter]");
+      if (clearLink) {
+        event.preventDefault();
+        $("filtro-prioridade").value = "";
+        render();
+        $("filtro-prioridade").focus();
+        return;
+      }
+      if (event.target?.closest?.("[data-retry-queue]")) load(true);
+    });
     list.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.target.dataset.queueLink) return;
@@ -410,8 +733,8 @@
     async function choose() {
       try {
         const items = await api("/api/acolhe/fila");
-        if (!items.length) { picker.innerHTML = '<div class="empty"><h2>Nenhum caso disponível</h2><p>Crie um acolhimento ou carregue os três exemplos.</p><a class="button" href="index.html">Ir para o início</a></div>'; return; }
-        picker.innerHTML = `<form class="case-picker panel"><div><label for="caso-selecionado">Escolha um caso sintético</label><select id="caso-selecionado">${items.map((item) => `<option value="${esc(item.id)}">#${esc(item.id)} · ${esc(priorityName(item.prioridade))} · ${esc(authors[item.quem_preenche])}</option>`).join("")}</select></div><button type="submit">Abrir caso</button></form>`;
+        if (!items.length) { picker.innerHTML = '<div class="empty"><h2>Nenhum caso disponível</h2><p>Crie um acolhimento ou carregue os quatro exemplos.</p><a class="button" href="index.html">Ir para o início</a></div>'; return; }
+        picker.innerHTML = `<form class="case-picker panel"><div><label for="caso-selecionado">Escolha um caso sintético</label><select id="caso-selecionado">${items.map((item) => `<option value="${esc(item.id)}">#${esc(item.id)} · ${esc(priorityName(item.prioridade))} · ${esc(places[item.local] || item.local)} · ${item.status === "revisado" ? "Revisado" : "Aguardando"} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</option>`).join("")}</select></div><button type="submit">Abrir caso</button></form>`;
         picker.querySelector("form").addEventListener("submit", (event) => { event.preventDefault(); window.location.href = caseURL(page, $("caso-selecionado").value); });
       } catch (error) {
         feedback(messageId, error.message, "error");
@@ -469,6 +792,7 @@
       selected = null;
       $("caso-conteudo").hidden = false;
       $("caso-identidade").textContent = `Caso #${item.id} · Preenchido por: ${authors[item.entrada?.quem_preenche || item.quem_preenche] || "não informado"}`;
+      renderPreConsulta(item);
       const extraction = item.extracao;
       const fields = extraction?.campos || [];
       const text = item.relato_mascarado ?? extraction?.texto ?? "";
@@ -586,7 +910,7 @@
     return partes.length ? `<div class="note small">${partes.map(p => `<p>${p}</p>`).join("")}</div>` : "";
   }
   async function initTeleconsultation() {
-    await window.AcolheTele({ $, api, esc, feedback, caseURL, dateText, badge, places, sessaoAtual, iaWarning, warningsHTML, reasonsHTML, gapsHTML, factsHTML, selectCase, agendaHTML });
+    await window.AcolheTele({ $, api, esc, feedback, caseURL, dateText, badge, places, sessaoAtual, iaWarning, warningsHTML, reasonsHTML, gapsHTML, factsHTML, selectCase, agendaHTML, renderPreConsulta });
   }
 
   async function initFollowup() {

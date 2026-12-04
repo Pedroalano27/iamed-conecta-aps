@@ -4,6 +4,25 @@
 <body data-page="caso"><a class="skip" href="#conteudo">Pular para o conteúdo</a><div id="cabecalho"></div>
   <main id="conteudo" class="container"><div class="page-heading"><div><h1>Revisão do caso</h1><p id="caso-identidade" class="muted">Confira cada informação e sua fonte.</p></div><a href="fila.html" class="button secondary">Voltar à fila</a></div><div id="seletor-caso"></div><p id="caso-mensagem" class="feedback" role="status" aria-live="polite"></p>
     <div id="caso-conteudo" hidden>
+      <section id="resumo-pre-consulta" class="panel rpc-panel" aria-labelledby="rpc-titulo" hidden>
+        <div class="section-heading rpc-head">
+          <div><h2 id="rpc-titulo">Resumo pré-consulta</h2><p id="rpc-subtitulo" class="small muted"></p></div>
+          <div id="rpc-prioridade" class="rpc-priority-box"></div>
+        </div>
+        <div id="rpc-alertas" class="rpc-alerts"></div>
+        <div class="rpc-grid">
+          <article id="rpc-motivo" class="rpc-card"></article>
+          <article id="rpc-alarmes" class="rpc-card"></article>
+          <article id="rpc-pa" class="rpc-card"></article>
+          <article id="rpc-remedios" class="rpc-card"></article>
+          <article id="rpc-presencial" class="rpc-card"></article>
+          <article id="rpc-barreira" class="rpc-card"></article>
+        </div>
+        <div class="rpc-bottom">
+          <section id="rpc-perguntar" class="rpc-card rpc-ask" aria-labelledby="rpc-perguntar-titulo"><h3 id="rpc-perguntar-titulo">O que ainda perguntar</h3><div id="rpc-perguntar-lista"></div></section>
+          <section id="rpc-checkins" class="rpc-card rpc-checkins" aria-labelledby="rpc-checkins-titulo"><h3 id="rpc-checkins-titulo">Últimos check-ins</h3><div id="rpc-checkins-lista"></div></section>
+        </div>
+      </section>
       <div class="review-grid">
         <div class="review-decision">
           <section class="panel"><h2>Decisão sugerida</h2><div id="decisao-conteudo"></div><h3>Comparar fontes</h3><div id="comparacao" class="comparison"></div><div id="tarefas-acs"></div></section>

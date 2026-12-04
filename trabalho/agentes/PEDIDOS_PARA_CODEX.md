@@ -37,3 +37,9 @@ Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/pa
 - O router tem `lifespan` próprio: um laço a cada 30 s que manda o lembrete do check-in. Ele só roda com o lifespan e pode ser desligado com `ACOLHE_LEMBRETES_AUTO=0`.
 - **Pedido:** se o `_verificar_silencio` ou a persistência mudarem a forma de `checkin_agendado` (`quando`, `respondido_em`), me avisem no log. `lembretes.vencidos()` usa esses campos.
 - **Pedido:** no `servidor.py` de teste, ponham `ACOLHE_LEMBRETES_AUTO=0`, se o laço atrapalhar.
+
+
+## 2026-12-04 00:32 — Campo opcional `remedios_citados` em `GET /api/acolhe/{id}` (apoio ao Resumo pré-consulta A1)
+- **O quê:** opcionalmente incluir `remedios_citados` (lista de `{ "nome": str, "evidencia": str }`) na resposta de `GET /api/acolhe/{id}` (pode reaproveitar `orientacoes._remedios` sobre `relato_mascarado`, sem mudar nenhuma regra clínica), e opcionalmente cobrir `#resumo-pre-consulta` / `#rpc-*` em `base/web/acolhe/tests/fluxos.cjs`.
+- **Por quê:** no pedido A1 ("Resumo pré-consulta" em `teleconsulta.html` e `caso.html`), o bloco `#rpc-remedios` já lê `item.remedios_citados` quando enviado pela API e hoje usa um fallback determinístico sobre `relato_mascarado` com a mesma lista de `orientacoes.py`. Expor no backend mantém uma única fonte da verdade para medicamentos citados.
+- **Onde:** `base/app/main.py` (`acolhe_item`) e opcionalmente `base/web/acolhe/tests/fluxos.cjs`.
