@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AcolheAPS em uma página</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: conversa entre colegas; clínico e direto, sem jargão de TI
+   IDEA: um protocolo de acolhimento impresso, com a trilha do paciente e quadros de "se… então…"
+   PICTURE: a jornada em 7 passos, colorida por quem decide (IA organiza, regra fixa, profissional)
+   COLOUR and TYPE: verde-petróleo dominante, papel claro, vermelho só para urgência; Sora + Atkinson Hyperlegible
+   LAYOUT: tese e trilha no topo; regras de negócio; o que a IA faz e não faz; pós-consulta; LGPD em perguntas; limites; pedido */
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f7,#0e1a1c);--card:light-dark(#ffffff,#152427);--ink:light-dark(#12262a,#e5efee);--mut:light-dark(#4d6266,#9fb6b8);--line:light-dark(#d5e0de,#27403f);--teal:light-dark(#0f5560,#5cc3c9);--tealbg:light-dark(#0f5560,#0b3d44);--soft:light-dark(#e3f0ee,#183236);--red:light-dark(#c62828,#ff7b7b);--redbg:light-dark(#fdeaea,#3a1d1f);--amb:light-dark(#8a5700,#f2b84b);--ambbg:light-dark(#fff3dc,#3a2e14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,system-ui,sans-serif;line-height:1.12;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:clamp(22px,2.6vw,30px)}h3{font-size:17.5px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1180px;margin:0 auto}
+.lead{max-width:70ch;color:var(--mut);margin-top:-.2em}
+.top{background:var(--tealbg);color:#eef7f6}.top p{color:#cfe6e4;max-width:70ch}.top .tag{font-size:13px;color:#a9d6d3;margin-bottom:14px}
+.fig{position:relative;min-height:300px;margin-top:22px;background:rgba(255,255,255,.04);border-radius:14px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:#cfe6e4;margin-top:12px}.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.nav{display:flex;gap:18px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--card);font-size:14.5px}.nav a{flex:none;color:var(--teal);text-decoration:none}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:2}}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.two{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card p{margin:.3em 0 0;color:var(--mut)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mut);font-weight:700;background:var(--soft)}
+.pill{display:inline-block;font-size:12.5px;padding:2px 9px;border-radius:99px;white-space:nowrap;font-weight:700}
+.p0{background:var(--redbg);color:var(--red)}.p1{background:var(--ambbg);color:var(--amb)}.p2{background:var(--soft);color:var(--teal)}.p3{background:var(--soft);color:var(--mut)}
+.src{font-size:12.5px;color:var(--mut);white-space:nowrap}
+.col h3{display:flex;gap:8px;align-items:center}.col ul{margin:.4em 0 0;padding-left:1.1em}.col li{margin:.35em 0}
+.yes{border-top:4px solid var(--teal)}.no{border-top:4px solid var(--red)}
+.princ{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));margin-top:18px}
+.princ div{background:var(--soft);border-radius:10px;padding:14px 16px;font-size:15.5px}
+.princ b{display:block;font-family:Sora,sans-serif;font-size:16px;margin-bottom:4px;color:var(--teal)}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0}
+summary{cursor:pointer;padding:13px 16px;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:12px;min-height:44px;align-items:center}
+summary::-webkit-details-marker{display:none}summary::after{content:"+";color:var(--teal);font-size:20px;flex:none}details[open] summary::after{content:"–"}
+summary:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:10px}
+details>div{padding:0 16px 14px;color:var(--ink)}details>div p{margin:.3em 0}
+.note{font-size:13.5px;color:var(--mut)}
+.ask{background:var(--soft)}
+.strip{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));margin-top:16px}
+.strip div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.strip b{font-family:Sora,sans-serif;font-size:26px;color:var(--teal);display:block;line-height:1.1}
+a{color:var(--teal)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-size:12.5px}}
+@media(prefers-reduced-motion:no-preference){.dot{animation:p 2.4s ease-in-out infinite}@keyframes p{50%{opacity:.35}}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<header class="band top"><div class="wrap">
+<div class="tag">IA Med Challenge 2026 · Trilha 1 · protótipo com dados inventados</div>
+<h1>AcolheAPS: o paciente hipertenso chega organizado, a urgência segue regra fixa e quem decide é a equipe</h1>
+<p><b>O problema:</b> na demanda espontânea da UBS, o hipertenso chega sem dados, a fila não diferencia quem está em risco, e depois da consulta as orientações se perdem.</p>
+<p><b>A ideia:</b> o paciente conta o caso pelo celular, sozinho ou com ajuda do ACS ou de um familiar. Regras clínicas fixas definem a urgência. A IA só organiza o relato, a teleconsulta e o rascunho das orientações, e o profissional aprova tudo antes de chegar ao paciente.</p>
+<div class="fig" id="trilha" role="img" aria-label="Jornada: acolhimento, alarme, fila, teleconsulta, rascunho, publicação, check-in; piora volta à fila"><svg></svg></div>
+<div class="legend"><span><i style="background:#5cc3c9"></i>IA organiza, mostrando de onde tirou</span><span><i style="background:#ff8a8a"></i>regra fixa, sem IA</span><span><i style="background:#f2b84b"></i>decisão do profissional</span></div>
+</div></header>
+
+<nav class="nav"><a href="#regras">Regras de negócio</a><a href="#ia">O que a IA faz e não faz</a><a href="#pos">Depois da consulta</a><a href="#lgpd">Dúvidas de LGPD</a><a href="#limites">Limites</a><a href="#pedido">O que pedimos</a></nav>
+
+<section class="band" id="regras"><div class="wrap">
+<h2>Regras de negócio: quem é atendido, quando e onde</h2>
+<p class="lead">A prioridade sai de uma tabela de regras revisável, e não da IA. A IA só ajuda a preencher os campos a partir do relato, e o paciente confirma antes de enviar.</p>
+<table class="stack"><thead><tr><th>Se…</th><th>Então o sistema…</th><th>Prioridade</th><th>Base</th></tr></thead><tbody>
+<tr><td>Dor ou aperto no peito, falta de ar parado, boca torta, fraqueza de um lado ou fala enrolada, visão que mudou de repente, desmaio ou confusão <b>agora</b></td><td>Mostra <b>"Ligue 192"</b> na hora, antes de qualquer IA. Funciona mesmo com a IA fora do ar.</td><td><span class="pill p0">Imediato</span></td><td class="src">sinais de alarme</td></tr>
+<tr><td>PA ≥ 180/120 sem sinal de alarme</td><td>Urgência hipertensiva: <b>presencial garantido no mesmo dia</b> (não manda ao 192)</td><td><span class="pill p1">Prioritário</span></td><td class="src">SBC; CAB 37</td></tr>
+<tr><td>Dor de cabeça súbita e forte, gestação, sangue na urina, inchaço súbito, coração disparado ou tontura forte. <b>"Não sei" conta como sim.</b></td><td>A enfermagem liga <b>hoje</b>. Gestante: presencial, <b>nunca</b> teleconsulta.</td><td><span class="pill p1">Prioritário</span></td><td class="src">CAB 37; revisão clínica da equipe</td></tr>
+<tr><td>PA baixa (&lt; 90/60)</td><td>Presencial no dia: suspeita de excesso de remédio ou desidratação</td><td><span class="pill p1">Prioritário</span></td><td class="src">convenção de segurança*</td></tr>
+<tr><td>PA ≥ 160/100 sem sintomas, ou ≥ 140/90 com sintoma leve</td><td>Procurar a UBS <b>hoje</b> para aferir e conversar com a equipe</td><td><span class="pill p2">No dia</span></td><td class="src">CAB 37*</td></tr>
+<tr><td>Estável: renovação de receita, PA controlada</td><td>Agenda o acompanhamento, presencial ou por vídeo</td><td><span class="pill p3">Programado</span></td><td class="src">—</td></tr>
+<tr><td>Última consulta presencial há <b>mais de 180 dias</b>, ou data desconhecida</td><td>Não oferece teleconsulta: o ACS combina visita ou horário presencial</td><td>não muda</td><td class="src">CFM 2.314/2022, art. 6º</td></tr>
+<tr><td>"Não consigo ir à UBS" (trabalho, transporte, mobilidade, cuidador)</td><td>Muda <b>como</b> o cuidado chega (ligação, vídeo, visita do ACS), mas nunca a prioridade</td><td>não muda</td><td class="src">revisão clínica</td></tr>
+<tr><td>Pede para mudar a dose do remédio</td><td>Não orienta dose pelo canal: "não aumente nem tome remédio extra por conta própria", e a equipe avalia</td><td>não muda</td><td class="src">segurança</td></tr>
+<tr><td>Assunto fora da hipertensão, ou pedido de atendimento humano</td><td>Encaminha para a recepção ou para a equipe ligar. Sempre existe a opção de atendimento sem IA.</td><td>não muda</td><td class="src">LGPD art. 20</td></tr>
+</tbody></table>
+<div class="princ">
+<div><b>Só sobe, nunca desce sozinho</b>O sistema pode subir a prioridade. Baixar exige um profissional e uma justificativa, que fica registrada.</div>
+<div><b>Alarme contraditório</b>Se o formulário diz "sim" e o relato nega, o "Ligue 192" continua até um profissional rever.</div>
+<div><b>Decisão final é da enfermagem</b>A fila mostra a sugestão e a evidência; quem classifica é o enfermeiro (Cofen 661/2021).</div>
+</div>
+<p class="note">* Limiares marcados ainda estão em validação clínica com o médico da equipe. As regras ficam num arquivo próprio, separado do código, e mudar uma regra não exige reprogramar o sistema.</p>
+</div></section>
+
+<section class="band" id="ia" style="background:var(--card);border-block:1px solid var(--line)"><div class="wrap">
+<h2>O que a IA faz pelo médico e o que ela nunca decide</h2>
+<div class="two">
+<div class="card col yes"><h3>Ajuda (o profissional confere)</h3><ul>
+<li><b>Organiza o relato</b> do paciente em fatos (PA, remédios, sintomas, tempo desde a última consulta) e <b>grifa o trecho</b> de onde tirou cada um.</li>
+<li><b>Resume a teleconsulta</b> para o prontuário, com cada frase ligada ao momento da conversa.</li>
+<li><b>Rascunha as orientações</b> em linguagem simples, a partir do que <b>o médico falou</b>.</li>
+<li><b>Lembra o que falta</b>: orientação sem sinal de alerta não pode ser publicada, e trecho inaudível vira [PENDENTE].</li>
+<li><b>Acompanha depois</b>: lembretes e check-in, com quem piorou de volta à fila.</li>
+<li><b>Mostra a gestão</b>: fila, retornos, tempo até o atendimento e custo.</li>
+</ul></div>
+<div class="card col no"><h3>Nunca decide</h3><ul>
+<li><b>Urgência ou ida ao 192</b>: regra fixa.</li>
+<li><b>Prioridade da fila</b>: tabela de regras e enfermagem.</li>
+<li><b>Diagnóstico, dose ou troca de remédio</b>: não sugere. Se uma dose aparecer no rascunho sem o médico ter falado, o item é <b>bloqueado</b>.</li>
+<li><b>O que o paciente lê</b>: nada sai sem o médico revisar e publicar. Aprovar sem editar pede uma confirmação a mais.</li>
+<li><b>Baixar prioridade</b>: só um profissional, com justificativa.</li>
+<li><b>Obedecer o paciente</b>: frases como "ignore as regras" no relato são tratadas como texto, não como ordem.</li>
+</ul></div>
+</div>
+<div class="strip">
+<div><b>0</b>emergências perdidas em 40 casos de teste (com só palavras-chave seriam 6)</div>
+<div><b>94,7%</b>do que o médico disse aparece no rascunho de orientações</div>
+<div><b>0</b>orientações com número inventado ou tiradas da fala do paciente aprovadas</div>
+<div><b>~R$ 32</b>de IA por UBS por mês, com troca de fornecedor por configuração</div>
+</div>
+<p class="note">Medições com casos inventados (sintéticos). Também testamos localmente o MedGemma 2, modelo médico aberto do Google lançado nesta semana: as travas seguraram, mas ele cobriu só 28% do que o médico disse em português, e por isso ficou fora.</p>
+</div></section>
+
+<section class="band" id="pos"><div class="wrap">
+<h2>Depois da consulta: as orientações não se perdem</h2>
+<div class="grid">
+<div class="card"><h3>1. Rascunho com origem</h3><p>Cada item é de um tipo: decisão, orientação, retorno, sinal de alerta ou próximo passo. Todos mostram o trecho da fala do médico que deu origem.</p></div>
+<div class="card"><h3>2. Revisão obrigatória</h3><p>O médico edita e publica. Sem sinal de alerta não publica; com [PENDENTE] também não. Só depois disso o paciente vê, pelo mesmo link do atendimento.</p></div>
+<div class="card"><h3>3. Check-in com consequência</h3><p><b>Piorei</b> volta à fila como prioritário. <b>Tive dificuldade</b> (remédio, transporte) vira tarefa do ACS. <b>Sem resposta</b> vira busca ativa.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="lgpd" style="padding-top:0"><div class="wrap">
+<h2>Dúvidas de LGPD que costumam aparecer</h2>
+<details open><summary>Os dados do paciente vão para a IA?</summary><div><p>Só o relato e a transcrição, e <b>depois de mascarados</b>: nome, CPF, telefone, e-mail e endereço são apagados por um modelo que roda dentro do servidor da UBS antes de qualquer envio. As respostas de alarme e a PA não vão para a IA, porque são decididas por regra.</p><p>Mascarar não é anonimizar: o relato continua sendo dado pessoal e é tratado como tal.</p></div></details>
+<details open><summary>A consulta é gravada?</summary><div><p><b>O vídeo não é gravado</b> e não passa pelo servidor. O áudio só é captado se <b>médico e paciente concordarem</b>; recusar não impede a consulta. O áudio é transcrito dentro do servidor e <b>descartado logo em seguida</b>, sem nenhum byte guardado.</p></div></details>
+<details open><summary>Quem é o responsável pelos dados? Qual a base legal?</summary><div><p>Num piloto, o <b>controlador</b> é a Secretaria Municipal de Saúde e nós somos <b>operadores</b>, por contrato. A base legal é decisão do município: tutela da saúde (art. 11, II, "f"), políticas públicas (art. 11, II, "b") e tratamento pelo poder público (art. 23). O consentimento para a teleconsulta é pedido à parte (Lei 14.510/2022).</p></div></details>
+<details open><summary>O dado sai do Brasil?</summary><div><p>O provedor principal é a <b>Maritaca</b>, empresa brasileira com processamento no Brasil. Também dá para usar um <b>modelo que roda no próprio servidor</b> do município, sem enviar nada para fora (testado: 87,5% de acerto, 0 emergências perdidas). No piloto, contrato sem uso dos dados para treino.</p></div></details>
+<details open><summary>Quem pode ver o quê?</summary><div><p>Cada perfil (enfermagem, médico, ACS) vê só os casos da <b>sua UBS</b>. O resumo do médico nunca aparece para o paciente. Toda ação fica num registro de auditoria que mostra se alguém o alterou, e que guarda só o evento, sem o conteúdo clínico.</p></div></details>
+<details open><summary>O paciente pode recusar a IA? E a decisão automatizada?</summary><div><p>Sim. Sempre existe o botão <b>"Prefiro que a equipe me ligue"</b>, e a UBS presencial continua sendo a porta de entrada. Nenhuma decisão é só automática: a enfermagem revisa tudo (art. 20). O paciente é avisado na primeira tela de que há IA organizando o relato e de quem vê as informações.</p></div></details>
+<details open><summary>Por quanto tempo os dados ficam guardados?</summary><div><p>Proposta, a validar com o município: rascunhos e transcrições apagados até 30 dias após o registro no prontuário (PEC). Decisões e justificativas seguem o prazo do prontuário. Não coletamos CPF, raça/cor, renda, foto nem localização.</p></div></details>
+</div></section>
+
+<section class="band" id="limites" style="padding-top:0"><div class="wrap">
+<h2>Limites, sem rodeio</h2>
+<div class="grid">
+<div class="card"><p><b>Dados inventados.</b> Todos os números vêm de casos sintéticos. Ainda não há validação com pacientes reais.</p></div>
+<div class="card"><p><b>Regras em validação.</b> Alguns limiares ainda estão marcados como convenção e aguardam revisão clínica com fonte.</p></div>
+<div class="card"><p><b>Só hipertensão em adultos.</b> Outras linhas de cuidado exigem regras novas e revisão clínica.</p></div>
+<div class="card"><p><b>Não é dispositivo registrado.</b> Um piloto exigiria avaliação na Anvisa (RDC 657/2022), RIPD formal e comitê de ética.</p></div>
+</div>
+</div></section>
+
+<section class="band ask" id="pedido"><div class="wrap">
+<h2>O que pedimos a você</h2>
+<p style="max-width:68ch">Teste de 15 a 25 minutos pelo link que o Pedro mandou, <b>só com dados inventados</b>. Queremos ouvir principalmente:</p>
+<div class="grid">
+<div class="card"><h3>As regras estão certas?</h3><p>Algum limiar, alarme ou encaminhamento da tabela acima você mudaria?</p></div>
+<div class="card"><h3>Ajuda ou atrapalha?</h3><p>O resumo e o rascunho de orientações poupam tempo ou dão mais trabalho para conferir?</p></div>
+<div class="card"><h3>Usaria na sua UBS?</h3><p>Nota de 0 a 10. E o que você mudaria primeiro?</p></div>
+</div>
+</div></section>
+
+<script>{
+const s=document.querySelector('#trilha svg'),box=document.getElementById('trilha');
+const st=[["Acolhimento","celular, texto ou voz","ia"],["Alarme?","192 na hora","re"],["Fila","enfermagem classifica","md"],["Teleconsulta","com 2 consentimentos","md"],["Rascunho","da fala do médico","ia"],["Publicar","médico aprova","md"],["Check-in","lembretes","re"]];
+const C={ia:"#5cc3c9",re:"#ff8a8a",md:"#f2b84b"};
+const draw=()=>{const W=box.clientWidth,H=box.clientHeight,n=st.length,narrow=W<620;
+ let out='';const pts=[];
+ if(!narrow){const y=H*0.46,x0=W*0.07,x1=W*0.93;for(let i=0;i<n;i++)pts.push([x0+(x1-x0)*i/(n-1),y+(i%2?36:-36)]);}
+ else{const x=W*0.16,y0=26,y1=H-34;for(let i=0;i<n;i++)pts.push([x,y0+(y1-y0)*i/(n-1)]);}
+ let d='M'+pts[0].join(' ');for(let i=1;i<n;i++){const[a,b]=pts[i-1],[c,e]=pts[i];d+=narrow?` L${c} ${e}`:` C${(a+c)/2} ${b} ${(a+c)/2} ${e} ${c} ${e}`}
+ out+=`<path d="${d}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>`;
+ const[a,b]=pts[n-1],[c,e]=pts[2];
+ if(!narrow)out+=`<path d="M${a} ${b+22} Q ${(a+c)/2} ${H-8} ${c} ${e+24}" fill="none" stroke="#ff8a8a" stroke-width="2" stroke-dasharray="6 5"/><text x="${(a+c)/2}" y="${H-14}" fill="#ffc2c2" font-size="13" text-anchor="middle">"Piorei" volta à fila como prioritário</text>`;
+ pts.forEach(([x,y],i)=>{const[t,sub,k]=st[i];const r=narrow?11:15;
+  out+=`<circle cx="${x}" cy="${y}" r="${r+7}" fill="${C[k]}" opacity=".18" class="dot"/><circle cx="${x}" cy="${y}" r="${r}" fill="${C[k]}"/><text x="${x}" y="${y+4.5}" font-size="13" font-weight="700" fill="#0e1a1c" text-anchor="middle">${i+1}</text>`;
+  if(narrow)out+=`<text x="${x+26}" y="${y-1}" fill="#fff" font-size="15" font-weight="700">${t}</text><text x="${x+26}" y="${y+16}" fill="#b9dcda" font-size="13">${sub}</text>`;
+  else{const up=i%2===0,ty=up?y-34:y+40;out+=`<text x="${x}" y="${ty}" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">${t}</text><text x="${x}" y="${ty+17}" fill="#b9dcda" font-size="13" text-anchor="middle">${sub}</text>`}
+ });
+ if(narrow)out+=`<text x="${W*0.16+26}" y="${H-8}" fill="#ffc2c2" font-size="12.5">piora volta ao passo 3</text>`;
+ s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.innerHTML=out};
+const ro=new ResizeObserver(()=>{box.style.minHeight=box.clientWidth<620?'430px':'300px';draw()});ro.observe(box);
+}</script>
+</body></html>
