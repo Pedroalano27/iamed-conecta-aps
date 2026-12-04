@@ -26,7 +26,7 @@ def origem_publica() -> str:
     raise EmailIndisponivel("Configure ACOLHE_PUBLIC_URL com o endereço HTTPS do AcolheAPS.")
 
 
-def enviar_orientacoes(destino: str, link: str) -> None:
+def _enviar_smtp(destino: str, assunto: str, corpo: str) -> None:
     host = env("ACOLHE_SMTP_HOST").strip()
     remetente = env("ACOLHE_SMTP_FROM").strip()
     usuario = env("ACOLHE_SMTP_USER")
@@ -42,12 +42,8 @@ def enviar_orientacoes(destino: str, link: str) -> None:
         mensagem = EmailMessage()
         mensagem["From"] = Address("AcolheAPS", addr_spec=remetente)
         mensagem["To"] = Address(addr_spec=destino)
-        mensagem["Subject"] = "Suas orientações estão disponíveis no AcolheAPS"
-        mensagem.set_content(
-            "A equipe da UBS disponibilizou orientações no AcolheAPS.\n\n"
-            f"Abra o link do seu atendimento para consultar:\n{link}\n\n"
-            "Este link é pessoal e fica disponível por 7 dias."
-        )
+        mensagem["Subject"] = assunto
+        mensagem.set_content(corpo)
         contexto = ssl.create_default_context() if modo != "local" else None
         servidor = (smtplib.SMTP_SSL(host, porta, timeout=10, context=contexto) if modo == "ssl"
                     else smtplib.SMTP(host, porta, timeout=10))
@@ -61,3 +57,32 @@ def enviar_orientacoes(destino: str, link: str) -> None:
             servidor.close()
     except (OSError, ValueError, smtplib.SMTPException) as erro:
         raise EmailIndisponivel("O servidor de e-mail não confirmou o envio. Tente novamente.") from erro
+
+
+def enviar_orientacoes(destino: str, link: str) -> None:
+    _enviar_smtp(
+        destino,
+        "Suas orientações estão disponíveis no AcolheAPS",
+        "A equipe da UBS disponibilizou orientações no AcolheAPS.\n\n"
+        f"Abra o link do seu atendimento para consultar:\n{link}\n\n"
+        "Este link é pessoal e fica disponível por 7 dias.",
+    )
+
+
+def enviar_aviso_atendimento(destino: str, link: str, *, teleconsulta: bool = False) -> None:
+    """Envia aviso neutro de atendimento ou teleconsulta com o link pessoal (sem texto clínico)."""
+    if teleconsulta:
+        assunto = "Sua teleconsulta está disponível no AcolheAPS"
+        corpo = (
+            "A equipe da UBS liberou a sua teleconsulta no AcolheAPS.\n\n"
+            f"Abra o link do seu atendimento para entrar na sala de espera:\n{link}\n\n"
+            "Este link é pessoal e fica disponível por 7 dias."
+        )
+    else:
+        assunto = "Sua UBS enviou um aviso sobre seu atendimento no AcolheAPS"
+        corpo = (
+            "A equipe da UBS recebeu o seu acolhimento no AcolheAPS e quer falar com você sobre o atendimento.\n\n"
+            f"Abra o link do seu atendimento para acompanhar as atualizações:\n{link}\n\n"
+            "Este link é pessoal e fica disponível por 7 dias."
+        )
+    _enviar_smtp(destino, assunto, corpo)
