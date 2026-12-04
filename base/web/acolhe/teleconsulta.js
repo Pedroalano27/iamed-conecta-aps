@@ -1359,7 +1359,9 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     renderPreConsulta(item);
     $("tele-perfil").textContent = `Perfil da sessão: ${sessaoAtual()?.nome || "equipe"}.`;
     const d = item.decisao || {};
-    videoBloqueio = d.ligar_192 ? "Caso com sinal de alarme: oriente ligar 192 agora. Sem teleconsulta."
+    const concluido = item.status === "concluido";
+    videoBloqueio = concluido ? "Teleconsulta concluída e orientações publicadas ao paciente. Consulte abaixo o resumo médico e as orientações enviadas."
+      : d.ligar_192 ? "Caso com sinal de alarme: oriente ligar 192 agora. Sem teleconsulta."
       : !d.elegivel_teleconsulta ? "Sala de vídeo indisponível: a regra atual não libera teleconsulta para este caso. Encaminhe para atendimento presencial." : "";
     if (!$("video-encerrar").hidden && !videoBloqueio) {
       videoUI(true);
@@ -1375,10 +1377,13 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     } else {
       videoUI(false);
     }
-    if (videoBloqueio) feedback("video-status", videoBloqueio, "error");
+    if (videoBloqueio) feedback("video-status", videoBloqueio, concluido ? "success" : "error");
     $("tele-revisar").href = caseURL("caso", item.id);
     const pessoaResumo = item.identificacao ? `${item.identificacao.nome}, ${item.identificacao.idade} anos · ` : "";
-    $("tele-resumo").innerHTML = `<p><strong>${esc(pessoaResumo)}Caso #${esc(item.id)}</strong> ${badge(d.prioridade)}</p><p>Local sugerido: ${esc(places[d.local] || d.local)}</p>${d.ligar_192 ? '<div class="warning">Sinal de alarme: orientar SAMU 192 agora. Teleconsulta não se aplica.</div>' : !d.elegivel_teleconsulta ? '<div class="warning">Teleconsulta não liberada pela regra atual: encaminhar para atendimento presencial.</div>' : '<p>Elegível para teleconsulta pela regra; a decisão final é sua.</p>'}<details class="tele-context"><summary>Relato, justificativa e confirmações</summary><p class="summary-text">${esc(item.relato_mascarado || item.extracao?.texto || "Relato não informado; coletar manualmente.")}</p>${iaWarning(item)}${warningsHTML(d.avisos)}${reasonsHTML(d.motivos, item)}<h3>Lacunas e contradições</h3>${gapsHTML(d.lacunas)}<h3>Confirmações factuais</h3>${factsHTML(item)}</details>${agendaHTML(item)}`;
+    const avisoCfm = d.orientar_presencial_pos_tele && d.elegivel_teleconsulta
+      ? '<div class="warning">Resolução CFM nº 2.314/2022: teleconsulta permitida sem consulta presencial nos últimos 180 dias. Orientar acompanhamento presencial posterior (incluído automaticamente no rascunho de orientações).</div>'
+      : "";
+    $("tele-resumo").innerHTML = `<p><strong>${esc(pessoaResumo)}Caso #${esc(item.id)}</strong> ${badge(d.prioridade)}</p><p>Local sugerido: ${esc(places[d.local] || d.local)}</p>${concluido ? '<div class="feedback success">Atendimento concluído: orientações já publicadas ao paciente.</div>' : d.ligar_192 ? '<div class="warning">Sinal de alarme: orientar SAMU 192 agora. Teleconsulta não se aplica.</div>' : !d.elegivel_teleconsulta ? '<div class="warning">Teleconsulta não liberada pela regra atual: encaminhar para atendimento presencial.</div>' : '<p>Elegível para teleconsulta pela regra; a decisão final é sua.</p>'}${avisoCfm}<details class="tele-context"><summary>Relato, justificativa e confirmações</summary><p class="summary-text">${esc(item.relato_mascarado || item.extracao?.texto || "Relato não informado; coletar manualmente.")}</p>${iaWarning(item)}${warningsHTML(d.avisos)}${reasonsHTML(d.motivos, item)}<h3>Lacunas e contradições</h3>${gapsHTML(d.lacunas)}<h3>Confirmações factuais</h3>${factsHTML(item)}</details>${agendaHTML(item)}`;
     const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
     $("checkin-data").min = local.toISOString().slice(0, 16);
     const saved = item.checkin_agendado;
@@ -1392,6 +1397,18 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       if (!draft || draft.id !== ultimoRascunho) {
         try { await openDraft(ultimoRascunho); }
         catch (error) { feedback("orient-mensagem", error.message, "error"); }
+      }
+    }
+    if (concluido) {
+      $("transcricao-conteudo").hidden = true;
+      if (item.orientacao_enviada?.texto && $("aprovadas-painel").hidden) {
+        $("aprovadas-painel").hidden = false;
+        $("aprovadas-texto").textContent = item.orientacao_enviada.texto;
+        $("aprovadas-carimbo").textContent = `Versão ${item.orientacao_enviada.versao || 1} publicada em ${dateText(item.orientacao_enviada.quando)}.`;
+      }
+      if (item.consulta?.resumo_medico?.texto_final && $("resumo-consulta-painel") && $("resumo-consulta-painel").hidden) {
+        $("resumo-consulta-painel").hidden = false;
+        $("resumo-consulta-texto").value = item.consulta.resumo_medico.texto_final;
       }
     }
     controls();

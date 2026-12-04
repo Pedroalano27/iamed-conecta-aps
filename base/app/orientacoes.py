@@ -166,7 +166,7 @@ def _numeros_inventados(texto: str, fontes: str) -> list[str]:
     return sorted(_numeros(texto) - ditos)
 
 
-def gerar(segmentos: list[dict], notas_medico: str = "") -> dict:
+def gerar(segmentos: list[dict], notas_medico: str = "", *, orientar_presencial: bool = False) -> dict:
     """Chama o LLM e verifica cada item contra a transcrição. Retorna o rascunho SEM a transcrição integral."""
     # Dados pessoais saem ANTES do LLM (como no relato); verificação e trechos usam o texto mascarado.
     # Uma chamada só ao NER (uma por fala multiplicava a espera); cada fala vira uma linha e volta para o seu segmento.
@@ -228,6 +228,24 @@ def gerar(segmentos: list[dict], notas_medico: str = "") -> dict:
             pendencias.append({"descricao": f"Item não confirmado ({'; '.join(problemas)}): {it['texto_paciente']}",
                                "segmento": it.get("segmento"), "trecho": (seg or {}).get("texto", "")[:160], "origem": "verificador"})
         itens.append(item)
+    if orientar_presencial:
+        # Resolução CFM nº 2.314/2022: teleconsulta sem consulta presencial recente (<180 dias)
+        # inclui orientação explícita de acompanhamento presencial posterior na UBS.
+        itens.append({
+            "id": f"i{len(itens) + 1}",
+            "tipo": "retorno",
+            "texto_paciente": (
+                "Agende uma consulta presencial na sua UBS para acompanhamento de rotina "
+                "(Resolução CFM nº 2.314/2022 — acompanhamento presencial recomendado a cada 180 dias)."
+            ),
+            "segmento": None,
+            "falante": "sistema",
+            "evidencia": None,
+            "score_ancora": 100,
+            "fonte": "regra_cfm_2314",
+            "status": "ok",
+            "problemas": [],
+        })
     if not any(i["tipo"] == "sinal_alerta" and i["status"] == "ok" for i in itens):
         # Seção obrigatória (Godoy 03/12): o paciente sempre sai sabendo quando ligar 192.
         pendencias.append({"descricao": "Sinais de alerta: o profissional não disse quando procurar atendimento imediato. "
@@ -254,14 +272,15 @@ class Rascunhos:
         self.db: dict[str, dict] = {}
         self.auditar = auditar  # função (evento, usuario, dados) — só metadados, nunca conteúdo clínico
 
-    def criar(self, episodio: str, segmentos: list[dict], notas: str = "", usuario: str = "medico-demo") -> dict:
-        r = self.preparar(episodio, segmentos, notas)
+    def criar(self, episodio: str, segmentos: list[dict], notas: str = "", usuario: str = "medico-demo",
+              *, orientar_presencial: bool = False) -> dict:
+        r = self.preparar(episodio, segmentos, notas, orientar_presencial=orientar_presencial)
         self.registrar(r, usuario)
         return r
 
     @staticmethod
-    def preparar(episodio: str, segmentos: list[dict], notas: str) -> dict:
-        g = gerar(segmentos, notas)
+    def preparar(episodio: str, segmentos: list[dict], notas: str, *, orientar_presencial: bool = False) -> dict:
+        g = gerar(segmentos, notas, orientar_presencial=True) if orientar_presencial else gerar(segmentos, notas)
         texto = renderizar(g["itens"], g["pendencias"])
         return {"id": uuid4().hex[:8], "episodio": episodio, "versao": 1, "estado": "rascunho", "itens": g["itens"],
                 "pendencias": g["pendencias"], "texto_gerado": texto, "hash_gerado": hash_texto(texto), "texto_atual": texto,

@@ -123,12 +123,28 @@ CLINICAS = {"dor", "dores", "pressao", "peito", "cabeca", "sangue", "febre", "to
             "fraqueza", "visao", "boca", "braco", "perna", "inchaco", "remedio", "consulta", "socorro", "cruz"}
 
 
+def _formatos_nascimento(nasc: date | str | None) -> list[str]:
+    if not nasc:
+        return []
+    if isinstance(nasc, str):
+        try:
+            nasc = date.fromisoformat(nasc.strip())
+        except ValueError:
+            return []
+    d, m, y = nasc.day, nasc.month, nasc.year
+    return sorted({
+        f"{d:02d}/{m:02d}/{y:04d}", f"{d}/{m}/{y:04d}",
+        f"{d:02d}-{m:02d}-{y:04d}", f"{d:02d}.{m:02d}.{y:04d}",
+        f"{y:04d}-{m:02d}-{d:02d}", f"{d:02d}/{m:02d}/{y % 100:02d}",
+    }, key=len, reverse=True)
+
+
 def termos(ident: Identificacao | dict | None = None, *, nome: str | None = None, celular: str | None = None,
-           email: str | None = None) -> dict:
-    """O que não pode chegar à IA: nome completo, partes do nome, celular (só dígitos) e e-mail."""
+           email: str | None = None, nascimento: date | str | None = None) -> dict:
+    """O que não pode chegar à IA: nome completo, partes do nome, celular (só dígitos), e-mail e nascimento."""
     if ident:
         i = ident if isinstance(ident, Identificacao) else Identificacao.model_validate(ident)
-        nome, celular, email = i.nome, i.celular, i.email
+        nome, celular, email, nascimento = i.nome, i.celular, i.email, i.nascimento
     nome = re.sub(r"\s+", " ", nome or "").strip()
     partes = [p for p in re.split(r"[\s\-']+", nome) if len(p) >= 3 and p.lower() not in PARTICULAS
               and _sem_acento(p).lower() not in CLINICAS]
@@ -136,14 +152,15 @@ def termos(ident: Identificacao | dict | None = None, *, nome: str | None = None
     if len(dig) in (12, 13) and dig.startswith("55"):
         dig = dig[2:]
     return {"nome": nome if len(nome.split()) >= 2 else "", "partes": partes,
-            "celular": dig if len(dig) >= 8 else "", "email": (email or "").strip().lower()}
+            "celular": dig if len(dig) >= 8 else "", "email": (email or "").strip().lower(),
+            "nascimento": _formatos_nascimento(nascimento)}
 
 
 def ocultar(texto: str, t: dict | None) -> str:
-    """Troca nome, celular e e-mail DECLARADOS por marcadores antes do texto ir para a IA.
+    """Troca nome, celular, e-mail e nascimento DECLARADOS por marcadores antes do texto ir para a IA.
     - nome completo: sempre (sem diferenciar maiúsculas nem acentos);
     - parte solta do nome: só escrita com inicial maiúscula (nome próprio) e que não seja palavra clínica;
-    - celular: os dígitos com quaisquer separadores, com ou sem DDD; e-mail: sempre."""
+    - celular: os dígitos com quaisquer separadores, com ou sem DDD; e-mail e data de nascimento: sempre."""
     if not texto or not t or not any(t.values()):
         return texto
     texto = unicodedata.normalize("NFC", texto)
@@ -175,6 +192,9 @@ def ocultar(texto: str, t: dict | None) -> str:
         achar(parte, "[NOME]", maiuscula=True)
     if t.get("email"):
         achar(t["email"], "[EMAIL]")
+    for data_str in t.get("nascimento", []):
+        rx = re.compile(r"(?<!\d)" + re.escape(data_str) + r"(?!\d)")
+        trechos += [(m.start(), m.end(), "[DATA_NASCIMENTO]") for m in rx.finditer(texto)]
     if t.get("celular"):
         d = t["celular"]
         for alvo in {d, d[2:]} if len(d) >= 10 else {d}:

@@ -48,6 +48,8 @@ Leia este arquivo inteiro antes de mexer em qualquer coisa. Se algo aqui contrad
   - papel claro do profissional.
 - O MVP não pode se apresentar como substituto do médico.
 
+**Decisão clínica nova (Godoy, 04/12):** pela Res. CFM 2.314/2022, art. 6º, § 3º, a relação médico-paciente pode começar por teleconsulta, desde que se cumpram os critérios técnicos e éticos e haja seguimento presencial. Por isso, ficar 180 dias ou mais sem consulta presencial (ou sem data) **não bloqueia** a teleconsulta. O sistema avisa a equipe e inclui nas orientações o acompanhamento presencial (PR #22).
+
 ## 3. Invariantes que nenhuma mudança pode quebrar
 1. **Regras clínicas são do Godoy (Medicina).** Não edite:
    - `base/configs/triagem_has.yaml` e `base/configs/acolhe_has.yaml`;
@@ -83,6 +85,9 @@ ACOLHE_TEST_SERVER=http://127.0.0.1:8851 node web/acolhe/tests/fluxos.cjs
 1. Comece de `origin/dev` atualizado e crie a sua branch:
    - Eduardo: `auditoria/lgpd-ia-eduardo`;
    - Bruno: `feature/diagnostico-territorio-bruno`.
+   - Tarefa extra 2 (04/12, tarde):
+     - Bruno: `pesquisa/viabilidade-escala-bruno` (`TAREFA_BRUNO_VIABILIDADE_ESCALA.md`);
+     - Eduardo: `pesquisa/lgpd-seguranca-eduardo` (`TAREFA_EDUARDO_LGPD_SEGURANCA.md`).
 2. Commits pequenos, um assunto por commit, com mensagem em português dizendo o quê e por quê.
 3. Abra um **PR para `dev` como rascunho (draft)** logo no primeiro commit e vá atualizando. Na descrição do PR:
    - **O que mudou**: arquivo por arquivo, em uma linha cada;

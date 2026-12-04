@@ -45,17 +45,22 @@ def ler_pa(*textos: str | None) -> tuple[int, int] | None:
 
 
 def destino(regras: dict, prioridade: str, dias_presencial: int | None, gestante: bool) -> tuple[str, bool, str | None]:
-    """Local coerente com a prioridade (usado na triagem, na reclassificação e no check-in)."""
+    """Local coerente com a prioridade (usado na triagem, na reclassificação e no check-in).
+
+    Res. CFM nº 2.314/2022: a teleconsulta é permitida mesmo sem data ou com ≥180 dias desde a
+    última consulta presencial, acompanhada de orientação de seguimento presencial posterior.
+    """
     lim = regras["limiares"]["dias_max_sem_presencial"]
     if prioridade == "imediato":
         return "samu_upa", False, None
     local = "presencial_ubs" if prioridade in ("prioritario", "no_dia") else "agendamento"
     motivo = None
-    if dias_presencial is None or dias_presencial > lim:
-        local = "presencial_ubs"
-        motivo = ("última consulta presencial desconhecida" if dias_presencial is None
-                  else f"{dias_presencial} dias sem consulta presencial (> {lim})")
-    return local, local == "agendamento" and not gestante, motivo
+    if dias_presencial is None or dias_presencial >= lim:
+        motivo = ("última consulta presencial não informada — orientar acompanhamento presencial posterior"
+                  if dias_presencial is None
+                  else f"{dias_presencial} dias sem consulta presencial (≥ {lim}) — orientar acompanhamento presencial posterior")
+    elegivel_tele = (local == "agendamento" and not gestante)
+    return local, elegivel_tele, motivo
 
 
 def _acima(pa, lim) -> bool:
@@ -152,11 +157,20 @@ def decidir(regras: dict, alarmes_form: dict | None, campos: list[dict] | None,
     prioridade = min(candidatos, key=ORDEM.index)
 
     local, elegivel_tele, motivo_local = destino(regras, prioridade, dias_presencial, gestante)
+    orientar_presencial = bool(
+        prioridade != "imediato" and (dias_presencial is None or dias_presencial >= lim["dias_max_sem_presencial"])
+    )
     if motivo_local:
         motivos.append({"nivel": prioridade, "regra": "presencial_180d", "detalhe": motivo_local,
                         "fonte": "Res. CFM 2.314/2022 art. 6º"})
 
     tarefas, avisos = [], []
+    if elegivel_tele and orientar_presencial:
+        avisos.append({
+            "tipo": "acompanhamento_presencial_cfm",
+            "mensagem": "Teleconsulta permitida, mas sem consulta presencial registrada nos últimos 180 dias: "
+                        "orientar acompanhamento presencial posterior na UBS (Resolução CFM nº 2.314/2022).",
+        })
     if (por_id.get("barreira") or {}).get("valor") or estado("sem_remedio") == "presente":
         tarefas.append({"para": "ACS", "tarefa": "Contato sobre barreira de acesso/remédio",
                         "detalhe": (por_id.get("barreira") or {}).get("valor") or "sem remédio"})
@@ -183,6 +197,7 @@ def decidir(regras: dict, alarmes_form: dict | None, campos: list[dict] | None,
         "prioridade": prioridade,
         "local": local,
         "elegivel_teleconsulta": elegivel_tele,
+        "orientar_presencial_pos_tele": orientar_presencial,
         "pa_lida": f"{pa[0]}x{pa[1]}" if pa else None,
         "motivos": motivos,
         "mensagem_paciente": regras["mensagens"][prioridade],
@@ -279,10 +294,16 @@ def barreira_acesso(regras: dict, decisao: dict, motivo: str, dias_presencial: i
                                                             "Avaliar o quadro e decidir: presencial ou teleconsulta.")})
         nova.update(caso="prioritario", mensagem=b["mensagens"]["prioritario"])
         return nova
-    elegivel = dias_presencial is not None and dias_presencial <= lim and not gestante
+    elegivel = not gestante
     if elegivel:
         nova["local"] = "teleconsulta"
-        nova["tarefas"].append({"para": "Recepção", "tarefa": "Agendar teleconsulta (não consegue ir à UBS)", "detalhe": rotulo})
+        detalhe_barreira = rotulo
+        if dias_presencial is None or dias_presencial >= lim:
+            detalhe_barreira += f". Orientar acompanhamento presencial posterior na UBS (Res. CFM 2.314/2022 — ≥{lim} dias ou sem data)."
+            nova["motivos"].append({"nivel": prio, "regra": "presencial_180d",
+                                    "detalhe": "Teleconsulta permitida com orientação de acompanhamento presencial posterior",
+                                    "fonte": "Res. CFM 2.314/2022 art. 6º"})
+        nova["tarefas"].append({"para": "Recepção", "tarefa": "Agendar teleconsulta (não consegue ir à UBS)", "detalhe": detalhe_barreira})
         nova.update(caso="teleconsulta", mensagem=b["mensagens"]["teleconsulta"])
     else:
         nova["local"] = "presencial_ubs"

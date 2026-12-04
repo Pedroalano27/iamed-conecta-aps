@@ -203,13 +203,21 @@ def _ollama_json(system: str, user: str, schema: dict) -> dict:
     import urllib.request
 
     model = env("LLM_MODEL", "qwen2.5:7b")
-    body = {
+    options: dict = {"temperature": 0}
+    if num_ctx := env("OLLAMA_NUM_CTX").strip():
+        options["num_ctx"] = int(num_ctx)
+    body: dict = {
         "model": model,
         "stream": False,
         "format": schema,
-        "options": {"temperature": 0},
+        "options": options,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
     }
+    think = env("OLLAMA_THINK").strip().lower()
+    if think in {"0", "false", "nao", "não", "off"}:
+        body["think"] = False
+    elif think in {"1", "true", "sim", "on"}:
+        body["think"] = True
     req = urllib.request.Request(
         env("OLLAMA_URL", "http://127.0.0.1:11434") + "/api/chat",
         data=json.dumps(body).encode("utf-8"),

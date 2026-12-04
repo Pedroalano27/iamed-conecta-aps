@@ -1,0 +1,156 @@
+"""Testes dos 4 ajustes pós-consulta, SOAP clínico e regra CFM nº 2.314/2022 (180 dias)."""
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from app import main, orientacoes
+
+
+def _headers(client: TestClient, perfil: str = "medico", ubs: str = "UBS Demo Centro") -> dict[str, str]:
+    r = client.post("/api/login", json={"perfil": perfil, "pin": "2026", "ubs": ubs})
+    assert r.status_code == 200
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+def _alarmes_nao() -> dict[str, str]:
+    return {k: "nao" for k in main.LINHA_ATIVA.carregar_regras()["alarmes"]}
+
+
+def test_caso_concluido_sai_da_fila_de_todos_perfis_e_mantem_dados_da_consulta(monkeypatch):
+    """Itens 1 e 2: após enviar orientações, caso sai da fila ativa (médico, enfermeiro e ACS),
+    segue em ?incluir_concluidos=true, preserva resumo/orientações e bloqueia nova sala (409)."""
+    client = TestClient(main.app)
+    h_med = _headers(client, "medico")
+    h_enf = _headers(client, "enfermeiro")
+    h_acs = _headers(client, "acs")
+
+    entrada = client.post("/api/acolhe/entrada", json={
+        "consentimento": True,
+        "ubs": "UBS Demo Centro",
+        "alarmes": _alarmes_nao(),
+        "pa_referida": "130x80",
+        "dias_desde_presencial": 30,
+        "gestante": False,
+        "relato": "Quero renovar receita de losartana.",
+    })
+    assert entrada.status_code == 200
+    item_id = entrada.json()["id"]
+
+    monkeypatch.setattr(
+        orientacoes,
+        "complete_json",
+        lambda *a, **k: ({"itens": [
+            {"tipo": "orientacao", "texto_paciente": "Manter losartana 50 mg ao dia.",
+             "segmento": "s1", "evidencia": "manter losartana 50 mg"},
+            {"tipo": "sinal_alerta", "texto_paciente": "Ligue 192 se dor no peito.",
+             "segmento": "s1", "evidencia": "ligue 192 se dor no peito"},
+        ], "pendencias": []}, "mock"),
+    )
+    r_or = client.post(f"/api/acolhe/{item_id}/orientacoes", headers=h_med, json={
+        "participantes_concordam": True,
+        "segmentos": [{"id": "s1", "falante": "medico", "texto": "Vamos manter losartana 50 mg e ligue 192 se dor no peito."}],
+    })
+    rid = r_or.json()["id"]
+    texto = r_or.json()["texto_atual"]
+    assert client.post(f"/api/orientacoes/{rid}/aprovar", headers=h_med, json={
+        "texto": texto, "declaracao": True, "confirmacao_reforcada": True,
+    }).status_code == 200
+    assert client.post(f"/api/orientacoes/{rid}/enviar", headers=h_med, json={
+        "chave_idempotencia": "envio-conclusao-1",
+    }).status_code == 200
+
+    # Sai da fila ativa para TODOS os perfis
+    for h in (h_med, h_enf, h_acs):
+        fila = client.get("/api/acolhe/fila", headers=h).json()
+        assert all(c["id"] != item_id for c in fila)
+
+    # Continua visível no Acompanhamento (?incluir_concluidos=true)
+    acomp = client.get("/api/acolhe/fila?incluir_concluidos=true", headers=h_enf).json()
+    assert any(c["id"] == item_id and c["status"] == "concluido" for c in acomp)
+
+    # Ao reabrir o caso, os dados da consulta/orientações estão preservados e nova sala é bloqueada (409)
+    caso = client.get(f"/api/acolhe/{item_id}", headers=h_med).json()
+    assert caso["status"] == "concluido"
+    assert caso["orientacao_enviada"]["texto"] == texto
+    assert client.post(f"/api/acolhe/{item_id}/sala", headers=h_med).status_code == 409
+
+
+def test_soap_segue_modelo_clinico_sem_relatos_no_objetivo(monkeypatch):
+    """Item 3: S tem queixa principal + HDA em texto corrido; O tem apenas dados objetivos
+    (sem relatos subjetivos do paciente); A tem avaliação; P tem orientações em tópicos."""
+    client = TestClient(main.app)
+    h_med = _headers(client, "medico")
+    entrada = client.post("/api/acolhe/entrada", json={
+        "consentimento": True,
+        "ubs": "UBS Demo Centro",
+        "alarmes": _alarmes_nao(),
+        "pa_referida": "140x90",
+        "dias_desde_presencial": 40,
+        "gestante": False,
+        "relato": "Meu remedio de pressao acabou faz 4 dias e quero renovar a receita.",
+    })
+    item_id = entrada.json()["id"]
+    exp = client.get(f"/api/acolhe/fila/{item_id}/exportar", headers=h_med)
+    assert exp.status_code == 200
+    soap = exp.json()["soap"]
+
+    bloco_s = soap.split("S — Subjetivo")[1].split("O — Objetivo")[0]
+    bloco_o = soap.split("O — Objetivo")[1].split("A — Avaliação")[0]
+    bloco_a = soap.split("A — Avaliação")[1].split("P — Plano")[0]
+    bloco_p = soap.split("P — Plano")[1]
+
+    assert "Queixa principal:" in bloco_s
+    assert "HDA:" in bloco_s
+    assert "remedio de pressao" in bloco_s
+    # O — Objetivo NÃO contém perguntas/relatos subjetivos do formulário
+    assert "Está com dor" not in bloco_o
+    assert "no formulário" not in bloco_o
+    assert "140x90" in bloco_o
+    # A — Avaliação e P — Plano estruturados
+    assert "CIAP-2 K86" in bloco_a
+    assert "-" in bloco_p
+
+
+def test_cfm_180_dias_permite_teleconsulta_com_aviso_e_inclui_nas_orientacoes(monkeypatch):
+    """Item 4: paciente sem data ou com ≥180 dias sem presencial pode fazer teleconsulta,
+    recebe aviso CFM 2.314/2022 e o rascunho de orientações já inclui recomendação de retorno presencial."""
+    client = TestClient(main.app)
+    h_med = _headers(client, "medico")
+
+    for dias in (None, 180, 240):
+        entrada = client.post("/api/acolhe/entrada", json={
+            "consentimento": True,
+            "ubs": "UBS Demo Centro",
+            "alarmes": _alarmes_nao(),
+            "pa_referida": "130x80",
+            "dias_desde_presencial": dias,
+            "gestante": False,
+            "relato": "Quero renovar receita.",
+        })
+        assert entrada.status_code == 200
+        item_id = entrada.json()["id"]
+        caso = client.get(f"/api/acolhe/{item_id}", headers=h_med).json()
+        dec = caso["decisao"]
+        assert dec["elegivel_teleconsulta"] is True
+        assert dec["orientar_presencial_pos_tele"] is True
+        assert any(a["tipo"] == "acompanhamento_presencial_cfm" for a in dec["avisos"])
+        # Sala de vídeo permitida (200)
+        assert client.post(f"/api/acolhe/{item_id}/sala", headers=h_med).status_code == 200
+
+    # Orientações pós-teleconsulta incluem automaticamente orientação de consulta presencial (CFM 2.314/2022)
+    monkeypatch.setattr(
+        orientacoes,
+        "complete_json",
+        lambda *a, **k: ({"itens": [
+            {"tipo": "sinal_alerta", "texto_paciente": "Ligue 192 se dor no peito.",
+             "segmento": "s1", "evidencia": "ligue 192 se dor no peito"},
+        ], "pendencias": []}, "mock"),
+    )
+    r_or = client.post(f"/api/acolhe/{item_id}/orientacoes", headers=h_med, json={
+        "participantes_concordam": True,
+        "segmentos": [{"id": "s1", "falante": "medico", "texto": "Ligue 192 se dor no peito."}],
+    })
+    assert r_or.status_code == 200
+    texto_gerado = r_or.json()["texto_atual"]
+    assert "consulta presencial" in texto_gerado.lower()
+    assert "2.314/2022" in texto_gerado

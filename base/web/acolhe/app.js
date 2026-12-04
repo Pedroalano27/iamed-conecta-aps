@@ -70,7 +70,12 @@
     consulta_pipeline_erro: "Falha ao processar áudio da consulta",
     transcricao_local_falha: "Falha na transcrição local da consulta",
     resumo_consulta_gerado: "Resumo da consulta gerado para o médico",
-    resumo_consulta_salvo: "Resumo da consulta editado pelo médico"
+    resumo_consulta_salvo: "Resumo da consulta editado pelo médico",
+    diagnostico_territorio_gerado: "Rascunho de diagnóstico do território gerado",
+    diagnostico_territorio_editado: "Diagnóstico do território editado pelo gestor",
+    diagnostico_territorio_aprovacao_invalidada: "Aprovação do diagnóstico territorial invalidada pela edição",
+    diagnostico_territorio_aprovado: "Diagnóstico do território aprovado pelo gestor",
+    diagnostico_territorio_publicado: "Diagnóstico do território publicado para a equipe da UBS"
   };
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const display = (value) => value == null || value === "" ? "Não informado" : typeof value === "object" ? JSON.stringify(value) : String(value);
@@ -418,8 +423,8 @@
     return found;
   }
   // Identificação do episódio: só a equipe vê (a IA nunca recebe nome, idade ou contato).
-  // Os botões só ABREM o WhatsApp/e-mail do profissional com um texto genérico: nada é enviado sozinho, e o link não leva token.
-  function identificacaoHTML(id) {
+  // O aviso por e-mail envia pelo servidor apenas o link pessoal (sem texto clínico); o WhatsApp abre o app local.
+  function identificacaoHTML(id, item) {
     if (!id) return '<p class="small muted">Sem cadastro de identificação neste caso (demonstração ou preenchimento sem identificação).</p>';
     const nascDate = id.nascimento ? new Date(`${id.nascimento}T12:00:00`) : null;
     const nasc = nascDate && !Number.isNaN(nascDate.getTime()) ? nascDate.toLocaleDateString("pt-BR") : "";
@@ -428,11 +433,13 @@
     const prefZap = id.canal === "whatsapp";
     const prefMail = id.canal === "email";
     const nomeAria = id.nome ? ` para ${id.nome}` : "";
+    const salaAtiva = Boolean(item?.sala_video && item?.decisao?.elegivel_teleconsulta && !item?.decisao?.ligar_192);
+    const rotuloEmailBase = salaAtiva ? "Enviar link da teleconsulta por e-mail" : "Enviar aviso por e-mail";
     const zap = celularDigitos
       ? `<a class="button ${prefZap ? "rpc-ident-preferred" : "secondary"}" target="_blank" rel="noopener noreferrer" aria-label="${esc(`Abrir WhatsApp${nomeAria}${prefZap ? " (canal preferido)" : ""} (abre em nova aba)`)}" href="https://wa.me/55${encodeURIComponent(celularDigitos)}?text=${encodeURIComponent(texto)}">${prefZap ? "Abrir WhatsApp (preferido)" : "Abrir WhatsApp"}<span class="sr-only"> (abre em nova aba)</span></a>`
       : "";
     const mail = id.email
-      ? `<a class="button ${prefMail ? "rpc-ident-preferred" : "secondary"}" aria-label="${esc(`Escrever e-mail${nomeAria}${prefMail ? " (canal preferido)" : ""}`)}" href="mailto:${encodeURIComponent(id.email)}?subject=${encodeURIComponent("Sua UBS · atendimento")}&body=${encodeURIComponent(texto)}">${prefMail ? "Escrever e-mail (preferido)" : "Escrever e-mail"}</a>`
+      ? `<button type="button" id="btn-enviar-email-aviso" class="button ${prefMail ? "rpc-ident-preferred" : "secondary"}" aria-label="${esc(`${rotuloEmailBase}${nomeAria}${prefMail ? " (canal preferido)" : ""}`)}">${prefMail ? `${rotuloEmailBase} (preferido)` : rotuloEmailBase}</button>`
       : "";
     const contato = [id.celular_formatado, id.email].filter(Boolean).join(" · ");
     const idadeText = id.idade != null ? `${id.idade} anos${nasc ? ` (nasc. ${nasc})` : ""}` : (nasc ? `Nasc. ${nasc}` : "");
@@ -440,7 +447,10 @@
       + (id.menor_de_idade ? '<p class="warning small"><strong>Menor de 18 anos.</strong> O fluxo foi pensado para adultos: a equipe confere a conduta.</p>' : "")
       + `<div class="rpc-ident-linha">${contato ? `<span>Contato: ${esc(contato)}</span>` : ""}${id.canal_rotulo ? `<span>Prefere: <strong>${esc(id.canal_rotulo)}</strong></span>` : ""}</div>`
       + (zap || mail ? `<div class="rpc-ident-acoes">${zap}${mail}</div>` : "")
-      + '<p class="small muted">Visível só para a equipe. Os botões abrem o seu aplicativo com um texto pronto; nada é enviado automaticamente.</p>';
+      + (mail ? '<p id="rpc-email-mensagem" class="feedback small" role="status" aria-live="polite" hidden></p>' : "")
+      // Plano B: sem SMTP (503) ou falha de rede, abre o e-mail do profissional com o mesmo texto genérico, sem link pessoal.
+      + (mail ? `<p id="rpc-email-alternativo" class="small" hidden><a class="button secondary" href="mailto:${encodeURIComponent(id.email)}?subject=${encodeURIComponent("Sua UBS · atendimento")}&body=${encodeURIComponent(texto)}">Escrever e-mail pelo meu aplicativo</a></p>` : "")
+      + '<p class="small muted">Visível só para a equipe. O aviso por e-mail envia pelo servidor só o link pessoal (sem texto clínico); o WhatsApp abre o aplicativo com um texto pronto.</p>';
   }
 
   // Resumo pré-consulta de 1 tela (teleconsulta.html e caso.html): leitura clínica rápida com evidências, sem diagnóstico.
@@ -465,7 +475,31 @@
     if ($("rpc-identificacao")) {
       $("rpc-identificacao").hidden = false;
       $("rpc-identificacao").className = item.identificacao ? "rpc-ident" : "rpc-ident is-empty";
-      $("rpc-identificacao").innerHTML = identificacaoHTML(item.identificacao);
+      $("rpc-identificacao").innerHTML = identificacaoHTML(item.identificacao, item);
+      const btnEmail = $("btn-enviar-email-aviso");
+      if (btnEmail && item.identificacao?.email) {
+        btnEmail.onclick = async () => {
+          const msgEl = $("rpc-email-mensagem");
+          const textoOriginal = btnEmail.textContent;
+          btnEmail.disabled = true;
+          btnEmail.textContent = "Enviando e-mail…";
+          if (msgEl) { msgEl.hidden = false; msgEl.className = "feedback small"; msgEl.textContent = ""; }
+          try {
+            const r = await api(`/api/acolhe/${encodeURIComponent(item.id)}/email-aviso`, { tipo: "auto" });
+            const msg = r.tipo === "teleconsulta"
+              ? "Aviso de teleconsulta enviado por e-mail com o link pessoal do atendimento."
+              : "Aviso de atendimento enviado por e-mail com o link pessoal.";
+            if (msgEl) { msgEl.hidden = false; msgEl.className = "feedback small success"; msgEl.textContent = msg; }
+          } catch (err) {
+            if (msgEl) { msgEl.hidden = false; msgEl.className = "feedback small error"; msgEl.textContent = `Não foi possível enviar o e-mail: ${err.message}`; }
+            const alternativo = $("rpc-email-alternativo");
+            if (alternativo && err.status !== 409) alternativo.hidden = false;
+          } finally {
+            btnEmail.disabled = false;
+            btnEmail.textContent = textoOriginal;
+          }
+        };
+      }
     }
 
     // 1) Prioridade + motivo principal + eventual reclassificação
@@ -1420,16 +1454,42 @@
       const tasks = decision.tarefas || [];
       const session = sessaoAtual();
       const isDoctor = session?.perfil === "medico";
-      const teleHint = decision.ligar_192
-        ? "Caso com sinal de alarme (192): teleconsulta não se aplica."
-        : decision.elegivel_teleconsulta
-          ? "Elegível para teleconsulta pela regra atual."
-          : "Não elegível para teleconsulta pela regra atual (atendimento presencial).";
+      const isConcluded = item.status === "concluido";
+      const resumoMed = item.consulta?.resumo_medico?.texto_final ? item.consulta.resumo_medico : null;
+      const orientPub = item.orientacao_enviada?.texto ? item.orientacao_enviada : null;
+      if ($("caso-consulta-concluida") && $("caso-consulta-conteudo")) {
+        if (isConcluded || resumoMed || orientPub) {
+          $("caso-consulta-concluida").hidden = false;
+          const blocos = [];
+          if (isConcluded) blocos.push('<p class="feedback success">Atendimento concluído e orientações publicadas ao paciente.</p>');
+          if (resumoMed) {
+            blocos.push(`<h3>Resumo médico salvo (versão ${esc(resumoMed.versao || 1)})</h3><pre class="approved-text">${esc(resumoMed.texto_final)}</pre>`);
+          }
+          if (orientPub) {
+            blocos.push(`<h3>Orientações publicadas ao paciente (versão ${esc(orientPub.versao || 1)}${orientPub.quando ? ` · ${esc(dateText(orientPub.quando))}` : ""})</h3><pre class="approved-text">${esc(orientPub.texto)}</pre>`);
+          }
+          $("caso-consulta-conteudo").innerHTML = blocos.join("");
+        } else {
+          $("caso-consulta-concluida").hidden = true;
+          $("caso-consulta-conteudo").innerHTML = "";
+        }
+      }
+      const teleHint = isConcluded
+        ? "Teleconsulta concluída e orientações já enviadas ao paciente."
+        : decision.ligar_192
+          ? "Caso com sinal de alarme (192): teleconsulta não se aplica."
+          : decision.elegivel_teleconsulta
+            ? (decision.orientar_presencial_pos_tele
+              ? "Elegível para teleconsulta (Res. CFM 2.314/2022: orientar acompanhamento presencial posterior na UBS)."
+              : "Elegível para teleconsulta pela regra atual.")
+            : "Não elegível para teleconsulta pela regra atual (atendimento presencial).";
       const teleRoleHint = isDoctor ? "" : " Acesso exclusivo do perfil médico(a).";
-      const teleBtnClass = isDoctor && decision.elegivel_teleconsulta ? "" : "secondary";
-      const teleBtnLabel = isDoctor
-        ? (decision.elegivel_teleconsulta ? "Abrir teleconsulta e orientações" : "Abrir painel de teleconsulta")
-        : "Área médica: teleconsulta e orientações";
+      const teleBtnClass = !isConcluded && isDoctor && decision.elegivel_teleconsulta ? "" : "secondary";
+      const teleBtnLabel = isConcluded
+        ? "Ver registro da teleconsulta"
+        : isDoctor
+          ? (decision.elegivel_teleconsulta ? "Abrir teleconsulta e orientações" : "Abrir painel de teleconsulta")
+          : "Área médica: teleconsulta e orientações";
       $("tarefas-acs").innerHTML = `<div class="case-tele-action"><a class="button ${teleBtnClass}" href="${esc(caseURL("teleconsulta", item.id))}">${esc(teleBtnLabel)}</a><p class="small muted">${esc(teleHint + teleRoleHint)}</p></div><h4 class="case-sub-title">Tarefas da equipe</h4>${tasks.length ? `<ul class="reasons">${tasks.map((task) => `<li><strong>${esc(task.tarefa)}</strong>${task.detalhe ? `<br>${esc(task.detalhe)}` : ""}<span class="source">Para: ${esc(task.para || "ACS")}</span></li>`).join("")}</ul>` : '<p class="small muted">Nenhuma tarefa pendente.</p>'}`;
       const mayLower = ["enfermeiro", "medico"].includes(session?.perfil);
       if ($("pec-painel")) $("pec-painel").hidden = !mayLower;
