@@ -17,7 +17,7 @@
         <h1>Acompanhamento</h1>
         <p class="muted">Quem respondeu, quem piorou, quem ficou em silêncio e envio de lembrete ao celular.</p>
       </div>
-      <button id="atualizar-acompanhamento" type="button" class="secondary">Atualizar painel</button>
+      <button id="atualizar-acompanhamento" type="button" class="secondary">Atualizar agora</button>
     </div>
     <ul class="note checkin-guide" aria-label="O que acontece em cada retorno">
       <li><strong>Piorou</strong> → volta à fila (ao menos prioritário)</li>
@@ -27,7 +27,7 @@
     <div class="follow-grid">
       <section aria-labelledby="acompanhar-titulo">
         <h2 id="acompanhar-titulo">Casos em acompanhamento</h2>
-        <p id="acompanhar-mensagem" class="feedback" role="status" aria-live="polite">Carregando casos…</p>
+        <p id="acompanhar-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1">Carregando casos…</p>
         <div id="acompanhamento-lista" class="queue-list"></div>
       </section>
       <aside aria-label="Auditoria da unidade">
@@ -36,7 +36,7 @@
             <div><h2 id="auditoria-titulo">Auditoria</h2></div>
             <button id="atualizar-auditoria" type="button" class="text-button">Atualizar</button>
           </div>
-          <p id="auditoria-mensagem" class="feedback" role="status" aria-live="polite"></p>
+          <p id="auditoria-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p>
           <div id="auditoria-integridade"></div>
           <p class="small muted">Conferência automática de integridade dos registros. Exibimos os últimos 30 eventos salvos.</p>
           <div id="auditoria-registros" class="audit-list"></div>

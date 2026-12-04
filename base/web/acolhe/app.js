@@ -46,7 +46,16 @@
     lembrete_ativado: "Paciente ligou avisos no celular", lembrete_desativado: "Paciente desligou avisos no celular",
     lembrete_enviado: "Lembrete enviado ao celular do paciente",
     exportacao_pec: "Exportação gerada para o PEC",
-    acolhimento_relato_interrompido: "Leitura do relato interrompida (revisão manual necessária)"
+    acolhimento_relato_interrompido: "Leitura do relato interrompida (revisão manual necessária)",
+    video_sinal: "Sinalização da chamada de vídeo",
+    consulta_concordancia: "Concordância da transcrição na videochamada",
+    consulta_gravacao_iniciada: "Gravação temporária da consulta iniciada",
+    consulta_encerrada: "Consulta por vídeo encerrada",
+    consulta_processada: "Transcrição e rascunhos da consulta concluídos",
+    consulta_pipeline_erro: "Falha ao processar áudio da consulta",
+    transcricao_local_falha: "Falha na transcrição local da consulta",
+    resumo_consulta_gerado: "Resumo da consulta gerado para o médico",
+    resumo_consulta_salvo: "Resumo da consulta editado pelo médico"
   };
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const display = (value) => value == null || value === "" ? "Não informado" : typeof value === "object" ? JSON.stringify(value) : String(value);
@@ -876,25 +885,30 @@
     const ultimo = item.ultimo_checkin;
     const checkinAtrasado = !!(agenda && (agenda.sem_resposta || (!agenda.respondido && agenda.quando && !Number.isNaN(new Date(agenda.quando).getTime()) && new Date(agenda.quando).getTime() <= Date.now())));
     const checkinAgendado = !!(agenda?.quando && !agenda.respondido && !checkinAtrasado);
+    const pessoa = item.paciente || {};
+    const menor18 = pessoa.idade != null && Number(pessoa.idade) < 18;
     const markers = [
       [item.alarme_mostrado || formAlarm || item.ia_em_andamento || item.alarme_contradito, "critico", "192 mostrado"],
       [item.alarme_contradito, "critico", "Alarme contradito"],
       [item.ia_indisponivel, "critico", "IA não leu"],
       [ultimo?.resposta === "piorou", "critico", "Check-in: piorou"],
       [checkinAtrasado, "critico", "Check-in atrasado (busca ativa)"],
+      [menor18, "atencao", "Menor de 18 anos"],
       [item.pedido_humano, "atencao", "Pediu atendimento humano"],
       [item.ia_em_andamento, "atencao", "IA lendo"],
       [item.barreira, "atencao", item.barreira && `Barreira para ir à UBS: ${item.barreira}`],
       [item.risco_alto, "atencao", "Risco cardiovascular alto"],
       [checkinAgendado, "neutro", agenda?.quando && `Check-in: ${dateText(agenda.quando)}`]
     ].filter(([show]) => show).map(([, tone, label]) => `<span class="queue-marker ${tone}">${esc(label)}</span>`).join("");
-    const pessoa = item.paciente || {};
-    const identity = [pessoa.nome ? `${pessoa.nome} · #${item.id}` : `Caso #${item.id}`, pessoa.idade == null ? "" : `${pessoa.idade} anos`, pessoa.sexo_rotulo || ""].filter(Boolean).join(", ");
+    const personMeta = [pessoa.idade == null ? "" : `${pessoa.idade} anos`, pessoa.sexo_rotulo || "", `#${item.id}`].filter(Boolean).join(" · ");
+    const identityHTML = pessoa.nome
+      ? `<strong>${esc(pessoa.nome)}</strong><span class="queue-person-meta">${esc(personMeta)}</span>`
+      : `<strong>Caso #${esc(item.id)}</strong>`;
     const reviewed = item.status === "revisado";
     return `<li class="queue-item">
       <a class="queue-row ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-queue-link="${esc(item.id)}" href="${esc(caseURL("caso", item.id))}">
         <span class="queue-priority">${badge(item.prioridade)}</span>
-        <span class="queue-identity"><strong>${esc(identity)}</strong><small class="queue-status ${reviewed ? "revisado" : "aguardando"}">${reviewed ? "Revisado" : "Aguardando revisão"}</small></span>
+        <span class="queue-identity">${identityHTML}<small class="queue-status ${reviewed ? "revisado" : "aguardando"}">${reviewed ? "Revisado" : "Aguardando revisão"}</small></span>
         <span class="queue-reason"><strong>${esc(reason ? ruleName(reason.regra) : "Motivo não informado")}</strong><small>${esc(places[item.local] || item.local || "Local a definir")} · ${esc(authors[item.quem_preenche] || item.quem_preenche || "Não informado")}</small></span>
         ${markers ? `<span class="queue-markers">${markers}</span>` : '<span class="queue-markers" aria-hidden="true"></span>'}
         <span class="queue-wait" title="${esc(dateText(item.criado))}">${esc(waitText(item.criado))}</span>
@@ -909,27 +923,75 @@
     const list = $("fila-lista");
     const summary = $("fila-resumo");
     const refresh = $("atualizar-fila");
+    const searchInput = $("filtro-busca");
+    const pendingToggle = $("filtro-aguardando");
     let lastMarkup;
-    function updateStatusLine() {
-      if (!lastUpdated) return;
+    const initialPriority = new URLSearchParams(window.location.search || "").get("prioridade");
+    if (initialPriority && priorities.includes(initialPriority)) $("filtro-prioridade").value = initialPriority;
+    const normSearch = (value) => String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    function matchesSearch(item, term) {
+      if (!term) return true;
+      const cleanTerm = term.replace(/^#/, "");
+      const motivoText = (item.motivos || []).map((m) => ruleName(m.regra)).join(" ");
+      const haystack = normSearch([
+        item.id,
+        `#${item.id}`,
+        item.paciente?.nome,
+        item.paciente?.sexo_rotulo,
+        places[item.local],
+        authors[item.quem_preenche],
+        item.barreira,
+        motivoText
+      ].filter(Boolean).join(" "));
+      return haystack.includes(term) || (cleanTerm && haystack.includes(cleanTerm));
+    }
+    function filterItems() {
       const filter = $("filtro-prioridade").value;
-      const visibleCount = filter ? items.filter((item) => item.prioridade === filter).length : items.length;
-      $("fila-atualizada").textContent = filter
-        ? `Exibindo ${visibleCount} de ${items.length} caso(s) (filtro: ${priorityName(filter)}). Atualizado às ${lastUpdated}.`
-        : `${items.length} caso(s). Atualizado às ${lastUpdated}.`;
+      const query = normSearch(searchInput?.value);
+      const onlyPending = Boolean(pendingToggle?.checked);
+      const visible = items.filter((item) => {
+        if (filter && item.prioridade !== filter) return false;
+        if (onlyPending && item.status === "revisado") return false;
+        if (query && !matchesSearch(item, query)) return false;
+        return true;
+      });
+      return { filter, query, onlyPending, visible };
+    }
+    function updateStatusLine(state) {
+      if (!lastUpdated) return;
+      const { filter, query, onlyPending, visible } = state;
+      const pendingTotal = items.filter((item) => item.status !== "revisado").length;
+      const activeFilters = [];
+      if (filter) activeFilters.push(`prioridade: ${priorityName(filter)}`);
+      if (onlyPending) activeFilters.push("só aguardando revisão");
+      if (query) activeFilters.push(`busca: “${searchInput.value.trim()}”`);
+      const countText = activeFilters.length
+        ? `Exibindo ${visible.length} de ${items.length} caso(s) (${activeFilters.join(" · ")})`
+        : `${items.length} caso(s) (${pendingTotal} aguardando revisão)`;
+      $("fila-atualizada").textContent = `${countText}. Atualizado às ${lastUpdated}.`;
     }
     function render() {
-      const filter = $("filtro-prioridade").value;
+      const state = filterItems();
+      const { filter, query, onlyPending, visible } = state;
       summary.innerHTML = priorities.map((key) => {
         const count = items.filter((i) => i.prioridade === key).length;
         const active = filter === key;
         return `<button type="button" class="stat ${key}" data-filter-priority="${key}" aria-pressed="${active}"><span class="badge ${key}">${esc(priorityName(key))}</span><strong>${count}</strong></button>`;
       }).join("");
-      const visible = items.filter((item) => !filter || item.prioridade === filter);
+      const hasAnyFilter = Boolean(filter || query || onlyPending);
+      const emptyTitle = query || onlyPending
+        ? "Nenhum caso encontrado com estes filtros"
+        : filter
+          ? "Nenhum caso nesta prioridade"
+          : "A fila está vazia";
+      const emptyDesc = hasAnyFilter
+        ? "Altere a busca ou limpe os filtros para ver todos os casos."
+        : "Comece um acolhimento ou carregue os quatro exemplos na página inicial.";
+      const emptyAction = query || onlyPending ? "Limpar filtros" : filter ? "Ver todas as prioridades" : "Ir para o início";
       const markup = visible.length
         ? `<ul class="queue-rows" role="list">${visible.map(queueRow).join("")}</ul>`
-        : `<div class="empty"><h3>${filter ? "Nenhum caso nesta prioridade" : "A fila está vazia"}</h3><p>${filter ? "Selecione outra prioridade ou limpe o filtro para ver todos os casos." : "Comece um acolhimento ou carregue os quatro exemplos na página inicial."}</p><a data-queue-link=""${filter ? ' data-clear-filter="true"' : ""} href="${filter ? "fila.html" : "index.html"}">${filter ? "Ver todas as prioridades" : "Ir para o início"}</a></div>`;
-      updateStatusLine();
+        : `<div class="empty"><h3>${emptyTitle}</h3><p>${emptyDesc}</p><a data-queue-link=""${hasAnyFilter ? ' data-clear-filter="true"' : ""} href="${hasAnyFilter ? "fila.html" : "index.html"}">${emptyAction}</a></div>`;
+      updateStatusLine(state);
       if (markup === lastMarkup) return;
       const focusedCase = document.activeElement?.dataset.queueLink;
       lastMarkup = markup;
@@ -962,6 +1024,7 @@
           lastMarkup = "";
           list.innerHTML = '<div class="empty"><h3>Não foi possível carregar a fila</h3><p>Confira a conexão e tente atualizar novamente.</p><button type="button" class="secondary" data-retry-queue="true">Tentar novamente</button></div>';
         }
+        if (manual) $("fila-mensagem")?.focus?.();
       } finally {
         loading = false;
         refresh.removeAttribute("aria-disabled");
@@ -982,6 +1045,8 @@
       if (clearLink) {
         event.preventDefault();
         $("filtro-prioridade").value = "";
+        if (searchInput) searchInput.value = "";
+        if (pendingToggle) pendingToggle.checked = false;
         render();
         $("filtro-prioridade").focus();
         return;
@@ -997,6 +1062,8 @@
       links[next]?.focus();
     });
     $("filtro-prioridade").addEventListener("change", render);
+    searchInput?.addEventListener("input", render);
+    pendingToggle?.addEventListener("change", render);
     refresh.addEventListener("click", () => load(true));
     const timer = setInterval(() => { if ($("auto-refresh").checked && !document.hidden) load(); }, 10000);
     window.addEventListener("pagehide", () => clearInterval(timer), { once: true });
@@ -1011,7 +1078,7 @@
       try {
         const items = await api("/api/acolhe/fila");
         if (!items.length) { picker.innerHTML = '<div class="empty"><h2>Nenhum caso disponível</h2><p>Crie um acolhimento ou carregue os quatro exemplos.</p><a class="button" href="index.html">Ir para o início</a></div>'; return; }
-        picker.innerHTML = `<form class="case-picker panel"><div><label for="caso-selecionado">Escolha um caso sintético</label><select id="caso-selecionado">${items.map((item) => {
+        picker.innerHTML = `<form class="case-picker panel"><div><label for="caso-selecionado">Escolha um caso</label><select id="caso-selecionado">${items.map((item) => {
           const pessoa = item.paciente?.nome ? `${item.paciente.nome}${item.paciente.idade != null ? `, ${item.paciente.idade} anos` : ""} · ` : "";
           return `<option value="${esc(item.id)}">${esc(pessoa)}#${esc(item.id)} · ${esc(priorityName(item.prioridade))} · ${esc(places[item.local] || item.local)} · ${item.status === "revisado" ? "Revisado" : "Aguardando"} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</option>`;
         }).join("")}</select></div><button type="submit">Abrir caso</button></form>`;
@@ -1364,12 +1431,12 @@
       $("atualizar-auditoria").disabled = true;
       $("atualizar-auditoria").setAttribute("aria-busy", "true");
       $("atualizar-auditoria").textContent = "Atualizando…";
-      feedback("auditoria-mensagem", "Conferindo cadeia de hash…");
+      feedback("auditoria-mensagem", "Conferindo integridade dos registros…");
       try {
         const response = await api("/api/auditoria");
-        $("auditoria-integridade").innerHTML = `<div class="audit-integrity${response.integro ? "" : " broken"}">${response.integro ? "✓ Cadeia de hash íntegra" : "! Cadeia de hash com falha de integridade"}</div>`;
+        $("auditoria-integridade").innerHTML = `<div class="audit-integrity${response.integro ? "" : " broken"}">${response.integro ? "✓ Cadeia de auditoria íntegra (hash verificado)" : "! Cadeia de auditoria com falha de integridade"}</div>`;
         const records = (response.registros || []).slice(-30).reverse();
-        $("auditoria-registros").innerHTML = records.length ? records.map((record) => `<article class="audit-entry"><strong>${esc(auditLabels[record.evento || record.acao] || (record.evento || record.acao || "Registro").replaceAll("_", " "))}</strong><p>${esc(dateText(record.quando || record.criado))} · ${esc(record.usuario || "sistema")}</p><code>Hash: ${esc(record.hash || "não informado")}</code><details><summary>Ver detalhes técnicos do registro</summary><pre>${esc(JSON.stringify(record, null, 2))}</pre></details></article>`).join("") : '<p class="small muted">Nenhum registro de auditoria.</p>';
+        $("auditoria-registros").innerHTML = records.length ? records.map((record) => `<article class="audit-entry"><strong>${esc(auditLabels[record.evento || record.acao] || (record.evento || record.acao || "Registro").replaceAll("_", " "))}</strong><p>${esc(dateText(record.quando || record.criado))} · ${esc(record.usuario || "sistema")}</p><code>Código: ${esc(record.hash || "não informado")}</code><details><summary>Ver detalhes técnicos do registro</summary><pre>${esc(JSON.stringify(record, null, 2))}</pre></details></article>`).join("") : '<p class="small muted">Nenhum registro de auditoria.</p>';
         feedback("auditoria-mensagem", `Atualizado às ${new Date().toLocaleTimeString("pt-BR")}.`);
       } catch (error) { feedback("auditoria-mensagem", `${error.message} A integridade não foi verificada nesta tentativa.`, "error"); $("auditoria-integridade").replaceChildren(); }
       finally {
@@ -1419,16 +1486,17 @@
         }).join("") : '<div class="empty"><h3>Nenhum caso para acompanhar</h3><p>Crie um acolhimento ou carregue os quatro exemplos na página inicial.</p><a class="button secondary" href="index.html">Ir para o início</a></div>';
         feedback("acompanhar-mensagem", `${items.length} caso(s). Atualizado às ${new Date().toLocaleTimeString("pt-BR")}. As respostas do paciente pelo link entram sozinhas; use os botões para enviar lembrete ou registrar retorno.`);
       } catch (error) {
-        feedback("acompanhar-mensagem", `${error.message} ${itemMap.size ? "Os dados abaixo são da última atualização bem-sucedida." : "Use Atualizar painel para tentar novamente."}`, "error");
+        feedback("acompanhar-mensagem", `${error.message} ${itemMap.size ? "Os dados abaixo são da última atualização bem-sucedida." : "Use Atualizar agora para tentar novamente."}`, "error");
         if (!itemMap.size) {
           listNode.innerHTML = '<div class="empty"><h3>Não foi possível carregar os casos</h3><p>Confira a conexão e tente atualizar novamente.</p><button type="button" class="secondary" data-retry-followup="true">Tentar novamente</button></div>';
         }
+        if (manual) $("acompanhar-mensagem")?.focus?.();
       } finally {
         loading = false;
         refreshBtn.disabled = pendingCards.size > 0;
         refreshBtn.removeAttribute("aria-busy");
         listNode.removeAttribute("aria-busy");
-        refreshBtn.textContent = "Atualizar painel";
+        refreshBtn.textContent = "Atualizar agora";
       }
     }
     $("acompanhamento-lista").addEventListener("click", async (event) => {
@@ -1527,7 +1595,7 @@
   }
 
   header();
-  const initialize = { inicio: initDemo, paciente: initPatient, cuidado: initCare, fila: initQueue, caso: initReview, teleconsulta: initTeleconsultation, acompanhamento: initFollowup, painel: () => window.AcolhePainel({ $, api, esc, feedback, priorityName, badge }) }[page];
+  const initialize = { inicio: initDemo, paciente: initPatient, cuidado: initCare, fila: initQueue, caso: initReview, teleconsulta: initTeleconsultation, acompanhamento: initFollowup, painel: () => window.AcolhePainel({ $, api, esc, feedback, priorityName, badge, sessaoAtual, entrar, dateText }) }[page];
   if (initialize) initialize().catch((error) => {
     // Última proteção para falhas inesperadas sem apagar o restante da navegação.
     const message = document.createElement("p");

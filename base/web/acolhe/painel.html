@@ -4,48 +4,54 @@
 <body data-page="painel"><a class="skip" href="#conteudo">Pular para o conteúdo</a><div id="cabecalho"></div>
   <main id="conteudo" class="container">
     <div class="page-heading">
-      <div><h1>Painel da UBS</h1><p class="muted">Acesso, segurança, uso da IA e continuidade do cuidado. Só números; nenhum dado pessoal.</p></div>
-      <button id="painel-atualizar" class="secondary" type="button">Atualizar agora</button>
-    </div>
-    <p id="painel-mensagem" class="feedback" role="status" aria-live="polite">Carregando indicadores…</p>
-    <p id="painel-periodo" class="small muted"></p>
-
-    <section class="painel-bloco" aria-labelledby="painel-acesso-titulo">
-      <h2 id="painel-acesso-titulo">Acesso</h2>
-      <div id="painel-acesso" class="painel-grade"></div>
-    </section>
-
-    <section class="painel-bloco" aria-labelledby="painel-equipe-titulo">
-      <h2 id="painel-equipe-titulo">Resposta da equipe</h2>
-      <div id="painel-equipe" class="painel-grade"></div>
-      <div class="table-wrap">
-        <table id="painel-espera" class="painel-tabela">
-          <caption>Casos aguardando revisão agora</caption>
-          <thead><tr><th scope="col">Prioridade</th><th scope="col">Casos</th><th scope="col">Espera do mais antigo</th></tr></thead>
-          <tbody></tbody>
-        </table>
+      <div><h1>Painel da UBS</h1><p class="muted">Acesso, segurança, uso da IA e continuidade do cuidado na sua unidade. Só números; nenhum dado pessoal.</p></div>
+      <div class="painel-head-actions">
+        <a href="fila.html" class="button secondary">Abrir fila</a>
+        <button id="painel-atualizar" class="secondary" type="button">Atualizar agora</button>
       </div>
-    </section>
+    </div>
+    <p id="painel-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1">Carregando indicadores…</p>
+    <p id="painel-periodo" class="small muted"></p>
+    <div id="painel-estado"></div>
 
-    <section class="painel-bloco" aria-labelledby="painel-seguranca-titulo">
-      <h2 id="painel-seguranca-titulo">Segurança do paciente</h2>
-      <div id="painel-seguranca" class="painel-grade"></div>
-    </section>
+    <div id="painel-conteudo" hidden>
+      <section class="painel-bloco" aria-labelledby="painel-acesso-titulo">
+        <h2 id="painel-acesso-titulo">Acesso</h2>
+        <div id="painel-acesso" class="painel-grade"></div>
+      </section>
 
-    <section class="painel-bloco" aria-labelledby="painel-ia-titulo">
-      <h2 id="painel-ia-titulo">O que a IA acrescentou</h2>
-      <div id="painel-ia" class="painel-grade"></div>
-    </section>
+      <section class="painel-bloco" aria-labelledby="painel-equipe-titulo">
+        <h2 id="painel-equipe-titulo">Resposta da equipe</h2>
+        <div id="painel-equipe" class="painel-grade"></div>
+        <div class="table-wrap">
+          <table id="painel-espera" class="painel-tabela">
+            <caption>Casos aguardando revisão agora</caption>
+            <thead><tr><th scope="col">Prioridade</th><th scope="col">Casos</th><th scope="col">Espera do mais antigo</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
 
-    <section class="painel-bloco" aria-labelledby="painel-tele-titulo">
-      <h2 id="painel-tele-titulo">Teleconsulta</h2>
-      <div id="painel-tele" class="painel-grade"></div>
-    </section>
+      <section class="painel-bloco" aria-labelledby="painel-seguranca-titulo">
+        <h2 id="painel-seguranca-titulo">Segurança do paciente</h2>
+        <div id="painel-seguranca" class="painel-grade"></div>
+      </section>
 
-    <section class="painel-bloco" aria-labelledby="painel-continuidade-titulo">
-      <h2 id="painel-continuidade-titulo">Continuidade do cuidado</h2>
-      <div id="painel-continuidade" class="painel-grade"></div>
-    </section>
+      <section class="painel-bloco" aria-labelledby="painel-ia-titulo">
+        <h2 id="painel-ia-titulo">O que a IA acrescentou</h2>
+        <div id="painel-ia" class="painel-grade"></div>
+      </section>
+
+      <section class="painel-bloco" aria-labelledby="painel-tele-titulo">
+        <h2 id="painel-tele-titulo">Teleconsulta</h2>
+        <div id="painel-tele" class="painel-grade"></div>
+      </section>
+
+      <section class="painel-bloco" aria-labelledby="painel-continuidade-titulo">
+        <h2 id="painel-continuidade-titulo">Continuidade do cuidado</h2>
+        <div id="painel-continuidade" class="painel-grade"></div>
+      </section>
+    </div>
 
     <p class="small muted">Protótipo com dados sintéticos. Num piloto, estes números viriam do banco da UBS e alimentariam os indicadores de hipertensão do Previne Brasil e o acompanhamento das internações evitáveis (ICSAP).</p>
   </main>
