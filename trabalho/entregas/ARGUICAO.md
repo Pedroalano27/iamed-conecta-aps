@@ -122,7 +122,7 @@ Quem não está respondendo anota a próxima pergunta.
 
 **"A enfermagem pode classificar a distância? E a teleconsulta sem presencial?"**
 - A classificação de risco é da enfermagem (Cofen 661/2021) e a telenfermagem é regulada (Cofen 696/2022). O app só organiza.
-- A teleconsulta só é oferecida se houve consulta presencial há até 180 dias (CFM 2.314/2022).
+- Sem consulta presencial há 180 dias ou mais (ou sem data), a teleconsulta não é bloqueada: a equipe é avisada e a orientação ao paciente inclui a volta presencial à UBS (CFM 2.314/2022, art. 6º, decisão revisada pelo Godoy). Gestante não entra em teleconsulta.
 
 **"Quem é responsável se der errado?"**
 - O profissional, como hoje: ele revisa, decide e aprova, e tudo fica registrado com autor e horário.

@@ -30,14 +30,14 @@ b.r{color:#b3261e}
 <ol>
 <li><b>Acolhimento pelo celular</b>, sem app nem conta: sozinho, com familiar ou ACS, por texto ou voz. Qualquer sinal de alarme mostra <b class="r">"Ligue 192"</b> na hora, <b>sem passar pela IA</b>.</li>
 <li><b>Organização:</b> a IA extrai os fatos com o trecho que os comprova, e o paciente confirma os fatos (nunca a triagem).</li>
-<li><b>Prioridade por regra fixa</b> (CAB 37, CAB 28, SBC), com evidência grifada para a enfermagem. A teleconsulta só é oferecida se houve consulta presencial há até 180 dias (CFM 2.314/2022). <b>Só um humano baixa a prioridade</b>, e precisa justificar.</li>
+<li><b>Prioridade por regra fixa</b> (CAB 37, CAB 28, SBC), com evidência grifada para a enfermagem. Sem presencial há 180 dias ou mais, a teleconsulta segue com aviso à equipe e volta presencial na orientação (CFM 2.314/2022). <b>Só um humano baixa a prioridade</b>, e precisa justificar.</li>
 <li><b>Teleconsulta:</b> sala de espera, consentimento dos dois e transcrição local. Ao encerrar, saem o resumo para o médico e o rascunho de orientações, cada item ligado à fala do médico. Dose sem fonte e trecho [PENDENTE] bloqueiam a aprovação.</li>
 <li><b>Acompanhamento:</b> o paciente só vê a orientação depois de aprovada. Há lembretes e check-in: <b>"Piorei" volta à fila</b> como prioritário, e uma barreira vira tarefa do ACS.</li>
 </ol>
 
 <h2>3. Papel da IA</h2>
 <ul>
-<li><b>Maritaca Sabiá S5</b> (brasileira, processamento no Brasil) extrai os fatos e redige os rascunhos, com saída validada por schema e um verificador de evidência literal.</li>
+<li><b>Maritaca Sabiá S5</b> (brasileira; modelo <code>br-sp</code> no Brasil, sem treino com os dados) extrai os fatos e redige os rascunhos, com saída validada por schema e um verificador de evidência literal.</li>
 <li><b>Local, antes de qualquer envio:</b> um NER BERTimbau treinado pela equipe mascara os dados pessoais, e o faster-whisper transcreve a consulta (o áudio é descartado).</li>
 <li>O modelo se troca por configuração (Gemini ou Qwen 7B local). <b>A IA não decide prioridade, diagnóstico nem dose.</b></li>
 </ul>
