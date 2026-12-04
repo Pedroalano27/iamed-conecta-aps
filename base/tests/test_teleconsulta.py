@@ -586,3 +586,47 @@ def test_trilha_remota_silenciosa_e_falha_parcial_de_ia_preserva_rascunho_pronto
     assert api.get(f"/api/acolhe/{cid2}/resumo-consulta", headers=med).status_code == 200
     # Paciente continua sem ver nada.
     assert api.get("/api/paciente/episodio", headers=pac2).json()["orientacao"] is None
+
+
+def test_encerrar_sala_ou_piora_durante_gravacao_descarta_audio_e_limpa_estado_fantasma(api):
+    med = entrar_equipe(api, "medico")
+
+    # 1) Médico fecha a sala por /sala/encerrar no meio da gravação: limpa _AUDIOS/_SINAIS e não fica "gravando".
+    caso1 = criar_caso_elegivel(api)
+    cid1 = caso1["id"]
+    pac1 = {"X-Episodio": caso1["token_paciente"]}
+    assert api.post(f"/api/acolhe/{cid1}/sala", headers=med).status_code == 200
+    admitir(api, cid1, med, pac1)
+    assert api.post(f"/api/acolhe/{cid1}/sinal", headers=med, json={"tipo": "offer", "dados": {"sdp": "O1"}}).status_code == 200
+    assert api.post(f"/api/acolhe/{cid1}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac1, json={"concorda": True}).status_code == 200
+    assert api.post(f"/api/acolhe/{cid1}/consulta/audio?falante=medico&seq=0", headers=med, content=b"audio-efemero").status_code == 200
+    assert cid1 in videochamada._AUDIOS and cid1 in videochamada._SINAIS
+    assert api.get(f"/api/acolhe/{cid1}/consulta", headers=med).json()["estado"] == "gravando"
+
+    assert api.post(f"/api/acolhe/{cid1}/sala/encerrar", headers=med).status_code == 200
+    est1 = api.get(f"/api/acolhe/{cid1}/consulta", headers=med).json()
+    assert est1["estado"] == "aguardando"
+    assert est1["sala_espera"] == "vazia"
+    assert cid1 not in videochamada._AUDIOS
+    assert cid1 not in videochamada._SINAIS
+    assert api.get("/api/paciente/episodio", headers=pac1).json()["consulta"]["transcricao_ligada"] is False
+
+    # 2) Paciente relata "piorou" durante a gravação: sala fecha, estado não fica "gravando" e áudio é descartado.
+    caso2 = criar_caso_elegivel(api)
+    cid2 = caso2["id"]
+    pac2 = {"X-Episodio": caso2["token_paciente"]}
+    assert api.post(f"/api/acolhe/{cid2}/sala", headers=med).status_code == 200
+    admitir(api, cid2, med, pac2)
+    assert api.post(f"/api/acolhe/{cid2}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac2, json={"concorda": True}).status_code == 200
+    assert api.post(f"/api/acolhe/{cid2}/consulta/audio?falante=medico&seq=0", headers=med, content=b"audio-piora").status_code == 200
+    assert cid2 in videochamada._AUDIOS
+
+    assert api.post("/api/paciente/checkin", headers=pac2, json={"resposta": "piorou"}).status_code == 200
+    est2 = api.get(f"/api/acolhe/{cid2}/consulta", headers=med).json()
+    assert est2["estado"] == "aguardando"
+    assert est2["sala_espera"] == "vazia"
+    assert cid2 not in videochamada._AUDIOS
+    assert cid2 not in videochamada._SINAIS
+    assert api.post(f"/api/acolhe/{cid2}/consulta/audio?falante=medico&seq=1", headers=med, content=b"mais").status_code == 409

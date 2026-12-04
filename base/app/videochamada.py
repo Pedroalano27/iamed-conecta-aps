@@ -183,13 +183,16 @@ def _consulta_efetiva(item: dict) -> dict[str, Any]:
     if sala_atual is not None and atual.get("sala") is not None and atual.get("sala") != sala_atual:
         return _consulta_padrao(sala_atual)
     conc = atual.get("concordancia") if isinstance(atual.get("concordancia"), dict) else {}
+    estado = atual.get("estado") or "aguardando"
+    if not sala_atual and estado == "gravando":
+        estado = "aguardando"
     return {
         "sala": atual.get("sala") or sala_atual,
         "concordancia": {
             "medico": conc.get("medico") if isinstance(conc.get("medico"), bool) else None,
             "paciente": conc.get("paciente") if isinstance(conc.get("paciente"), bool) else None,
         },
-        "estado": atual.get("estado") or "aguardando",
+        "estado": estado,
         "segmentos": list(atual.get("segmentos") or []),
         "resumo_medico": atual.get("resumo_medico"),
         "orientacoes_id": atual.get("orientacoes_id"),
@@ -773,6 +776,12 @@ def rotas(
     @r.get("/api/acolhe/{item_id}/consulta")
     def consulta_estado(item_id: str, s: dict = Depends(sessao.medico)):
         item = _caso_medico(item_id, s)
+        if not _nome_sala(item):
+            # Se a sala fechou fora de /consulta/encerrar (ex.: /sala/encerrar ou check-in "piorou"),
+            # descarta imediatamente sinais e áudio efêmeros em memória.
+            with _TRAVA:
+                _SINAIS.pop(item_id, None)
+                _AUDIOS.pop(item_id, None)
         return estado_medico(item)
 
     @r.post("/api/acolhe/{item_id}/consulta/audio")

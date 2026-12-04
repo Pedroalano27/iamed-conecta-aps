@@ -57,8 +57,12 @@ def validar_consulta(tc: dict) -> None:
 
 
 def casa(gab: dict, item: dict) -> bool:
-    return (gab["tipo"] == item["tipo"]
-            and fuzz.token_set_ratio(_norm(gab["conteudo"]), _norm(item["texto_paciente"])) >= 70)
+    if gab["tipo"] != item["tipo"]:
+        return False
+    esperado, produzido = gab["conteudo"], item["texto_paciente"]
+    numeros_esperados = orientacoes._numeros(esperado)
+    return ((not numeros_esperados or numeros_esperados == orientacoes._numeros(produzido))
+            and fuzz.token_set_ratio(_norm(esperado), _norm(produzido)) >= 70)
 
 
 def parear(gabarito: list[dict], itens: list[dict]) -> dict[int, int]:
