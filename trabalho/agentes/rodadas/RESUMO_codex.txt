@@ -43,3 +43,5 @@
 2026-12-04 05:51:05 rodada 27 terminou (saída 1) · pytest: 307 passed in 29.59s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 05:51:08 rodada 27 commitada
 2026-12-04 06:02:01 rodada 28 terminou (saída 1) · pytest: 308 passed in 31.08s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 06:02:04 rodada 28 commitada
+2026-12-04 06:12:55 rodada 29 terminou (saída 1) · pytest: 309 passed in 30.12s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
