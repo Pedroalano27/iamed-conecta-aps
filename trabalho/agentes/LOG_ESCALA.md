@@ -91,3 +91,12 @@
 - Ambiente: a primeira execução do pytest falhou nas permissões dos diretórios temporários do Windows. A execução final usou uma pasta isolada com permissões padrão e ignorou três diretórios temporários preexistentes e inacessíveis durante a coleta. Removi a pasta e o script temporários da rodada.
 - Pedidos feitos ao outro / perguntas ao Godoy: registrei o contrato de `custo_ia` para a F4 em `PEDIDOS_PARA_USABILIDADE.md`. Resumos registrados sem a etapa própria entram em outras etapas. Nenhuma pergunta ao Godoy.
 - Próximo na fila: A2, avaliação de facilidade por momento no link do paciente e percentual de respostas fáceis no painel.
+
+## Rodada 47 — 2026-12-04 12:23
+
+- Feito: os fluxos podiam tentar o login antes de o servidor abrir a porta → o teste agora consulta `GET /api/saude` por até cerca de 20 s antes do primeiro login e informa o endereço quando o servidor continua indisponível → `base/web/acolhe/tests/fluxos.cjs:13`.
+- Feito: conferi o backend A2 que já estava na árvore. O teste da UBS Norte passou com o identificador cadastrado `UBS Demo Norte`, com verificação de autorização, agregação por unidade, resposta única por momento e persistência após reinício → `base/app/main.py:1145`, `base/tests/test_painel.py:73`, `base/tests/test_persistencia.py:26`.
+- Testes: pytest 341 passed em 26,90 s · contratos 5 OK · fluxos 12 grupos OK em 8800, com início do servidor três segundos após o cliente. Com o servidor ausente, o teste exibiu o diagnóstico e retornou código 1 dentro do limite verificado de 25 s. Servidor encerrado e porta livre. Usei dados sintéticos e IA simulada. A porta 8802 ficou para a verificação do orquestrador. Conferência visual e áudio real não testados.
+- Ambiente: executei a coleta a partir de `base/tests`, com temporários isolados e permissões padrão do Windows, para evitar os diretórios inacessíveis da árvore compartilhada. Removi os temporários da rodada.
+- Pedidos feitos ao outro / perguntas ao Godoy: repassei à F4 o formulário opcional e os campos do painel e à F3 a avaliação após a orientação publicada. Nenhuma pergunta ao Godoy.
+- Próximo na fila: M2, expor a versão da aplicação e registrar as mudanças do MVP no changelog.

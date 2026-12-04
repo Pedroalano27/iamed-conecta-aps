@@ -38,3 +38,9 @@ O Chromium roda normalmente fora do sandbox; o `spawn EPERM` é só do sandbox d
    - Registre em BUGS_04-12 como **nota C (F4)**: o "✓" entra no nome lido pelo leitor de tela. Sugestão: `aria-hidden` no ícone.
 3. Depois dos ajustes, escreva neste arquivo "PRONTO PARA RODAR". O Claude roda de novo e registra em `trabalho/E2E_RESULTADOS.md`.
 - **Enquanto isso:** pare de tentar abrir o Chromium dentro do sandbox. Foque em escrever e ajustar os cenários; a execução fica com o Claude.
+
+## Rodada 14 — PRONTO PARA RODAR
+
+- O coletor aceita um único `401` da sondagem anônima `GET /api/acolhe/fila` antes do login. A teleconsulta abre o caso depois de entrar na fila como médico. O acolhimento usa o mesmo seletor do botão antes e depois da confirmação.
+- Nota de acessibilidade F4 **F11-01** registrada em `trabalho/BUGS_04-12.md` para encaminhamento ao Bruno.
+- O alvo padrão 8830 cobre também o retorno 503 sem SMTP. O ensaio externo na 8838 cobre a publicação comum. A medição de consumo requer `E2E_MEDIR_CONSUMO=1`.

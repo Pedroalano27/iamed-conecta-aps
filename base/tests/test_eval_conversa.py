@@ -186,8 +186,13 @@ def test_cli_distingue_consumo_do_acolhimento_das_chamadas_de_avaliacao(tmp_path
     monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
     monkeypatch.setattr(run_conversa.conversa, "_mascarar", lambda texto: texto)
     monkeypatch.setattr(uso_maritaca, "sleep", lambda _: None)
+    primeira_tentativa_b = True
 
     def post(_url, *, tokens):
+        nonlocal primeira_tentativa_b
+        if tokens == 400 and primeira_tentativa_b:
+            primeira_tentativa_b = False
+            return httpx.Response(429, json={"usage": {"prompt_tokens": 2, "completion_tokens": 0}})
         return httpx.Response(200, json={"usage": {"prompt_tokens": tokens, "completion_tokens": 5}})
 
     def simular_fala(*_, **__):
@@ -210,14 +215,15 @@ def test_cli_distingue_consumo_do_acolhimento_das_chamadas_de_avaliacao(tmp_path
 
     assert run_conversa.main() == 0
     uso = json.loads(saida.read_text(encoding="utf-8"))["uso"]
-    assert uso["chamadas_http"] == 4
-    assert uso["tokens_entrada"] == 1000
+    assert uso["chamadas_http"] == 5
+    assert uso["tokens_entrada"] == 1002
     assert uso["tokens_saida"] == 20
+    assert uso["respostas_429"] == uso["por_grupo"]["comparacao_primeira_fala"]["respostas_429"] == 1
     campos = ("chamadas_http", "tokens_entrada", "tokens_saida")
     assert {grupo: tuple(medicao[campo] for campo in campos) for grupo, medicao in uso["por_grupo"].items()} == {
         "paciente_simulado": (1, 100, 5),
         "acolhimento_guiado": (2, 500, 10),
-        "comparacao_primeira_fala": (1, 400, 5),
+        "comparacao_primeira_fala": (2, 402, 5),
     }
     assert sum(Decimal(grupo["custo_estimado_reais"]) for grupo in uso["por_grupo"].values()) == Decimal(
         uso["custo_estimado_reais"]
