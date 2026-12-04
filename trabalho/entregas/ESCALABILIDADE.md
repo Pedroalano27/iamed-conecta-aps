@@ -36,7 +36,19 @@ Ensaio de 04/12/2026 às 04:49 BRT em Windows 11 com Intel Core i7-12650HX, uma 
 | Fila, Centro | 11 | 198 ms | 268 ms | 0 |
 | Fila, Norte | 10 | 196 ms | 265 ms | 0 |
 
-Depois da medição, um envio extra para cada UBS pelo mesmo IP recebeu HTTP 429 com `Retry-After: 59`, confirmando a cota compartilhada. A vazão de 1.875,7 acolhimentos/min é a extrapolação da janela de 1,919 s. Capacidade sustentada em várias UBS, novos acolhimentos concorrendo com leituras do painel, filas com históricos longos, latência de rede externa e demanda simultânea de vídeo, ASR e NER seguem como **não medidas**. [Medição anterior e plano de piloto](IMPLANTACAO_PILOTO_CUSTOS.md#infraestrutura).
+Depois da medição, um envio extra para cada UBS pelo mesmo IP recebeu HTTP 429 com `Retry-After: 59`, confirmando a cota compartilhada. A vazão de 1.875,7 acolhimentos/min é a extrapolação da janela de 1,919 s. [Medição anterior e plano de piloto](IMPLANTACAO_PILOTO_CUSTOS.md#infraestrutura).
+
+Às 05:37 BRT, na mesma máquina, o ensaio misto partiu de 600 casos sintéticos no Centro e 400 no Norte. Com até 8 envios simultâneos, criou 60 acolhimentos em 15,596 s e iniciou 28 leituras de fila e painel enquanto os envios estavam em andamento. As leituras usaram a sessão de cada UBS e enviaram a outra unidade no parâmetro `ubs`. Os painéis chegaram a 628 casos no Centro e 427 no Norte durante a carga. Na conferência final, os IDs das filas e os totais dos painéis corresponderam aos 630 casos do Centro e aos 430 do Norte, com a cadeia de auditoria íntegra. Depois da janela medida, as duas sondas extras pelo mesmo IP receberam HTTP 429 com `Retry-After: 45`. Reproduzir em `base` com `.venv/Scripts/python.exe -B tools/carga.py --carga-mista --acolhimentos 60 --concorrencia 8`.
+
+| Operação com a base de 1.000 casos | Respostas bem-sucedidas | p50 | p95 | Erros |
+| --- | ---: | ---: | ---: | ---: |
+| Entrada, duas UBS | 60 | 2.049 ms | 2.238 ms | 0 |
+| Fila, Centro | 9 | 1.966 ms | 2.301 ms | 0 |
+| Painel, Centro | 5 | 3.300 ms | 3.688 ms | 0 |
+| Fila, Norte | 9 | 1.988 ms | 2.266 ms | 0 |
+| Painel, Norte | 5 | 3.264 ms | 3.661 ms | 0 |
+
+A vazão de 230,8 acolhimentos/min extrapola a janela medida. Um primeiro ensaio com a mesma carga levou 19,804 s e também terminou sem erros. O volume pequeno de leituras limita a interpretação dos percentis. Capacidade sustentada, filas com históricos longos, latência de rede externa e demanda simultânea de vídeo, ASR e NER seguem como **não medidas**.
 
 ## Custo marginal da IA
 

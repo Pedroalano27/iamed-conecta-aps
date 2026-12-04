@@ -20,6 +20,18 @@ def test_mesmo_segmento_sem_conteudo_em_comum_nao_cobre_gabarito():
     assert not run_orientacoes.casa(gabarito, item)
 
 
+@pytest.mark.parametrize(("texto", "cobre"), [
+    ("Volte à UBS em oito dias.", False),
+    ("Volte à UBS em sete dias às oito horas.", False),
+    ("Volte à UBS em 7 dias.", True),
+])
+def test_cobertura_exige_os_mesmos_numeros_do_gabarito(texto, cobre):
+    gabarito = {"tipo": "retorno", "conteudo": "Volte à UBS em sete dias."}
+    item = {"tipo": "retorno", "texto_paciente": texto}
+
+    assert run_orientacoes.casa(gabarito, item) is cobre
+
+
 @pytest.mark.parametrize(("textos", "cobertos", "sem_par"), [
     (["Volte à UBS em sete dias para medir a pressão."], 1, 0),
     (["Volte à UBS em sete dias para medir a pressão.", "Volte à UBS em sete dias."], 2, 0),

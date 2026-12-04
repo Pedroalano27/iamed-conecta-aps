@@ -45,3 +45,12 @@
 - Ambiente: o pytest usou uma pasta temporária exclusiva com a permissão padrão do Windows aplicada apenas aos diretórios daquele processo. A pasta foi removida ao fim.
 - Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada.
 - Próximo na fila: medir fila e painel sob novos acolhimentos em duas UBS com uma base inicial de 1.000 casos.
+
+## Rodada 10 — 2026-12-04 05:30
+
+- Feito: faltava medir fila e painel enquanto chegavam casos às duas UBS → acrescentei `--carga-mista`, com 600 casos sintéticos no Centro, 400 no Norte, até oito envios simultâneos e leituras pelas sessões de cada unidade. Às 05:37, os 60 novos acolhimentos terminaram em 15,596 s e as 28 leituras concorrentes passaram sem erros. As filas e os painéis fecharam com 630 e 430 casos, com a auditoria íntegra. As duas sondas após a carga receberam HTTP 429 com `Retry-After: 45` → `base/tools/carga.py:137`, `base/tools/carga.py:325`.
+- Feito: a entrega ainda não tinha números para esse cenário → documentei a reprodução, os tempos p50/p95 e as limitações da amostra. O p95 foi 2,24 s na entrada, 2,30/2,27 s nas filas e 3,69/3,66 s nos painéis, Centro/Norte → `trabalho/entregas/ESCALABILIDADE.md:41`.
+- Testes: pytest 301 passed · contratos 5 OK · fluxos 12 grupos OK. Dois ensaios mistos e os modos anteriores de entrada com 12 e 60 acolhimentos passaram em 8800. Confirmei o encerramento do servidor. Usei dados sintéticos, IA simulada e SQLite temporário na carga. Capacidade sustentada, inspeção visual e áudio real não testados.
+- Ambiente: o pytest usou uma pasta temporária exclusiva com a permissão padrão do Windows aplicada apenas aos diretórios temporários daquele processo. A pasta foi removida ao fim.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada. Os pedidos de teste da teleconsulta já estavam atendidos.
+- Próximo na fila: medir quanto do tempo do painel sob carga vem da cópia dos casos e da leitura e verificação da auditoria.

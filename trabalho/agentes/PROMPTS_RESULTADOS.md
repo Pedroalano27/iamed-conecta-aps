@@ -40,3 +40,5 @@ Desde a Rodada 22, o relatório de orientações conta números ausentes da fala
 Desde a Rodada 23, o medidor inclui os tokens informados em respostas HTTP de erro. Ele soma esse consumo antes de decidir se cabe uma nova tentativa após um 429. Uma resposta 5xx sem contagem utilizável continua usando a reserva conservadora. A rodada usou respostas HTTP simuladas e acrescentou R$ 0,00 ao acumulado.
 
 Desde a Rodada 24, a cobertura lexical das orientações usa o maior número de pares individuais entre itens aceitos e entradas do gabarito. Cada item pode cobrir uma única entrada, e repetições que sobrarem aparecem como itens sem par. Uma orientação que concentre vários pontos na mesma frase ainda precisa de conferência humana para avaliar a cobertura de conteúdo.
+
+Desde a Rodada 25, quando o gabarito informa uma quantidade, a orientação precisa conter os mesmos números reconhecidos. A regra aceita formas equivalentes como «sete dias» e «7 dias». Unidades, negações e o sentido das instruções continuam sujeitos à conferência humana.
