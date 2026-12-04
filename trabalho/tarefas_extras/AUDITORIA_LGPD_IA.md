@@ -1,0 +1,19 @@
+# Auditoria contínua de LGPD e decisões da IA (AcolheAPS — 04/12/2026)
+
+**Branch:** `auditoria/lgpd-ia-eduardo` (baseada em `origin/dev` `8cc03e3`)  
+**Escopo:** roteiro de 12 itens em `trabalho/tarefas_extras/TAREFA_EDUARDO_AUDITORIA_LGPD_IA.md`, sob as invariantes de `trabalho/tarefas_extras/MATERIAL_CANONICO.md`.  
+**Nota de linha de base:** antes de qualquer edição nossa, `pytest` em `dev` (`8cc03e3`) apresentava 341 passed e 1 falha pré-existente em `tests/test_eval_conversa.py::test_cli_distingue_consumo_do_acolhimento_das_chamadas_de_avaliacao` (`KeyError: 'por_grupo'`, fora do escopo desta auditoria); `contratos.py` (5/5) e `fluxos.cjs` (12/12) estavam verdes.
+
+## Tabela de achados
+
+| # | Item | Achado | Classe | Arquivo:linha | Status |
+|---|---|---|---|---|---|
+| 1.1 | 1 (LLM/PII) | `POST /api/acolhe/{item_id}/orientacoes` enviava `segmentos` e `notas_medico` ao `RASC.preparar()` sem aplicar `_ident.ocultar(..., _ident.termos(item.get("identificacao")))`, permitindo vazamento de nome/contato declarados ao LLM quando o NER está desligado ou falha em detectar o nome. | **A** | `base/app/main.py:855-874` | Corrigido (ver commit da volta 1) |
+
+## Registro por volta
+
+### Volta 1 — 2026-12-04 14:02 (Item 1: O que vai ao LLM)
+- **Achado 1.1 (Classe A):** `orient_gerar` em `base/app/main.py:855-874` não aplicava `_ident.ocultar` com os dados declarados do paciente (`item.get("identificacao")`) sobre `segmentos` e `notas_medico` antes de chamar `RASC.preparar(...)`, diferentemente do que `videochamada.py:595-599` já fazia.
+- **Correção:** aplicado `_ident.ocultar(..., _ident.termos(item.get("identificacao")))` em cada segmento e nas notas do médico antes de chamar `RASC.preparar`.
+- **Teste:** adicionado `test_orientacoes_oculta_identificacao_declarada_antes_do_llm` em `base/tests/test_auditoria_lgpd_ia.py` (falhou antes da correção comprovando vazamento de nome sintético; passou após a correção).
+- **Suíte:** `test_auditoria_lgpd_ia.py` 1 passed · `contratos.py` 5/5 OK · `fluxos.cjs` 12/12 grupos OK.

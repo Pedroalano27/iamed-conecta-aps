@@ -854,7 +854,7 @@ class Envio(BaseModel):
 
 @app.post("/api/acolhe/{item_id}/orientacoes")
 def orient_gerar(item_id: str, t: Transcricao, s: dict = Depends(sessao.medico)):
-    _caso_da_ubs(item_id, s)
+    item = _caso_da_ubs(item_id, s)
     audit.registrar("transcricao_" + ("consentida" if t.participantes_concordam else "recusada"), s["usuario"], {"id": item_id})
     if not t.participantes_concordam and t.segmentos:
         raise HTTPException(400, "Sem concordância dos participantes a transcrição não é usada; siga com notas manuais.")
@@ -864,13 +864,15 @@ def orient_gerar(item_id: str, t: Transcricao, s: dict = Depends(sessao.medico))
         raise HTTPException(422, "A transcrição veio incompleta ou inválida. Siga com notas manuais.") from e
     if len({seg.id for seg in segmentos}) != len(segmentos):
         raise HTTPException(422, "A transcrição tem trechos repetidos. Siga com notas manuais.")
-    segs = [seg.model_dump() for seg in segmentos]
-    if not segs and t.notas_medico:
-        segs = [{"id": "n1", "falante": "medico", "texto": t.notas_medico}]
+    termos_ident = _ident.termos(item.get("identificacao"))
+    segs = [{**seg.model_dump(), "texto": _ident.ocultar(seg.texto, termos_ident)} for seg in segmentos]
+    notas_seguras = _ident.ocultar(t.notas_medico, termos_ident) if t.notas_medico else ""
+    if not segs and notas_seguras:
+        segs = [{"id": "n1", "falante": "medico", "texto": notas_seguras}]
     if not segs:
         raise HTTPException(400, "Nada para organizar: envie a transcrição autorizada ou notas do profissional.")
     try:
-        r = RASC.preparar(item_id, segs, t.notas_medico if t.segmentos else "")
+        r = RASC.preparar(item_id, segs, notas_seguras if t.segmentos else "")
     except LLMIndisponivel as e:
         diagnostico.registrar_falha_ia(e)
         raise HTTPException(503, f"IA indisponível ({e}). Escreva as orientações manualmente.")
