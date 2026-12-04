@@ -42,3 +42,16 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 ~12:49 | API em memória, IA falsa | `92e01ca` + alterações locais | 2/2 verificações OK: tarefa de ligação e sinalização antes da admissão, admitida e encerrada | Nenhuma | 2,3 s | R$ 0 |
 | 04/12 12:59 | contínuo :8838 | d14fcb4 | 8 ok, 0 falhas, 4 pulados | 41 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 04/12 13:15 | contínuo :8838 | 43a12ea | 8 ok, 0 falhas, 4 pulados | 51 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 13:31 | contínuo :8838 | cc1ed47 | 8 ok, 0 falhas, 4 pulados | 37 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 13:46 | contínuo :8838 | fc4c72e | 8 ok, 0 falhas, 4 pulados | 39 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 14:02 | contínuo :8838 | 5e66e87 | 8 ok, 0 falhas, 4 pulados | 47 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 14:18 | contínuo :8838 | 2e01e0c | 8 ok, 0 falhas, 4 pulados | 39 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 14:33 | contínuo :8838 | 2e01e0c | 8 ok, 0 falhas, 4 pulados | 44 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 14:49 | contínuo :8838 | 2e01e0c | 8 ok, 0 falhas, 4 pulados | 42 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 15:05 | contínuo :8838 | 2e01e0c | 8 ok, 0 falhas, 4 pulados | 48 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 15:21 | contínuo :8838 | 2e01e0c | 8 ok, 0 falhas, 4 pulados | 48 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 15:36 | contínuo :8838 | 2e01e0c | 8 ok, 0 falhas, 4 pulados | 50 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 17:20 | contínuo :8838 | 11f0ff6 | 8 ok, 0 falhas, 4 pulados | 54 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 17:20 (R20) | Playwright, listagem local | 11f0ff6 + alterações locais | 13 listados, 0 executados | 2,02 s | R$ 0 | Chromium a confirmar na 8838 |
+| 04/12 17:20 (R20) | API em memória, IA falsa | 11f0ff6 + alterações locais | 3/3: SMTP 503, orientação aos 180 dias e registro pós-teleconsulta | 0,57 s | R$ 0 | nenhum bug |
+| 04/12 17:20 (R20) | Coletor de console, eventos simulados | 11f0ff6 + alterações locais | 5/5 grupos de eventos OK | 0,002 s | R$ 0 | nenhum bug |

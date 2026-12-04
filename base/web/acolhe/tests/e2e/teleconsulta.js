@@ -4,15 +4,16 @@ const { postResponse } = require('./acolhimento');
 const UBS = 'UBS Demo Centro';
 const app = '/static/acolhe';
 const patientName = 'Paciente Sintético F11';
+const patientEmail = 'acolheaps-f11@example.invalid';
+const followUpAdvice = /consulta presencial na sua UBS para acompanhamento/i;
 
 function monitor(page, closingCall = () => false) {
   const errors = [];
   const allowed = [];
+  const expectedConsole = [];
   let loginStarted = false;
   let queueProbe;
-  let expectedProbeErrorUrl;
   let closedSignal;
-  const match = (url, pattern) => url && pattern.test(new URL(url, page.url()).pathname);
   page.on('request', request => {
     const url = new URL(request.url());
     const pageUrl = new URL(page.url());
@@ -27,8 +28,6 @@ function monitor(page, closingCall = () => false) {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', msg => {
     if (msg.type() !== 'error') return;
-    // Chromium também anuncia no console o 503 intencional do e-mail.
-    if (allowed.some(({ path, status }) => match(msg.location().url, path) && msg.text().includes(`(${status}`))) return;
     errors.push({ text: msg.text(), url: msg.location().url });
   });
   page.on('response', response => {
@@ -36,35 +35,44 @@ function monitor(page, closingCall = () => false) {
     const status = response.status();
     const request = response.request();
     if (status === 401 && request === queueProbe) {
-      expectedProbeErrorUrl = url.href;
+      expectedConsole.push(response);
       return;
     }
     const patientSignal = url.origin === new URL(page.url()).origin && url.pathname === '/api/paciente/sinal';
     if (status === 409 && patientSignal && request.method() === 'GET' && closingCall() && !closedSignal) {
       // O primeiro poll após o encerramento pode receber o aviso terminal de sala fechada.
       closedSignal = response;
+      expectedConsole.push(response);
       return;
     }
-    if (status === 401 || (status === 409 && patientSignal) ||
-        (status >= 500 && !allowed.some(entry => entry.path.test(url.pathname) && entry.status === status))) {
+    const expectedPost = allowed.find(entry => !entry.seen && request.method() === 'POST' &&
+      url.origin === new URL(page.url()).origin && entry.path.test(url.pathname) && entry.status === status);
+    if (expectedPost) {
+      expectedPost.seen = true;
+      expectedConsole.push(response);
+      return;
+    }
+    if (status === 401 || (status === 409 && patientSignal) || status >= 500) {
       errors.push(`${status} ${request.method()} ${url.pathname}`);
     }
   });
   return {
     get errors() {
       // A mensagem de console pode chegar antes do evento da resposta HTTP.
-      const probeIndex = errors.findIndex(error => expectedProbeErrorUrl && error.url === expectedProbeErrorUrl &&
-        /^Failed to load resource:.*\b401\b/.test(error.text));
-      const closedIndex = errors.findIndex(error => closedSignal && error.url === closedSignal.url() &&
-        /^Failed to load resource:.*\b409\b/.test(error.text));
-      return errors.filter((_, index) => index !== probeIndex && index !== closedIndex).map(error => error.text ?? error);
+      const matched = new Set();
+      for (const response of expectedConsole) {
+        const message = new RegExp(`^Failed to load resource:.*\\b${response.status()}\\b`);
+        const index = errors.findIndex((error, i) => !matched.has(i) && error.url === response.url() && message.test(error.text));
+        if (index !== -1) matched.add(index);
+      }
+      return errors.filter((_, index) => !matched.has(index)).map(error => error.text ?? error);
     },
     get closedSignal() { return closedSignal; },
     allow: (path, status) => allowed.push({ path, status }),
   };
 }
 
-async function createCase(request) {
+async function createCase(request, { daysSinceVisit = 30 } = {}) {
   const questions = await request.get('/api/acolhe/perguntas');
   await expect(questions).toBeOK();
   const { alarmes } = await questions.json();
@@ -73,13 +81,13 @@ async function createCase(request) {
     ubs: UBS,
     alarmes: Object.fromEntries(Object.keys(alarmes).map(id => [id, 'nao'])),
     pa_referida: '130x80',
-    dias_desde_presencial: 30,
+    dias_desde_presencial: daysSinceVisit,
     relato: 'Quero renovar a receita de losartana.',
     identificacao: {
       nome: patientName,
       nascimento: '1968-05-14',
       sexo: 'nao_informado',
-      email: 'acolheaps-f11@example.invalid',
+      email: patientEmail,
       canal: 'email',
       quem_preenche: 'paciente',
     },
@@ -90,12 +98,23 @@ async function createCase(request) {
   return episode.id;
 }
 
-async function loginDoctor(page, caseId) {
+async function loginStaff(page, profile, ubs = UBS) {
   await page.goto(`${app}/fila.html`);
-  await page.locator('#login-ubs').selectOption(UBS);
-  await page.locator('#login-perfil').selectOption('medico');
+  await page.locator('#login-ubs').selectOption(ubs);
+  await page.locator('#login-perfil').selectOption(profile);
   await page.locator('#login-pin').fill(process.env.E2E_PIN);
-  await page.locator('#login-entrar').click();
+  const [queue] = await Promise.all([
+    page.waitForResponse(async response => response.request().method() === 'GET' &&
+      new URL(response.url()).pathname === '/api/acolhe/fila' &&
+      Boolean(await response.request().headerValue('authorization'))),
+    page.locator('#login-entrar').click(),
+  ]);
+  expect(queue.ok()).toBe(true);
+  return queue;
+}
+
+async function loginDoctor(page, caseId) {
+  await loginStaff(page, 'medico');
   await expect(page.locator(`[data-queue-link="${caseId}"]`)).toBeVisible();
   await page.goto(`${app}/teleconsulta.html?id=${encodeURIComponent(caseId)}`);
   await expect(page.locator('#video-abrir')).toBeVisible();
@@ -138,8 +157,21 @@ async function assertEvidence(panel) {
   expect((await source.innerText()).toLocaleLowerCase('pt-BR')).toContain(quote.toLocaleLowerCase('pt-BR'));
 }
 
-async function teleconsultation({ doctor, patient, baseURL, capture, expectNoSmtp, step }) {
+async function openCompletedRecord(page, caseId, approvedText) {
+  await expect(page.locator('#fila-atualizada')).not.toBeEmpty();
+  await expect(page.locator(`[data-queue-link="${caseId}"]`)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Acompanhamento', exact: true }).click();
+  const caseLink = page.locator(`[data-followup-case="${caseId}"]`);
+  await expect(page.locator('article').filter({ has: caseLink })).toContainText('Atendimento concluído');
+  await caseLink.click();
+  const record = page.getByRole('region', { name: 'Registro da teleconsulta e orientações enviadas' });
+  await expect(record.getByText(approvedText, { exact: true })).toBeVisible();
+  return record;
+}
+
+async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expectNoSmtp, step }) {
   const doctorLog = monitor(doctor);
+  const nurseLog = monitor(nurse);
   let closingCall = false;
   const patientLog = monitor(patient, () => closingCall);
   const audioBeforeConsent = [];
@@ -163,8 +195,9 @@ async function teleconsultation({ doctor, patient, baseURL, capture, expectNoSmt
 
   let caseId;
   await step('Abrir a sala, gerar link pessoal, esperar e admitir', async () => {
-    caseId = await createCase(doctor.request);
+    caseId = await createCase(doctor.request, { daysSinceVisit: 180 });
     await loginDoctor(doctor, caseId);
+    await expect(doctor.locator('#tele-resumo')).toContainText(/orientar acompanhamento presencial posterior/i);
     await openCall(doctor, patient, baseURL, capture);
   });
 
@@ -189,6 +222,7 @@ async function teleconsultation({ doctor, patient, baseURL, capture, expectNoSmt
   const draft = doctor.locator('#orient-texto');
   const patientPlan = patient.locator('#cuidado-orientacao');
   const privateNote = 'Nota interna de revisão do ensaio F11.';
+  let savedSummary;
   let approvedText;
   await step('Encerrar e conferir as evidências dos dois rascunhos', async () => {
     const closePath = `/api/acolhe/${caseId}/consulta/encerrar`;
@@ -204,11 +238,13 @@ async function teleconsultation({ doctor, patient, baseURL, capture, expectNoSmt
     await expect(plan).toBeVisible({ timeout: 45000 });
     await assertEvidence(summary);
     await assertEvidence(plan.locator('#itens-orientacoes'));
+    await expect(draft).toHaveValue(followUpAdvice);
     await expect(patientPlan).toBeHidden();
     await capture(doctor, '05-dois-rascunhos');
     await capture(patient, '06-paciente-aguarda-publicacao');
     const summaryText = doctor.locator('#resumo-consulta-texto');
-    await summaryText.fill(`${await summaryText.inputValue()}\n${privateNote}`);
+    savedSummary = `${await summaryText.inputValue()}\n${privateNote}`;
+    await summaryText.fill(savedSummary);
     await doctor.locator('#resumo-consulta-salvar').click();
     await expect(doctor.locator('#resumo-consulta-meta')).toContainText('Versão 2');
   });
@@ -253,22 +289,42 @@ async function teleconsultation({ doctor, patient, baseURL, capture, expectNoSmt
     const lines = approvedText.split('\n').map(line => line.trim()).filter(Boolean)
       .map(line => /^[-•]/.test(line) ? line.replace(/^[-•]\s*/, '') : line.replace(/:$/, ''));
     await expect(patient.locator('#orientacao-texto > *')).toHaveText(lines);
+    await expect(patientPlan).toContainText(followUpAdvice);
     await expect(patient.locator('main')).not.toContainText(privateNote);
     await expect(patient.getByRole('heading', { name: /Resumo da consulta|Transcrição da consulta/i })).toHaveCount(0);
     await capture(patient, '10-orientacao-publicada');
   });
 
-  await step('Check-in Piorei devolve o caso à fila ativa do médico', async () => {
+  await step('Consultar o registro concluído e verificar que a sala não reabre', async () => {
     const queueResponse = doctor.waitForResponse(response =>
       response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/acolhe/fila');
     await doctor.goto(`${app}/fila.html`);
     const activeQueue = await queueResponse;
     expect(activeQueue.ok()).toBe(true);
     expect((await activeQueue.json()).some(item => item.id === caseId)).toBe(false);
-    await expect(doctor.locator('#fila-atualizada')).not.toBeEmpty();
-    const row = doctor.locator(`[data-queue-link="${caseId}"]`);
-    await expect(row).toHaveCount(0);
+    const nurseQueue = await loginStaff(nurse, 'enfermeiro');
+    expect((await nurseQueue.json()).some(item => item.id === caseId)).toBe(false);
 
+    const nurseRecord = await openCompletedRecord(nurse, caseId, approvedText);
+    await expect(nurseRecord).not.toContainText(privateNote);
+    await capture(nurse, '11-registro-concluido-enfermagem');
+    const doctorRecord = await openCompletedRecord(doctor, caseId, approvedText);
+    await expect(doctorRecord.getByText(savedSummary, { exact: true })).toBeVisible();
+    await doctor.getByRole('link', { name: 'Ver registro da teleconsulta' }).click();
+    await expect(doctor.locator('#video-status')).toContainText('Teleconsulta concluída');
+    await expect(doctor.locator('#video-abrir')).toBeHidden();
+    await expect(doctor.locator('#video-abrir-jitsi')).toBeHidden();
+    await expect(doctor.locator('#resumo-consulta-texto')).toHaveValue(savedSummary);
+    await expect(doctor.locator('#aprovadas-texto')).toHaveText(approvedText);
+    await capture(doctor, '12-registro-concluido-medico');
+
+    const headers = { Authorization: await activeQueue.request().headerValue('authorization') };
+    const blocked = await doctor.request.post(`/api/acolhe/${caseId}/sala`, { headers });
+    expect(blocked.status()).toBe(409);
+    expect(await blocked.json()).toMatchObject({ detail: expect.stringMatching(/atendimento já foi concluído/i) });
+  });
+
+  await step('Check-in Piorei devolve o caso à fila ativa do médico', async () => {
     const worse = patient.getByRole('button', { name: 'Piorei', exact: true });
     const [saved] = await Promise.all([postResponse(patient, '/api/paciente/checkin'), worse.click()]);
     expect(saved.ok()).toBe(true);
@@ -276,13 +332,14 @@ async function teleconsultation({ doctor, patient, baseURL, capture, expectNoSmt
     await expect(worse).toHaveAttribute('aria-pressed', 'true');
     await expect(patient.locator('#checkin-status')).toContainText('voltou para a fila');
     await expect(patient.locator('#checkin-alerta-192 a')).toHaveAttribute('href', 'tel:192');
-    await capture(patient, '11-paciente-informa-piora');
+    await capture(patient, '13-paciente-informa-piora');
 
-    await doctor.locator('#atualizar-fila').click();
+    await doctor.goto(`${app}/fila.html`);
+    const row = doctor.locator(`[data-queue-link="${caseId}"]`);
     await expect(row).toHaveClass(/\bprioritario\b/);
     await expect(row).toContainText('Aguardando revisão');
     await expect(row).toContainText('Check-in: piorou');
-    await capture(doctor, '12-piora-reabre-caso-na-fila');
+    await capture(doctor, '14-piora-reabre-caso-na-fila');
   });
 
   expect(audioBeforeConsent).toEqual([]);
@@ -290,7 +347,8 @@ async function teleconsultation({ doctor, patient, baseURL, capture, expectNoSmt
     expect(await patientLog.closedSignal.json()).toEqual({ detail: 'A sala de vídeo está fechada.' });
   }
   expect(doctorLog.errors, 'Erros no navegador do médico').toEqual([]);
+  expect(nurseLog.errors, 'Erros no navegador da enfermagem').toEqual([]);
   expect(patientLog.errors, 'Erros no navegador do paciente').toEqual([]);
 }
 
-module.exports = { createCase, loginDoctor, monitor, openCall, teleconsultation };
+module.exports = { createCase, loginDoctor, loginStaff, monitor, openCall, patientEmail, teleconsultation };
