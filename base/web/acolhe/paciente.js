@@ -28,6 +28,25 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   // Chave de idempotência fica apenas em memória nesta página (nunca em storage, URL ou logs).
   let idempotencyAttempt = null;
   const chat = { msgs: [], sugestoes: [], perguntados: [], ativo: true, iniciado: false, pendente: false, confirmar: null };
+  // UBS escolhida na tela inicial ou pelo link da UBS (?ubs=<slug>). Sem escolha, o servidor usa a UBS de referência.
+  let ubsEscolhida = null;
+  (async () => {
+    let slug = "";
+    try {
+      slug = new URLSearchParams(window.location?.search || "").get("ubs") || "";
+      if (slug) localStorage.setItem("acolhe_ubs", slug); else slug = localStorage.getItem("acolhe_ubs") || "";
+    } catch { /* modo privado */ }
+    if (!slug) return;
+    try {
+      const { unidades = [] } = await api("/api/acolhe/ubs");
+      ubsEscolhida = unidades.find(u => u.slug === slug) || null;
+    } catch { return; }
+    const aviso = $("ubs-paciente");
+    if (ubsEscolhida && aviso) {
+      aviso.innerHTML = `Sua UBS: <strong>${esc(ubsEscolhida.nome)}</strong> · <a href="index.html?trocar=1">trocar</a>`;
+      aviso.hidden = false;
+    }
+  })();
   let lastChatPessoaLabel = "";
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   // Voz neural pré-gerada para as frases FIXAS (perguntas e mensagens das regras): sem custo por uso,
@@ -355,7 +374,8 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       relato: minimal ? "" : $("relato").value.trim(),
       pa_referida: minimal ? null : $("pa").value.trim() || null,
       dias_desde_presencial: days ? Number(days) : null,
-      pedido_humano: human
+      pedido_humano: human,
+      ...(ubsEscolhida ? { ubs: ubsEscolhida.nome } : {})
     };
     const idempotencyKey = idempotencyKeyFor(payload);
     const body = idempotencyKey ? { ...payload, chave_idempotencia: idempotencyKey } : payload;
@@ -395,7 +415,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       const finalText = human ? "Seu pedido de atendimento humano foi registrado. A equipe fará contato para ouvir você e confirmar as informações." : result.mensagem_paciente;
       showStep("resposta");
       if (result.ligar_192 || emergencyShown) emergency(false);
-      $("resposta-conteudo").innerHTML = `<h3>Próximo passo</h3><p class="lead">${esc(finalText)}</p>${warningsHTML(result.avisos)}${iaWarning(result)}<p>A equipe decide o atendimento depois de conferir as informações.</p>`;
+      $("resposta-conteudo").innerHTML = `<h3>Próximo passo</h3><p class="lead">${esc(finalText)}</p>${warningsHTML(result.avisos)}${iaWarning(result)}<p>A equipe decide o atendimento depois de conferir as informações.</p>${ubsEscolhida ? `<p class="small">Sua UBS: <strong>${esc(ubsEscolhida.nome)}</strong> · ${esc(ubsEscolhida.endereco)} · Telefone ${esc(ubsEscolhida.telefone)}</p>` : ""}`;
       $("ver-caso-demo").href = caseURL("caso", result.id);
       // Link do paciente: o token fica só neste aparelho e dá acesso apenas a este atendimento.
       if (result.token_paciente) {

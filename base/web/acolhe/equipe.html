@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AcolheAPS · Área da equipe</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body data-page="equipe">
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+  <div id="cabecalho"></div>
+  <main id="conteudo" class="container home-container">
+    <h1>Área da equipe</h1>
+    <p class="lead">Para enfermagem, médico(a) e agente comunitário de saúde. Entre com o seu perfil e a sua UBS para ver a fila.</p>
+    <nav class="home-doors home-doors-single" aria-label="Entrar">
+      <a class="button home-door" href="fila.html">
+        <span class="door-title">Entrar na fila da equipe</span>
+        <span class="door-desc">Revisar acolhimentos, teleconsulta, acompanhamento e painel</span>
+      </a>
+    </nav>
+    <section class="panel" aria-labelledby="links-titulo">
+      <h2 id="links-titulo">Links para divulgar aos pacientes</h2>
+      <p>Cada UBS tem o seu link: quem abre já começa na UBS certa. Use no cartaz da recepção, no WhatsApp da unidade ou na visita do ACS. Quem chega sem link usa o link geral e escolhe a UBS pelo bairro.</p>
+      <ul id="links-ubs" class="compact-list ubs-links"></ul>
+      <p id="links-mensagem" class="feedback small" role="status" aria-live="polite"></p>
+    </section>
+    <section class="demo-panel" aria-labelledby="demo-titulo">
+      <h2 id="demo-titulo">Área de teste: casos de demonstração</h2>
+      <p>Carregue quatro exemplos com dados inventados para revisar na fila da equipe (um deles pode seguir para consulta por vídeo).</p>
+      <p id="demo-ubs-nota" class="small muted" hidden></p>
+      <div class="demo-actions">
+        <button id="carregar-demo" class="secondary" type="button">Carregar demo</button>
+        <a id="demo-ir-fila" class="button" href="fila.html" hidden>Abrir fila da equipe</a>
+      </div>
+      <p id="demo-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p>
+      <ul id="demo-resultados" class="compact-list demo-results"></ul>
+    </section>
+    <p class="home-team-link small">É paciente? <a href="index.html">Ir para o acolhimento</a></p>
+  </main>
+</body>
+</html>

@@ -58,7 +58,10 @@ def test_fila_inclui_so_estado_publico_do_lembrete_da_propria_ubs(api):
 
 
 def test_ubs_da_sessao_filtra_casos_e_preserva_link(api):
-    assert api.get("/api/acolhe/ubs").json() == {"ubs": [CENTRO, NORTE], "padrao": CENTRO}
+    dados = api.get("/api/acolhe/ubs").json()
+    assert dados["ubs"] == [CENTRO, NORTE] and dados["padrao"] == CENTRO
+    assert [(u["nome"], u["slug"]) for u in dados["unidades"]] == [(CENTRO, "centro"), (NORTE, "norte")]
+    assert all(u["endereco"] and u["telefone"] and u["bairros"] for u in dados["unidades"])
     centro, login_centro = equipe(api)
     norte, login_norte = equipe(api, ubs=NORTE)
     caso_centro = entrada(api)

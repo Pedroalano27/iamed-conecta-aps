@@ -501,7 +501,7 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       if ($("painel-estado")) {
         $("painel-estado").innerHTML = total || activeTab !== "indicadores"
           ? ""
-          : '<div class="empty painel-empty"><h2>Ainda não há acolhimentos nesta unidade</h2><p>Carregue os quatro exemplos da demonstração na página inicial ou faça um novo acolhimento para acompanhar os números.</p><div class="painel-empty-actions"><a class="button" href="index.html">Ir para o início</a><a class="button secondary" href="paciente.html">Novo acolhimento</a></div></div>';
+          : '<div class="empty painel-empty"><h2>Ainda não há acolhimentos nesta unidade</h2><p>Carregue os quatro exemplos da demonstração na área da equipe ou faça um novo acolhimento para acompanhar os números.</p><div class="painel-empty-actions"><a class="button" href="equipe.html">Ir para a área da equipe</a><a class="button secondary" href="paciente.html">Novo acolhimento</a></div></div>';
       }
       feedback("painel-mensagem", total ? (manual ? "Indicadores atualizados." : "") : (manual ? "Indicadores atualizados. Ainda não há acolhimentos nesta unidade." : ""));
       if (activeTab === "territorio" && manual) await carregarDiagnostico(true);

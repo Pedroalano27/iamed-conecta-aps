@@ -20,7 +20,7 @@ Obrigado por testar! O AcolheAPS é o protótipo da nossa equipe para o **IA Med
   - para a videochamada, use **dois aparelhos**: um faz o papel do paciente e o outro o do médico.
 
 ## Roteiro 1: sou o paciente (5 min, no celular)
-1. Abra o endereço e toque em **Sou paciente**.
+1. Abra o endereço. Em **Qual é a sua UBS?**, digite um bairro (por exemplo, "Aurora") e toque na UBS. Depois toque em **Começar meu acolhimento**. Quem recebe o link da UBS (cartaz, ACS ou WhatsApp) já cai direto na UBS certa.
 2. Leia "Antes de começar", marque a caixa e toque em **Concordar e continuar**.
 3. Responda como um paciente inventado. Algumas ideias:
    - **Caso tranquilo:** "Vim renovar a receita do remédio da pressão. Mediu 13 por 8 na farmácia semana passada. Estou bem."
@@ -30,8 +30,8 @@ Obrigado por testar! O AcolheAPS é o protótipo da nossa equipe para o **IA Med
 5. Anote: **foi fácil? Em que ponto travou?**
 
 ## Roteiro 2: sou da equipe (10 min, de preferência no computador)
-1. Abra o endereço, toque em **Sou da equipe**, escolha o perfil e digite o PIN.
-2. Para já ter casos na fila, volte à tela inicial e toque em **Carregar demo**. Isso cria quatro exemplos inventados.
+1. Abra o endereço da equipe (o mesmo, trocando o fim por **equipe.html**; também há o link **Entrada da equipe** no pé da tela inicial).
+2. Para já ter casos na fila, toque em **Carregar demo**: isso cria quatro exemplos inventados. Depois toque em **Entrar na fila da equipe**, escolha a UBS e o perfil e digite o PIN.
 3. Na **fila**:
    - os casos aparecem por prioridade;
    - abra um caso e veja os **trechos grifados**, que mostram de onde a IA tirou cada informação;

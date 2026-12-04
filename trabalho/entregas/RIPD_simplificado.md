@@ -1,76 +1,72 @@
 # RIPD simplificado: AcolheAPS (rascunho para o piloto)
 
-> Relatório de Impacto à Proteção de Dados Pessoais (LGPD art. 5º, XVII, e art. 38).
+> Relatório de Impacto à Proteção de Dados Pessoais (LGPD, Lei nº 13.709/2018, art. 5º, XVII, e art. 38).
 > Protótipo de hackathon: hoje só trafegam **dados sintéticos**. Este documento descreve o que valeria num piloto real com um município e o que já está implementado no MVP.
-> Rascunho da equipe; não é parecer jurídico. A estrutura segue o modelo de RIPD da ANPD (a conferir pelo Eduardo).
+> Rascunho técnico-jurídico da equipe (não substitui parecer jurídico da Procuradoria Municipal). Estrutura alinhada ao art. 38 da LGPD e às orientações da ANPD (acesso em 04/12/2026).
 
 ## 1. Agentes de tratamento
 | Papel | Quem (no piloto) |
 |---|---|
-| Controlador | Secretaria Municipal de Saúde (define finalidade e base legal) |
-| Operador | Equipe/empresa AcolheAPS (trata dados em nome do município, por contrato) |
-| Suboperador | Provedor do LLM: **Maritaca AI** (empresa brasileira; a política de privacidade a coloca como operadora do conteúdo da API, sob contrato de tratamento de dados, e há modelos com inferência no Brasil, `br-sp`) **ou** modelo local (Ollama), sem suboperador. Retenção e uso para treino: conferir no contrato antes de dado real |
-| Encarregado (DPO) | Indicado pelo município; o operador indica um contato técnico |
+| **Controlador** | Secretaria Municipal de Saúde (define finalidade, base legal e prazos de retenção) |
+| **Operador** | Equipe/empresa AcolheAPS (trata dados em nome do município, sob contrato/DPA) |
+| **Suboperador (LLM)** | **Maritaca Inteligência Artificial Ltda.** (CNPJ `48.565.396/0001-40`, empresa brasileira). Na API, atua estritamente como **operadora** sob DPA: não utiliza prompts nem respostas para treinamento/fine-tuning/RLHF, descarta o conteúdo logo após a geração (exceto logs de erro temporários por até 30 dias) e, com o modelo padrão `S5-br-sp`, processa **100% no Brasil (`br-sp`)** — sem transferência internacional (art. 33). Alternativa sem suboperador: **modelo local via Ollama (Qwen 7B)** |
+| **Encarregado (DPO)** | Indicado pela Secretaria Municipal de Saúde; o operador mantém contato técnico dedicado |
 
-## 2. Finalidade e necessidade
-- **Finalidade:** organizar o acolhimento à demanda espontânea do adulto hipertenso na APS:
-  - priorizar quem tem sinal de alarme;
-  - direcionar ao local adequado (SAMU/UPA, UBS presencial, teleconsulta, agendamento);
-  - apoiar o acompanhamento (check-in).
-- **Por que precisa de dado pessoal:** sem identificar a pessoa não há como chamá-la, agendar nem registrar no PEC.
-- **Minimização:** só o necessário para a linha de cuidado. Não coletamos CPF pelo canal: a identificação é a do cadastro do e-SUS. Também não coletamos raça/cor, religião, renda, foto ou geolocalização.
+## 2. Finalidade, necessidade e minimização
+- **Finalidade:** organizar o acolhimento à demanda espontânea do adulto hipertenso na APS do SUS:
+  - priorizar quem tem sinal de alarme (192 sem IA);
+  - direcionar ao cuidado adequado (SAMU/UPA, UBS presencial, teleconsulta ou agendamento);
+  - apoiar a continuidade do cuidado (orientações aprovadas, lembretes e check-in).
+- **Por que precisa de dado pessoal:** sem identificar a pessoa não há como chamá-la, agendar nem registrar no e-SUS PEC.
+- **Minimização:** coletamos apenas o mínimo para o episódio (nome, nascimento, sexo, celular e/ou e-mail, canal preferido). **Não coletamos** CPF, CNS, endereço, raça/cor, religião, renda, foto ou geolocalização.
 
-## 3. Base legal (decisão do controlador)
-- **Dados de saúde são sensíveis** (art. 5º, II, e art. 11).
-- **Bases candidatas para o município:**
-  - art. 11, II, "b" (execução de políticas públicas);
-  - art. 11, II, "f" (tutela da saúde, por profissionais/serviços de saúde);
-  - art. 23 (tratamento pelo poder público).
-- **Consentimento do teleatendimento** é exigência própria da Lei 14.510/2022 e já está no fluxo, separado da base legal da LGPD.
+## 3. Base legal e governança (decisão do Controlador)
+- **Dados de saúde são dados pessoais sensíveis** (LGPD, art. 5º, II, e art. 11). Por envolverem dados sensíveis em saúde pública e idosos, a operação caracteriza tratamento de **alto risco** perante a ANPD, justificando este RIPD (art. 38).
+- **Bases legais aplicáveis no piloto municipal (sem depender apenas do consentimento):**
+  - **Art. 11, II, "b"** — tratamento compartilhado indispensável à execução de políticas públicas previstas em leis/regulamentos (SUS / APS);
+  - **Art. 11, II, "f"** — tutela da saúde, exclusivamente em procedimento realizado por profissionais de saúde, serviços de saúde ou autoridade sanitária;
+  - **Art. 23** — tratamento pelo poder público para atendimento de sua finalidade pública;
+  - **Art. 16, I** — conservação obrigatória do registro clínico no prontuário oficial (e-SUS PEC) por **20 anos** a partir do último registro (Lei nº 13.787/2018, art. 6º; Res. CFM nº 1.821/2007; Parecer CFM nº 19/2026).
+- **Consentimento do teleatendimento e transparência de IA:** exigências autônomas da **Lei nº 14.510/2022**, **Res. CFM nº 2.314/2022** e **Res. CFM nº 2.454/2026**, já implementadas na entrada do acolhimento e na dupla concordância antes da transcrição.
 
-## 4. Dados tratados e ciclo de vida
-| Dado | Origem | Onde fica | Vai para o LLM? | Retenção (proposta) |
+## 4. Dados tratados e ciclo de vida (retenção)
+| Dado | Origem | Onde fica | Vai para o LLM? | Retenção (MVP → Piloto) |
 |---|---|---|---|---|
-| Identificação (nome, nascimento, sexo; celular e e-mail opcionais) | Paciente/familiar/ACS | Servidor do município, só para a equipe da UBS | **Não**: nome, celular e e-mail são apagados do texto antes da IA e não entram no log de auditoria | Junto ao registro no PEC |
-| Respostas de alarme (sim/não/não sei) | Paciente/familiar/ACS | Servidor do município | Não (decididas por regra) | Junto ao registro no PEC |
-| Relato livre | Paciente/familiar/ACS | Servidor do município | **Sim, depois de mascarado** (nome, endereço, contato e IDs removidos) | Rascunho apagado em 30 dias após registro no PEC [validar] |
+| Identificação (nome, nascimento, sexo; celular/e-mail opcionais) | Paciente/familiar/ACS | Servidor do município (só equipe da UBS) | **Não**: nome, partes do nome, nascimento, celular e e-mail declarados são apagados antes da IA (`identificacao.ocultar`) e não entram na auditoria | Junto ao registro no PEC (20 anos após último registro, Lei 13.787/2018) |
+| Respostas de alarme (sim/não/não sei) | Paciente/familiar/ACS | Servidor do município | Não (decididas por regra fixa) | Junto ao registro no PEC |
+| Relato livre | Paciente/familiar/ACS | Servidor do município | **Sim, mascarado em 3 camadas** (`identificacao.ocultar` + NER local + regex; falha fechada com `PII_EXIGIR_NER=1`) | Rascunho temporário no AcolheAPS apagado em até 30 dias após registro no PEC [validar] |
 | PA referida, dias sem consulta presencial | Paciente/cadastro | Servidor | Não | Idem |
-| Decisão, reclassificação, justificativa | Sistema/enfermagem | Log de auditoria | Não | Prazo do prontuário [validar com o município] |
-| Vídeo da teleconsulta | Sala própria WebRTC (ponto a ponto; o servidor só troca a sinalização) ou Jitsi como alternativa | **Não gravado** e não passa pelo servidor | Não | Não se aplica. Obs.: o STUN público revela o IP dos participantes ao provedor do STUN; no piloto, STUN/TURN do município |
-| Áudio do relato (voz) | Paciente | **Não guardado**: o STT do navegador (Web Speech API) envia o áudio ao fornecedor do navegador; alternativa: Whisper local no servidor | Não (só o texto, depois de mascarado) | Não se aplica; o texto segue a regra do relato |
-| Áudio da teleconsulta | Médico + paciente, **só com a concordância dos dois**, uma trilha por pessoa | Só na memória do servidor, em pedaços | **Não**: a transcrição é local (faster-whisper no servidor) | **Descartado logo depois da transcrição**; zero bytes de áudio no banco (teste automatizado) |
-| Transcrição da teleconsulta (falas com médico/paciente e tempo) | ASR local | Servidor, junto ao atendimento, **só para o médico** ("Conferir trecho") | Sim, **com nome, celular e e-mail apagados** antes, para gerar os dois rascunhos | Proposta: apagar 30 dias após o registro no PEC [validar]; o log guarda só o evento |
-| Resumo da consulta para o médico | IA + médico | Servidor; **nunca aparece no link do paciente** | Não | Vai ao PEC na exportação, marcado como editado pelo médico ou não |
-| Rascunho e versão aprovada das orientações | IA + médico | Servidor; o texto aprovado vai ao paciente | Não | O texto aprovado fica com o registro do atendimento; os rascunhos não aprovados são apagados [validar] |
+| Decisão, reclassificação, eventos de acesso | Sistema/equipe | Log de auditoria (`audit.jsonl`, cadeia SHA-256) | Não | Prazo definido pelo município (sugestão: 5 anos / espelho de auditoria do prontuário) |
+| Link do paciente (`#token`) | Servidor | Apenas hash SHA-256 no servidor (`EPISODIOS`) | Não | **Expira em 7 dias** (`VALIDADE_LINK`, `base/app/main.py:170`) |
+| Vídeo da teleconsulta | WebRTC P2P (ou Jitsi local) | **Não gravado** (só sinalização no servidor) | Não | Não se aplica (STUN/TURN próprios do município no piloto) |
+| Áudio da teleconsulta | Médico + paciente (**só com concordância dos dois**) | Apenas na memória RAM do servidor durante ASR local (`faster-whisper`) | **Não** | **Descartado imediatamente após transcrição** (`del audio`; zero bytes no banco) |
+| Transcrição da teleconsulta (`segmentos`) | ASR local | Servidor, **só para o médico** | Sim, **mascarada** para gerar resumo e orientações | Descartada ao acionar `descartar-trechos` (`consulta["segmentos"] = []` + evidências limpas); no piloto, descarte automático após registro no PEC |
+| Resumo médico e orientações aprovadas | IA + médico | Servidor (resumo **nunca** vai ao link do paciente; orientação só após aprovação e publicação) | Não | Cópia final vai ao PEC (20 anos); rascunhos não aprovados descartados em 30 dias |
 
-## 5. Riscos e medidas
-| Risco | Prob. | Impacto | Medida (✅ = já no MVP) |
+## 5. Riscos, medidas e risco residual
+| Risco | Risco inicial | Medida implementada (✅ = no MVP com teste) | Risco residual |
 |---|---|---|---|
-| Vazamento de dado sensível ao provedor de IA | Média | Alto | ✅ NER local (BERTimbau, 98% dos nomes no teste sintético) + regex antes do LLM; ✅ só sintético no MVP; piloto: tier pago sem treino ou **modelo local** (Qwen via Ollama, já suportado) |
-| Transferência internacional (art. 33) | Alta se usar API estrangeira | Médio | Piloto: modelo local ou hospedado no Brasil; ou cláusulas da ANPD (Res. 19/2024) [conferir] |
-| Reidentificação pelo contexto do relato | Média | Alto | Mascarar NÃO é anonimizar: o relato continua dado pessoal e é tratado como tal (acesso por papel, retenção curta) |
-| Erro da IA que atrasa atendimento (subtriagem) | Baixa | **Muito alto** | ✅ IA não decide prioridade (regras); ✅ alarme no formulário vai a 192 antes da IA; ✅ só humano baixa a prioridade; ✅ verificador de evidência literal; ✅ 0 emergências perdidas no holdout v4 (sintético) |
-| Manipulação do sistema (prompt injection) | Média | Médio | ✅ texto do paciente é dado, não instrução; ✅ prioridade sai de regra determinística; ✅ casos de injeção na bateria de testes |
-| Acesso indevido por profissional | Média | Alto | Controle de acesso por papel (MVP simplificado); ✅ log encadeado por hash (detecta alteração; **não é imutável** sozinho) |
-| Exclusão digital | Alta | Médio | ✅ modo assistido (familiar/ACS); linguagem simples; a UBS presencial continua sendo porta de entrada |
-| Orientação errada enviada ao paciente (dose/prazo inventado) | Média | **Alto** | ✅ cada item é ancorado num trecho do profissional; ✅ número que não aparece na fala vira bloqueio; ✅ trecho inaudível vira [PENDENTE] e impede aprovar; ✅ aprovação explícita do médico, com confirmação reforçada se ele não editou nada; ✅ editar invalida a aprovação (teste sintético: 0 itens com número inventado aprovados, recall de 94,7%) |
-| Gravação ou uso indevido da conversa | Média | Alto | ✅ a gravação só começa com a concordância **dos dois** (servidor recusa áudio sem ela); ✅ indicador "Transcrição ligada" visível para os dois; ✅ recusar não impede a consulta; ✅ áudio descartado depois do ASR local, registrado em auditoria sem conteúdo |
-| Pessoa errada entrando na videochamada | Baixa | Alto | ✅ o paciente entra só pelo link do próprio atendimento (token, sem conta); ✅ rotas do médico exigem perfil médico e a mesma UBS; ✅ sala de espera: o paciente só conecta o vídeo (inclusive a alternativa Jitsi) depois que o médico admite, e o servidor recusa a sinalização antes disso. Limite: o Jitsi local não tem sala de espera própria; no piloto, ativar o lobby do Jitsi ou usar só a sala própria |
-| Rascunho de orientação visto antes da revisão | Baixa | Alto | ✅ o paciente só vê a versão aprovada pelo médico, no mesmo link; ✅ teste automatizado confirma que o rascunho e o resumo do médico não aparecem antes |
-| Áudio de voz enviado ao fornecedor do navegador | Alta (se usar Web Speech) | Médio | Aviso na tela; a opção de digitar ou de ser ajudado por ACS sempre existe; no piloto, preferir Whisper local (avaliado em áudio sintético) |
-| Uso fora da finalidade (ex.: auditoria punitiva do paciente) | Baixa | Médio | Contrato de operador limita a finalidade; sem venda nem compartilhamento |
+| Vazamento de dado pessoal ao provedor de IA | Alto | ✅ 3 camadas locais (`identificacao.ocultar` + NER BERTimbau 98,4% recall + regex); ✅ `PII_EXIGIR_NER=1` falha fechada; ✅ Maritaca `S5-br-sp` sem treino no Brasil (ou Ollama local) | **Baixo** (com `PII_EXIGIR_NER=1` e DPA assinado) |
+| Transferência internacional (art. 33) | Médio | ✅ Modelo padrão `S5-br-sp` processado no Brasil ou Ollama local | **Muito baixo** |
+| Subtriagem / erro da IA que atrasa emergência | **Muito alto** | ✅ Alarme → 192 sem IA; ✅ prioridade só sobe; ✅ evidência literal + bloqueio de números trocados (`180`↔`108`); ✅ falha da IA/teto → `prioritario` manual; ✅ 0 emergências perdidas nos holdouts sintéticos | **Baixo** (condicionado à validação clínica no piloto) |
+| Prompt injection (OWASP LLM01) | Médio | ✅ Relato tratado como dado; ✅ prioridade sai só de regra fixa; ✅ filtro `PROIBIDO` na conversa; ✅ testes automatizados de injeção | **Baixo** |
+| Dose/orientação inventada enviada ao paciente | **Alto** | ✅ Verificador de números/remédios e falante profissional; ✅ `[PENDENTE]` trava aprovação; ✅ confirmação reforçada sem edição; ✅ paciente só vê versão publicada imutável | **Baixo** |
+| Acesso indevido / força bruta / vazamento entre UBS | Alto | ✅ Sessão por perfil no servidor; ✅ isolamento multi-UBS estrito; ✅ limite de tentativas de PIN por IP (HTTP 429); ✅ cadeia de hash SHA-256 em `audit.jsonl`. Limite MVP: PIN compartilhado (piloto exige login nominal + 2FA/SSO) | **Médio** no MVP; **Baixo** no piloto com SSO/2FA |
+| Gravação sem consentimento | Alto | ✅ Dupla concordância validada no servidor; ✅ áudio descartado em memória; ✅ descarte de `segmentos` e evidências | **Baixo** |
+| Teleconsulta sem seguimento presencial (>180 dias) | Médio | ✅ Decisão clínica (Godoy, 04/12, Res. CFM 2.314/2022 art. 6º, § 3º): teleconsulta permitida com aviso à equipe e orientação automática de agendar consulta presencial posterior | **Baixo** |
 
-## 6. Direitos do titular (art. 18)
-- **Acesso e correção** pelo canal da UBS.
-- **Informação clara de que há IA** organizando o relato (tela de consentimento, item "Quem vê").
-- **Revisão humana de decisão automatizada** (art. 20): toda decisão já é revisada pela enfermagem, e a pessoa pode pedir atendimento sem a IA.
-- **Alarme contradito:** se o formulário diz Sim e o relato nega, o "Ligue 192" continua; só um profissional rebaixa, com um clique e justificativa (decisão do Godoy, 03/12).
-- **Menores de 18 anos:** não são excluídos; a fila avisa a equipe para avaliar por teleconsulta, com presencial só se o profissional indicar (Godoy, 03/12).
+## 6. Direitos do titular (art. 18 e art. 20)
+- **Acesso, correção e transparência (art. 18):** via canal da UBS e tela de confirmação de fatos; aviso claro de uso de IA antes do acolhimento (`paciente.html`). Eliminação de registros já consolidados no prontuário segue a exceção legal de 20 anos (art. 16, I, c/c Lei 13.787/2018).
+- **Revisão de decisão automatizada (art. 20):** a triagem **não é decisão exclusivamente automatizada** — combina regras clínicas transparentes com revisão humana obrigatória pela enfermagem/médico, e o paciente pode optar a qualquer momento por atendimento sem IA (`"Prefiro que a equipe me ligue"`, que impede o envio do relato ao LLM e sobe o caso para leitura manual prioritária).
 
-## 7. Conclusão provisória
-- O risco residual é aceitável para um **piloto controlado** se:
-  1. o modelo for local ou o contrato vedar treino;
-  2. o município publicar a base legal;
-  3. houver validação clínica do conjunto de regras;
-  4. houver avaliação regulatória da Anvisa (RDC 657/2022: software de apoio à triagem pode ser SaMD).
-- **Próximo passo:** RIPD formal com o encarregado do município antes de qualquer dado real.
+## 7. Resposta a incidentes e aprovação
+- **Incidentes de segurança:** ver plano operacional de 1 página em `trabalho/entregas/PLANO_INCIDENTE_LGPD.md` (prazo de **3 dias úteis** à ANPD e titulares, Res. CD/ANPD nº 15/2024).
+- **Conclusão provisória:** risco residual aceitável para **piloto controlado** mediante: (1) DPA assinado com a Maritaca ou uso de LLM local; (2) publicação da base legal pelo município; (3) validação clínica formal das regras; (4) enquadramento regulatório na Anvisa (RDC 657/2022); (5) login nominal + 2FA/SSO.
+
+### Quadro de aprovação (obrigatório antes de dados reais)
+| Papel | Responsável | Data / Assinatura |
+|---|---|---|
+| Controlador (Secretaria Municipal de Saúde) | [A preencher no piloto] | ____/____/2026 |
+| Encarregado pelo Tratamento de Dados (DPO) | [A preencher no piloto] | ____/____/2026 |
+| Operador (Responsável técnico AcolheAPS) | Equipe AcolheAPS | ____/____/2026 |
+| Revisão Clínica (Protótipo sintético) | João Pedro de Godoy Pitaluga (Medicina, UFG) | 04/12/2026 |

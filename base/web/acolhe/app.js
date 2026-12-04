@@ -4,7 +4,7 @@
 
   const $ = (id) => document.getElementById(id);
   const page = document.body.dataset.page;
-  const patientPage = page === "paciente" || page === "cuidado";
+  const patientPage = page === "paciente" || page === "cuidado" || page === "inicio";
   // Link do paciente (sem conta): token do atendimento, guardado só neste aparelho.
   const EPISODIO_KEY = "acolhe_episodio";
   // Sem armazenamento (aba anônima restrita, política do aparelho), o token do link fica só na memória desta página.
@@ -922,7 +922,7 @@
     const session = patientPage ? null : sessaoAtual();
     $("cabecalho").innerHTML = `<header class="site-header">
       <div class="header-inner">
-        <a class="brand" href="index.html" aria-label="AcolheAPS · Início"${page === "inicio" ? ' aria-current="page"' : ""}>AcolheAPS</a>
+        <a class="brand" href="${patientPage ? "index.html" : "equipe.html"}" aria-label="${patientPage ? "AcolheAPS · Início" : "AcolheAPS · Área da equipe"}"${["inicio", "equipe"].includes(page) ? ' aria-current="page"' : ""}>AcolheAPS</a>
         ${nav.some(([key]) => key === page) ? `<nav class="site-nav" aria-label="Navegação da equipe">${nav.map(([key, href, label]) => `<a href="${href}"${page === key ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>` : ""}
         ${patientPage ? '<a class="patient-samu" href="tel:192">SAMU 192</a>' : ""}
         ${session ? `<span class="session-chip"><span>${esc(session.nome)}</span>${session.ubs ? `<span class="session-ubs">${esc(session.ubs)}</span>` : ""} <button type="button" id="sair" class="text-button" aria-label="Sair da sessão da equipe">Sair</button></span>` : ""}
@@ -937,6 +937,83 @@
       sessionStorage.setItem(SESSAO_KEY, "");
       window.location.reload?.();
     };
+  }
+
+  // Link por UBS: index.html?ubs=<slug> (cartaz, QR, ACS). Sem link, a pessoa escolhe pelo bairro.
+  const UBS_KEY = "acolhe_ubs";
+  function ubsGuardada() { try { return localStorage.getItem(UBS_KEY) || ""; } catch { return ""; } }
+  function guardarUbs(slug) { try { if (slug) localStorage.setItem(UBS_KEY, slug); else localStorage.removeItem(UBS_KEY); } catch { /* modo privado */ } }
+  const semAcento = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+  async function initHome() {
+    const shortcut = $("atalho-cuidado");
+    if (shortcut) shortcut.hidden = !episodio();
+    let unidades = [], padrao = "";
+    try {
+      const dados = await api("/api/acolhe/ubs");
+      unidades = dados.unidades || [];
+      padrao = dados.padrao || "";
+    } catch {
+      feedback("ubs-erro", "Não foi possível carregar a lista de UBS agora. Você pode começar mesmo assim pelo botão \"Não sei qual é a minha UBS\".", "error");
+    }
+    if (padrao) $("ubs-padrao-nome").textContent = padrao;
+    const params = new URLSearchParams(window.location?.search || "");
+    const porLink = unidades.find(u => u.slug === params.get("ubs"));
+    if (porLink) guardarUbs(porLink.slug);
+    let atual = porLink || (params.has("trocar") ? null : unidades.find(u => u.slug === ubsGuardada()));
+    const escolhida = $("ubs-escolhida"), escolha = $("ubs-escolha");
+    function mostrar(unidade, foco) {
+      atual = unidade;
+      escolhida.hidden = !unidade;
+      escolha.hidden = !!unidade;
+      if (unidade) {
+        $("ubs-escolhida-nome").textContent = unidade.nome;
+        $("ubs-escolhida-detalhe").textContent = `${unidade.endereco} · Telefone ${unidade.telefone}`;
+      }
+      if (foco) $(unidade ? "ubs-escolhida-titulo" : "ubs-escolha-titulo").focus();
+    }
+    function listar() {
+      const termo = semAcento($("ubs-busca").value.trim());
+      const achadas = unidades.filter(u => !termo || semAcento([u.nome, u.endereco, ...(u.bairros || [])].join(" ")).includes(termo));
+      $("ubs-lista").innerHTML = achadas.map(u => `<li><button type="button" class="secondary ubs-option" data-ubs="${esc(u.slug)}"><span class="door-title">${esc(u.nome)}</span><span class="door-desc">${esc(u.endereco)}<br>Bairros: ${esc((u.bairros || []).join(", "))}</span></button></li>`).join("");
+      $("ubs-contagem").textContent = !unidades.length ? "" : achadas.length
+        ? (termo ? `${achadas.length} UBS para "${$("ubs-busca").value.trim()}".` : `${achadas.length} UBS nesta cidade de teste.`)
+        : "Nenhuma UBS com esse bairro. Confira a escrita ou abra \"Não sei qual é a minha UBS\".";
+    }
+    $("ubs-busca").addEventListener("input", listar);
+    $("ubs-lista").addEventListener("click", (event) => {
+      const botao = event.target?.closest?.("[data-ubs]");
+      const unidade = botao && unidades.find(u => u.slug === botao.dataset.ubs);
+      if (!unidade) return;
+      guardarUbs(unidade.slug);
+      mostrar(unidade, true);
+    });
+    $("ubs-trocar").addEventListener("click", () => { mostrar(null, true); listar(); });
+    $("ubs-sem-escolha").addEventListener("click", () => guardarUbs(""));
+    listar();
+    mostrar(atual, false);
+  }
+
+  async function initTeam() {
+    const lista = $("links-ubs");
+    if (lista) {
+      const base = `${window.location?.origin || ""}${(window.location?.pathname || "/").replace(/[^/]*$/, "")}index.html`;
+      try {
+        const { unidades = [] } = await api("/api/acolhe/ubs");
+        const links = [["Link geral (a pessoa escolhe a UBS)", base], ...unidades.map(u => [u.nome, `${base}?ubs=${encodeURIComponent(u.slug)}`])];
+        lista.innerHTML = links.map(([nome, url], i) => `<li><strong>${esc(nome)}</strong><code>${esc(url)}</code><button type="button" class="secondary" data-copiar="${i}">Copiar link</button></li>`).join("");
+        lista.addEventListener("click", async (event) => {
+          const botao = event.target?.closest?.("[data-copiar]");
+          if (!botao) return;
+          const [nome, url] = links[Number(botao.dataset.copiar)];
+          try { await navigator.clipboard.writeText(url); feedback("links-mensagem", `Link copiado: ${nome}.`, "ok"); }
+          catch { feedback("links-mensagem", "Não deu para copiar automaticamente. Selecione o link e copie.", "error"); }
+        });
+      } catch {
+        feedback("links-mensagem", "Não foi possível carregar os links das UBS agora.", "error");
+      }
+    }
+    return initDemo();
   }
 
   async function initDemo() {
@@ -1151,11 +1228,11 @@
           : "A fila está vazia";
       const emptyDesc = hasAnyFilter
         ? "Altere a busca ou limpe os filtros para ver todos os casos."
-        : "Comece um acolhimento ou carregue os quatro exemplos na página inicial.";
-      const emptyAction = query || onlyPending ? "Limpar filtros" : filter ? "Ver todas as prioridades" : "Ir para o início";
+        : "Comece um acolhimento ou carregue os quatro exemplos na área da equipe.";
+      const emptyAction = query || onlyPending ? "Limpar filtros" : filter ? "Ver todas as prioridades" : "Ir para a área da equipe";
       const markup = visible.length
         ? `<ul class="queue-rows" role="list">${visible.map(queueRow).join("")}</ul>`
-        : `<div class="empty"><h3>${emptyTitle}</h3><p>${emptyDesc}</p><a class="button secondary" data-queue-link=""${hasAnyFilter ? ' data-clear-filter="true"' : ""} href="${hasAnyFilter ? "fila.html" : "index.html"}">${emptyAction}</a></div>`;
+        : `<div class="empty"><h3>${emptyTitle}</h3><p>${emptyDesc}</p><a class="button secondary" data-queue-link=""${hasAnyFilter ? ' data-clear-filter="true"' : ""} href="${hasAnyFilter ? "fila.html" : "equipe.html"}">${emptyAction}</a></div>`;
       updateStatusLine(state);
       if (announceFilter) {
         feedback("fila-mensagem", hasAnyFilter
@@ -1284,7 +1361,7 @@
         const items = await api("/api/acolhe/fila");
         if (!preserveMessage) feedback(messageId, "");
         if (!items.length) {
-          picker.innerHTML = '<div class="empty"><h2>Nenhum caso disponível</h2><p>Crie um acolhimento ou carregue os quatro exemplos.</p><a class="button" href="index.html">Ir para o início</a></div>';
+          picker.innerHTML = '<div class="empty"><h2>Nenhum caso disponível</h2><p>Crie um acolhimento ou carregue os quatro exemplos.</p><a class="button" href="equipe.html">Ir para a área da equipe</a></div>';
           if (focusPicker) picker.querySelector?.("a")?.focus?.();
           return;
         }
@@ -1773,7 +1850,7 @@
       } else if (hasFilter && allItems.length) {
         listNode.innerHTML = '<div class="empty"><h3>Nenhum caso encontrado com estes filtros</h3><p>Altere a busca ou limpe os filtros para ver todos os casos em acompanhamento.</p><button type="button" class="secondary" data-clear-followup-filter="true">Limpar filtros</button></div>';
       } else {
-        listNode.innerHTML = '<div class="empty"><h3>Nenhum caso para acompanhar</h3><p>Crie um acolhimento ou carregue os quatro exemplos na página inicial.</p><a class="button secondary" href="index.html">Ir para o início</a></div>';
+        listNode.innerHTML = '<div class="empty"><h3>Nenhum caso para acompanhar</h3><p>Crie um acolhimento ou carregue os quatro exemplos na área da equipe.</p><a class="button secondary" href="equipe.html">Ir para a área da equipe</a></div>';
       }
       if (lastUpdated) {
         const atencaoCount = allItems.filter(needsAttention).length;
@@ -2046,7 +2123,7 @@
   }
 
   header();
-  const initialize = { inicio: initDemo, paciente: initPatient, cuidado: initCare, fila: initQueue, caso: initReview, teleconsulta: initTeleconsultation, acompanhamento: initFollowup, painel: () => window.AcolhePainel({ $, api, esc, feedback, priorityName, badge, sessaoAtual, entrar, dateText }) }[page];
+  const initialize = { inicio: initHome, equipe: initTeam, paciente: initPatient, cuidado: initCare, fila: initQueue, caso: initReview, teleconsulta: initTeleconsultation, acompanhamento: initFollowup, painel: () => window.AcolhePainel({ $, api, esc, feedback, priorityName, badge, sessaoAtual, entrar, dateText }) }[page];
   if (initialize) initialize().catch((error) => {
     // Última proteção para falhas inesperadas sem apagar o restante da navegação.
     const message = document.createElement("p");
