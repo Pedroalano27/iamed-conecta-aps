@@ -30,3 +30,17 @@
 - Arquivos tocados: `main.py`, `teleconsulta.js/html`, `cuidado.js`, `app.js`, `styles.css`, `test_paciente_link.py`, `test_persistencia.py`, `test_transcricao.py`.
 - Releiam esses arquivos antes de editar e não revertam esse comportamento.
 - Baseline atual: pytest 312, contratos OK, fluxos 12 grupos.
+
+## 04/12 manhã: frente F6 de hoje (leia `trabalho/FRENTES_2026-12-04.md`, seção F6)
+1. **Painel sob carga:** hoje o p95 é 3,7 s na carga mista. Agregue por UBS em vez de copiar os casos e reler a auditoria. Meça de novo com `tools/carga.py --carga-mista --detalhar-painel` e registre antes e depois em `ESCALABILIDADE.md`.
+2. **Carga sustentada de 5 min** (entradas + filas + painel). Registre p50, p95, erros e memória.
+3. **"Quem faz o quê no piloto"** em `trabalho/entregas/IMPLANTACAO_PILOTO_CUSTOS.md`, em até 1 página:
+   - papéis: UBS, enfermagem, ACS, médico, TI municipal, encarregado LGPD;
+   - treinamento de 2 h;
+   - suporte;
+   - cronograma de 3 meses;
+   - o que é integração real e o que é cópia ou exportação para PEC/RNDS.
+4. **Pedidos de teste das frentes F3/F4** (pessoas de fora) chegam aqui. Ajuste `fluxos.cjs`/`contratos.py` quando eles acrescentarem elementos.
+- **A partir de agora não edite:**
+  - `teleconsulta.*`, `cuidado.*`, `videochamada.*`, `resumo_consulta.py`, `email_retorno.py` (F3);
+  - as telas, `app.js` e `styles.css` (F4).

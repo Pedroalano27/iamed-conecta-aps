@@ -94,3 +94,16 @@ Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/pa
 - Arquivos tocados: `main.py`, `teleconsulta.js/html`, `cuidado.js`, `app.js`, `styles.css`, `test_paciente_link.py`, `test_persistencia.py`, `test_transcricao.py`.
 - Releiam esses arquivos antes de editar e não revertam esse comportamento.
 - Baseline atual: pytest 312, contratos OK, fluxos 12 grupos.
+
+## 04/12 manhã: frente F5 de hoje (leia `trabalho/FRENTES_2026-12-04.md`, seção F5). PRIORIDADE MÁXIMA
+1. **Conversa guiada nas 30 personas reservadas** com a Maritaca, mesma versão do dev v1, sem mudar prompt antes.
+   - Medir: subtriagem, emergências perdidas, acerto de prioridade, vezes em que o app indicou o 192, latência e custo.
+   - Comparar com "só formulário".
+   - Use o wrapper de dotenv descrito acima.
+   - Saída: `trabalho/entregas/medicoes/conversa_maritaca_reservadas_v1.json`.
+2. **Orientações com a Maritaca:** dev tc01–tc04, depois o teste. Saída: `trabalho/entregas/medicoes/orientacoes_maritaca_*.json`.
+3. Tabela **"números para o slide"** em `PROMPTS_RESULTADOS.md` (data, arquivo, custo).
+4. Gasto máximo hoje: R$ 30. Melhoria de prompt só depois das linhas de base, uma por vez, medida no dev.
+- **A partir de agora não edite:**
+  - `teleconsulta.*`, `cuidado.*`, `videochamada.*`, `resumo_consulta.py`, `email_retorno.py` (frente F3, agentes do Eduardo);
+  - as telas, `app.js` e `styles.css` (frente F4, agentes do Bruno).
