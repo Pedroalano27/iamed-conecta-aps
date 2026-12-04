@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Commita UMA rodada de um agente na branch agentes/rodadas, só com os arquivos dele (o orquestrador roda isto
+# depois de conferir o diff e ver as três suítes verdes).
+# Uso (na raiz "IA MED"):  bash trabalho/agentes/commitar_rodada.sh codex 3
+set -eu
+cd "$(dirname "$0")/../.."
+AG="$1"; N="$2"; DIR=trabalho/agentes
+[ "$(git branch --show-current)" = "agentes/rodadas" ] || { echo "não está na branch agentes/rodadas"; exit 1; }
+case "$AG" in
+  codex)       NOME=Codex;       LOG=$DIR/LOG_CODEX.md
+               DONO="base/app base/tests base/web/acolhe/tests base/eval base/tools ml" ;;
+  antigravity) NOME=Antigravity; LOG=$DIR/LOG_ANTIGRAVITY.md
+               DONO=$(ls base/web/acolhe/*.html base/web/acolhe/*.js base/web/acolhe/styles.css) ;;
+  *) echo "agente inválido"; exit 1 ;;
+esac
+# Arquivos do agente que mudaram (protegidos nunca entram, mesmo se aparecerem).
+git add -A -- $DONO
+git reset -q -- base/configs base/.env 2>/dev/null || true
+git add -- "$LOG" $DIR/PEDIDOS_PARA_CODEX.md $DIR/PEDIDOS_PARA_ANTIGRAVITY.md $DIR/PERGUNTAS_GODOY.md $DIR/ALERTAS.md \
+  "$DIR/rodadas/RESUMO_$AG.txt" "$DIR/rodadas/${AG}_${N}_saida.md" 2>/dev/null || true
+git diff --cached --quiet && { echo "nada para commitar na rodada $N do $NOME"; exit 0; }
+ENTRADA=$(awk -v n="$N" '$0 ~ "^## Rodada "n"([^0-9]|$)" {f=1} f && /^## Rodada / && $0 !~ "^## Rodada "n"([^0-9]|$)" {f=0} f' "$LOG")
+TITULO=$(printf '%s\n' "$ENTRADA" | grep -m1 -E '^- Feito' | sed -E 's/^- Feito:? *//' | cut -c1-60)
+VERIF=$(grep "rodada $N terminou" "$DIR/rodadas/RESUMO_$AG.txt" | tail -1 | sed 's/.*· //')
+git commit -q -F - <<EOF
+$NOME · rodada $N: ${TITULO:-melhorias}
+
+${ENTRADA:-(o agente não registrou a rodada no log)}
+
+Verificação independente do orquestrador: ${VERIF:-não registrada}
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+EOF
+git log --oneline -1
+git show --stat --format= HEAD | tail -15
