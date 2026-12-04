@@ -70,7 +70,10 @@ def fala_paciente(persona: dict, historico: list[dict]) -> str:
     with grupo_medicao("paciente_simulado"):
         bruto, _ = complete_json(sistema, f"CONVERSA ATÉ AGORA:\n{conversa_segura}\n\nEscreva a sua próxima mensagem.",
                                  ESQ_PACIENTE, gravar=False)
-    return str(bruto.get("fala") or "").strip()[: conversa.MAX_CHARS] or "Não sei."
+    fala = (bruto.get("fala") or "").strip()
+    if not fala:
+        raise LLMIndisponivel("O paciente simulado retornou uma fala vazia.")
+    return fala[: conversa.MAX_CHARS]
 
 
 def _ids(regras):
