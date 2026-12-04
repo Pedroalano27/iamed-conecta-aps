@@ -593,6 +593,7 @@ def rotas(
                 c["segmentos"] = segmentos
                 c["estado"] = "gerando"
                 termos_ident = _ident.termos(item.get("identificacao"))
+                orientar_presencial = bool((item.get("decisao") or {}).get("orientar_presencial_pos_tele"))
 
             # Nome/celular/e-mail declarados saem antes de qualquer envio ao LLM (além do NER/regex).
             segs_llm = [{**s, "texto": _ident.ocultar(s["texto"], termos_ident)} for s in segmentos]
@@ -608,7 +609,9 @@ def rotas(
             rascunho_orient: dict[str, Any] | None = None
             erro_orient: str | None = None
             try:
-                rascunho_orient = _rascunhos().preparar(item_id, segs_llm, notas_llm)
+                rascunho_orient = _rascunhos().preparar(
+                    item_id, segs_llm, notas_llm, orientar_presencial=orientar_presencial,
+                )
             except LLMIndisponivel as erro:
                 erro_orient = str(erro)
 

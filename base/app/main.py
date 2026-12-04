@@ -600,12 +600,10 @@ def _copiar_fila(ubs: str) -> dict:
 
 
 @app.get("/api/acolhe/fila")
-def acolhe_fila(s: dict = Depends(sessao.equipe), incluir_concluidos: bool | None = None):
+def acolhe_fila(s: dict = Depends(sessao.equipe), incluir_concluidos: bool = False):
     _verificar_silencio()
     ubs = s.get("ubs", sessao.UBS_PADRAO)
     ordem = {p: i for i, p in enumerate(triagem.ORDEM)}
-    if incluir_concluidos is None:  # o médico vê só o que falta atender; enfermagem e ACS seguem vendo tudo
-        incluir_concluidos = s.get("perfil") != "medico"
     itens = sorted((x for x in _copiar_fila(ubs).values() if incluir_concluidos or x["status"] != "concluido"),
                    key=lambda x: (ordem[x["decisao"]["prioridade"]], x["criado"]))
     return [{"id": x["id"], "ubs": ubs, "criado": x["criado"], "prioridade": x["decisao"]["prioridade"], "local": x["decisao"]["local"],
@@ -886,8 +884,9 @@ def orient_gerar(item_id: str, t: Transcricao, s: dict = Depends(sessao.medico))
         segs = [{"id": "n1", "falante": "medico", "texto": notas_seguras}]
     if not segs:
         raise HTTPException(400, "Nada para organizar: envie a transcrição autorizada ou notas do profissional.")
+    orientar_presencial = bool(item["decisao"].get("orientar_presencial_pos_tele"))
     try:
-        r = RASC.preparar(item_id, segs, notas_seguras if t.segmentos else "")
+        r = RASC.preparar(item_id, segs, notas_seguras if t.segmentos else "", orientar_presencial=orientar_presencial)
     except LLMIndisponivel as e:
         diagnostico.registrar_falha_ia(e)
         raise HTTPException(503, f"IA indisponível ({e}). Escreva as orientações manualmente.")

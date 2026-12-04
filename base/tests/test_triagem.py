@@ -37,11 +37,15 @@ def test_alucinacao_de_alarme_vira_duvida_nao_some():
     assert decidir(R, NAO, [c], None, 30)["prioridade"] == "prioritario"
 
 
-def test_180_dias_forca_presencial():
-    assert decidir(R, NAO, [], "120x80", 181)["local"] == "presencial_ubs"
-    assert decidir(R, NAO, [], "120x80", None)["local"] == "presencial_ubs"
+def test_180_dias_permite_teleconsulta_com_aviso_cfm():
+    for dias in (180, 181, None):
+        d = decidir(R, NAO, [], "120x80", dias)
+        assert d["local"] == "agendamento" and d["elegivel_teleconsulta"]
+        assert d["orientar_presencial_pos_tele"] is True
+        assert any(a["tipo"] == "acompanhamento_presencial_cfm" for a in d["avisos"])
     d = decidir(R, NAO, [], "120x80", 60)
     assert d["local"] == "agendamento" and d["elegivel_teleconsulta"]
+    assert d["orientar_presencial_pos_tele"] is False
 
 
 def test_pa():
@@ -81,7 +85,8 @@ def test_barreira_no_dia_nao_sobe_e_segue_regra_180d():
     b = barreira_acesso(R, d, "trabalho", 30)
     assert b["prioridade"] == "no_dia" and b["local"] == "teleconsulta"
     b = barreira_acesso(R, decidir(R, NAO, [], "165x100", None), "trabalho", None)
-    assert b["prioridade"] == "no_dia" and b["local"] == "presencial_ubs" and b["tarefas"][0]["para"] == "ACS"
+    assert b["prioridade"] == "no_dia" and b["local"] == "teleconsulta"
+    assert any(m["regra"] == "presencial_180d" for m in b["motivos"])
 
 
 def test_barreira_prioritario_enfermagem_decide_mas_pa_muito_alta_e_presencial():
@@ -99,11 +104,12 @@ def test_barreira_programado_recente_vai_para_teleconsulta():
     assert b["prioridade"] == "programado" and b["local"] == "teleconsulta"
 
 
-def test_barreira_programado_sem_presencial_recente_pede_visita():
+def test_barreira_programado_sem_presencial_recente_orienta_presencial_cfm():
     for dias in (None, 200):
         d = decidir(R, NAO, [], "130x80", dias)
         b = barreira_acesso(R, d, "cuidador", dias)
-        assert b["local"] == "presencial_ubs" and b["tarefas"][0]["para"] == "ACS"
+        assert b["local"] == "teleconsulta"
+        assert "2.314/2022" in b["tarefas"][0]["detalhe"]
 
 
 def test_barreira_gestante_nao_vai_para_teleconsulta():

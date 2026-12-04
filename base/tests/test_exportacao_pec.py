@@ -32,13 +32,13 @@ def test_exportacao_clinica_da_ubs_e_auditoria_sem_conteudo(api):
     assert "99999-9999" not in resposta.text
     assert caso["token_paciente"] not in resposta.text
     assert dados["objetivo"]["pa_referida"] == "160x100"
-    assert any(s["id"] == "dor_peito" and s["resposta"] == "nao_sei" for s in dados["objetivo"]["sinais"])
+    assert any(s["id"] == "dor_peito" and s["resposta"] == "nao_sei" for s in dados["subjetivo"]["sinais_referidos"])
     assert dados["avaliacao"]["prioridade"] == caso["prioridade"]
-    assert "160x100" in soap and "Não sabe" in soap and "Losartana" in soap
+    assert "160x100" in soap and "Losartana" in soap
     assert any(m["detalhe"] in soap for m in dados["avaliacao"]["motivos"])
     ciap = dados["avaliacao"]["ciap2"]
     assert ciap["codigo"] == "K86" and ciap["sugestao"] is True
-    assert "Sugestão" in soap and "se a equipe confirmar hipertensão sem complicações" in soap
+    assert "CIAP-2 K86" in soap and "confirmar clinicamente" in soap
     assert dados["plano"]["orientacao_aprovada"] is None
     registro, = [r for r in audit.listar() if r["evento"] == "exportacao_pec"]
     assert registro["usuario"] == sessao["usuario"]
@@ -86,11 +86,11 @@ def test_exportacao_preserva_queixa_sinais_e_prioridade_revisada(api, monkeypatc
     exportacao = resposta.json()
     dados = exportacao["dados"]
     assert dados["subjetivo"]["queixa"] == "Renovar a receita"
-    falta_ar, = [s for s in dados["objetivo"]["sinais"] if s["id"] == "falta_ar"]
+    falta_ar, = [s for s in dados["subjetivo"]["sinais_referidos"] if s["id"] == "falta_ar"]
     assert falta_ar["trecho_relato"] == "Não tenho falta de ar"
     assert dados["avaliacao"]["prioridade"] == "no_dia"
     assert dados["avaliacao"]["ultima_reclassificacao"]["justificativa"] == justificativa
-    assert "Prioridade atual — No dia" in exportacao["soap"] and justificativa in exportacao["soap"]
+    assert "Classificação no acolhimento: No dia" in exportacao["soap"] and justificativa in exportacao["soap"]
 
 
 def test_exportacao_inclui_orientacao_aprovada_por_versao_e_hash(api):
