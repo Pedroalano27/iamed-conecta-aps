@@ -1,1 +1,2 @@
 2026-12-03 23:55:34 rodada 1 terminou (saída 0) · pytest: 123 passed in 13.45s | contratos: OK | fluxos: 10 grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 00:10:01 rodada 2 terminou (saída 0) · pytest: 139 passed in 13.92s | contratos: OK | fluxos: 10 grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 

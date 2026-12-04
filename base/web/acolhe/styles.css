@@ -329,6 +329,8 @@ input[type="checkbox"] {
   color: var(--white);
 }
 
+.patient-page .text-button[aria-pressed="true"] { text-decoration: none; }
+
 .patient-page [aria-pressed="true"]:hover { background: var(--ink); border-color: var(--ink); color: var(--white); }
 
 .patient-page [aria-pressed="true"]:focus-visible {
@@ -394,10 +396,11 @@ input[type="checkbox"] {
 .question-picture svg { width: 100px; height: 100px; stroke-width: 3.5; }
 .question-picture:empty { display: none; }
 .question-number { font-size: var(--size-small); color: var(--muted); margin: 0 0 .15rem; }
-.question-heading { display: flex; align-items: center; justify-content: space-between; gap: .65rem; }
+.question-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem; }
 .question-heading h2 { margin: 0; min-width: 0; }
 .speaker-button { flex: 0 0 56px; height: 56px; padding: 0; }
 .speaker-button .icon { width: 32px; height: 32px; }
+.audio-button { flex: 0 0 auto; white-space: nowrap; }
 #pergunta-dica { margin: .35rem 0 0; }
 #respostas-alarme button { min-height: 56px; justify-content: flex-start; padding-inline: 1rem; font-size: 1.25rem; }
 #respostas-alarme .icon { width: 28px; height: 28px; }
@@ -662,7 +665,7 @@ dialog::backdrop { background: #202827aa; }
 .care-link { margin: 1.5rem 0; padding: 1rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .care-link p { margin-top: 0; }
 .care-text { margin: 1rem 0; padding-left: 1rem; border-left: 4px solid var(--brand); border-radius: 0; }
-.care-text p { margin: 0 0 .75rem; font-size: 1.1rem; line-height: 1.55; }
+.care-text p { margin: 0 0 .75rem; font-size: var(--size-base); line-height: 1.55; }
 #cuidado-alerta:empty { display: none; }
-.care-text h3 { margin: 1rem 0 .25rem; font-size: 1.1rem; }
+.care-text h3 { margin: 1rem 0 .3rem; font-size: var(--size-subheading); color: var(--brand); }
 .care-text h3:first-child { margin-top: 0; }

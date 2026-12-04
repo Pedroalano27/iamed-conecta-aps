@@ -3,6 +3,8 @@
 
 window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "acolhe_episodio", lembrarEpisodio = () => {} }) {
   const ALERTA_192 = "Se tiver dor no peito, falta de ar, boca torta, fraqueza de um lado ou desmaio, ligue 192 agora.";
+  const CHECKIN_ROTULOS = { melhorou: "Melhorei", igual: "Estou igual", piorou: "Piorei" };
+  const temVoz = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
   // O token chega no fragmento (#), que não vai ao servidor nem aos logs. Guardamos neste aparelho e limpamos o endereço.
   const doLink = decodeURIComponent((location.hash || "").slice(1));
   if (doLink) {
@@ -13,28 +15,124 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
   try { token = localStorage.getItem(EPISODIO_KEY) || doLink; } catch { /* idem */ }
   lembrarEpisodio(token);
 
-  function speak(text) {
-    if (!window.speechSynthesis || !text) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "pt-BR";
-    window.speechSynthesis.speak(u);
+  if (!temVoz) document.querySelectorAll("[data-tts]").forEach(b => { b.hidden = true; });
+
+  let falandoOrigem = null;
+  let utteranceAtiva = null;
+  function atualizarBotoesAudio() {
+    const ouvindoOrient = falandoOrigem === "orientacao";
+    const btnOrient = $("ouvir-orientacao");
+    if (btnOrient) {
+      btnOrient.setAttribute("aria-pressed", String(ouvindoOrient));
+      btnOrient.setAttribute("aria-label", ouvindoOrient ? "Parar leitura das orientações" : "Ouvir as orientações");
+      btnOrient.title = ouvindoOrient ? "Parar leitura das orientações" : "Ouvir as orientações";
+      const txt = $("ouvir-orientacao-texto");
+      if (txt) txt.textContent = ouvindoOrient ? "Parar" : "Ouvir";
+    }
+    $("duvidas-log")?.querySelectorAll("[data-ouvir]").forEach(b => {
+      const ativo = falandoOrigem === `duvida-${b.dataset.ouvir}`;
+      b.setAttribute("aria-pressed", String(ativo));
+      b.setAttribute("aria-label", ativo ? "Parar leitura da resposta" : "Ouvir resposta do assistente");
+      b.textContent = ativo ? "Parar" : "Ouvir";
+    });
   }
-  function alerta192(texto, agora = false) {
+  function pararFala() {
+    utteranceAtiva = null;
+    falandoOrigem = null;
+    try { window.speechSynthesis?.cancel(); } catch { /* sem áudio ativo */ }
+    atualizarBotoesAudio();
+  }
+  function speak(text, origem = "sistema") {
+    if (!temVoz || !text) return;
+    pararFala();
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "pt-BR";
+      utteranceAtiva = u;
+      falandoOrigem = origem;
+      u.onend = () => { if (utteranceAtiva === u) { utteranceAtiva = null; falandoOrigem = null; atualizarBotoesAudio(); } };
+      u.onerror = (e) => {
+        if (utteranceAtiva === u) { utteranceAtiva = null; falandoOrigem = null; atualizarBotoesAudio(); }
+        if (e?.error === "interrupted" || e?.error === "canceled") return;
+        const destino = origem === "orientacao" ? "orientacao-audio-status" : origem?.startsWith("duvida-") ? "duvidas-status" : "";
+        if (destino) feedback(destino, "Não foi possível ler em voz alta agora. O texto continua na tela.");
+      };
+      atualizarBotoesAudio();
+      window.speechSynthesis.speak(u);
+    } catch {
+      utteranceAtiva = null; falandoOrigem = null; atualizarBotoesAudio();
+      if (origem === "orientacao") feedback("orientacao-audio-status", "Áudio indisponível neste aparelho. O texto continua na tela.");
+    }
+  }
+  function alerta192(texto, agora = false, focar = false) {
     const titulo = agora ? "Ligue 192 agora" : "Se piorar muito, ligue 192";
     $("cuidado-alerta").innerHTML = `<section class="emergency" aria-labelledby="cuidado-192"><h2 id="cuidado-192" tabindex="-1">${titulo}</h2><p>${esc(texto)}</p><a class="button call-button" href="tel:192">Ligar para 192</a></section>`;
+    if (focar) $("cuidado-192")?.focus();
+  }
+  function formatarDataHora(iso, comHora = true) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const data = d.toLocaleDateString("pt-BR");
+    return comHora ? `${data}, às ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : data;
+  }
+  let checkinAtual = "";
+  function marcarCheckin(valor) {
+    checkinAtual = valor || "";
+    document.querySelectorAll("[data-checkin]").forEach(x => {
+      x.setAttribute("aria-pressed", String(Boolean(checkinAtual) && x.dataset.checkin === checkinAtual));
+    });
   }
 
-  async function carregar() {
+  let sala = null;
+  let carregando = false;
+  let carregadoUmaVez = false;
+  async function carregar(manual = false) {
+    if (carregando) return;
+    carregando = true;
     feedback("cuidado-erro", "");
+    $("cuidado-erro-acoes").hidden = true;
+    if (!carregadoUmaVez) $("cuidado-carregando").hidden = false;
+    if (manual) {
+      $("cuidado-atualizar").disabled = true;
+      feedback("estado-status", "Conferindo com a UBS…");
+    }
     if (!token) {
-      feedback("cuidado-erro", "Abra o link que você recebeu da sua UBS. Em caso de urgência, ligue 192.", "error");
+      carregando = false;
+      $("cuidado-carregando").hidden = true;
+      $("cuidado-atualizar").disabled = false;
+      feedback("cuidado-erro", "Abra o link do seu atendimento que você recebeu ao terminar o acolhimento. Em caso de urgência, ligue 192.", "error");
+      $("cuidado-tentar").hidden = true;
+      $("cuidado-erro-acoes").hidden = false;
       return;
     }
+    const tinhaSala = Boolean(sala);
     let ep;
     try { ep = await api("/api/paciente/episodio"); }
-    catch (error) { feedback("cuidado-erro", error.message, "error"); return; }
-    if (ep.ligar_192) alerta192(ALERTA_192, true);
+    catch (error) {
+      carregando = false;
+      $("cuidado-carregando").hidden = true;
+      $("cuidado-atualizar").disabled = false;
+      if (manual && carregadoUmaVez) {
+        feedback("estado-status", error.message, "error");
+      } else {
+        feedback("cuidado-erro", error.message, "error");
+        $("cuidado-tentar").hidden = false;
+        $("cuidado-erro-acoes").hidden = false;
+      }
+      return;
+    }
+    carregando = false;
+    carregadoUmaVez = true;
+    $("cuidado-carregando").hidden = true;
+    $("cuidado-atualizar").disabled = false;
+
+    const checkinsLista = ep.checkins || [];
+    const ultimoCheckin = checkinsLista.length ? checkinsLista[checkinsLista.length - 1] : "";
+    if (ep.ligar_192) alerta192(ALERTA_192, true, false);
+    else if (ultimoCheckin === "piorou") alerta192(ALERTA_192, false, false);
+    else $("cuidado-alerta").replaceChildren();
+
     sala = ep.sala_video || null;
     $("cuidado-video").hidden = !sala;
     if (!sala) sairVideo();
@@ -44,27 +142,50 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     $("cuidado-checkin").hidden = !temOrientacao;
     $("cuidado-duvidas").hidden = !temOrientacao;
     if (temOrientacao) {
+      feedback("estado-status", "");
       // Texto aprovado pelo médico, exatamente como foi enviado. Quebras de linha preservadas, nada interpretado como HTML.
       $("orientacao-texto").innerHTML = ep.orientacao.texto.split("\n").filter(l => l.trim())
         .map(l => /:\s*$/.test(l) && !/^\s*[-•]/.test(l)
           ? `<h3>${esc(l.trim().replace(/:\s*$/, ""))}</h3>`  // título de seção do rascunho ("Retorno:")
           : `<p>${esc(l.replace(/^\s*[-•]\s*/, ""))}</p>`).join("");
-      const quando = new Date(ep.orientacao.quando);
-      $("orientacao-quando").textContent = `Aprovado pela equipe em ${quando.toLocaleDateString("pt-BR")}, às ${quando.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`;
-      $("ouvir-orientacao").onclick = () => speak(ep.orientacao.texto);
-      const prox = ep.proximo_checkin ? new Date(ep.proximo_checkin) : null;
-      $("checkin-proximo").hidden = !prox;
-      if (prox) $("checkin-proximo").textContent = `A equipe combinou de saber como você está em ${prox.toLocaleDateString("pt-BR")}, às ${prox.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Pode responder antes, se quiser.`;
-      if (ep.checkins.length) feedback("checkin-status", "Sua última resposta já chegou à equipe. Você pode responder de novo se mudar.");
+      const quandoTxt = formatarDataHora(ep.orientacao.quando, true);
+      $("orientacao-quando").textContent = quandoTxt ? `Aprovado pela equipe em ${quandoTxt}.` : "Aprovado pela equipe.";
+      $("ouvir-orientacao").onclick = () => {
+        feedback("orientacao-audio-status", "");
+        if (falandoOrigem === "orientacao") { pararFala(); return; }
+        speak(ep.orientacao.texto, "orientacao");
+      };
+      const proxTxt = formatarDataHora(ep.proximo_checkin, true);
+      $("checkin-proximo").hidden = !proxTxt;
+      if (proxTxt) $("checkin-proximo").textContent = `A equipe combinou de saber como você está em ${proxTxt}. Pode responder antes, se quiser.`;
+      marcarCheckin(CHECKIN_ROTULOS[ultimoCheckin] ? ultimoCheckin : "");
+      $("checkin-alerta-192").hidden = !(ultimoCheckin === "piorou" && !ep.ligar_192);
+      if (ep.checkins.length) {
+        const rotulo = CHECKIN_ROTULOS[ultimoCheckin];
+        feedback("checkin-status", rotulo
+          ? `Sua última resposta (“${rotulo}”) já chegou à equipe. Se algo mudou, toque em outra opção.`
+          : "Sua última resposta já chegou à equipe. Você pode responder de novo se algo mudou.");
+      } else {
+        feedback("checkin-status", "");
+      }
     } else {
-      const prox = ep.proximo_checkin ? new Date(ep.proximo_checkin) : null;
-      $("estado-texto").textContent = ep.mensagem_paciente + (prox ? ` A equipe combinou de saber como você está em ${prox.toLocaleDateString("pt-BR")}.` : "");
+      $("estado-titulo").textContent = ep.estado === "revisado" ? "A equipe já conferiu seu caso" : "A equipe está conferindo";
+      const proxData = formatarDataHora(ep.proximo_checkin, false);
+      $("estado-texto").textContent = ep.mensagem_paciente + (proxData ? ` A equipe combinou de saber como você está em ${proxData}.` : "");
+      if (manual) {
+        const agora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        feedback("estado-status", !tinhaSala && sala
+          ? "A consulta por vídeo foi aberta acima."
+          : `Conferido às ${agora}. Ainda não chegaram orientações novas.`);
+      }
     }
-    $(sala ? "video-titulo" : temOrientacao ? "orientacao-titulo" : "estado-titulo").focus();
+    const chegouNovidade = Boolean(ep.ligar_192 || temOrientacao || (!tinhaSala && sala));
+    if (!manual || chegouNovidade) {
+      $(ep.ligar_192 ? "cuidado-192" : sala ? "video-titulo" : temOrientacao ? "orientacao-titulo" : "estado-titulo")?.focus();
+    }
   }
 
   // Consulta por vídeo: a sala vem do servidor (aberta pelo médico). Sem conta, sem aplicativo, sem gravação.
-  let sala = null;
   function sairVideo() {
     window.AcolheJitsi?.fechar({ silencioso: true, restaurarFoco: false });
     $("video-palco").replaceChildren();
@@ -72,7 +193,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
   }
   $("video-entrar").onclick = async () => {
     if (!sala) return;
-    if (!window.AcolheJitsi) { feedback("video-status", "A consulta por vídeo não abriu. A equipe vai ligar para você.", "error"); return; }
+    if (!window.AcolheJitsi) { feedback("video-status", "A consulta por vídeo não abriu neste aparelho. Tente recarregar a página ou fale com a UBS.", "error"); return; }
     $("video-entrar").disabled = true;
     feedback("video-status", "Entrando…");
     const r = await window.AcolheJitsi.abrir($("video-palco"), {
@@ -81,53 +202,97 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     });
     $("video-entrar").disabled = false;
     if (r.ok) { $("video-entrar").hidden = true; $("video-sair").hidden = false; feedback("video-status", ""); }
-    else feedback("video-status", "A consulta por vídeo não abriu. A equipe vai ligar para você.", "error");
+    else feedback("video-status", "Não foi possível abrir o vídeo aqui. Tente de novo ou use a opção abaixo. Se continuar sem funcionar, fale com a UBS.", "error");
   };
   $("video-sair").onclick = () => { sairVideo(); feedback("video-status", "Você saiu da consulta. Pode entrar de novo pelo botão."); $("video-entrar").focus(); };
-  window.addEventListener("pagehide", () => window.AcolheJitsi?.fechar({ silencioso: true, restaurarFoco: false }));
+  window.addEventListener("pagehide", () => { pararFala(); window.AcolheJitsi?.fechar({ silencioso: true, restaurarFoco: false }); });
 
   document.querySelectorAll("[data-checkin]").forEach(b => b.addEventListener("click", async () => {
-    const botoes = document.querySelectorAll("[data-checkin]");
+    const botoes = Array.from(document.querySelectorAll("[data-checkin]"));
+    const anterior = checkinAtual;
     botoes.forEach(x => { x.disabled = true; x.setAttribute("aria-pressed", String(x === b)); });
+    checkinAtual = b.dataset.checkin;
     feedback("checkin-status", "Enviando…");
     try {
       const r = await api("/api/paciente/checkin", { resposta: b.dataset.checkin });
       feedback("checkin-status", r.mensagem, "success");
-      if (b.dataset.checkin === "piorou" || r.ligar_192) alerta192(r.alerta_192, r.ligar_192);
-      speak(r.mensagem);
-    } catch (error) { feedback("checkin-status", error.message, "error"); }
-    finally { botoes.forEach(x => { x.disabled = false; }); }
+      const piorou = b.dataset.checkin === "piorou";
+      if (piorou || r.ligar_192) {
+        sala = null;
+        $("cuidado-video").hidden = true;
+        sairVideo();
+        alerta192(r.alerta_192, r.ligar_192, r.ligar_192);
+      }
+      $("checkin-alerta-192").hidden = !(piorou && !r.ligar_192);
+      speak(r.mensagem, "checkin");
+    } catch (error) {
+      marcarCheckin(anterior);
+      feedback("checkin-status", error.message, "error");
+    } finally { botoes.forEach(x => { x.disabled = false; }); }
   }));
   // ---------- Tirar dúvidas: a IA explica SÓ o texto aprovado; fora dele, manda perguntar à equipe ----------
   const duvidas = [];
   let perguntando = false;
+  function anunciarDuvida(texto) { $("duvidas-anuncio").textContent = texto || ""; }
+  function travarDuvidas(sim) {
+    $("duvidas-texto").disabled = sim;
+    $("duvidas-enviar").disabled = sim;
+    $("duvidas-sugestoes").querySelectorAll("button").forEach(b => { b.disabled = sim; });
+  }
   function renderDuvidas() {
-    $("duvidas-log").innerHTML = duvidas.map((m, i) => `<div class="chat-msg ${m.papel === "pessoa" ? "chat-pessoa" : "chat-assistente"}"><p class="chat-quem">${m.papel === "pessoa" ? "Você" : "Assistente da UBS"}</p><p>${esc(m.texto)}</p>${m.trecho ? `<p class="small chat-fonte">Está nas suas orientações: “${esc(m.trecho)}”</p>` : ""}${m.papel === "assistente" ? `<button type="button" class="text-button chat-ouvir" data-ouvir="${i}">Ouvir</button>` : ""}</div>`).join("")
+    $("duvidas-log").innerHTML = duvidas.map((m, i) => {
+      const ativo = falandoOrigem === `duvida-${i}`;
+      return `<div class="chat-msg ${m.papel === "pessoa" ? "chat-pessoa" : "chat-assistente"}"><p class="chat-quem">${m.papel === "pessoa" ? "Você" : "Assistente da UBS"}</p><p>${esc(m.texto)}</p>${m.trecho ? `<p class="small chat-fonte">Está nas suas orientações: “${esc(m.trecho)}”</p>` : ""}${m.papel === "assistente" && temVoz ? `<button type="button" class="text-button chat-ouvir" data-ouvir="${i}" aria-pressed="${ativo}" aria-label="${ativo ? "Parar leitura da resposta" : "Ouvir resposta do assistente"}">${ativo ? "Parar" : "Ouvir"}</button>` : ""}</div>`;
+    }).join("")
       + (perguntando ? '<p class="chat-digitando">O assistente está escrevendo…</p>' : "");
     $("duvidas-log").scrollTop = $("duvidas-log").scrollHeight || 0;
   }
   async function perguntar(texto) {
     texto = String(texto || "").trim();
-    if (!texto || perguntando) return;
+    if (perguntando) return;
+    if (!texto) {
+      feedback("duvidas-status", "Escreva sua dúvida ou toque em uma das perguntas prontas.");
+      $("duvidas-texto").focus();
+      return;
+    }
     const historico = duvidas.slice(-6).map(({ papel, texto: t }) => ({ papel, texto: t }));
     duvidas.push({ papel: "pessoa", texto });
     $("duvidas-texto").value = "";
-    perguntando = true; $("duvidas-enviar").disabled = true; renderDuvidas(); feedback("duvidas-status", "");
+    perguntando = true; travarDuvidas(true); renderDuvidas(); feedback("duvidas-status", "");
+    anunciarDuvida("O assistente está escrevendo…");
+    let teveAlarme = false;
     try {
       const r = await api("/api/paciente/duvida", { pergunta: texto, historico });
       duvidas.push({ papel: "assistente", texto: r.resposta, trecho: r.trecho });
-      if (r.alarme) alerta192(ALERTA_192, true);
-      speak(r.resposta);
-    } catch (error) { feedback("duvidas-status", error.message, "error"); }
-    finally { perguntando = false; $("duvidas-enviar").disabled = false; renderDuvidas(); }
+      const idx = duvidas.length - 1;
+      anunciarDuvida(`Assistente da UBS: ${r.resposta}${r.trecho ? ` Está nas suas orientações: ${r.trecho}` : ""}`);
+      if (r.alarme) { teveAlarme = true; alerta192(ALERTA_192, true, true); }
+      speak(r.resposta, `duvida-${idx}`);
+    } catch (error) {
+      duvidas.pop();
+      if (!$("duvidas-texto").value) $("duvidas-texto").value = texto;
+      anunciarDuvida("");
+      feedback("duvidas-status", error.message, "error");
+    } finally {
+      perguntando = false; travarDuvidas(false); renderDuvidas();
+      if (!teveAlarme) $("duvidas-texto").focus();
+    }
   }
-  $("duvidas-form").addEventListener("submit", event => { event.preventDefault(); perguntar($("duvidas-texto").value); });
+  $("duvidas-form").addEventListener("submit", event => { event.preventDefault(); return perguntar($("duvidas-texto").value); });
   $("duvidas-texto").addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); perguntar($("duvidas-texto").value); }
   });
   $("duvidas-sugestoes").addEventListener("click", event => { const b = event.target.closest("[data-duvida]"); if (b) perguntar(b.dataset.duvida); });
-  $("duvidas-log").addEventListener("click", event => { const b = event.target.closest("[data-ouvir]"); if (b) speak(duvidas[Number(b.dataset.ouvir)]?.texto); });
+  $("duvidas-log").addEventListener("click", event => {
+    const b = event.target.closest("[data-ouvir]");
+    if (!b) return;
+    const idx = Number(b.dataset.ouvir);
+    const origem = `duvida-${idx}`;
+    if (falandoOrigem === origem) { pararFala(); return; }
+    speak(duvidas[idx]?.texto, origem);
+  });
 
-  $("cuidado-atualizar").onclick = carregar;
-  await carregar();
+  $("cuidado-atualizar").onclick = () => carregar(true);
+  $("cuidado-tentar").onclick = () => carregar(false);
+  await carregar(false);
 };

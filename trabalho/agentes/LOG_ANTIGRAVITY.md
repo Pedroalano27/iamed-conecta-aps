@@ -57,3 +57,63 @@
   1. Verificar `trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md`.
   2. Avaliação heurística de Nielsen + WCAG 2.2 AA da Tela 2: `cuidado.html` (com `cuidado.js` e tira-dúvidas, incluindo conferir se o chat de dúvidas tem o mesmo problema de `aria-live` + `innerHTML`) e correções de gravidade 3–4.
   3. Pendências remanescentes de gravidade 3 em `paciente.html` (indicador persistente do modo assistido/voz, foco/visibilidade de `#paciente-erro` e validação silenciosa na correção de fatos).
+
+
+## Rodada 2 — 2026-12-04 00:08
+
+### Avaliação heurística de Nielsen + WCAG 2.2 AA — Tela 2: `cuidado.html` (com `cuidado.js` e tira-dúvidas)
+
+1. **Visibilidade do estado do sistema**
+   - [Gravidade 4] `#duvidas-log` usava `role="log" aria-live="polite"` com substituição integral de `innerHTML` a cada turno, fazendo leitores de tela relerem todas as dúvidas e respostas repetidamente (**corrigido nesta rodada**).
+   - [Gravidade 4] Quando `alerta192()` disparava por alarme no tira-dúvidas (`r.alarme`), no check-in (`r.ligar_192`) ou na abertura (`ep.ligar_192`), o banner vermelho aparecia no topo da página fora da tela em celulares de 375px e o foco não ia para `#cuidado-192` (na abertura, `carregar()` ainda roubava o foco para `estado-titulo`/`orientacao-titulo`) (**corrigido nesta rodada**).
+   - [Gravidade 3] Tela abria em branco enquanto `/api/paciente/episodio` carregava; botão "Ver se já chegou" (`#cuidado-atualizar`) não travava, não mostrava "Conferindo…" nem informava se houve atualização; `#estado-titulo` continuava dizendo "A equipe está conferindo" mesmo com `ep.estado === "revisado"` (**corrigido nesta rodada**).
+   - [Gravidade 3] Ao clicar em "Piorei" no check-in, `#cuidado-video` continuava visível mesmo após o servidor encerrar a sala; em erro de rede no check-in, o botão clicado permanecia com `aria-pressed="true"` (**corrigido nesta rodada**).
+2. **Correspondência com o mundo real (linguagem simples e item 26 do edital)**
+   - [Gravidade 4] Em falha ao abrir a consulta por vídeo (`cuidado.js:75,84`), a tela prometia "A equipe vai ligar para você." sem que o app avise a equipe (item 26 do edital / regra 9) (**corrigido nesta rodada**).
+   - [Gravidade 3] `#cuidado-estado` dizia "isso aparece aqui" sem informar que é preciso tocar em "Ver se já chegou" (não há atualização automática); `#cuidado-video` usava o jargão "transcrever" (**corrigido nesta rodada**).
+   - [Gravidade 2] O fallback de erro do próprio `jitsi.js:247` menciona "certificado do servidor" para o paciente (**na fila** para a rodada de `teleconsulta.html` / `jitsi.js`).
+3. **Controle e liberdade do usuário**
+   - [Gravidade 3] Ao tocar em `#ouvir-orientacao` ou `.chat-ouvir`, não havia como interromper a leitura em voz alta (nem cancelamento no `pagehide`), e botões de áudio continuavam visíveis mesmo sem suporte a `speechSynthesis` (**corrigido nesta rodada**).
+4. **Consistência e padrões**
+   - [Gravidade 3] `#duvidas-sugestoes` não tinha `role="group"` nem legenda visível (como `#conversa-sugestoes` em `paciente.html`), `.chat-ouvir` não tinha `aria-label` descritivo e `[data-checkin]` não iniciava com `aria-pressed="false"` (**corrigido nesta rodada**).
+   - [Gravidade 2] Em `.care-text`, `h3` e `p` tinham o mesmo tamanho (`1.1rem`), abaixo da base de `1.125rem` da `.patient-page` (**corrigido nesta rodada**).
+5. **Prevenção de erros**
+   - [Gravidade 3] Durante o envio de uma dúvida (`perguntando = true`), `#duvidas-texto` e os botões de perguntas prontas não eram desabilitados; envio vazio falhava silenciosamente (**corrigido nesta rodada**).
+   - [Gravidade 2] `#cuidado-checkin` não explicava antes do toque que responder avisa a UBS e não chama o SAMU (**corrigido nesta rodada**).
+6. **Reconhecer em vez de lembrar**
+   - [Gravidade 3] `cuidado.js` ignorava os valores de `ep.checkins` ao recarregar a página: nenhum botão ficava marcado e o texto não informava qual resposta havia sido enviada; `#ouvir-orientacao` era apenas ícone sem texto visível "Ouvir" (**corrigido nesta rodada**).
+   - [Gravidade 2] Campo `#duvidas-texto` tinha `<label>` apenas em `.sr-only`, dependendo só do placeholder (**corrigido nesta rodada** com rótulo visível).
+7. **Flexibilidade e eficiência de uso**
+   - [Gravidade 2] Na falha ao abrir `/api/paciente/episodio` (rede/link expirado), não havia botão "Tentar de novo" nem atalho para iniciar novo acolhimento (**corrigido nesta rodada**).
+8. **Estética e design minimalista (e responsividade 375px / 200%)**
+   - [Gravidade 2] `.question-heading` sem `flex-wrap: wrap` podia apertar título + botão de áudio em zoom 200%; todas as combinações de cores de `:root` foram conferidas via cálculo WCAG (texto ≥ 6,06:1, bordas `--control-line` ≥ 4,46:1) (**corrigido nesta rodada**).
+9. **Ajudar a reconhecer, diagnosticar e recuperar erros**
+   - [Gravidade 3] Em falha de rede no tira-dúvidas (`/api/paciente/duvida`), a pergunta ficava órfã no histórico e o texto digitado era perdido; em falha no "Ver se já chegou", o erro aparecia longe do botão (**corrigido nesta rodada**).
+   - [Gravidade 2] Datas vindas da API não validavam `NaN` antes de formatar (`Invalid Date`), e o uso de `.at(-1)` podia quebrar em celulares Android antigos (**corrigido nesta rodada**).
+10. **Ajuda e documentação**
+    - [Gravidade 3] Ao clicar em "Piorei" com `r.ligar_192=false`, o lembrete do 192 aparecia só no topo da tela, fora da visão imediata em celular de 375px (**corrigido nesta rodada** com aviso inline `#checkin-alerta-192` logo abaixo da confirmação).
+
+### Mudanças aplicadas
+
+- **Feito:**
+  1. **Acessibilidade WCAG 2.2 AA e segurança no tira-dúvidas (`#cuidado-duvidas`) e no alerta 192 (`#cuidado-alerta`):**
+     - `#duvidas-log` com `role="log" aria-live="polite"` + `innerHTML` relia toda a conversa → alterado para `role="region"` e adicionada região dedicada `#duvidas-anuncio` (`sr-only`, `aria-live="polite" aria-atomic="true"`) anunciando apenas "escrevendo…" e cada nova resposta com trecho (`base/web/acolhe/cuidado.html:64-65`; `base/web/acolhe/cuidado.js:236,262,268`).
+     - Alerta 192 aparecendo fora da tela sem foco em `ep.ligar_192`, `r.alarme` ou `r.ligar_192` → `alerta192()` agora move o foco para `#cuidado-192` quando imediato e `carregar()` prioriza `#cuidado-192` no foco inicial (`base/web/acolhe/cuidado.js:67-71,182-186,224,269`).
+     - Perda do texto em erro do tira-dúvidas, envio vazio silencioso, sugestões/campo destravados durante envio, falta de rótulo visível e de `role="group"`/`aria-label` → restauração da pergunta em `#duvidas-texto` ao falhar, aviso + foco em envio vazio, `travarDuvidas()`, rótulo visível em `#duvidas-texto`, `role="group"` + legenda em `#duvidas-sugestoes`, `aria-label` contextual em `.chat-ouvir` e `return perguntar(...)` no submit (`base/web/acolhe/cuidado.html:66-73`; `base/web/acolhe/cuidado.js:237-281`).
+  2. **Estados de carregamento, atualização, erro, áudio controlável e linguagem simples (`#cuidado-estado`, `#cuidado-orientacao`, `#cuidado-video`):**
+     - Tela em branco no carregamento e falta de recuperação de erro → adicionados `#cuidado-carregando` e `#cuidado-erro-acoes` ("Tentar de novo" e "Começar um novo acolhimento") (`base/web/acolhe/cuidado.html:20-25`; `base/web/acolhe/cuidado.js:89-127`).
+     - `#cuidado-atualizar` sem feedback e título fixo em `revisado` → trava do botão, `#estado-status` com horário da conferência, erro local em atualização manual, título "A equipe já conferiu seu caso" para `revisado` e validação de datas com `formatarDataHora()` (`base/web/acolhe/cuidado.html:40-46`; `base/web/acolhe/cuidado.js:72-78,94-126,171-186`).
+     - Botão `#ouvir-orientacao` só ícone, sem opção de parar leitura e sem esconder quando TTS falta → texto visível "Ouvir"/"Parar" (`.audio-button`), toggle `pararFala()` para orientações e chat, cancelamento no `pagehide`, ocultação de controles quando `speechSynthesis` indisponível e tratamento seguro de erro em `#orientacao-audio-status`; `.question-heading` com `flex-wrap: wrap` e hierarquia de `.care-text h3`/`p` (`base/web/acolhe/cuidado.html:49-57`; `base/web/acolhe/cuidado.js:7,18-66,152-156,208,286-293`; `base/web/acolhe/styles.css:332,399-403,668-670`).
+     - Item 26 do edital e linguagem simples → removida promessa "A equipe vai ligar para você." em erro do vídeo, esclarecido que é preciso tocar em "Ver se já chegou" para conferir novidades e trocado "transcrever" por "passar a fala para texto" (`base/web/acolhe/cuidado.html:31,43`; `base/web/acolhe/cuidado.js:193,205`).
+  3. **Check-in com memória visual, recuperação de erro e segurança no "Piorei" (`#cuidado-checkin`):**
+     - Última resposta de `ep.checkins` não ficava marcada e erro deixava botão pressionado → inicialização de `aria-pressed="false"`, marcação do último check-in salvo com nome no texto de status (compatível sem `.at(-1)`), e rollback visual (`marcarCheckin(anterior)`) em falha de rede (`base/web/acolhe/cuidado.html:79-85`; `base/web/acolhe/cuidado.js:6,79-85,130-134,160-170,210-232`).
+     - "Piorei" mantinha sala de vídeo aberta na tela e 192 só no topo → ao responder "Piorei" (ou `r.ligar_192`), encerra e oculta `#cuidado-video` e exibe aviso inline `#checkin-alerta-192` com botão "Ligar para 192" logo abaixo da confirmação (`base/web/acolhe/cuidado.html:86-89`; `base/web/acolhe/cuidado.js:219-226`).
+- **Testes:** `pytest 139 passed` · `contratos OK (5/5)` · `fluxos 10 grupos OK` (servidor de teste na porta 8790 encerrado ao final).
+  - Verificação adicional local dos handlers de `cuidado.js` (`node --check` + script temporário contra o servidor de teste na porta 8790): 6/6 grupos OK (sem token/sem TTS, aguardando + atualizar + erro, vídeo + orientação + toggle Ouvir/Parar, tira-dúvidas + `#duvidas-anuncio` + restauração de erro + foco `#cuidado-192`, check-in persistido + rollback + "Piorei" fechando vídeo e exibindo `#checkin-alerta-192` + `pagehide` cancelando TTS).
+  - **Nota sobre rodada paralela do Codex:** durante a execução intermediária do `pytest`, 11 testes recém-criados em `tests/test_entrada_publica.py` (do Codex) falharam momentaneamente enquanto ele finalizava `app/entrada_publica.py`; na reexecução logo após, todos passaram (`139 passed`). Nenhum arquivo do Codex foi tocado.
+  - **Não testado / a conferir visualmente (sem navegador real):** conferência visual em 375px e zoom 200% em `cuidado.html` (especialmente `.question-heading` com `.audio-button` "Ouvir"/"Parar", `.care-text h3`/`p`, `#duvidas-form` com rótulo visível e `#checkin-alerta-192`), leitura real em leitor de tela (NVDA/TalkBack) do `#duvidas-anuncio` e reprodução real de `speechSynthesis` (incluindo possível sobreposição com leitor de tela na leitura automática após check-in/dúvida).
+- **Pedidos feitos ao outro / perguntas ao Godoy:** pedido opcional registrado em `trabalho/agentes/PEDIDOS_PARA_CODEX.md` sugerindo incluir cobertura de handlers de `cuidado.html`/`cuidado.js` em `base/web/acolhe/tests/fluxos.cjs`. Nenhuma pergunta nova ao Godoy.
+- **Próximo na fila:**
+  1. Verificar `trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md`.
+  2. Avaliação heurística de Nielsen + WCAG 2.2 AA da Tela 3: `index.html` (e textos compartilhados do cabeçalho/login em `app.js`) e correções de gravidade 3–4.
+  3. Seguir a ordem das telas (`fila.html`, `caso.html`, `teleconsulta.html` + fallback de `jitsi.js`, `acompanhamento.html`) e fechar pendências de gravidade 3 em `paciente.html` (indicador persistente do modo assistido/voz, foco em `#paciente-erro` e validação na correção de fatos).

@@ -1,0 +1,20 @@
+Rodada 2 concluída com avaliação heurística (10 heurísticas de Nielsen) + auditoria WCAG 2.2 AA da Tela 2 (`cuidado.html` e `cuidado.js`) e 3 melhorias aplicadas.
+
+### O que foi feito
+1. **Acessibilidade WCAG 2.2 AA e segurança no tira-dúvidas e alerta 192** ([cuidado.html](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/cuidado.html#L61-L74), [cuidado.js](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/cuidado.js#L67-L71)):
+   - Corrigido `#duvidas-log` (`role="region"` + `#duvidas-anuncio` dedicado em `aria-live="polite"`) para que leitores de tela não releiam toda a conversa a cada turno.
+   - `alerta192()` agora move o foco para `#cuidado-192` em casos imediatos (`ep.ligar_192`, `r.alarme` no tira-dúvidas e `r.ligar_192` no check-in), evitando que o alerta fique fora da tela em celulares de 375px.
+   - Adicionados restauração do texto digitado em falha de rede no tira-dúvidas, aviso e foco em envio vazio, trava de campo/sugestões durante a requisição, rótulo visível no campo, `role="group"` + legenda nas perguntas prontas e `aria-label` descritivo em `.chat-ouvir`.
+2. **Estados de carregamento, atualização, erro, áudio controlável e linguagem simples** ([cuidado.html](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/cuidado.html#L20-L59), [cuidado.js](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/cuidado.js#L18-L186), [styles.css](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/styles.css#L332-L403)):
+   - Adicionados `#cuidado-carregando` e bloco `#cuidado-erro-acoes` ("Tentar de novo" e "Começar um novo acolhimento").
+   - `#cuidado-atualizar` ("Ver se já chegou") agora trava durante a requisição, mostra `#estado-status` com horário da conferência, trata erro no local e ajusta o título para `"A equipe já conferiu seu caso"` quando `ep.estado === "revisado"`.
+   - Botão `#ouvir-orientacao` passou a exibir texto visível `"Ouvir"`/`"Parar"` com toggle `pararFala()` (também em `.chat-ouvir`), cancelamento no `pagehide`, ocultação quando `speechSynthesis` não existe e tratamento de erro de áudio; ajustados `flex-wrap: wrap` em `.question-heading` e hierarquia de `.care-text`.
+   - Item 26 / linguagem simples: removida a promessa `"A equipe vai ligar para você."` na falha do vídeo, explicado que é preciso tocar no botão para conferir novidades e substituído "transcrever" por "passar a fala para texto".
+3. **Check-in com memória visual, recuperação de erro e segurança no "Piorei"** ([cuidado.html](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/cuidado.html#L76-L90), [cuidado.js](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/cuidado.js#L210-L232)):
+   - Última resposta de `ep.checkins` é restaurada em `aria-pressed="true"` com o nome da opção no texto de status, e falhas de rede fazem rollback da seleção anterior.
+   - Ao marcar `"Piorei"`, a tela fecha/oculta `#cuidado-video` (alinhado ao servidor) e exibe `#checkin-alerta-192` com botão `"Ligar para 192"` logo abaixo da confirmação.
+
+### Testes e registro
+- **Suítes oficiais:** `pytest` **139 passed** · `contratos.py` **5/5 OK** · `fluxos.cjs` **10 grupos OK** (servidor na porta 8790 encerrado ao final).
+- **Verificação extra local de `cuidado.js`:** `node --check` + 6 grupos de testes dos handlers contra o servidor de teste na porta 8790 (todos aprovados). Conferência visual (375px / 200%), leitor de tela e áudio real seguem marcados como manuais no log.
+- **Logs e pedidos atualizados:** [LOG_ANTIGRAVITY.md](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/trabalho/agentes/LOG_ANTIGRAVITY.md) (Rodada 2 acrescentada) e [PEDIDOS_PARA_CODEX.md](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/trabalho/agentes/PEDIDOS_PARA_CODEX.md) (sugestão opcional de adicionar cobertura de `cuidado.js` em `fluxos.cjs`).
