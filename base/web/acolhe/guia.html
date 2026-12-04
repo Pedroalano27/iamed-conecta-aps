@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AcolheAPS: guia para testar (15 a 25 minutos)</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f7,#0e1a1c);--card:light-dark(#ffffff,#152427);--ink:light-dark(#12262a,#e5efee);--mut:light-dark(#4d6266,#9fb6b8);--line:light-dark(#d5e0de,#27403f);--teal:light-dark(#0f5560,#5cc3c9)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Atkinson Hyperlegible",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+h1,h2{font-family:Sora,system-ui,sans-serif;line-height:1.15;color:var(--teal)}
+h1{font-size:clamp(26px,5vw,36px);margin:0 0 .6em}
+h2{font-size:22px;margin:1.6em 0 .5em;padding-top:.6em;border-top:1px solid var(--line)}
+p{margin:.5em 0} li{margin:.3em 0} ul,ol{padding-left:1.4em}
+a{color:var(--teal);word-break:break-all} code{background:var(--card);padding:1px 5px;border-radius:4px}
+.topo{font-size:14px;color:var(--mut)}
+</style></head><body><main>
+<p class="topo">AcolheAPS · protótipo do IA Med Challenge 2026 · dados 100% inventados · <a href="resumo.html">resumo em uma página</a></p>
+<h1>AcolheAPS: guia para testar (15 a 25 minutos)</h1>
+<p>Obrigado por testar! O AcolheAPS é o protótipo da nossa equipe para o <b>IA Med Challenge 2026, Trilha 1</b>.</p>
+<p><b>O que o sistema faz:</b></p>
+<ul>
+<li>organiza o acolhimento de adultos com <b>pressão alta</b> na UBS;
+</li>
+<li>apoia a teleconsulta;
+</li>
+<li>acompanha o paciente depois da consulta.
+</li></ul>
+<p><b>Quem decide é sempre o profissional.</b> A IA só organiza o texto e aponta de onde tirou cada informação.</p>
+<h2>Antes de começar (importante)</h2>
+<ul>
+<li><b>Endereço:</b> <a href="https://palestinian-cursor-completion-belly.trycloudflare.com">https://palestinian-cursor-completion-belly.trycloudflare.com</a>
+<ul>
+<li>O endereço é temporário: se mudar, o Pedro manda o novo.
+</li>
+<li>O sistema roda no computador do Pedro, então pode ficar fora do ar se ele desligar o computador.
+</li></ul>
+</li>
+<li><b>Use só dados inventados.</b> Não digite nome, CPF, telefone nem informação de um paciente de verdade. Invente tudo.
+</li>
+<li><b>PIN da equipe:</b> o Pedro manda o PIN separado desta mensagem. É o mesmo para enfermagem, médico(a) e ACS.
+</li>
+<li><b>Aparelho:</b>
+<ul>
+<li>celular ou computador, com Chrome, Edge ou Safari atualizados;
+</li>
+<li>para a videochamada, use <b>dois aparelhos</b>: um faz o papel do paciente e o outro o do médico.
+</li></ul>
+</li></ul>
+<h2>Roteiro 1: sou o paciente (5 min, no celular)</h2>
+<ol>
+<li>Abra o endereço e toque em <b>Sou paciente</b>.
+</li>
+<li>Leia "Antes de começar", marque a caixa e toque em <b>Concordar e continuar</b>.
+</li>
+<li>Responda como um paciente inventado. Algumas ideias:
+<ul>
+<li><b>Caso tranquilo:</b> "Vim renovar a receita do remédio da pressão. Mediu 13 por 8 na farmácia semana passada. Estou bem."
+</li>
+<li><b>Caso de alarme:</b> responda "sim" para dor no peito forte ou falta de ar. <b>O esperado</b> é aparecer na hora <b>"Ligue 192"</b>, sem esperar a IA.
+</li>
+<li><b>Caso confuso:</b> escreva como um paciente de verdade escreveria, com erros, áudio ou frases soltas.
+</li></ul>
+</li>
+<li>No fim, confira os fatos que a IA entendeu e corrija o que estiver errado.
+</li>
+<li>Anote: <b>foi fácil? Em que ponto travou?</b>
+</li></ol>
+<h2>Roteiro 2: sou da equipe (10 min, de preferência no computador)</h2>
+<ol>
+<li>Abra o endereço, toque em <b>Sou da equipe</b>, escolha o perfil e digite o PIN.
+</li>
+<li>Para já ter casos na fila, volte à tela inicial e toque em <b>Carregar demo</b>. Isso cria quatro exemplos inventados.
+</li>
+<li>Na <b>fila</b>:
+<ul>
+<li>os casos aparecem por prioridade;
+</li>
+<li>abra um caso e veja os <b>trechos grifados</b>, que mostram de onde a IA tirou cada informação;
+</li>
+<li>tente <b>reclassificar</b> a prioridade: o sistema pede uma justificativa.
+</li></ul>
+</li>
+<li><b>Perguntas para você</b>, como profissional:
+<ul>
+<li>a prioridade sugerida faz sentido?
+</li>
+<li>falta alguma informação para decidir?
+</li>
+<li>algo está perigoso ou errado?
+</li></ul>
+</li></ol>
+<h2>Roteiro 3: teleconsulta e orientações (10 min, dois aparelhos)</h2>
+<ol>
+<li><b>Médico:</b> abra um caso liberado para teleconsulta e toque em <b>Abrir sala</b>. Depois, toque em <b>Gerar link para o paciente</b> e mande o link para o outro aparelho.
+</li>
+<li><b>Paciente (outro aparelho):</b> abra o link e espere na sala de espera.
+</li>
+<li><b>Médico:</b> admita o paciente.
+<ul>
+<li>Os dois dão o consentimento para a gravação.
+</li>
+<li>Simulem uma consulta curta: troca de remédio, quando voltar, sinais de alerta.
+</li></ul>
+</li>
+<li><b>Médico:</b> toque em <b>Encerrar</b>. O sistema monta o <b>resumo</b> e o <b>rascunho de orientações</b>, cada item com o trecho da conversa de onde veio.
+<ul>
+<li>Item marcado como <b>[PENDENTE]</b> precisa ser revisado: sem isso, não dá para publicar.
+</li>
+<li>Toda orientação precisa ter pelo menos um <b>sinal de alerta</b>.
+</li></ul>
+</li>
+<li><b>Médico:</b> revise, edite e toque em <b>Publicar</b>.
+</li>
+<li><b>Paciente:</b> a orientação aparece <b>só depois</b> de publicada.
+</li>
+<li><b>Paciente:</b> teste o <b>check-in</b> ("Melhorei", "Piorei", "Tive dificuldade"). Se marcar <b>"Piorei"</b>, o caso volta para a fila da equipe com prioridade.
+</li></ol>
+<p><b>Se o vídeo não conectar:</b> um aparelho no Wi-Fi e o outro no 4G às vezes não se falam, porque esta versão de teste ainda não tem o servidor de retransmissão (TURN). Tente os dois no mesmo Wi-Fi e nos conte.</p>
+<h2>Roteiro 4: painel da gestão (2 min)</h2>
+<p>Com o perfil da equipe, abra o <b>Painel</b>. Lá aparecem:</p>
+<ul>
+<li>os totais da fila e o tempo até o atendimento;
+</li>
+<li>os retornos e o custo de IA do mês.
+</li></ul>
+<h2>Como mandar a sua opinião</h2>
+<p>Mande ao Pedro, por mensagem (texto ou áudio, como for mais fácil):</p>
+<ol>
+<li><b>Aparelho e navegador</b> que você usou.
+</li>
+<li><b>O que quebrou:</b> passo, o que apareceu e um print, se puder.
+</li>
+<li><b>O que preocupa clinicamente:</b> prioridade errada, orientação perigosa, falta de alerta.
+</li>
+<li><b>Nota de 0 a 10:</b> você usaria isso na sua UBS? Por quê?
+</li>
+<li><b>Uma coisa</b> que você mudaria primeiro.
+</li></ol>
+<h2>Perguntas frequentes</h2>
+<ul>
+<li><b>A IA decide algo?</b> Não. Ela organiza e sugere; a prioridade final e a orientação publicada são do profissional. A regra de urgência (192) é fixa e não passa pela IA.
+</li>
+<li><b>Os dados vão para onde?</b>
+<ul>
+<li>Nesta versão, ficam no computador do Pedro.
+</li>
+<li>Antes de ir para a IA (Maritaca, empresa brasileira), o texto passa por um mascaramento que tira nomes e números de identificação.
+</li></ul>
+</li>
+<li><b>Quanto custa?</b>
+<ul>
+<li>Os testes de vocês custam alguns centavos de IA.
+</li>
+<li>Há um teto mensal configurado: se for atingido, o sistema passa os casos para revisão manual em vez de parar.
+</li></ul>
+</li></ul>
+</main></body></html>
