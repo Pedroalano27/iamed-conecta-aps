@@ -448,6 +448,8 @@
       + `<div class="rpc-ident-linha">${contato ? `<span>Contato: ${esc(contato)}</span>` : ""}${id.canal_rotulo ? `<span>Prefere: <strong>${esc(id.canal_rotulo)}</strong></span>` : ""}</div>`
       + (zap || mail ? `<div class="rpc-ident-acoes">${zap}${mail}</div>` : "")
       + (mail ? '<p id="rpc-email-mensagem" class="feedback small" role="status" aria-live="polite" hidden></p>' : "")
+      // Plano B: sem SMTP (503) ou falha de rede, abre o e-mail do profissional com o mesmo texto genérico, sem link pessoal.
+      + (mail ? `<p id="rpc-email-alternativo" class="small" hidden><a class="button secondary" href="mailto:${encodeURIComponent(id.email)}?subject=${encodeURIComponent("Sua UBS · atendimento")}&body=${encodeURIComponent(texto)}">Escrever e-mail pelo meu aplicativo</a></p>` : "")
       + '<p class="small muted">Visível só para a equipe. O aviso por e-mail envia pelo servidor só o link pessoal (sem texto clínico); o WhatsApp abre o aplicativo com um texto pronto.</p>';
   }
 
@@ -490,6 +492,8 @@
             if (msgEl) { msgEl.hidden = false; msgEl.className = "feedback small success"; msgEl.textContent = msg; }
           } catch (err) {
             if (msgEl) { msgEl.hidden = false; msgEl.className = "feedback small error"; msgEl.textContent = `Não foi possível enviar o e-mail: ${err.message}`; }
+            const alternativo = $("rpc-email-alternativo");
+            if (alternativo && err.status !== 409) alternativo.hidden = false;
           } finally {
             btnEmail.disabled = false;
             btnEmail.textContent = textoOriginal;
