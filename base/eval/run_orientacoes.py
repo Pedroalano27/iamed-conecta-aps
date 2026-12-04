@@ -156,6 +156,9 @@ def main() -> int:
             validar_consulta(tc)
     except ValueError as erro:
         parser.error(str(erro))
+    gab_previstos = sum(len(tc["gabarito_itens"]) for tc in tcs)
+    if not gab_previstos:
+        parser.error(f"O conjunto {args.parte} precisa ter pelo menos um item no gabarito para medir a cobertura.")
 
     ambiente = {"LLM_PROVIDER": "maritaca", "MARITACA_MODEL": MARITACA_MODELO_PADRAO,
                 "ACOLHE_USO_IA": "0", "ACOLHE_TETO_IA_MES": "",
@@ -196,7 +199,7 @@ def main() -> int:
             recall_avaliadas = round(100 * totais["cobertos"] / totais["gab"], 1) if totais["gab"] else None
             resumo = {"parte": args.parte, "modelo": MARITACA_MODELO_PADRAO, "n_consultas": len(tcs),
                       "avaliadas": len(detalhes), **totais, "falhas": len(falhas),
-                      "gab_previstos": sum(len(tc["gabarito_itens"]) for tc in tcs),
+                      "gab_previstos": gab_previstos,
                       "recall_%": recall_avaliadas if completa else None,
                       "recall_avaliadas_%": recall_avaliadas,
                       "latencia_mediana_s": round(median(latencias), 2) if latencias else None, "VALIDA": seguras}

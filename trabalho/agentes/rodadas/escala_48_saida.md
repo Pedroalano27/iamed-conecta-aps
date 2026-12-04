@@ -1,0 +1,5 @@
+Rodada 48 concluída. O V3 estima capacidade de ASR para **12 UBS com 300 pessoas acompanhadas por unidade** ou **2 UBS com 1.600**. A capacidade da aplicação completa na VM ainda precisa ser medida. [Escalabilidade](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/entregas/ESCALABILIDADE.md:66>)
+
+Documentei o custo de **R$ 31,36 de IA por UBS/mês** no cenário de 1.600 acolhimentos e 320 teleconsultas, o rateio ilustrativo do servidor para 5, 20 e 60 UBS, e as responsabilidades de manutenção e retenção do piloto. O rateio usa câmbio hipotético de R$ 5,50 por dólar. [Plano de piloto](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/entregas/IMPLANTACAO_PILOTO_CUSTOS.md:68>)
+
+**Verificação:** 343 testes pytest, 5 contratos e 12 grupos de fluxos passaram com IA simulada. Servidor encerrado e porta 8800 livre. Conferência visual e áudio real ficaram fora desta rodada. [Log da rodada](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/agentes/LOG_ESCALA.md:104>)

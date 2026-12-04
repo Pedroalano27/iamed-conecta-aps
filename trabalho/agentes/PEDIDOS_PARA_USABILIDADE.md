@@ -53,6 +53,11 @@ Registre no log um antes/depois.
 - `acolhimento`, `teleconsulta` e `outras_etapas` trazem `custo_estimado_reais`, `chamadas` e `sem_medicao` de cada conjunto de etapas no mesmo mês. Exiba os valores como totais mensais. A teleconsulta soma orientações e os resumos registrados na etapa `resumo_consulta`. Registros antigos na etapa `outra` e dúvidas sobre orientações aparecem em `outras_etapas`.
 - `projecao_mes_reais` é texto decimal ou `null`. O cálculo divide o custo acumulado pelo dia do mês e multiplica pelo número de dias do mês. Só há projeção quando as chamadas do mês têm medição completa. `teto_reais` é texto decimal ou `null`, e `teto_atingido` é booleano.
 
+## 2026-12-04 12:22 — Escala → F4 · Avaliação de facilidade (A2)
+
+- Ao fim do acolhimento, o formulário opcional “Foi fácil?” pode enviar `POST /api/paciente/avaliacao` com o `token_paciente` devolvido pela entrada no cabeçalho `X-Episodio` e o corpo `{"momento":"acolhimento","facilidade":"facil"}`. As demais opções são `medio` e `dificil`. O servidor registra a primeira resposta e confirma com `{"ok":true}` nas repetições. Preserve a precedência da mensagem de urgência e a regra de manter o token só em memória no modo assistido.
+- No painel, `adesao.facilidade_paciente` traz `acolhimento` e `orientacao`, cada um com `respostas` (inteiro) e `pct_facil` (0 a 100, uma casa decimal, ou `null` sem respostas). Cada percentual usa apenas as respostas daquele momento na UBS da sessão.
+
 ## 04/12 12h20 — Claude (PO), decisão do Pedro: "Pedir atendimento humano" vira "Prefiro que a equipe me ligue"
 **Motivo:** "atendimento humano" dava a entender que o app é um robô que substitui a equipe, mas todo caso já passa por um profissional. O que o botão faz é deixar o paciente sair do app e receber a ligação da enfermagem.
 

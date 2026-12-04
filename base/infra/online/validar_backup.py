@@ -22,7 +22,7 @@ def validar(arquivo):
         nomes = {banco.name, f"{banco.name}-wal", f"{banco.name}-journal"}
         vistos = set()
         for membro in tar:
-            nome = membro.name.removeprefix("./").rstrip("/")
+            nome = membro.name.removeprefix("./")
             if nome in vistos:
                 raise ValueError("membro duplicado")
             vistos.add(nome)
@@ -33,7 +33,6 @@ def validar(arquivo):
                 not membro.isfile()
                 or nome in {"", ".", ".."}
                 or any(separador in nome for separador in ("/", "\\", ":"))
-                or nome != membro.name.removeprefix("./")
             ):
                 raise ValueError("membro fora do formato do volume")
             if nome not in nomes:

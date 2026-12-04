@@ -565,15 +565,21 @@ def _agenda_publica(item: dict) -> dict | None:
             "sem_resposta": bool(a.get("sem_resposta_em"))} if a else None
 
 
-@_gravavel
 def _verificar_silencio() -> None:
     """Silêncio não é melhora: passou a data do check-in sem resposta → pendência de busca ativa (uma vez)."""
-    agora = datetime.now(timezone.utc)
-    for item in FILA.values():
-        a = item.get("checkin_agendado")
-        if a and not a.get("respondido_em") and not a.get("sem_resposta_em") and datetime.fromisoformat(a["quando"]) <= agora:
-            a["sem_resposta_em"] = agora.isoformat()
-            _aplicar_checkin(item, CheckIn(resposta="sem_resposta", detalhe="não respondeu até a data combinada"), "sistema")
+    with _TRAVA_ESTADO:
+        agora = datetime.now(timezone.utc)
+        vencidos = []
+        for item in FILA.values():
+            agenda = item.get("checkin_agendado")
+            if (agenda and not agenda.get("respondido_em") and not agenda.get("sem_resposta_em")
+                    and datetime.fromisoformat(agenda["quando"]) <= agora):
+                vencidos.append((item, agenda))
+        if vencidos:
+            with _alterar_estado():
+                for item, agenda in vencidos:
+                    agenda["sem_resposta_em"] = agora.isoformat()
+                    _aplicar_checkin(item, CheckIn(resposta="sem_resposta", detalhe="não respondeu até a data combinada"), "sistema")
 
 
 @app.post("/api/acolhe/{item_id}/checkin/agendar")
@@ -1328,11 +1334,11 @@ def paciente_duvida(d: DuvidaPaciente, item: dict = Depends(episodio)):
     return r
 
 
-def _registros_da_ubs(ubs: str, casos: dict) -> list[dict]:
+def _registros_da_ubs(ubs: str, casos: dict, cadeia: list[dict]) -> list[dict]:
     with _TRAVA_ESTADO:
         rascunhos = {rid for rid, r in RASC.db.items() if r["episodio"] in casos}
     registros = []
-    for registro in audit.listar(10**9):
+    for registro in cadeia:
         dados = registro["dados"]
         cid = dados.get("id") or dados.get("episodio")
         if cid:
@@ -1350,8 +1356,10 @@ def _registros_da_ubs(ubs: str, casos: dict) -> list[dict]:
 @app.get("/api/auditoria")
 def api_auditoria(s: dict = Depends(sessao.clinico)):
     ubs = s.get("ubs", sessao.UBS_PADRAO)
-    registros = _registros_da_ubs(ubs, _copiar_fila(ubs))
-    return {"integro": audit.verificar_integridade(), "registros": registros[-30:]}
+    casos = _copiar_fila(ubs)
+    cadeia = audit.ler_cadeia()
+    registros = _registros_da_ubs(ubs, casos, cadeia)
+    return {"integro": audit.verificar_integridade(cadeia), "registros": registros[-30:]}
 
 
 DIAGNOSTICOS = diagnostico_territorio.DiagnosticosTerritorio(lambda ev, u, d: audit.registrar(ev, u, d))
@@ -1381,7 +1389,7 @@ class DiagnosticoAprovarIn(DiagnosticoSalvarIn):
 def _agregados_territorio_ubs(ubs: str) -> dict:
     _verificar_silencio()
     casos = _copiar_fila(ubs)
-    return diagnostico_territorio.montar_agregados(ubs, casos, _registros_da_ubs(ubs, casos))
+    return diagnostico_territorio.montar_agregados(ubs, casos, _registros_da_ubs(ubs, casos, audit.ler_cadeia()))
 
 
 @app.get("/api/painel")
@@ -1389,7 +1397,9 @@ def painel_ubs(s: dict = Depends(sessao.clinico)):
     _verificar_silencio()
     ubs = s.get("ubs", sessao.UBS_PADRAO)
     casos = _copiar_fila(ubs)
-    indicadores = painel.indicadores(casos, _registros_da_ubs(ubs, casos))
+    cadeia = audit.ler_cadeia()
+    registros = _registros_da_ubs(ubs, casos, cadeia)
+    indicadores = painel.indicadores(casos, registros, auditoria_integra=audit.verificar_integridade(cadeia))
     indicadores["custo_ia"] = painel.custos_ia()
     return indicadores
 

@@ -86,3 +86,7 @@ Não comecem essas partes quando voltarem. Primeiro leiam o `git log` e a entrad
 ## 2026-12-04 10:00 — F5 → F3 · Etapa do resumo médico na medição de uso
 
 - Em `app/resumo_consulta.py`, envolver a chamada a `complete_json` em `with etapa("resumo_consulta"):`, importando `etapa` de `.uso_ia`. Isso permite ao painel atribuir o custo ao resumo médico, que já é medido na etapa padrão `outra`. Conservar `gravar=False` e os argumentos atuais.
+
+## 2026-12-04 12:22 — Escala → F3 · Avaliação opcional no link do paciente (A2)
+
+- Em `cuidado.html/js`, mostrar “Foi fácil?” quando houver orientação publicada e `avaliacoes_respondidas`, de `GET /api/paciente/episodio`, ainda não contiver `orientacao`. Enviar `POST /api/paciente/avaliacao` com o cabeçalho `X-Episodio` e `{"momento":"orientacao","facilidade":"facil"}`. As demais opções são `medio` e `dificil`. Uma resposta confirmada com `{"ok":true}` encerra a pergunta. O servidor registra a primeira resposta e responde 409 enquanto a orientação estiver indisponível.

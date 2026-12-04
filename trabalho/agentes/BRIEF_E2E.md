@@ -93,3 +93,22 @@ Ao fim de cada rodada, acrescente em `trabalho/agentes/LOG_E2E.md`:
 - Testes do laço: pytest X passed · contratos OK · fluxos N grupos OK
 - Próximo na fila:
 ```
+
+## ATUALIZAÇÃO 04/12 13h: o E2E agora é contínuo e roda FORA do sandbox
+- O `spawn EPERM` vem do sandbox do Codex: **você não abre o Chromium. Não tente.**
+- O script `trabalho/agentes/e2e_continuo.sh`, que **não** é você, roda a suíte inteira a cada 15 min contra um servidor de teste novo na **8838**, com o código atual. Ele grava:
+  - `trabalho/E2E_ULTIMA_EXECUCAO.md`: falhas e mensagens de erro;
+  - uma linha por execução em `trabalho/E2E_RESULTADOS.md`.
+- **O seu ciclo a cada rodada:**
+  1. leia `E2E_ULTIMA_EXECUCAO.md`;
+  2. para cada falha, decida:
+     - **falha do teste** (seletor frágil, console esperado): corrija em `tests/e2e/**`;
+     - **bug do produto**: deixe `test.fail` com o número do bug, registre em `BUGS_04-12.md` e avise a frente dona;
+  3. depois, **escreva cenários novos**, nesta ordem:
+     - "Piorei" volta à fila (cenário 4);
+     - botão "Prefiro que a equipe me ligue";
+     - avaliação "Foi fácil?";
+     - orientação só visível depois de publicada;
+     - painel com custo de IA.
+- A próxima execução do script confirma o seu ajuste: não precisa rodar nada no navegador. Para validar a sintaxe, use `npx playwright test --list`.
+- **Regra:** nunca deixe a suíte com erro de sintaxe. Uma suíte que não carrega zera o E2E contínuo.

@@ -13,6 +13,7 @@
 | 04/12 ~12:16 | 8830, Playwright, suíte padrão | `8ae9815` + alterações locais | 0/11 iniciados | `spawn EPERM` ao iniciar o worker Playwright | 1,54 s | R$ 0 |
 | 04/12 ~12:16 | 8830, HTTP, checagem preliminar multi-UBS | `8ae9815` + alterações locais | 0/1 confirmado | A asserção no PowerShell interrompeu a checagem. A repetição com leitura direta do JSON confirmou o isolamento. | 0,89 s | R$ 0 |
 | 04/12 ~12:17 | 8830, HTTP, isolamento multi-UBS e painel | `8ae9815` + alterações locais | 2/2 checagens de API OK | — | 0,19 s | R$ 0 |
+| 04/12 ~12:23 | Playwright, listagem local | Base `0e98a67` + alterações locais concorrentes | 11 testes listados, 0 executados | Rodada ajustada encaminhada ao Claude para execução fora do sandbox. Nota F11-01 (F4, C). | 2,38 s | R$ 0 |
 
 `npm test -- --list` descobriu a teleconsulta completa e as duas medições V4. Em uma checagem separada por HTTP contra a 8830, a fixture criou um caso elegível, o login médico abriu a sala, o link pessoal abriu o atendimento e a orientação veio nula antes da publicação. O ensaio por HTTP não cobre mídia nem renderização. A abertura direta do Chromium chegou ao DevTools, mas a criação de outro contexto ou a navegação local não completaram sob as restrições do Windows.
 
@@ -30,3 +31,51 @@ Cada coleta V4 usa 60 segundos de contadores RTP via `RTCPeerConnection.getStats
 Em ambos os perfis, a abertura do assistente respondeu 200, a primeira fala do paciente recebeu o 503 esperado e o relato pôde ser enviado com retorno 200. A API manteve o alarme como imediato, devolveu o link do novo atendimento e colocou o relato na fila para revisão prioritária, com a tarefa “Ler o relato hoje”. No perfil de teto zerado, a resposta identificou o teto mensal como motivo da recusa.
 
 A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na checagem isolada de subprocessos Node com pipes ou IPC. A Rodada 2 ficou sem validação de interface no Chromium, screenshots ou medições V4. A instância 8835 e o alvo online ficaram sem execução. Nenhum bug do produto foi confirmado pelas checagens desta rodada.
+| 04/12 12:40 | servidor de teste 8838 (Claude, fora do sandbox) | 4c82c2c | **6 ok**, 1 falha (1. teleconsulta: 409 no console do paciente), 4 pulados | 31,5 s | R$ 0 | nota C abaixo |
+| 04/12 12:43 | contínuo :8838 | 6ba097c | 6 ok, 1 falhas, 4 pulados | 52 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+
+## Verificações locais da rodada 15
+
+| Hora | Alvo | Commit | Cenários OK/total | Falhas (bug #) | Duração | Custo estimado |
+|---|---|---|---|---|---|---|
+| 04/12 ~12:48 | Playwright, listagem local | `92e01ca` + alterações locais | 12 testes listados, 0 executados | Aguardando a próxima execução na 8838 | 2,6 s | R$ 0 |
+| 04/12 ~12:49 | API em memória, IA falsa | `92e01ca` + alterações locais | 2/2 verificações OK: tarefa de ligação e sinalização antes da admissão, admitida e encerrada | Nenhuma | 2,3 s | R$ 0 |
+| 04/12 12:59 | contínuo :8838 | d14fcb4 | 8 ok, 0 falhas, 4 pulados | 41 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 13:15 | contínuo :8838 | 43a12ea | 8 ok, 0 falhas, 4 pulados | 51 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 13:31 | contínuo :8838 | cc1ed47 | 8 ok, 0 falhas, 4 pulados | 37 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 13:46 | contínuo :8838 | fc4c72e | 8 ok, 0 falhas, 4 pulados | 39 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 14:02 | contínuo :8838 | 5e66e87 | 8 ok, 0 falhas, 4 pulados | 47 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 14:18 | contínuo :8838 | 2e01e0c | 8 ok, 0 falhas, 4 pulados | 39 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 14:33 | contínuo :8838 | 2e01e0c | 8 ok, 0 falhas, 4 pulados | 44 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 14:49 | contínuo :8838 | 2e01e0c | 8 ok, 0 falhas, 4 pulados | 42 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 15:05 | contínuo :8838 | 2e01e0c | 8 ok, 0 falhas, 4 pulados | 48 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 15:21 | contínuo :8838 | 2e01e0c | 8 ok, 0 falhas, 4 pulados | 48 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 15:36 | contínuo :8838 | 2e01e0c | 8 ok, 0 falhas, 4 pulados | 50 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 17:20 | contínuo :8838 | 11f0ff6 | 8 ok, 0 falhas, 4 pulados | 54 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 17:20 (R20) | Playwright, listagem local | 11f0ff6 + alterações locais | 13 listados, 0 executados | 2,02 s | R$ 0 | Chromium a confirmar na 8838 |
+| 04/12 17:20 (R20) | API em memória, IA falsa | 11f0ff6 + alterações locais | 3/3: SMTP 503, orientação aos 180 dias e registro pós-teleconsulta | 0,57 s | R$ 0 | nenhum bug |
+| 04/12 17:20 (R20) | Coletor de console, eventos simulados | 11f0ff6 + alterações locais | 5/5 grupos de eventos OK | 0,002 s | R$ 0 | nenhum bug |
+| 04/12 17:30 (R21) | Playwright, listagem local | 242b87a + alterações locais | 15 listados, 0 executados | 2,15 s | R$ 0 | interface aguarda a 8838 |
+| 04/12 17:30 (R21) | Playwright, cenário só de API | 242b87a + alterações locais | 1 selecionado, 0 executados | 1,88 s | R$ 0 | worker local bloqueado por spawn EPERM |
+| 04/12 17:30 (R21) | API direta na 8832, IA falsa | 242b87a + alterações locais | 2/2: isolamento do link e dados agregados do território | 0,10 s | R$ 0 | nenhum bug |
+| 04/12 17:36 | contínuo :8838 | 242b87a | 11 ok, 0 falhas, 4 pulados | 51 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 17:41 (R22) | Playwright, listagem local | 1052644 + alterações locais | 19 listados, 0 executados | 2,18 s | R$ 0 | auditorias e teclado aguardam a 8838 |
+| 04/12 17:41 (R22) | HTTP direto :8832, IA falsa | 1052644 + alterações locais | 8 páginas OK, primeira checagem do episódio falhou | — | R$ 0 | expectativa da sondagem corrigida, sem bug do produto |
+| 04/12 17:41 (R22) | HTTP direto :8832, IA falsa | 1052644 + alterações locais | 8 páginas e episódio sintético OK | 0,15 s | R$ 0 | nenhum bug |
+| 04/12 17:47 (R23) | Playwright, listagem local | fba4fb7 + alterações locais | 21 listados, 0 executados | 2,35 s | R$ 0 | navegador aguarda a 8838 |
+| 04/12 17:48 (R23) | API direta na 8832, IA falsa | fba4fb7 + alterações locais | 1/1: 192 preservado no envio, na revisão após extração sintética e no link pessoal | 0,06 s | R$ 0 | nenhum bug |
+| 04/12 17:52 | contínuo :8838 | 0e334c7 | 15 ok, 2 falhas, 4 pulados | 67 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 17:55 (R24) | Playwright, listagem e sintaxe local | c4d37d9 + alterações locais | 21 listados, 0 executados | 4,04 s | R$ 0 | teleconsulta e e-mail aguardam confirmação na 8838 |
+| 04/12 17:55 (R24) | Verificação textual das capturas da 8838 | c4d37d9 + alterações locais | 2/2: orientação de consulta presencial e aviso de envio automático desativado | 0,18 s | R$ 0 | falhas nas expectativas dos testes |
+| 04/12 18:03 (R25) | Playwright, listagem e sintaxe local | 0bc0474 + alterações locais | 21 listados, 0 executados | 2,06 s | R$ 0 | teleconsulta e diagnóstico aguardam o Chromium externo |
+| 04/12 18:03 (R25) | TestClient, IA falsa | 0bc0474 + alterações locais | 2/2: avaliação agregada com supressão e episódio antes/depois da publicação | 0,13 s | R$ 0 | nenhum bug |
+| 04/12 18:08 | contínuo :8838 | 9305053 | 17 ok, 0 falhas, 4 pulados | 52 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 18:11 (R26) | Playwright, listagem e sintaxe local | 2009f8d + alterações locais | 21 listados, 0 executados | 1,96 s | R$ 0 | novos passos aguardam Chromium externo |
+| 04/12 18:11 (R26) | TestClient, IA e ASR falsos | 2009f8d + alterações locais | 2/2: publicação com SMTP 503 e auditoria sem conteúdo da consulta | 0,58 s | R$ 0 | nenhum bug |
+| 04/12 18:23 | contínuo :8838 | a2fdd36 | 16 ok, 1 falhas, 4 pulados | 61 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 18:26 (R27) | Playwright, listagem local | a2fdd36 + alterações locais | 22 listados, 0 executados | 1,84 s | R$ 0 | novos cenários aguardam Chromium externo |
+| 04/12 18:26 (R27) | TestClient, IA falsa | a2fdd36 + alterações locais | 2/2: diretório por bairro e caso da UBS Norte restrito à sua fila | 0,06 s | R$ 0 | nenhum bug |
+| 04/12 18:39 | contínuo :8838 | beda93d | 20 ok, 0 falhas, 4 pulados | 46 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 18:54 | contínuo :8838 | 930b6ab | 20 ok, 0 falhas, 4 pulados | 52 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 19:10 | contínuo :8838 | 4902b32 | 20 ok, 0 falhas, 4 pulados | 44 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 19:26 | contínuo :8838 | 624583c | 20 ok, 0 falhas, 4 pulados | 47 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |

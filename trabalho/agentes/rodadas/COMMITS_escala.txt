@@ -245,3 +245,50 @@ warning: in the working copy of 'base/infra/online/validar_backup.py', LF will b
  trabalho/agentes/rodadas/RESUMO_escala.txt   |  2 +
  trabalho/agentes/rodadas/escala_36_saida.md  |  5 ++
  11 files changed, 213 insertions(+), 12 deletions(-)
+warning: in the working copy of 'base/infra/online/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/validar_backup.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_eval_conversa.py', LF will be replaced by CRLF the next time Git touches it
+f08ab55 Codex (escala) · rodada 47: os fluxos podiam tentar o login antes de o servidor abrir a
+ base/tests/test_eval_conversa.py             | 12 +++++++++---
+ trabalho/BUGS_04-12.md                       |  1 +
+ trabalho/agentes/LOG_ESCALA.md               |  9 +++++++++
+ trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md |  4 ++++
+ trabalho/agentes/PEDIDOS_PARA_CODEX.md       |  4 ++++
+ trabalho/agentes/PEDIDOS_PARA_E2E.md         |  6 ++++++
+ trabalho/agentes/PEDIDOS_PARA_USABILIDADE.md |  5 +++++
+ trabalho/agentes/PROMPTS_RESULTADOS.md       |  2 ++
+ trabalho/agentes/rodadas/RESUMO_escala.txt   |  1 +
+ trabalho/agentes/rodadas/escala_47_saida.md  |  7 +++++++
+ 10 files changed, 48 insertions(+), 3 deletions(-)
+warning: in the working copy of 'base/infra/online/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/monitorar.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_eval_conversa.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/entregas/ESCALABILIDADE.md', LF will be replaced by CRLF the next time Git touches it
+f66a590 Codex (escala) · rodada 48: faltava relacionar os ensaios da API e do ASR à VM de refer
+ base/tests/test_eval_conversa.py            | 31 +++++++++++++++++++++++++++++
+ trabalho/agentes/LOG_ESCALA.md              | 10 ++++++++++
+ trabalho/agentes/PROMPTS_RESULTADOS.md      |  2 ++
+ trabalho/agentes/rodadas/RESUMO_escala.txt  |  2 ++
+ trabalho/agentes/rodadas/escala_48_saida.md |  5 +++++
+ trabalho/entregas/ESCALABILIDADE.md         | 11 ++++++++++
+ 6 files changed, 61 insertions(+)
+warning: in the working copy of 'trabalho/entregas/ESCALABILIDADE.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_orientacoes_replay_video.py', LF will be replaced by CRLF the next time Git touches it
+863c242 Codex (escala) · rodada 50: melhorias
+ base/tests/test_orientacoes_replay_video.py | 66 +++++++++++++++++++++++++++++
+ trabalho/agentes/rodadas/RESUMO_escala.txt  |  2 +
+ trabalho/agentes/rodadas/escala_50_saida.md |  0
+ trabalho/entregas/ESCALABILIDADE.md         | 15 ++++++-
+ 4 files changed, 82 insertions(+), 1 deletion(-)
+f43c6f6 Codex (escala) · rodada 51: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_51_saida.md | 0
+ 2 files changed, 2 insertions(+)
+d56adb5 Codex (escala) · rodada 52: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_52_saida.md | 0
+ 2 files changed, 2 insertions(+)
+3a463fd Codex (escala) · rodada 53: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_53_saida.md | 0
+ 2 files changed, 2 insertions(+)

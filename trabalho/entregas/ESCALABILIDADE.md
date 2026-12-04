@@ -48,7 +48,7 @@ Depois da medição, um envio extra para cada UBS pelo mesmo IP recebeu HTTP 429
 | Fila, Norte | 9 | 1.988 ms | 2.266 ms | 0 |
 | Painel, Norte | 5 | 3.264 ms | 3.661 ms | 0 |
 
-A vazão de 230,8 acolhimentos/min extrapola a janela medida. Um primeiro ensaio com a mesma carga levou 19,804 s e também terminou sem erros. O volume pequeno de leituras limita a interpretação dos percentis. Capacidade sustentada, filas com históricos longos, latência de rede externa e demanda simultânea de vídeo, ASR e NER seguem como **não medidas**.
+A vazão de 230,8 acolhimentos/min extrapola a janela medida. Um primeiro ensaio com a mesma carga levou 19,804 s e também terminou sem erros. O volume pequeno de leituras limita a interpretação dos percentis. Filas com históricos longos, latência de rede externa e demanda simultânea de vídeo, ASR e NER seguem como **não medidas**.
 
 ### Etapas do painel sob carga
 
@@ -62,6 +62,30 @@ A vazão de 230,8 acolhimentos/min extrapola a janela medida. Um primeiro ensaio
 | Requisição inteira no servidor | 3.376 ms | 4.672 ms |
 
 A cópia e o filtro incluíram a espera por acesso ao estado compartilhado. O ensaio mediu o tempo decorrido dessas etapas, incluindo contenção e escalonamento entre threads. Os percentis foram calculados por etapa e não podem ser somados. Com 12 leituras, o p95 corresponde ao máximo observado. A separação entre espera pelo bloqueio e tempo de processamento de cada etapa segue como **não medida**.
+
+### Painel após as otimizações de leitura
+
+Às 12h43 e 12h45 BRT de 04/12/2026, a mesma máquina repetiu o ensaio misto instrumentado com 60 entradas, até oito envios simultâneos e 1.000 casos iniciais nas duas UBS. As mudanças adiam a abertura de uma transação até encontrar check-ins vencidos e usam uma única leitura da cadeia de auditoria para filtrar os eventos da UBS e verificar os hashes. A integridade continua sendo verificada em toda a cadeia. A sessão de cada UBS confirmou os 630 e 430 casos esperados, com zero erros nas duas rodadas.
+
+| Operação | Antes p50 / p95 | Depois p50 / p95 | Respostas antes / depois |
+| --- | ---: | ---: | ---: |
+| Painel no servidor, duas UBS | 2.430 / 4.533 ms | 2.452 / 3.453 ms | 12 / 14 |
+| Painel HTTP, Centro | 2.337 / 4.304 ms | 2.481 / 3.091 ms | 6 / 7 |
+| Painel HTTP, Norte | 2.497 / 4.543 ms | 2.463 / 3.504 ms | 6 / 7 |
+| Entrada HTTP, duas UBS | 1.936 / 2.800 ms | 1.836 / 2.153 ms | 60 / 60 |
+
+O p95 do painel no servidor caiu 24% neste par de ensaios. Com essas amostras, o p95 é a maior latência observada. A janela de envios foi de 15,474 s antes e 13,954 s depois. A cópia dos casos da UBS e o filtro dos registros ainda concorrem pela trava de estado durante os envios. Reproduzir com `tools/carga.py --carga-mista --detalhar-painel --acolhimentos 60 --concorrencia 8`.
+
+### Quantas UBS cabem em uma VM
+
+A VM de referência da F10 tem 4 vCPUs, 8 GB e 50 GB de disco. No notebook, o ASR CPU `small` processou 1,50 min de áudio por minuto acumulado de CPU em uma amostra sintética de 120 s. Para dimensionar o piloto, a estimativa destina o equivalente a 2 vCPUs ao ASR durante 20 dias de 8 h. Isso dá `2 × 20 × 8 × 60 × 1,50 = 28.800` minutos de áudio por mês. Os cenários supõem um acolhimento por pessoa no mês e teleconsulta para 20%. Cada teleconsulta de 20 min pode gerar duas trilhas completas, somando 40 min de áudio para processar. [VM e ensaio de ASR da F10](DEPLOY_ONLINE.md#custo-do-servidor).
+
+| Cenário mensal por UBS | Teleconsultas | Minutos de áudio por UBS | UBS por VM pelo orçamento de ASR | Acolhimentos/min na média de expediente, somando as UBS |
+| --- | ---: | ---: | ---: | ---: |
+| 300 pessoas acompanhadas | 60 | 2.400 | 12 | 0,38 |
+| 1.600 pessoas acompanhadas | 320 | 12.800 | 2 | 0,33 |
+
+Como referência para a API, o ensaio local misto com duas UBS e 1.000 casos criou 60 acolhimentos em 15,596 s, com p95 de 2,24 s na entrada e até 3,69 s no painel, sem erros. A média de chegadas ao longo do expediente esconde picos. O ensaio usou IA simulada e NER desligado. Os valores de 12 e 2 UBS são estimativas de orçamento mensal de CPU. A capacidade da pilha completa na VM segue como **não medida**, incluindo CPU compartilhada com NER, filas em horário de pico, transcrições simultâneas, memória e tráfego TURN. [Rateio de custos](IMPLANTACAO_PILOTO_CUSTOS.md#custo-mensal-por-ubs-com-servidor-rateado).
 
 ## Custo marginal da IA
 
