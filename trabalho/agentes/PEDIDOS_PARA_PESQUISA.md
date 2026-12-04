@@ -42,3 +42,32 @@ Regras do briefing valem inteiras:
 - nada inventado;
 - você não escreve código;
 - só edita `trabalho/pesquisa_pitch/**` e `trabalho/entregas/PESQUISA_PITCH.md`.
+
+## 04/12 20h15 — fechar a pesquisa (prioridade máxima, nesta ordem)
+O Pedro monta os slides hoje à noite. Feche as seções que estão "Pendente." em `trabalho/entregas/PESQUISA_PITCH.md`:
+1. **§3 Acesso na APS:** espera para consulta, demanda espontânea, faltas (absenteísmo), cobertura da APS em Goiânia e desempenho no indicador de hipertensão do Previne/cofinanciamento (C5). Fonte oficial ou artigo, com ano e recorte.
+2. **§6 Concorrência e contexto:** iniciativas comparáveis no Brasil (telessaúde/APS digital, triagem e acompanhamento de HAS) e o que o AcolheAPS faz de diferente **hoje, no build** (edital, item 26).
+3. **§7 Relatos:** 2 ou 3 histórias públicas com fonte (reportagem, ouvidoria, relatório), resumidas sem identificar ninguém.
+4. Confira ou remova o único "[a conferir]" (24,2% do Plano Municipal).
+5. No fim, revise "10 números" e "Pitch reforçado, slide por slide" e escreva no topo do arquivo **"Pesquisa concluída em <data/hora>"**.
+Atenção a recortes: 4.969 (internações cardiovasculares sensíveis à APS, SIH, usado no resumo executivo) ≠ 9.866 (todas as circulatórias, RAG). Deixe isso explícito no slide do problema.
+
+## 04/12 20h40 — revisão do PR #30 do Bruno (prioridade 2, depois de fechar as §3, §6 e §7)
+O Claude revisou o PR #30 (viabilidade e escala). O código e as contas conferem. Faltam as afirmações de fonte externa abaixo.
+Leia os arquivos da branch de integração **sem trocar de branch**: `git show origin/integra/noite-04-12:trabalho/tarefas_extras/PESQUISA_VIABILIDADE_ESCALA.md` (e `.../entregas/VIABILIDADE_ESCALA_DOSSIE.md`, `.../entregas/IMPLANTACAO_PILOTO_CUSTOS.md`).
+Para cada item, abra a fonte primária e marque **[conferido]**, **[corrigir: valor certo + link]** ou **[remover]**:
+1. Informatiza APS (Portaria 2.983/2019) revogado pela Portaria GM/MS 3.493/2024.
+2. Programa SUS Digital: Portarias GM/MS 3.232/2024 e 3.333/2024 (PAISD).
+3. Censo UBS 2024: 94,6% com internet; 65,2% adequada; 52,2% adequada para webconferência.
+4. TIC Saúde 2024: 53% das UBS têm tablets.
+5. PNAD Contínua TIC 2024: 69,8% das pessoas de 60+ usam internet; 78,1% têm celular próprio. Compare com o seu número da TIC Domicílios 2025 (38% dos 60+ nunca acessaram) e diga qual usar no slide.
+6. TIC Domicílios 2024: 48,2% dos desconectados têm 60+.
+7. PNS 2019: HAS 36,6% (sem instrução/fund. incompleto), 56,6% (65–74), 62,1% (75+); 66,1% atendidos no SUS; 45,8% em UBS.
+8. Irving et al., BMJ Open: consulta média de 6–7 min (de qual país/ano? vale para o Brasil?).
+9. CPSI, LC 182/2021 arts. 13–15: até R$ 1,6 milhão e contratação subsequente sem nova licitação.
+10. Goiânia com ~75–107 UBS; Goiás com 1.255–1.402 UBS (CNES).
+11. AIH média de IAM R$ 5.764–6.015; microcusteio de AVC R$ 8.500–32.000+.
+12. "~70–75% do backend reaproveitado para DM2/pré-natal": sem medição, marque como hipótese ou remova.
+13. "CFM 2.454/2026" citada no PR: existe? Sobre o quê?
+14. Câmbio: os entregáveis usam R$ 5,50/US$ (VM = R$ 260,65/mês); a nota do Bruno ainda usa R$ 6,00. Não altere a nota; só registre.
+**Saída:** `trabalho/tarefas_extras/VERIFICACAO_PR30_CODEX.md` (tabela item · veredito · fonte · trecho literal curto), com a primeira linha **"Verificação concluída em <data/hora>"** quando terminar os 14. Não edite os arquivos do PR; o Claude aplica as correções.
