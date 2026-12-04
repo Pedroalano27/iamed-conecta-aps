@@ -473,3 +473,12 @@ def test_concordancia_recusada_apos_consulta_encerrada_e_encerramento_idempotent
     assert api.get(f"/api/acolhe/{cid}/consulta", headers=med).json()["concordancia"] == {
         "medico": True, "paciente": True,
     }
+
+    # Também recusa cliques atrasados de concordância quando a consulta já encerrou em estado "erro".
+    main.FILA[cid]["consulta"]["estado"] = "erro"
+    main.FILA[cid]["consulta"]["erro"] = "Sem áudio gravado."
+    assert api.post(f"/api/acolhe/{cid}/consulta/concordancia", headers=med, json={"concorda": False}).status_code == 409
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": False}).status_code == 409
+    assert api.get(f"/api/acolhe/{cid}/consulta", headers=med).json()["concordancia"] == {
+        "medico": True, "paciente": True,
+    }

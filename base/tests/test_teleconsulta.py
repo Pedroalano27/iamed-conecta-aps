@@ -630,3 +630,62 @@ def test_encerrar_sala_ou_piora_durante_gravacao_descarta_audio_e_limpa_estado_f
     assert cid2 not in videochamada._AUDIOS
     assert cid2 not in videochamada._SINAIS
     assert api.post(f"/api/acolhe/{cid2}/consulta/audio?falante=medico&seq=1", headers=med, content=b"mais").status_code == 409
+
+
+def test_revogacao_rapida_exige_novo_seq0_e_impede_audio_orfao_sem_cabecalho(api, monkeypatch):
+    caso = criar_caso_elegivel(api)
+    cid = caso["id"]
+    med = entrar_equipe(api, "medico")
+    pac = {"X-Episodio": caso["token_paciente"]}
+
+    assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+    admitir(api, cid, med, pac)
+    assert api.post(f"/api/acolhe/{cid}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": True}).status_code == 200
+    assert api.post(f"/api/acolhe/{cid}/consulta/audio?falante=medico&seq=0", headers=med, content=b"HEADER_ANTIGO").status_code == 200
+    assert api.post(f"/api/acolhe/{cid}/consulta/audio?falante=medico&seq=1", headers=med, content=b"-PARTE1").status_code == 200
+
+    # Paciente revoga e rapidamente volta a concordar antes do próximo poll do médico:
+    # o áudio anterior é descartado e qualquer pedaço órfão (seq > 0) do MediaRecorder antigo é recusado com 409.
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": False}).status_code == 200
+    assert cid not in videochamada._AUDIOS
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": True}).status_code == 200
+
+    orfao_m = api.post(f"/api/acolhe/{cid}/consulta/audio?falante=medico&seq=2", headers=med, content=b"-ORFAO")
+    assert orfao_m.status_code == 409 and "reiniciada" in orfao_m.json()["detail"]
+    orfao_p = api.post(f"/api/acolhe/{cid}/consulta/audio?falante=paciente&seq=1", headers=med, content=b"-ORFAO-P")
+    assert orfao_p.status_code == 409 and "reiniciada" in orfao_p.json()["detail"]
+    assert cid not in videochamada._AUDIOS
+
+    # Quando o MediaRecorder reinicia emitindo novo seq=0, os pedaços seguintes voltam a ser aceitos normalmente.
+    assert api.post(f"/api/acolhe/{cid}/consulta/audio?falante=medico&seq=0", headers=med, content=b"NOVO_HDR").status_code == 200
+    assert api.post(f"/api/acolhe/{cid}/consulta/audio?falante=medico&seq=1", headers=med, content=b"-OK").status_code == 200
+    # A trilha do paciente ainda exige seu próprio seq=0 antes de aceitar seq > 0.
+    assert api.post(f"/api/acolhe/{cid}/consulta/audio?falante=paciente&seq=1", headers=med, content=b"-SEM-HDR").status_code == 409
+    assert api.post(f"/api/acolhe/{cid}/consulta/audio?falante=paciente&seq=0", headers=med, content=b"PAC_HDR").status_code == 200
+    assert cid not in videochamada._REINICIAR_TRILHAS
+
+    recebidos = []
+    monkeypatch.setattr(videochamada, "transcrever_audio", lambda audio, _tipo: (
+        recebidos.append(audio) or {
+            "segmentos": [{"inicio": 0.0, "fim": 1.0, "texto": "Manter losartana. Se dor no peito ligue 192."}],
+            "duracao": 1.0,
+            "segundos": 0.1,
+        }
+    ))
+    monkeypatch.setattr(resumo_consulta, "complete_json", lambda *a, **k: ({
+        "motivo": [], "pontos": [],
+        "decisoes": [{"texto": "Manter losartana.", "segmento": "s1", "evidencia": "Manter losartana"}],
+        "pendencias": [],
+    }, "teste"))
+    monkeypatch.setattr(orientacoes, "complete_json", lambda *a, **k: ({
+        "itens": [
+            {"tipo": "decisao", "texto_paciente": "Continue a losartana.", "segmento": "s1", "evidencia": "Manter losartana"},
+            {"tipo": "sinal_alerta", "texto_paciente": "Dor no peito: ligue 192.", "segmento": "s1", "evidencia": "dor no peito ligue 192"},
+        ],
+        "pendencias": [],
+    }, "teste"))
+
+    assert api.post(f"/api/acolhe/{cid}/consulta/encerrar", headers=med).status_code == 202
+    assert recebidos == [b"NOVO_HDR-OK", b"PAC_HDR"]
+    assert all(b"HEADER_ANTIGO" not in a and b"ORFAO" not in a for a in recebidos)

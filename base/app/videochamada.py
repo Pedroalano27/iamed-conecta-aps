@@ -47,6 +47,7 @@ TIPOS_SINAL_AUDITADOS = frozenset({"offer", "answer", "bye"})
 _TRAVA = RLock()
 _SINAIS: dict[str, dict[str, Any]] = {}  # item_id -> {"sala": str, "seq": int, "sinais": list[dict]}
 _AUDIOS: dict[str, dict[str, Any]] = {}  # item_id -> {"sala": str, "trilhas": {...}, "total_bytes": int}
+_REINICIAR_TRILHAS: dict[str, tuple[str, set[str]]] = {}  # item_id -> (sala, trilhas que exigem seq=0 após revogação)
 _PROCESSANDO: set[str] = set()  # item_id com pipeline de encerramento em execução
 
 
@@ -145,10 +146,12 @@ def limpar_memoria(item_id: str | None = None) -> None:
         if item_id is None:
             _SINAIS.clear()
             _AUDIOS.clear()
+            _REINICIAR_TRILHAS.clear()
             _PROCESSANDO.clear()
         else:
             _SINAIS.pop(item_id, None)
             _AUDIOS.pop(item_id, None)
+            _REINICIAR_TRILHAS.pop(item_id, None)
             _PROCESSANDO.discard(item_id)
 
 
@@ -209,6 +212,8 @@ def _garantir_consulta(item: dict) -> dict[str, Any]:
         sala_atual is not None and atual.get("sala") is not None and atual.get("sala") != sala_atual
     ):
         limpar_audios(item["id"])
+        with _TRAVA:
+            _REINICIAR_TRILHAS.pop(item["id"], None)
         item["consulta"] = _consulta_padrao(sala_atual)
         return item["consulta"]
     if sala_atual is not None and atual.get("sala") is None:
@@ -267,8 +272,12 @@ def estado_medico(item: dict) -> dict[str, Any]:
 
 
 def _revogar_gravacao(item_id: str, consulta: dict[str, Any]) -> None:
-    """Ao retirar concordância, descarta áudio temporário e interrompe o estado de gravação."""
+    """Ao retirar concordância, descarta áudio temporário, interrompe gravação e exige novo seq=0."""
     limpar_audios(item_id)
+    sala_nome = consulta.get("sala")
+    if isinstance(sala_nome, str) and sala_nome:
+        with _TRAVA:
+            _REINICIAR_TRILHAS[item_id] = (sala_nome, {"medico", "paciente"})
     if consulta.get("estado") == "gravando":
         consulta["estado"] = "aguardando"
 
@@ -289,6 +298,13 @@ def _purgar_salas_inativas(casos: dict[str, dict]) -> None:
     for cid in audios_inativos:
         _AUDIOS.pop(cid, None)
 
+    reinicios_inativos = [
+        cid for cid, (sala_r, _) in _REINICIAR_TRILHAS.items()
+        if cid not in casos or _nome_sala(casos[cid]) != sala_r
+    ]
+    for cid in reinicios_inativos:
+        _REINICIAR_TRILHAS.pop(cid, None)
+
 
 def _obter_fila_sinais(casos: dict[str, dict], item: dict) -> dict[str, Any]:
     """Devolve a fila de sinais da sala aberta; recusa com 409 se a sala estiver fechada."""
@@ -298,6 +314,7 @@ def _obter_fila_sinais(casos: dict[str, dict], item: dict) -> dict[str, Any]:
         if not sala_nome:
             _SINAIS.pop(item_id, None)
             _AUDIOS.pop(item_id, None)
+            _REINICIAR_TRILHAS.pop(item_id, None)
             raise HTTPException(409, "A sala de vídeo está fechada.")
         atual = _SINAIS.get(item_id)
         if atual is None or atual.get("sala") != sala_nome:
@@ -746,7 +763,7 @@ def rotas(
         with alterar():
             item = _caso_medico(item_id, s)
             c = _garantir_consulta(item)
-            if not _nome_sala(item) and c.get("estado") in ("transcrevendo", "gerando", "pronto"):
+            if not _nome_sala(item) and c.get("estado") in ("transcrevendo", "gerando", "pronto", "erro"):
                 raise HTTPException(409, "A consulta já foi encerrada.")
             c["concordancia"]["medico"] = body.concorda
             if not body.concorda:
@@ -763,7 +780,7 @@ def rotas(
             if atual is None:
                 raise HTTPException(401, "Link inválido ou vencido. Procure a sua UBS ou o seu ACS. Em caso de urgência ligue 192.")
             c = _garantir_consulta(atual)
-            if not _nome_sala(atual) and c.get("estado") in ("transcrevendo", "gerando", "pronto"):
+            if not _nome_sala(atual) and c.get("estado") in ("transcrevendo", "gerando", "pronto", "erro"):
                 raise HTTPException(409, "A consulta já foi encerrada.")
             c["concordancia"]["paciente"] = body.concorda
             if not body.concorda:
@@ -782,6 +799,7 @@ def rotas(
             with _TRAVA:
                 _SINAIS.pop(item_id, None)
                 _AUDIOS.pop(item_id, None)
+                _REINICIAR_TRILHAS.pop(item_id, None)
         return estado_medico(item)
 
     @r.post("/api/acolhe/{item_id}/consulta/audio")
@@ -817,11 +835,26 @@ def rotas(
                 raise HTTPException(404, "Caso não encontrado.")
             if not _nome_sala(atual):
                 _AUDIOS.pop(item_id, None)
+                _REINICIAR_TRILHAS.pop(item_id, None)
                 raise HTTPException(409, "A sala de vídeo está fechada.")
             c_atual = _consulta_efetiva(atual)
             if not _transcricao_ligada(atual, c_atual):
                 _AUDIOS.pop(item_id, None)
                 raise HTTPException(409, "A gravação só é aceita depois que o médico e o paciente concordarem.")
+            sala_atual = _nome_sala(atual)
+            reinicio = _REINICIAR_TRILHAS.get(item_id)
+            exigia_seq0 = False
+            if reinicio is not None:
+                sala_reinicio, pendentes = reinicio
+                if sala_reinicio != sala_atual:
+                    _REINICIAR_TRILHAS.pop(item_id, None)
+                elif falante in pendentes:
+                    if seq > 0:
+                        raise HTTPException(
+                            409,
+                            "A gravação foi reiniciada após mudança na concordância. Aguarde o reinício automático.",
+                        )
+                    exigia_seq0 = True
             pacote = _obter_pacote_audio(casos, atual)
             trilha = pacote["trilhas"][falante]
             chunks = trilha["chunks"]
@@ -840,6 +873,11 @@ def rotas(
             if not _transcricao_ligada(atual):
                 _AUDIOS.pop(item_id, None)
                 raise HTTPException(409, "A gravação só é aceita depois que o médico e o paciente concordarem.")
+            if exigia_seq0 and item_id in _REINICIAR_TRILHAS:
+                _, pendentes = _REINICIAR_TRILHAS[item_id]
+                pendentes.discard(falante)
+                if not pendentes:
+                    _REINICIAR_TRILHAS.pop(item_id, None)
             entrar_em_gravacao = c_atual["estado"] != "gravando"
 
         if entrar_em_gravacao:
@@ -879,6 +917,7 @@ def rotas(
             with _TRAVA:
                 # Fecha a sala e descarta sinais em memória; o paciente encerra ao receber 409 no polling.
                 _SINAIS.pop(item_id, None)
+                _REINICIAR_TRILHAS.pop(item_id, None)
                 pacote_audio = _AUDIOS.pop(item_id, None)
 
             audit.registrar("video_sinal", s["usuario"], {"id": item_id, "de": "medico", "tipo": "bye"})
