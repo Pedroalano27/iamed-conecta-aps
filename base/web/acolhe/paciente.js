@@ -415,7 +415,12 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       const finalText = human ? "Seu pedido de atendimento humano foi registrado. A equipe fará contato para ouvir você e confirmar as informações." : result.mensagem_paciente;
       showStep("resposta");
       if (result.ligar_192 || emergencyShown) emergency(false);
-      $("resposta-conteudo").innerHTML = `<h3>Próximo passo</h3><p class="lead">${esc(finalText)}</p>${warningsHTML(result.avisos)}${iaWarning(result)}<p>A equipe decide o atendimento depois de conferir as informações.</p>${ubsEscolhida ? `<p class="small">Sua UBS: <strong>${esc(ubsEscolhida.nome)}</strong> · ${esc(ubsEscolhida.endereco)} · Telefone ${esc(ubsEscolhida.telefone)}</p>` : ""}`;
+      const avisosInternos = new Set(["ia_indisponivel", "ner_indisponivel", "alarme_contradito", "menor_de_idade", "acompanhamento_presencial_cfm"]);
+      const avisosPaciente = (result.avisos || []).filter(a => !avisosInternos.has(a?.tipo));
+      const avisoLeituraEquipe = result.erro_ia
+        ? '<div class="warning"><strong>Relato recebido para leitura direta pela equipe</strong><br>A equipe da UBS vai ler o que você contou diretamente e entrar em contato com você.</div>'
+        : "";
+      $("resposta-conteudo").innerHTML = `<h3>Próximo passo</h3><p class="lead">${esc(finalText)}</p>${warningsHTML(avisosPaciente)}${avisoLeituraEquipe}<p>A equipe decide o atendimento depois de conferir as informações.</p>${ubsEscolhida ? `<p class="small">Sua UBS: <strong>${esc(ubsEscolhida.nome)}</strong> · ${esc(ubsEscolhida.endereco)} · Telefone ${esc(ubsEscolhida.telefone)}</p>` : ""}`;
       $("ver-caso-demo").href = caseURL("caso", result.id);
       // Link do paciente: o token fica só neste aparelho e dá acesso apenas a este atendimento.
       if (result.token_paciente) {
