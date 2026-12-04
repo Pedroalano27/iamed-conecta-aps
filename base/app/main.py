@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager, contextmanager
 from copy import deepcopy
-from functools import wraps
+from functools import partial, wraps
 from threading import RLock
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, FiniteFloat, ValidationError, field_valid
 
 from . import audit, painel, pec, sessao
 from .config import ROOT, env, load_task
-from .entrada_publica import MAX_RELATO, rotas_publicas
+from .entrada_publica import MAX_RELATO, rotas_publicas, verificar_cota_conversa
 from .extract import extrair
 from .orientacoes import remedios_citados
 from .persistencia import BANCO_PADRAO, Banco, BancoIndisponivel
@@ -107,11 +107,15 @@ async def _banco_indisponivel(_request, _erro):
 
 
 @app.middleware("http")
-async def _sempre_atual(request, call_next):
-    """Telas sempre revalidadas: ninguém demonstra (nem usa) uma versão antiga do protótipo por cache do navegador."""
+async def _cabecalhos_resposta(request, call_next):
     resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "SAMEORIGIN"
+    resp.headers["Referrer-Policy"] = "no-referrer"
     if request.url.path.startswith("/static/"):
         resp.headers["Cache-Control"] = "no-cache"
+    elif request.url.path.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-store"
     return resp
 
 
@@ -376,12 +380,18 @@ def _registrar_leitura(item_id: str, regras: dict, extr, erro_ia, relato_mascara
 
 
 @rotas_publicas.post("/api/acolhe/entrada")
-def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks):
+def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks, request: Request = None):
     if not a.consentimento:
         raise HTTPException(400, "Sem consentimento não registramos o relato. Em caso de urgência ligue 192.")
     regras = _regras_has()
     # 1) Alarme no formulário decide ANTES da IA: resposta imediata, sem esperar o LLM.
     pre = triagem.decidir(regras, a.alarmes, [], a.pa_referida, a.dias_desde_presencial, a.gestante, cobrar_alarmes=True)
+    espera = request.state.espera_publica if request is not None else None
+    if espera is not None:
+        mensagem = (pre["mensagem_paciente"] if pre["ligar_192"] else
+                    "Muitos envios pela mesma conexão. Aguarde um pouco e tente enviar novamente.")
+        return JSONResponse({"detail": mensagem, "ligar_192": pre["ligar_192"]}, status_code=429,
+                            headers={"Retry-After": str(espera)})
     agora_192 = pre["ligar_192"] and a.relato.strip()
     if agora_192:
         # "Ligue 192" volta na hora; a IA lê o relato depois, só para a equipe (o paciente já está na tela de emergência).
@@ -934,16 +944,17 @@ class TurnoAcolhimento(BaseModel):
 
 
 @rotas_publicas.post("/api/conversa/acolhimento")
-def conversa_acolhimento(t: TurnoAcolhimento):
+def conversa_acolhimento(t: TurnoAcolhimento, request: Request):
     """Um turno do acolhimento guiado. Nada é guardado: o navegador manda o histórico e recebe a próxima fala."""
     if not t.consentimento:
         raise HTTPException(400, "Sem consentimento não registramos o relato. Em caso de urgência ligue 192.")
+    espera = request.state.espera_publica
     try:
         r = conversa.turno_acolhimento(_regras_has(), [m.model_dump() for m in t.historico], t.alarmes,
-                                       t.quem_preenche, t.perguntados)
+                                       t.quem_preenche, t.perguntados, antes_da_ia=partial(verificar_cota_conversa, espera))
     except LLMIndisponivel as e:
         raise HTTPException(503, f"O assistente está indisponível agora ({e}). Escreva do seu jeito no campo de texto.")
-    if r["confirmar"] or r["bloqueada"]:  # sem conteúdo: só o que aconteceu
+    if espera is None and (r["confirmar"] or r["bloqueada"]):  # sem conteúdo: só o que aconteceu
         audit.registrar("conversa_" + ("pergunta_fixa_refeita" if r["confirmar"] else "resposta_bloqueada"), "paciente",
                         {"campo": (r["confirmar"] or {}).get("id"), "motivo": r["bloqueada"], "origem": r["origem"]})
     return r
@@ -955,12 +966,13 @@ class AjudaPergunta(BaseModel):
 
 
 @rotas_publicas.post("/api/conversa/pergunta")
-def conversa_pergunta(a: AjudaPergunta):
+def conversa_pergunta(a: AjudaPergunta, request: Request):
     """ "Não entendi": a IA explica a pergunta com outras palavras; o lembrete de qual botão tocar é fixo."""
     regras = _regras_has()
     if a.pergunta_id not in conversa.perguntas(regras):
         raise HTTPException(404, "Pergunta não encontrada.")
-    return conversa.ajuda_pergunta(regras, a.pergunta_id, a.duvida)
+    return conversa.ajuda_pergunta(regras, a.pergunta_id, a.duvida,
+                                   antes_da_ia=partial(verificar_cota_conversa, request.state.espera_publica))
 
 
 class DuvidaPaciente(BaseModel):

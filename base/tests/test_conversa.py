@@ -138,6 +138,21 @@ def test_ner_exigido_fora_do_ar_falha_fechado(monkeypatch):
     assert r.status_code == 503 and not llm.chamadas
 
 
+def test_ajuda_com_duvida_e_ner_fora_do_ar_mantem_pergunta_e_lembrete(monkeypatch):
+    monkeypatch.setenv("PII_EXIGIR_NER", "1")
+    llm = LLM()
+    monkeypatch.setattr(conversa, "complete_json", llm)
+    c = TestClient(main.app, raise_server_exceptions=False)
+
+    r = c.post("/api/conversa/pergunta", json={"pergunta_id": "dor_peito", "duvida": "Pode explicar a pergunta?"})
+
+    assert r.status_code == 200
+    assert r.json()["origem"] == "fixa"
+    assert REGRAS["alarmes"]["dor_peito"] in r.json()["explicacao"]
+    assert r.json()["lembrete"] == conversa.LEMBRETE["imediato"]
+    assert not llm.chamadas
+
+
 def test_limite_de_turnos_sugere_enviar(monkeypatch):
     r = turno(LLM(), monkeypatch, [f"resposta {i}" for i in range(conversa.MAX_TURNOS + 1)]).json()
     assert r["pronto"] and r["resposta"] == conversa.FIM

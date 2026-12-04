@@ -22,3 +22,4 @@ trabalho/revisao_cruzada/referencias/
 # Laço dos agentes: cópias e patches locais de reserva (grandes, não versionar)
 trabalho/agentes/snapshot_*/
 trabalho/agentes/rodadas/*.patch
+base/.codex-*/

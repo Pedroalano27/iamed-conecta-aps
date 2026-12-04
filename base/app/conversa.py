@@ -16,6 +16,7 @@ O que NÃO passa pela IA (código fixo, testado):
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from .extract import LIMIAR_EVIDENCIA, _norm, _verifica
 from .extract_regex import NEG, PADROES
@@ -186,7 +187,8 @@ def _confirmar(p: dict) -> dict:
             "pronto": False, "origem": "regra", "bloqueada": None}
 
 
-def turno_acolhimento(regras: dict, historico: list[dict], alarmes: dict, quem: str, perguntados: list[str]) -> dict:
+def turno_acolhimento(regras: dict, historico: list[dict], alarmes: dict, quem: str, perguntados: list[str], *,
+                      antes_da_ia: Callable[[], None] | None = None) -> dict:
     qs = perguntas(regras)
     hist = _limpar_historico(historico)
     falas = [m for m in hist if m["papel"] == "pessoa"]
@@ -203,6 +205,8 @@ def turno_acolhimento(regras: dict, historico: list[dict], alarmes: dict, quem: 
         return {"resposta": FIM, "confirmar": None, "sugestoes": [], "pronto": True, "origem": "fixa", "bloqueada": None}
 
     # 2) IA conduz a conversa (texto mascarado; nada fica gravado).
+    if antes_da_ia is not None:
+        antes_da_ia()
     form = "\n".join(f"- {qs[k]['texto']} {({'sim': 'Sim', 'nao': 'Não', 'nao_sei': 'Não sei'}).get(v, 'sem resposta')}"
                      for k, v in (alarmes or {}).items() if k in qs) or "- (sem respostas)"
     conversa = "\n".join(f"{'Pessoa' if m['papel'] == 'pessoa' else 'Assistente'}: {m['texto']}" for m in hist)
@@ -249,15 +253,19 @@ LEMBRETE = {
 }
 
 
-def ajuda_pergunta(regras: dict, pid: str, duvida: str = "") -> dict:
+def ajuda_pergunta(regras: dict, pid: str, duvida: str = "", *, antes_da_ia: Callable[[], None] | None = None) -> dict:
     p = perguntas(regras)[pid]
     duvida = re.sub(r"\s+", " ", duvida or "").strip()[:MAX_CHARS]
     imediatos = [k for k, q in perguntas(regras).items() if q["nivel"] == "imediato"]
     if duvida and sinal_agora(duvida, imediatos):
         return {"explicacao": "Se você está com isso agora, não espere: ligue 192.", "lembrete": LEMBRETE[p["nivel"]],
                 "origem": "regra", "bloqueada": None}
-    user = f"PERGUNTA DO FORMULÁRIO: {p['texto']}" + (f"\nDÚVIDA DA PESSOA:\n\"\"\"\n{_mascarar(duvida)}\n\"\"\"" if duvida else "")
+    if antes_da_ia is not None:
+        antes_da_ia()
     try:
+        user = f"PERGUNTA DO FORMULÁRIO: {p['texto']}"
+        if duvida:
+            user += f"\nDÚVIDA DA PESSOA:\n\"\"\"\n{_mascarar(duvida)}\n\"\"\""
         # Sem dúvida escrita não há dado pessoal: a explicação pode ser gravada para o replay (só com LLM_RECORD=1).
         bruto, origem = complete_json(SISTEMA_PERGUNTA, user, ESQUEMA_PERGUNTA, gravar=not duvida)
     except LLMIndisponivel:
