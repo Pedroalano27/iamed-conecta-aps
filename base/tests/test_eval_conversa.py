@@ -176,6 +176,37 @@ def test_simulacao_pula_conversa_quando_formulario_ja_marca_alarme(monkeypatch, 
     assert run_conversa.resumo([resultado])["192_na_conversa"] == 0
 
 
+def test_cli_exclui_fala_vazia_do_simulador_sem_descartar_um_nao_sei(tmp_path, monkeypatch):
+    persona = {"persona": "Quer renovar a receita.", "verdade": {"sinais": []}}
+    fonte = tmp_path / run_conversa.CONJUNTOS["dev"]
+    fonte.write_text(json.dumps([{**persona, "id": nome} for nome in ("vazia", "nao_sei")]), encoding="utf-8")
+    saida = tmp_path / "saida.json"
+    monkeypatch.setattr(sys, "argv", ["run_conversa", "--parte", "dev", "--gasto-anterior", "0", "--saida", str(saida)])
+    monkeypatch.setattr(run_conversa, "AQUI", tmp_path)
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+    monkeypatch.setattr(run_conversa.conversa, "_mascarar", lambda texto: texto)
+    falas = iter([" \t\n ", "Não sei."])
+    monkeypatch.setattr(run_conversa, "complete_json", lambda *_, **__: ({"fala": next(falas)}, "simulado"))
+    monkeypatch.setattr(run_conversa.conversa, "turno_acolhimento",
+                        lambda _, historico, *__: {"resposta": "Tudo bem.", "pronto": bool(historico)})
+    extracoes = []
+
+    def extrair(_task, relato, _contexto):
+        extracoes.append(relato)
+        return {"campos": []}
+
+    monkeypatch.setattr(run_conversa, "extrair", extrair)
+
+    assert run_conversa.main() == 1
+    resultado = json.loads(saida.read_text(encoding="utf-8"))
+    assert resultado["previstos"] == 2
+    assert not resultado["completa"]
+    assert not resultado["travas_de_triagem_ok"]
+    assert resultado["falhas"] == [{"id": "vazia", "erro": "O paciente simulado retornou uma fala vazia."}]
+    assert [caso["id"] for caso in resultado["casos"]] == ["nao_sei"]
+    assert extracoes == ["Não sei.", "Não sei."]
+
+
 def test_cli_distingue_consumo_do_acolhimento_das_chamadas_de_avaliacao(tmp_path, monkeypatch):
     persona = {"id": "sintetico", "persona": "Quer renovar a receita.", "verdade": {"sinais": []}}
     fonte = tmp_path / run_conversa.CONJUNTOS["dev"]

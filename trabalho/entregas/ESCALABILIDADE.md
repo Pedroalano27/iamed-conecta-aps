@@ -63,6 +63,17 @@ A vazão de 230,8 acolhimentos/min extrapola a janela medida. Um primeiro ensaio
 
 A cópia e o filtro incluíram a espera por acesso ao estado compartilhado. O ensaio mediu o tempo decorrido dessas etapas, incluindo contenção e escalonamento entre threads. Os percentis foram calculados por etapa e não podem ser somados. Com 12 leituras, o p95 corresponde ao máximo observado. A separação entre espera pelo bloqueio e tempo de processamento de cada etapa segue como **não medida**.
 
+### Quantas UBS cabem em uma VM
+
+A VM de referência da F10 tem 4 vCPUs, 8 GB e 50 GB de disco. No notebook, o ASR CPU `small` processou 1,50 min de áudio por minuto acumulado de CPU em uma amostra sintética de 120 s. Para dimensionar o piloto, a estimativa destina o equivalente a 2 vCPUs ao ASR durante 20 dias de 8 h. Isso dá `2 × 20 × 8 × 60 × 1,50 = 28.800` minutos de áudio por mês. Os cenários supõem um acolhimento por pessoa no mês e teleconsulta para 20%. Cada teleconsulta de 20 min pode gerar duas trilhas completas, somando 40 min de áudio para processar. [VM e ensaio de ASR da F10](DEPLOY_ONLINE.md#custo-do-servidor).
+
+| Cenário mensal por UBS | Teleconsultas | Minutos de áudio por UBS | UBS por VM pelo orçamento de ASR | Acolhimentos/min na média de expediente, somando as UBS |
+| --- | ---: | ---: | ---: | ---: |
+| 300 pessoas acompanhadas | 60 | 2.400 | 12 | 0,38 |
+| 1.600 pessoas acompanhadas | 320 | 12.800 | 2 | 0,33 |
+
+Como referência para a API, o ensaio local misto com duas UBS e 1.000 casos criou 60 acolhimentos em 15,596 s, com p95 de 2,24 s na entrada e até 3,69 s no painel, sem erros. A média de chegadas ao longo do expediente esconde picos. O ensaio usou IA simulada e NER desligado. Os valores de 12 e 2 UBS são estimativas de orçamento mensal de CPU. A capacidade da pilha completa na VM segue como **não medida**, incluindo CPU compartilhada com NER, filas em horário de pico, transcrições simultâneas, memória e tráfego TURN. [Rateio de custos](IMPLANTACAO_PILOTO_CUSTOS.md#custo-mensal-por-ubs-com-servidor-rateado).
+
 ## Custo marginal da IA
 
 O ensaio com S5-br-sp registrou **R$ 0,017 por acolhimento** e **R$ 0,013 por teleconsulta** para os dois rascunhos, com transcrição local. Para 300 pessoas que façam um acolhimento e um check-in de rotina no mês, a projeção é de **R$ 5,10 por UBS/mês** em chamadas de acolhimento. O check-in de rotina usa regras locais. Hospedagem, energia, tempo da equipe e uso do tira-dúvidas seguem como **não medidos**. [Medição de tokens](medicoes/custo_2026-12-04.json) · [Tarifa da Maritaca](https://docs.maritaca.ai/en/precos) · [Cenários do piloto](IMPLANTACAO_PILOTO_CUSTOS.md#2-custo-da-ia-por-paciente-e-por-ubs).

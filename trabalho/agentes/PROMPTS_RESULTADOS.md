@@ -25,6 +25,8 @@ Desde a Rodada 62, o relatório também conta em `192_no_envio` os casos em que 
 
 Desde a Rodada 63, `uso.por_grupo.acolhimento_guiado` mede as chamadas do assistente e da extração prevista no percurso completo. As falas do paciente simulado e a extração do cenário com apenas a primeira fala têm contagens próprias. Para medir a meta C4, compare chamadas e tokens do acolhimento guiado por persona em execuções completas do mesmo conjunto, com contagem de tokens disponível. O orçamento da F5 continua usando o total das três partes. O relatório histórico do dev v1 só tem o total combinado.
 
+Desde a Rodada 64, uma fala vazia do paciente simulado registra uma falha para a persona e torna a avaliação incompleta. Uma resposta explícita como «Não sei.» continua válida. O consumo da chamada permanece no relatório.
+
 Desde a rodada 14, a mediana de turno é a média dos dois valores centrais quando há um número par de medições. O p90 é o primeiro valor que cobre pelo menos 90% dos turnos.
 
 Comandos na ordem da fila, a partir de `base`, com a credencial já presente no ambiente. Em cada execução, usar como `VALOR` o `gasto_acumulado_com_reserva_reais` mais recente. O dev v1 da conversa já foi medido.
