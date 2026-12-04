@@ -56,3 +56,17 @@ Isso é o que mais pesa na nota de usabilidade e acessibilidade da banca. Ataque
 - **IDs, `data-*` e funções** usados pelo JS e pelos testes não podem ser renomeados nem removidos (veja `REGRAS_COMUNS.md`). Se precisar, peça ao Codex.
 - **Fluxos fixos:** não mude a ordem nem a lógica dos fluxos clínicos: alarme antes da IA, "Sim" vai direto ao 192, a resposta nova só sobe a gravidade. Mudar **como** aparece pode; mudar **o que** acontece não.
 - **Rodadas pequenas:** escolha **1 a 3** melhorias, faça, rode os testes, registre e pare. A próxima rodada continua da sua fila no log.
+
+# PRIORIDADE DA NOITE (04/12, a partir de 01:40): substitui a fila anterior
+Leia `trabalho/agentes/TELECONSULTA_E2E.md` (o contrato da API e a sua parte: A1–A5) e siga essa ordem. A meta é que o médico no computador e o paciente no **celular** (pelo link *Meu atendimento*, em HTTPS) façam a consulta por vídeo. Ao desligar, a transcrição e os dois rascunhos aparecem sozinhos, e as orientações só chegam ao paciente depois de aprovadas.
+- Celular primeiro: botões grandes, vertical, permissão de câmera e microfone explicada antes de o navegador pedir, e o que fazer se a pessoa negar.
+- Não prometam o que não existe (item 26). Enquanto uma rota do Codex ainda não existir (404), mostrem uma mensagem honesta e sigam.
+- Arquivos novos seus: `base/web/acolhe/videochamada.js` (e o CSS em `styles.css`).
+
+Depois da fila, sigam sozinhos a noite toda:
+- revisão de usabilidade e acessibilidade do fluxo inteiro (paciente, equipe, teleconsulta, cuidado, painel), no celular e no computador;
+- a identificação do paciente (passo novo) e o bloco `#rpc-identificacao`;
+- consistência visual e textos claros para quem lê pouco;
+- uma melhoria de cada vez, sempre com os testes verdes.
+
+Não precisam mandar nada para o Claude: o laço testa e **commita sozinho** cada rodada verde.

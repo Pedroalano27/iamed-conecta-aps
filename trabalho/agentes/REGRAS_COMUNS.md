@@ -19,7 +19,7 @@ Vocês dois trabalham **ao mesmo tempo, na mesma pasta**, em rodadas contínuas 
 **Dados**
 3. Apagar `base/data/cache/`, `base/data/audit.jsonl`, `base/data/demo_cache/` ou qualquer coisa em `trabalho/` que não seja seu.
 4. Usar dado real de paciente. Só dados inventados.
-5. Chamar LLM de verdade (Gemini, Claude etc.). Nos testes, usem `LLM_PROVIDER=mock`, monkeypatch ou o servidor de teste (`base/web/acolhe/tests/servidor.py`), que tem IA falsa.
+5. Chamar LLM de verdade (Gemini, Claude etc.). Nos testes, usem `LLM_PROVIDER=mock`, monkeypatch ou o servidor de teste (`base/web/acolhe/tests/servidor.py`), que tem IA falsa. **Única exceção:** o Codex pode rodar `base/tools/smoke_maritaca.py` até 3 vezes por rodada (ver `BRIEF_CODEX.md`).
 
 **Regras clínicas** (só o João Pedro/Godoy, de Medicina, muda)
 6. Não mexam em nenhum destes:
@@ -39,7 +39,7 @@ Vocês dois trabalham **ao mesmo tempo, na mesma pasta**, em rodadas contínuas 
    - filtros da conversa.
 
 **Servidores e o produto**
-8. Não usem, parem nem reiniciem os serviços nas portas 8765, 8766, 8767, 8769 e 8001; o Pedro está testando neles. Cada um tem sua porta de teste (veja o briefing).
+8. Não parem nem reiniciem os serviços nas portas 8765, 8766, 8767, 8769 e 8001; o Pedro está testando neles (a 8765 está publicada por um túnel HTTPS para a demo). Cada um tem sua porta de teste (veja o briefing). **Exceção:** podem *chamar* o ASR (8767) e o NER (8766) para testar a transcrição e o mascaramento, sem pará-los.
 9. Não removam funcionalidades. Não prometam na tela nada que o app não faça: item 26 do edital, nada de "enviamos SMS", "o SAMU foi chamado", "consulta marcada".
 10. Nada de reescrita grande. Mudanças pequenas e verificáveis, uma de cada vez.
 

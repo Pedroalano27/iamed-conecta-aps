@@ -33,3 +33,29 @@
 - **Testes que já existem** são a especificação: não os enfraqueça para passar. Teste errado: explique no log antes de mudar.
 - **Back-end com mudança de tela:** se a correção muda o formato de uma resposta da API, mantenha a compatibilidade (só acrescente campos) ou peça ao Antigravity.
 - **Rodadas pequenas:** escolha **1 a 3** itens, faça bem, teste, registre e pare. A próxima rodada continua da sua fila no log.
+
+# PRIORIDADE DA NOITE (04/12, a partir de 01:40): substitui a fila anterior
+Leia `trabalho/agentes/TELECONSULTA_E2E.md` (o contrato da API e a sua parte: C0–C6). Antes, faça o C0.
+
+## C0. Provedor Maritaca AI (Sabiá) em `base/app/llm.py`
+O Pedro tem crédito na Maritaca e vai passar a usar esse provedor. Ele cola a chave em `base/.env` como `MARITACA_API_KEY` (a linha já existe, vazia). **Vocês nunca leem o `.env` nem imprimem a chave.**
+- `LLM_PROVIDER=maritaca` → `_maritaca_json(system, user, schema)`, no mesmo formato dos outros provedores (devolve um `dict` que respeita o schema; erro de rede, 401, 429 ou 5xx → `LLMIndisponivel` com mensagem curta e sem a chave).
+- A API é compatível com OpenAI (`POST {MARITACA_BASE_URL}/chat/completions`, `Authorization: Bearer`). Variáveis:
+  - `MARITACA_BASE_URL`: padrão `https://chat.maritaca.ai/api`;
+  - `MARITACA_MODEL`: padrão o modelo Sabiá mais capaz disponível. **Confiram na documentação oficial** (docs.maritaca.ai), com a rede.
+- JSON: usem a saída estruturada se a API aceitar (`response_format` com `json_schema` ou `json_object`, conforme a documentação). Senão, instrução + extração do JSON + validação contra o schema, com **1 nova tentativa**. Timeout de cerca de 60 s.
+- Opcional e útil: `LLM_FALLBACK=gemini`. Se o provedor principal falhar, tenta o reserva uma vez e registra a `origem` certa.
+- O cache e a gravação (`LLM_RECORD`) funcionam igual aos outros provedores.
+- Testes com `httpx` falso (monkeypatch): sucesso, JSON inválido → nova tentativa, 429 → `LLMIndisponivel`, e a chave nunca aparece em mensagem ou log.
+- `base/tools/smoke_maritaca.py`: uma chamada mínima que imprime só `ok`, o modelo e a latência (ou o erro sem a chave). **Exceção à regra 5:** podem rodar este smoke **no máximo 3 vezes por rodada**, e só depois que a chave existir (se der "sem chave", sigam em frente). Não rodem avaliações grandes com IA real; isso fica para o Pedro.
+- Documentem no `ESTADO_MVP` (variáveis, como trocar o provedor). **Não mudem o `LLM_PROVIDER` do `.env`**: quem troca é o Pedro.
+- Argumento para a banca (anotem no log): é um provedor brasileiro, o que ajuda a LGPD (dados tratados no país) e o português.
+
+## Depois do C0
+Sigam a ordem C1 → C6 do `TELECONSULTA_E2E.md`. Depois, sigam sozinhos a noite toda:
+- robustez do fluxo inteiro: paciente → fila → caso → teleconsulta → orientações → check-in → lembretes → painel;
+- segurança: limites, autorização, multi-UBS;
+- testes que faltam e mensagens de erro em português;
+- uma melhoria de cada vez, sempre com os testes verdes.
+
+Não precisam mandar nada para o Claude: o laço testa e **commita sozinho** cada rodada verde.
