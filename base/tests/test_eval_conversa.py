@@ -71,6 +71,30 @@ def test_medicao_reserva_custo_quando_usage_falta_e_respeita_o_teto():
     assert Decimal(uso.resumo()["gasto_acumulado_com_reserva_reais"]) == Decimal("149.90")
 
 
+@pytest.mark.parametrize("status", [429, 503])
+def test_medicao_conta_usage_em_resposta_de_erro_antes_de_repetir(monkeypatch, status):
+    chamadas = []
+
+    def post(url):
+        chamadas.append(url)
+        return httpx.Response(status, json={"usage": {"prompt_tokens": 100, "completion_tokens": 20}})
+
+    monkeypatch.setattr(uso_maritaca, "sleep", lambda _: None)
+    uso = uso_maritaca.UsoMaritaca(post, Decimal("149.09999"), intervalo=0.5)
+
+    if status == 429:
+        with pytest.raises(uso_maritaca.MedicaoInterrompida, match="Saldo insuficiente"):
+            uso.post("https://provedor.example")
+    else:
+        assert uso.post("https://provedor.example").status_code == status
+
+    registro = uso.resumo()
+    assert len(chamadas) == 1
+    assert (registro["tokens_entrada"], registro["tokens_saida"]) == (100, 20)
+    assert Decimal(registro["custo_estimado_reais"]) == Decimal("0.00013")
+    assert Decimal(registro["reserva_sem_usage_reais"]) == 0
+
+
 @pytest.fixture
 def cenario_conversa():
     regras = run_conversa.carregar_regras(llm.ROOT / "configs/triagem_has.yaml")

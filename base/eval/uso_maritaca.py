@@ -52,22 +52,23 @@ class UsoMaritaca:
             self.latencias.append(monotonic() - inicio)
             self._proxima = inicio + self._intervalo
 
-        if resposta.status_code in (401, 402, 403):
-            raise MedicaoInterrompida("A Maritaca recusou a credencial ou o crédito da avaliação.")
-        if resposta.is_success:
-            try:
-                uso = resposta.json()["usage"]
-                entrada, saida = uso["prompt_tokens"], uso["completion_tokens"]
-                if any(type(n) is not int or n < 0 for n in (entrada, saida)):
-                    raise ValueError
-            except (KeyError, TypeError, ValueError):
+        try:
+            uso = resposta.json()["usage"]
+            entrada, saida = uso["prompt_tokens"], uso["completion_tokens"]
+            if any(type(n) is not int or n < 0 for n in (entrada, saida)):
+                raise ValueError
+        except (KeyError, TypeError, ValueError):
+            if resposta.is_success or resposta.status_code >= 500:
                 self.reservado += RESERVA_REAIS
+            if resposta.is_success:
                 raise MedicaoInterrompida("A resposta da Maritaca veio sem contagem de tokens utilizável.") from None
+        else:
             self.entrada += entrada
             self.saida += saida
             self.custo += entrada * PRECO_ENTRADA + saida * PRECO_SAIDA
-        elif resposta.status_code >= 500:
-            self.reservado += RESERVA_REAIS
+
+        if resposta.status_code in (401, 402, 403):
+            raise MedicaoInterrompida("A Maritaca recusou a credencial ou o crédito da avaliação.")
         return resposta
 
     def resumo(self):
