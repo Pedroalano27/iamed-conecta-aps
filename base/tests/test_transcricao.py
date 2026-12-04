@@ -67,6 +67,34 @@ def test_sem_concordancia_ou_sem_medico_nao_transcreve(isolar):
     assert isolar["recebidos"] == []  # nada chegou ao serviço de voz
 
 
+@pytest.mark.parametrize("segmentos", [
+    [{"falante": "medico", "texto": "Retorne à unidade."}],
+    [{"id": "s1", "falante": "medico", "texto": None}],
+    [{"id": "s1", "falante": None, "texto": "Retorne à unidade."}],
+    [{"id": "s1", "falante": "paciente", "texto": "Posso voltar hoje?"},
+     {"id": "s1", "falante": "medico", "texto": "Retorne à unidade."}],
+])
+def test_rascunho_recusa_segmentos_invalidos_e_aceita_notas_manuais(monkeypatch, segmentos):
+    chamadas = []
+
+    def completar(_sistema, texto, _esquema, **_):
+        chamadas.append(texto)
+        return {"itens": [], "pendencias": []}, "teste"
+
+    monkeypatch.setattr(orientacoes, "complete_json", completar)
+    monkeypatch.setattr(main.RASC, "db", {})
+    med = equipe("medico")
+    api = TestClient(main.app, headers=med.headers, raise_server_exceptions=False)
+    url = f"/api/acolhe/{caso()['id']}/orientacoes"
+
+    resp = api.post(url, json={"participantes_concordam": True, "segmentos": segmentos})
+    assert resp.status_code == 422 and "notas manuais" in resp.json()["detail"]
+    assert chamadas == [] and main.RASC.db == {}
+
+    resp = api.post(url, json={"participantes_concordam": False, "notas_medico": "Retorne à unidade."})
+    assert resp.status_code == 200 and len(chamadas) == 1 and "Retorne à unidade." in chamadas[0]
+
+
 def test_servico_de_voz_desligado_vira_aviso_claro(monkeypatch):
     monkeypatch.setattr(main, "_asr", ASR_REAL)
     monkeypatch.setenv("ASR_URL", "http://127.0.0.1:9")  # porta fechada: serviço de voz desligado

@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app import conversa, identificacao as ident, main, sessao
+from app import conversa, extract, identificacao as ident, main, pii, sessao
 
 REGRAS = main._regras_has()
 ALARMES = {a: "nao" for a in REGRAS["alarmes"]}
@@ -29,6 +29,36 @@ def isolar(monkeypatch):
 
 def _login(c, perfil="enfermeiro"):
     return {"Authorization": f"Bearer {c.post('/api/login', json={'perfil': perfil, 'pin': sessao._pin()}).json()['token']}"}
+
+
+def test_duvida_do_paciente_mascara_identificacao_ja_cadastrada(isolar, monkeypatch):
+    eventos, _ = isolar
+    api = TestClient(main.app)
+    entrada = api.post("/api/acolhe/entrada", json={"consentimento": True, "alarmes": ALARMES, "identificacao": ID}).json()
+    headers = {"X-Episodio": entrada["token_paciente"]}
+    retorno = "Passe na unidade em sete dias."
+    publicado = {"texto": f"Para {ID['nome']}: {retorno}", "versao": 1}
+    main.FILA[entrada["id"]]["orientacao_enviada"] = publicado
+    pedidos = []
+
+    def responder(_sistema, texto, _esquema, **_):
+        pedidos.append(texto)
+        return {"resposta": retorno, "trecho_usado": retorno, "fora_do_texto": False}, "teste"
+
+    monkeypatch.setattr(conversa, "complete_json", responder)
+    resp = api.post("/api/paciente/duvida", headers=headers, json={
+        "pergunta": f"Sou {ID['nome']}. Quando volto?",
+        "historico": [{"papel": "pessoa", "texto": f"Pode falar com {ID['nome']} pelo {ID['email']}?"}],
+    })
+    assert resp.status_code == 200 and resp.json()["trecho"] == retorno
+    assert len(pedidos) == 1 and pedidos[0].count("[NOME]") == 3 and "[EMAIL]" in pedidos[0]
+    assert ID["nome"] not in pedidos[0] and ID["email"] not in pedidos[0]
+    assert main.FILA[entrada["id"]]["orientacao_enviada"]["texto"] == f"Para {ID['nome']}: {retorno}"
+
+    alarme = api.post("/api/paciente/duvida", headers=headers,
+                      json={"pergunta": f"Sou {ID['nome']}. Estou com falta de ar agora."})
+    assert alarme.status_code == 200 and alarme.json()["alarme"] and "ligue 192" in alarme.json()["resposta"]
+    assert len(pedidos) == 1 and ID["nome"] not in str(eventos) and ID["email"] not in str(eventos)
 
 
 # --- validação -------------------------------------------------------------------------------------------------
@@ -58,6 +88,9 @@ def test_para_equipe_calcula_idade_e_rotulos():
     ("Pereira disse que a dor voltou", "[NOME] disse que a dor voltou"),
     ("meu zap 62 99876 5432 ou 998765432, maria.p@exemplo.com", "meu zap [TELEFONE] ou [TELEFONE], [EMAIL]"),
     ("tenho dores nas costas e falta de ar", "tenho dores nas costas e falta de ar"),  # parte clínica do nome fica
+    ("Oi\u034f, sou Maria das Dores Pereira. Estou tonta.", "Oi\u034f, sou [NOME]. Estou tonta."),
+    ("ܐ\u0730, Pereira disse que a dor voltou", "ܐ\u0730, [NOME] disse que a dor voltou"),
+    ("Fale com Maria\u034f das Dores Pereira\u034f, sinto tontura.", "Fale com [NOME], sinto tontura."),
 ])
 def test_ocultar(texto, esperado):
     assert ident.ocultar(texto, ident.termos(ID)) == esperado
@@ -99,6 +132,52 @@ def test_sem_identificacao_continua_funcionando(isolar):
     r = c.post("/api/acolhe/entrada", json={"consentimento": True, "alarmes": ALARMES, "relato": "acabou o remédio"})
     assert r.status_code == 200
     assert c.get(f"/api/acolhe/{r.json()['id']}", headers=_login(c)).json()["identificacao"] is None
+
+
+@pytest.mark.parametrize("alarmes", [ALARMES, {**ALARMES, "dor_peito": "sim"}])
+def test_autor_fora_do_catalogo_nao_vai_a_ia_nem_a_auditoria(isolar, alarmes):
+    eventos, textos_ia = isolar
+    r = TestClient(main.app).post("/api/acolhe/entrada", json={
+        "consentimento": True, "alarmes": alarmes, "relato": "Estou tonta.",
+        "quem_preenche": "Pessoa Inventada, autora.sintetica@example.com",
+    })
+    assert r.status_code == 200
+    assert r.json()["ligar_192"] == (alarmes["dor_peito"] == "sim")
+    caso = main.FILA[r.json()["id"]]
+    assert caso["quem_preenche"] == caso["entrada"]["quem_preenche"] == "paciente"
+    assert textos_ia and "quem preenche: paciente" in textos_ia[0]
+    assert next(usuario for evento, usuario, _ in eventos if evento == "acolhimento") == "paciente"
+
+
+@pytest.mark.parametrize("exigir_ner", [False, True])
+def test_extracao_mascara_contexto_da_conversa(isolar, monkeypatch, exigir_ner):
+    chamadas = []
+    monkeypatch.setattr(main, "extrair", extract.extrair)
+    monkeypatch.setattr(extract, "complete_json", lambda _prompt, texto, _schema: chamadas.append(texto) or ({}, "teste"))
+    monkeypatch.setenv("PII_EXIGIR_NER", str(int(exigir_ner)))
+
+    def ner(texto):
+        nome = "Pessoa Sintética"
+        if nome not in texto:
+            return [], "ativo"
+        if exigir_ner:
+            return [], "falhou"
+        inicio = texto.index(nome)
+        return [{"inicio": inicio, "fim": inicio + len(nome), "tipo": "NOME"}], "ativo"
+
+    monkeypatch.setattr(pii, "_ner", ner)
+    r = TestClient(main.app).post("/api/acolhe/entrada", json={
+        "consentimento": True, "alarmes": ALARMES, "relato": "Desde ontem.",
+        "conversa": [{"papel": "assistente", "texto": "Desde quando, Pessoa Sintética (teste@example.com)?"}],
+    })
+    assert r.status_code == 200
+    if exigir_ner:
+        assert not chamadas
+        assert r.json()["erro_ia"]
+        assert main.FILA[r.json()["id"]]["relato_mascarado"] == "Desde ontem."
+    else:
+        assert chamadas and "Desde quando, [NOME] ([EMAIL])?" in chamadas[0]
+        assert "Pessoa Sintética" not in chamadas[0] and "teste@example.com" not in chamadas[0]
 
 
 def test_menor_de_idade_gera_aviso_para_equipe(isolar):

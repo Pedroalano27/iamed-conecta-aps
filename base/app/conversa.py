@@ -305,16 +305,16 @@ def _muda_dose(resposta: str, aprovado: str) -> bool:
     return False
 
 
-def duvida_orientacao(regras: dict, aprovado: str, historico: list[dict], pergunta: str) -> dict:
+def duvida_orientacao(regras: dict, aprovado: str, historico: list[dict], pergunta: str, *, ocultar: dict | None = None) -> dict:
     pergunta = re.sub(r"\s+", " ", pergunta or "").strip()[:MAX_CHARS]
     imediatos = [k for k, q in perguntas(regras).items() if q["nivel"] == "imediato"]
     if sinal_agora(pergunta, imediatos):
         return {"resposta": ALERTA, "trecho": None, "alarme": True, "fora_do_texto": False, "origem": "regra", "bloqueada": None}
     hist = _limpar_historico(historico)[-6:]
     conversa = "\n".join(f"{'Paciente' if m['papel'] == 'pessoa' else 'Assistente'}: {m['texto']}" for m in hist)
-    user = (f"ORIENTAÇÕES APROVADAS:\n\"\"\"\n{_mascarar(aprovado)}\n\"\"\"\n\n"
-            + (f"CONVERSA ANTERIOR:\n{_mascarar(conversa)}\n\n" if conversa else "")
-            + f"DÚVIDA DO PACIENTE:\n\"\"\"\n{_mascarar(pergunta)}\n\"\"\"")
+    user = (f"ORIENTAÇÕES APROVADAS:\n\"\"\"\n{_mascarar(_ocultar_id(aprovado, ocultar))}\n\"\"\"\n\n"
+            + (f"CONVERSA ANTERIOR:\n{_mascarar(_ocultar_id(conversa, ocultar))}\n\n" if conversa else "")
+            + f"DÚVIDA DO PACIENTE:\n\"\"\"\n{_mascarar(_ocultar_id(pergunta, ocultar))}\n\"\"\"")
     bruto, origem = complete_json(SISTEMA_DUVIDA, user, ESQUEMA_DUVIDA, gravar=False)
     resposta = str(bruto.get("resposta") or "").strip()
     trecho = str(bruto.get("trecho_usado") or "").strip()

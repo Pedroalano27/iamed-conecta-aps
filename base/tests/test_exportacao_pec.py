@@ -46,6 +46,24 @@ def test_exportacao_clinica_da_ubs_e_auditoria_sem_conteudo(api):
     assert audit.verificar_integridade()
 
 
+def test_exportacao_identifica_caso_sem_incluir_contato_ou_auditar_identidade(api):
+    enfermeiro, _ = equipe(api, perfil="enfermeiro")
+    identificacao = {"nome": "Pessoa Sintética de Teste", "nascimento": "1970-06-24", "sexo": "feminino",
+                     "celular": "99999999999", "email": "paciente@example.test", "canal": "email"}
+    caso = entrada(api, identificacao=identificacao)
+    exportacao = api.get(rota(caso), headers=enfermeiro)
+    assert exportacao.status_code == 200
+    resultado = exportacao.json()
+    cabecalho = resultado["soap"].split("S — Subjetivo")[0]
+    assert "Pessoa Sintética de Teste" in cabecalho and "24/06/1970" in cabecalho and "Feminino" in cabecalho
+    assert resultado["dados"]["identificacao"] == {"nome": identificacao["nome"], "nascimento": "1970-06-24",
+                                                  "sexo": "feminino", "sexo_rotulo": "Feminino"}
+    for campo in ("celular", "email"):
+        assert identificacao[campo] not in exportacao.text
+    registro, = [r for r in audit.listar() if r["evento"] == "exportacao_pec"]
+    assert registro["dados"] == {"id": caso["id"]}
+
+
 def test_exportacao_preserva_queixa_sinais_e_prioridade_revisada(api, monkeypatch):
     medico, _ = equipe(api)
 

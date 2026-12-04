@@ -99,3 +99,13 @@ def test_auditoria_concorrente_mantem_a_cadeia(monkeypatch, tmp_path):
     ts = [threading.Thread(target=audit.registrar, args=("teste", "u", {"i": i})) for i in range(20)]
     [t.start() for t in ts]; [t.join() for t in ts]
     assert len(audit.listar(100)) == 20 and audit.verificar_integridade()
+
+
+@pytest.mark.parametrize("separador", ["\u0085", "\u2028", "\u2029"])
+def test_auditoria_le_separadores_unicode_dentro_do_texto(monkeypatch, tmp_path, separador):
+    monkeypatch.setattr(audit, "LOG", tmp_path / "audit.jsonl")
+    justificativa = f"Relato revisado.{separador}Conferência concluída."
+    primeiro = audit.registrar("reclassificacao", "enfermeiro-demo", {"justificativa": justificativa})
+    segundo = audit.registrar("checkin", "enfermeiro-demo", {"resposta": "igual"})
+    assert audit.listar(2) == [primeiro, segundo]
+    assert segundo["hash_anterior"] == primeiro["hash"] and audit.verificar_integridade()

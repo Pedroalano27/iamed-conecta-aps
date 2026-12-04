@@ -147,14 +147,27 @@ def ocultar(texto: str, t: dict | None) -> str:
     if not texto or not t or not any(t.values()):
         return texto
     texto = unicodedata.normalize("NFC", texto)
-    base = _sem_acento(texto).lower()  # mesmo tamanho do texto NFC: só tira os acentos combinados
+    normalizados: list[str] = []
+    origens: list[int] = []
+    for i, caractere in enumerate(texto):
+        normalizado = _sem_acento(caractere).casefold()
+        normalizados.append(normalizado)
+        origens.extend([i] * len(normalizado))
+    base = "".join(normalizados)
     trechos: list[tuple[int, int, str]] = []
 
     def achar(alvo: str, marca: str, maiuscula: bool = False):
-        rx = re.compile(r"(?<![\w@])" + r"\s+".join(map(re.escape, _sem_acento(alvo).lower().split())) + r"(?![\w])")
+        palavras = _sem_acento(alvo).casefold().split()
+        if not palavras:
+            return
+        rx = re.compile(r"(?<![\w@])" + r"\s+".join(map(re.escape, palavras)) + r"(?![\w])")
         for m in rx.finditer(base):
-            if not maiuscula or texto[m.start()].isupper():
-                trechos.append((m.start(), m.end(), marca))
+            inicio = origens[m.start()]
+            if not maiuscula or texto[inicio].isupper():
+                fim = origens[m.end() - 1] + 1
+                while fim < len(texto) and unicodedata.category(texto[fim]) == "Mn":
+                    fim += 1
+                trechos.append((inicio, fim, marca))
 
     if t.get("nome"):
         achar(t["nome"], "[NOME]")

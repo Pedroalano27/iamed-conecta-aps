@@ -4,6 +4,8 @@ from __future__ import annotations
 from contextlib import asynccontextmanager, contextmanager
 from copy import deepcopy
 from functools import partial, wraps
+import hmac
+import json
 from threading import RLock
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
@@ -11,7 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from typing import Literal
 
-from pydantic import BaseModel, Field, FiniteFloat, ValidationError, field_validator
+from pydantic import BaseModel, Field, FiniteFloat, TypeAdapter, ValidationError, field_validator
 
 from . import audit, painel, pec, sessao
 from . import identificacao as _ident
@@ -21,7 +23,7 @@ from .entrada_publica import MAX_RELATO, rotas_publicas, verificar_cota_conversa
 from .extract import extrair
 from .orientacoes import remedios_citados
 from .persistencia import BANCO_PADRAO, Banco, BancoIndisponivel
-from .pii import mascarar
+from .pii import NerIndisponivel, mascarar, mascarar_com_status
 from .llm import LLMIndisponivel
 
 _BANCO: Banco | None = None
@@ -167,12 +169,6 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _novo_link(item_id: str) -> str:
-    token = secrets.token_urlsafe(32)
-    EPISODIOS[_hash_token(token)] = {"id": item_id, "expira": datetime.now(timezone.utc) + VALIDADE_LINK}
-    return token
-
-
 def episodio(x_episodio: str | None = Header(None)) -> dict:
     """Dependência das rotas do paciente: o token do link (cabeçalho X-Episodio) dá acesso só ao próprio atendimento."""
     with _TRAVA_ESTADO:
@@ -217,6 +213,14 @@ class Acolhimento(BaseModel):
     conversa: list[dict] = Field(default_factory=list, max_length=60)  # acolhimento guiado: falas, em ordem
     # Identificação do episódio (sem conta). Fica com a equipe; nada dela vai para a IA (ver app/identificacao.py).
     identificacao: Identificacao | None = None
+    chave_idempotencia: str | None = Field(None, min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$",
+                                         exclude=True, repr=False)
+
+    @field_validator("quem_preenche")
+    @classmethod
+    def _quem_preenche(cls, v: str) -> str:
+        # O campo também identifica o autor na auditoria e pode vir de clientes antigos.
+        return v if v in _ident.QUEM else "paciente"
 
     @field_validator("conversa")
     @classmethod
@@ -309,20 +313,23 @@ def acolhe_perguntas():
 def _ler_relato(a: Acolhimento, regras: dict) -> tuple[dict | None, str | None, str | None, dict]:
     """IA extrai fatos do relato → decisão completa. Falha da IA nunca perde o relato."""
     extr, erro_ia, relato_mascarado = None, None, None
+    ner_contexto = None
     sem_id = partial(_ident.ocultar, t=_ident.termos(a.identificacao))  # nome/contato declarados nunca vão à IA
     if a.relato.strip():
         try:
             ctx = f"quem preenche: {a.quem_preenche}"
-            if a.conversa:  # perguntas do assistente dão sentido a respostas curtas; a evidência segue só no relato
-                ctx += "; " + sem_id(conversa.contexto_conversa(a.conversa))
+            contexto_guiado = conversa.contexto_conversa(a.conversa)
+            if contexto_guiado:  # o navegador envia as perguntas; são texto livre e também precisam do filtro
+                contexto_seguro, _, ner_contexto = mascarar_com_status(sem_id(contexto_guiado))
+                ctx += "; " + contexto_seguro
             extr = extrair(load_task(ACOLHE_TASK), sem_id(a.relato), ctx)
             relato_mascarado = extr.get("texto")
-        except LLMIndisponivel as err:
+        except (LLMIndisponivel, NerIndisponivel) as err:
             erro_ia = f"IA indisponível ({err}): o relato NÃO foi lido pela IA. Leia o relato abaixo hoje."
             relato_mascarado = mascarar(sem_id(a.relato), uso_local=True)[0]  # o relato nunca se perde: fica mascarado para o profissional ler
     dec = triagem.decidir(regras, a.alarmes, (extr or {}).get("campos"), a.pa_referida, a.dias_desde_presencial, a.gestante,
                           cobrar_alarmes=True, relato_nao_lido=bool(erro_ia))
-    if (extr or {}).get("ner") == "falhou":
+    if (extr or {}).get("ner") == "falhou" or (extr is not None and ner_contexto == "falhou"):
         # NER fora do ar: o relato foi à IA só com a regex (nomes podem ter passado). Não é silencioso.
         dec["avisos"].append({"tipo": "ner_indisponivel", "mensagem": "O filtro de nomes (NER) estava fora do ar: o relato "
                               "foi mascarado só por regex. Confira se há nome ou endereço no texto."})
@@ -399,6 +406,19 @@ def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks, request: Request = 
                             headers={"Retry-After": str(espera)})
     if a.identificacao:  # quem preenche vem da identificação (a mesma escolha da tela)
         a.quem_preenche = a.identificacao.quem_preenche
+    assinatura = None
+    if a.chave_idempotencia is not None:
+        chave = bytes.fromhex(a.chave_idempotencia)
+        # Os 32 bytes aleatórios do cliente permitem recuperar o token sem gravá-lo em claro.
+        token = hmac.digest(chave, b"acolheaps:token-paciente:v1", "sha256").hex()
+        corpo = json.dumps(a.model_dump(mode="json"), sort_keys=True, separators=(",", ":")).encode("utf-8")
+        assinatura = hmac.digest(chave, corpo, "sha256").hex()
+        with _TRAVA_ESTADO:
+            repetida = _entrada_repetida(token, assinatura, pre)
+            if repetida is not None:
+                return repetida
+    else:
+        token = secrets.token_urlsafe(32)
     sem_id = partial(_ident.ocultar, t=_ident.termos(a.identificacao))
     agora_192 = pre["ligar_192"] and a.relato.strip()
     if agora_192:
@@ -421,31 +441,54 @@ def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks, request: Request = 
         "conversa": conversa_mascarada,
     }
     try:
-        token = _registrar_entrada(item)
+        resposta, criado = _registrar_entrada(item, token, assinatura, pre)
     except BancoIndisponivel:
         if dec["ligar_192"]:
             raise HTTPException(503, dec["mensagem_paciente"])
         raise
-    if agora_192:
+    if criado and agora_192:
         tarefas.add_task(_completar_relato, item["id"], a)
+    return resposta
+
+
+def _entrada_repetida(token: str, assinatura: str, pre: dict) -> dict | None:
+    ep = EPISODIOS.get(_hash_token(token))
+    if ep is None:
+        return None
+    if not hmac.compare_digest(ep.get("assinatura_entrada", ""), assinatura):
+        raise HTTPException(409, pre["mensagem_paciente"] if pre["ligar_192"] else
+                            "Este envio já foi usado com outras respostas. Confira os dados antes de enviar novamente.")
+    if ep["expira"] < datetime.now(timezone.utc):
+        raise HTTPException(410, pre["mensagem_paciente"] if pre["ligar_192"] else
+                            "O link deste acolhimento venceu. Procure a sua UBS ou o seu ACS.")
+    return {**ep["recibo_entrada"], "token_paciente": token}
+
+
+@_gravavel
+def _registrar_entrada(item: dict, token: str, assinatura: str | None, pre: dict) -> tuple[dict, bool]:
+    # Dois envios podem chegar à leitura juntos. Somente um registra o caso e agenda a leitura posterior.
+    if assinatura is not None:
+        repetida = _entrada_repetida(token, assinatura, pre)
+        if repetida is not None:
+            return repetida, False
+    dec, extr = item["decisao"], item["extracao"]
     # Síntese para o paciente confirmar/corrigir FATOS ("Foi isso que você quis dizer?"), sem expor a lógica de risco.
     fatos = [{"campo": c["id"], "rotulo": c["rotulo"], "valor": c["valor"], "status": c["status"]}
              for c in (extr or {}).get("campos", []) if c["status"] in ("encontrado", "incerto") and c["valor"]
              and c["valor"] != "nao_informado"]
-    return {"id": item["id"], "ubs": item["ubs"], "mensagem_paciente": dec["mensagem_paciente"], "ligar_192": dec["ligar_192"],
-            "avisos": dec["avisos"], "prioridade": dec["prioridade"], "local": dec["local"], "erro_ia": erro_ia,
-            "fatos_para_confirmar": fatos, "lacunas": [l["texto"] for l in dec["lacunas"]],
-            "token_paciente": token, "validade_link_dias": VALIDADE_LINK.days}
-
-
-@_gravavel
-def _registrar_entrada(item: dict) -> str:
+    resposta = {"id": item["id"], "ubs": item["ubs"], "mensagem_paciente": dec["mensagem_paciente"], "ligar_192": dec["ligar_192"],
+                "avisos": dec["avisos"], "prioridade": dec["prioridade"], "local": dec["local"], "erro_ia": item["erro_ia"],
+                "fatos_para_confirmar": fatos, "lacunas": [l["texto"] for l in dec["lacunas"]],
+                "validade_link_dias": VALIDADE_LINK.days}
+    ep = {"id": item["id"], "expira": datetime.now(timezone.utc) + VALIDADE_LINK}
+    if assinatura is not None:
+        ep.update(assinatura_entrada=assinatura, recibo_entrada=deepcopy(resposta))
     FILA[item["id"]] = item
-    dec = item["decisao"]
     audit.registrar("acolhimento", item["quem_preenche"], {"id": item["id"], "ubs": item["ubs"], "prioridade": dec["prioridade"],
                                                          "local": dec["local"], "regras": [m["regra"] for m in dec["motivos"]],
-                                                         "origem_llm": (item["extracao"] or {}).get("origem_llm")})
-    return _novo_link(item["id"])
+                                                         "origem_llm": (extr or {}).get("origem_llm")})
+    EPISODIOS[_hash_token(token)] = ep
+    return {**resposta, "token_paciente": token}, True
 
 
 class AgendaCheckin(BaseModel):
@@ -507,6 +550,8 @@ def acolhe_fila(s: dict = Depends(sessao.equipe)):
              "alarme_contradito": any(a.get("tipo") == "alarme_contradito" for a in x["decisao"].get("avisos", [])),
              "ia_indisponivel": bool(x.get("erro_ia")), "ia_em_andamento": bool(x.get("ia_em_andamento")), "pedido_humano": bool(x["entrada"].get("pedido_humano")),
              "checkin_agendado": _agenda_publica(x),
+             "lembrete_ativo": bool((x.get("lembrete") or {}).get("inscricoes")),
+             "lembrete_enviado_em": (x.get("lembrete") or {}).get("enviado_em"),
              "ultimo_checkin": next(({"resposta": h["checkin"], "quem": h.get("quem", "equipe"), "quando": h.get("quando")}
                                      for h in reversed(x["historico"]) if "checkin" in h), None),
              "tarefas": x["decisao"].get("tarefas", [])[-3:]} for x in itens]
@@ -703,9 +748,18 @@ from .orientacoes import Rascunhos  # noqa: E402
 RASC = Rascunhos(lambda ev, u, d: audit.registrar(ev, u, d))
 
 
+class SegmentoRascunho(BaseModel):
+    id: str = Field(min_length=1)
+    falante: str = "incerto"
+    texto: str
+
+
+_SEGMENTOS_RASCUNHO = TypeAdapter(list[SegmentoRascunho])
+
+
 class Transcricao(BaseModel):
     participantes_concordam: bool
-    segmentos: list[dict] = []  # [{id, falante, texto}] — SINTÉTICOS no MVP
+    segmentos: list[dict] = []  # Validamos as falas após a verificação de concordância.
     notas_medico: str = ""
     medico: str = "medico-demo"
 
@@ -729,7 +783,15 @@ def orient_gerar(item_id: str, t: Transcricao, s: dict = Depends(sessao.medico))
     audit.registrar("transcricao_" + ("consentida" if t.participantes_concordam else "recusada"), s["usuario"], {"id": item_id})
     if not t.participantes_concordam and t.segmentos:
         raise HTTPException(400, "Sem concordância dos participantes a transcrição não é usada; siga com notas manuais.")
-    segs = t.segmentos or ([{"id": "n1", "falante": "medico", "texto": t.notas_medico}] if t.notas_medico else [])
+    try:
+        segmentos = _SEGMENTOS_RASCUNHO.validate_python(t.segmentos, strict=True)
+    except ValidationError as e:
+        raise HTTPException(422, "A transcrição veio incompleta ou inválida. Siga com notas manuais.") from e
+    if len({seg.id for seg in segmentos}) != len(segmentos):
+        raise HTTPException(422, "A transcrição tem trechos repetidos. Siga com notas manuais.")
+    segs = [seg.model_dump() for seg in segmentos]
+    if not segs and t.notas_medico:
+        segs = [{"id": "n1", "falante": "medico", "texto": t.notas_medico}]
     if not segs:
         raise HTTPException(400, "Nada para organizar: envie a transcrição autorizada ou notas do profissional.")
     try:
@@ -1009,11 +1071,14 @@ class DuvidaPaciente(BaseModel):
 def paciente_duvida(d: DuvidaPaciente, item: dict = Depends(episodio)):
     """Tira dúvidas SÓ sobre a orientação aprovada e enviada. Fora do texto, manda perguntar à equipe."""
     with _TRAVA_ESTADO:
-        env_ = FILA[item["id"]].get("orientacao_enviada")
+        caso = FILA[item["id"]]
+        env_ = caso.get("orientacao_enviada")
+        ident = caso.get("identificacao")
     if not env_:
         raise HTTPException(409, "As orientações da consulta ainda não chegaram. Quando chegarem, você pode tirar dúvidas aqui.")
     try:
-        r = conversa.duvida_orientacao(_regras_has(), env_["texto"], [m.model_dump() for m in d.historico], d.pergunta)
+        r = conversa.duvida_orientacao(_regras_has(), env_["texto"], [m.model_dump() for m in d.historico], d.pergunta,
+                                      ocultar=_ident.termos(ident))
     except LLMIndisponivel:
         raise HTTPException(503, "O assistente está indisponível agora. Leia as orientações acima ou pergunte à equipe da UBS.")
     audit.registrar("duvida_paciente", "paciente", {"id": item["id"], "versao": env_["versao"], "origem": r["origem"],

@@ -36,6 +36,27 @@ def entrada(api, **campos):
     return resposta.json()
 
 
+def test_fila_inclui_so_estado_publico_do_lembrete_da_propria_ubs(api):
+    centro, _ = equipe(api)
+    sem_lembrete = entrada(api)
+    com_lembrete = entrada(api)
+    outra_ubs = entrada(api, ubs=NORTE)
+    quando = "2026-12-04T10:00:00+00:00"
+    endpoint = "https://fcm.googleapis.com/fcm/send/teste-fila"
+    main.FILA[com_lembrete["id"]]["lembrete"] = {
+        "enviado_em": quando, "inscricoes": [{"endpoint": endpoint, "keys": {"auth": "segredo-sintetico"}}],
+    }
+    resposta = api.get("/api/acolhe/fila", headers=centro)
+    assert resposta.status_code == 200
+    fila = {item["id"]: item for item in resposta.json()}
+    assert fila[com_lembrete["id"]]["lembrete_ativo"] is True
+    assert fila[com_lembrete["id"]]["lembrete_enviado_em"] == quando
+    assert fila[sem_lembrete["id"]]["lembrete_ativo"] is False
+    assert fila[sem_lembrete["id"]]["lembrete_enviado_em"] is None
+    assert outra_ubs["id"] not in fila
+    assert endpoint not in resposta.text and "segredo-sintetico" not in resposta.text
+
+
 def test_ubs_da_sessao_filtra_casos_e_preserva_link(api):
     assert api.get("/api/acolhe/ubs").json() == {"ubs": [CENTRO, NORTE], "padrao": CENTRO}
     centro, login_centro = equipe(api)

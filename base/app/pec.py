@@ -1,4 +1,7 @@
 """Formata um acolhimento para revisão e registro manual no e-SUS PEC."""
+from datetime import date
+
+from .identificacao import SEXOS
 from .orientacoes import hash_texto
 
 PRIORIDADES = {"imediato": "Imediato", "prioritario": "Prioritário", "no_dia": "No dia", "programado": "Programado"}
@@ -74,4 +77,10 @@ def exportar(item: dict, regras: dict, rascunhos: dict) -> dict:
         linhas += [f"Orientação {orientacao['origem']} (versão {orientacao['versao']})", orientacao["texto"]]
     else:
         linhas.append("Sem orientação aprovada registrada.")
+    if ident := item.get("identificacao"):
+        sexo = SEXOS[ident["sexo"]]
+        nascimento = date.fromisoformat(ident["nascimento"]).strftime("%d/%m/%Y")
+        dados["identificacao"] = {"nome": ident["nome"], "nascimento": ident["nascimento"],
+                                  "sexo": ident["sexo"], "sexo_rotulo": sexo}
+        linhas[:0] = [f"Paciente — {ident['nome']}", f"Nascimento — {nascimento}", f"Sexo — {sexo}", ""]
     return {"soap": "\n".join(linhas), "dados": dados}
