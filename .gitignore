@@ -24,3 +24,12 @@ trabalho/agentes/snapshot_*/
 trabalho/agentes/rodadas/*.patch
 base/.codex-*/
 ferramentas/
+
+# E2E (F11): dependências, navegadores e relatórios locais
+base/web/acolhe/tests/e2e/node_modules/
+base/web/acolhe/tests/e2e/.browsers/
+base/web/acolhe/tests/e2e/test-results/
+base/web/acolhe/tests/e2e/playwright-report/
+base/web/acolhe/tests/e2e/estado/
+# Online (F10): valores reais nunca vão para o git
+base/infra/online/.env

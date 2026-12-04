@@ -19,7 +19,7 @@ Vocês dois trabalham **ao mesmo tempo, na mesma pasta**, em rodadas contínuas 
 **Dados**
 3. Apagar `base/data/cache/`, `base/data/audit.jsonl`, `base/data/demo_cache/` ou qualquer coisa em `trabalho/` que não seja seu.
 4. Usar dado real de paciente. Só dados inventados.
-5. Chamar LLM de verdade (Gemini, Claude etc.). Nos testes, usem `LLM_PROVIDER=mock`, monkeypatch ou o servidor de teste (`base/web/acolhe/tests/servidor.py`), que tem IA falsa. **Exceções:** o Codex pode rodar `base/tools/smoke_maritaca.py` e as avaliações de prompt com a **Maritaca**, até R$ 150 na noite (ver `BRIEF_CODEX.md`). O Antigravity continua sem IA real.
+5. Chamar LLM de verdade (Gemini, Claude etc.). Nos testes, usem `LLM_PROVIDER=mock`, monkeypatch ou o servidor de teste (`base/web/acolhe/tests/servidor.py`), que tem IA falsa. **Exceções:** o Codex pode rodar `base/tools/smoke_maritaca.py` e as avaliações de prompt com a **Maritaca**, até R$ 150 na noite (ver `BRIEF_CODEX.md`). O Antigravity continua sem IA real. O agente **E2E** (F11) pode usar a Maritaca só através da **própria instância do app na porta 8835**, no máximo 1 rodada por hora e R$ 5 no dia. O agente **Online** (F10) não usa IA real (`LLM_PROVIDER=replay`).
 
 **Regras clínicas** (só o João Pedro/Godoy, de Medicina, muda)
 6. Não mexam em nenhum destes:
