@@ -369,5 +369,84 @@ def test_pedido_humano_nao_envia_relato_para_ia(monkeypatch):
     assert "prefiro que a equipe me ligue" in (caso["relato_mascarado"] or "")
 
 
+def test_evidencia_literal_bloqueia_numeros_trocados_180_e_108(monkeypatch):
+    """Achado 10.1 (Classe A): _verifica() aceitava números trocados (180 vs 108) por similaridade
+    fuzzy >= 88; evidência com número ausente do texto deve ser bloqueada como sem_evidencia."""
+    from app import extract
+
+    relato = "Medi minha pressao hoje de manha e deu 108 por 70, estou bem."
+    task = main.load_task(main.LINHA_ATIVA.caminho_extracao)
+
+    def fake_complete(system: str, user: str, schema: dict, gravar: bool = True):
+        out = {c.id: {"valor": "nao_informado" if c.tipo == "estado" else None, "evidencia": None, "status": "ausente"}
+               for c in task.campos}
+        out["pa_no_texto"] = {
+            "valor": "180x70",
+            "evidencia": "Medi minha pressao hoje de manha e deu 180 por 70",
+            "status": "encontrado",
+        }
+        return out, "mock"
+
+    monkeypatch.setattr(extract, "complete_json", fake_complete)
+    res = extract.extrair(task, relato)
+    pa = next(c for c in res["campos"] if c["id"] == "pa_no_texto")
+    assert pa["status"] == "sem_evidencia"
+    assert pa["valor"] is None
+
+
+def test_evidencia_literal_bloqueia_negacao_recortada_como_presente(monkeypatch):
+    """Achado 10.2 (Classe A): quando o relato diz 'não tenho dor no peito', o modelo não pode
+    passar 'presente' recortando 'tenho dor no peito' (ou citando a própria frase negada)."""
+    from app import extract
+
+    relato = "Estou tranquilo, não tenho dor no peito, só vim renovar receita."
+    task = main.load_task(main.LINHA_ATIVA.caminho_extracao)
+
+    for evid_modelo in ("tenho dor no peito", "não tenho dor no peito"):
+        def fake_complete(system: str, user: str, schema: dict, gravar: bool = True, _ev=evid_modelo):
+            out = {c.id: {"valor": "nao_informado" if c.tipo == "estado" else None, "evidencia": None, "status": "ausente"}
+                   for c in task.campos}
+            out["dor_peito"] = {"valor": "presente", "evidencia": _ev, "status": "encontrado"}
+            return out, "mock"
+
+        monkeypatch.setattr(extract, "complete_json", fake_complete)
+        res = extract.extrair(task, relato)
+        dor = next(c for c in res["campos"] if c["id"] == "dor_peito")
+        assert dor["status"] == "sem_evidencia", f"deveria bloquear evidência {evid_modelo!r}"
+        assert dor["valor"] is None
+
+
+def test_falha_ia_por_teto_de_gasto_cai_para_revisao_manual_prioritaria(monkeypatch, tmp_path):
+    """Item 12 (verificação): com teto mensal de IA atingido, o caso nunca cai em 'programado';
+    sobe para 'prioritario' com tarefa de leitura manual."""
+    from app import llm, uso_ia
+
+    uso_log = tmp_path / "uso_ia.jsonl"
+    monkeypatch.setenv("ACOLHE_USO_IA", str(uso_log))
+    monkeypatch.setenv("ACOLHE_TETO_IA_MES", "0.00")
+    monkeypatch.setenv("LLM_PROVIDER", "maritaca")
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+    # Garante que nenhuma chamada HTTP real saia mesmo se algo falhar
+    import httpx
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: (_ for _ in ()).throw(AssertionError("não deve chamar HTTP")))
+
+    client = TestClient(main.app)
+    resp = client.post("/api/acolhe/entrada", json={
+        "consentimento": True,
+        "ubs": "UBS Demo Centro",
+        "alarmes": {"dor_peito": "nao", "falta_ar": "nao", "deficit_neurologico": "nao",
+                    "alteracao_visual": "nao", "desmaio_confusao": "nao"},
+        "pa_referida": "130x80",
+        "dias_desde_presencial": 30,
+        "relato": "Quero renovar minha receita de losartana.",
+    })
+    assert resp.status_code == 200
+    dados = resp.json()
+    assert dados["prioridade"] == "prioritario"
+    assert dados["erro_ia"] is not None
+    assert "Teto mensal" in dados["erro_ia"]
+
+
+
 
 
