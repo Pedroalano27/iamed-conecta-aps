@@ -16,9 +16,9 @@ const questionPictures = {
 };
 
 window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warningsHTML, iaWarning, EPISODIO_KEY = "acolhe_episodio", lembrarEpisodio = () => {} }) {
-  const data = { consentimento: false, quem_preenche: "paciente", alarmes: {} };
-  const panels = ["consentimento", "autor", "perguntas", "relato", "resposta"];
-  const stepNames = { consentimento: "Antes de começar", autor: "Como responder", perguntas: "Perguntas rápidas", relato: "Conte o que sente", resposta: "Resumo e próximo passo" };
+  const data = { consentimento: false, quem_preenche: "paciente", alarmes: {}, identificacao: null };
+  const panels = ["consentimento", "autor", "identificacao", "perguntas", "relato", "resposta"];
+  const stepNames = { consentimento: "Antes de começar", autor: "Como responder", identificacao: "Identificação", perguntas: "Perguntas rápidas", relato: "Conte o que sente", resposta: "Resumo e próximo passo" };
   const modeButtons = Array.from(document.querySelectorAll("[data-modo]"));
   const humanDialog = $("humano-modal");
   let questions = [], index = 0, pending = false, submitted = false, emergencyShown = false, currentStep = "consentimento";
@@ -198,7 +198,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     feedback("paciente-erro", "Enviando suas respostas… Se precisar de socorro, ligue 192 sem esperar.");
     try {
       const conversa = !minimal && chat.ativo && falasPessoa().length ? chat.msgs.map(({ papel, texto }) => ({ papel, texto })) : [];
-      result = await api("/api/acolhe/entrada", { ...data, conversa, relato: minimal ? "" : $("relato").value.trim(), pa_referida: minimal ? null : $("pa").value.trim() || null, dias_desde_presencial: days ? Number(days) : null, pedido_humano: human });
+      result = await api("/api/acolhe/entrada", { ...data, identificacao: data.identificacao && { ...data.identificacao, quem_preenche: data.quem_preenche }, conversa, relato: minimal ? "" : $("relato").value.trim(), pa_referida: minimal ? null : $("pa").value.trim() || null, dias_desde_presencial: days ? Number(days) : null, pedido_humano: human });
       submitted = true;
       feedback("paciente-erro", "");
       $("conversa-form").hidden = true; $("conversa-sugestoes").innerHTML = ""; $("conversa-confirmar").hidden = true;
@@ -330,7 +330,72 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     clearConsentError();
     showStep("autor");
   };
-  $("iniciar-perguntas").onclick = question;
+  // Identificação do episódio (sem conta nem senha). Fica com a equipe; a IA não recebe nome, nascimento nem contato.
+  const SEXOS = ["feminino", "masculino", "outro", "nao_informado"], CANAIS = ["whatsapp", "email"], QUEM = ["paciente", "familiar", "acs"];
+  const marcado = (grupo, valores) => valores.find(v => $(`ident-${grupo}-${v}`).checked) || "";
+  function nascimentoISO(texto) {
+    const t = String(texto || "").trim();
+    let m = t.match(/^(\d{1,2})\D(\d{1,2})\D(\d{4})$/), d, mo, a;
+    if (m) [, d, mo, a] = m; else if ((m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/))) [, a, mo, d] = m;
+    else if ((m = t.match(/^(\d{2})(\d{2})(\d{4})$/))) [, d, mo, a] = m; else return "";
+    const data_ = new Date(Number(a), Number(mo) - 1, Number(d));
+    if (data_.getFullYear() !== Number(a) || data_.getMonth() !== Number(mo) - 1 || data_.getDate() !== Number(d)) return "";
+    return `${a}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  function lerIdentificacao() {
+    const nome = $("ident-nome").value.replace(/\s+/g, " ").trim();
+    const nascimento = nascimentoISO($("ident-nascimento").value);
+    const celular = $("ident-celular").value.trim(), email = $("ident-email").value.trim();
+    const digitos = celular.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+    const sexo = marcado("sexo", SEXOS), canal = marcado("canal", CANAIS), quem = marcado("quem", QUEM);
+    const sobreOutro = quem && quem !== "paciente";
+    if (nome.length < 2) return { erro: sobreOutro ? "Escreva o nome da pessoa atendida." : "Escreva seu nome.", campo: "ident-nome" };
+    if (!nascimento) return { erro: "Escreva a data de nascimento assim: dia/mês/ano, por exemplo 14/08/1958.", campo: "ident-nascimento" };
+    if (nascimento > new Date().toISOString().slice(0, 10)) return { erro: "A data de nascimento não pode ser no futuro.", campo: "ident-nascimento" };
+    if (!sexo) return { erro: "Escolha uma opção em Sexo. Pode ser \"Prefiro não informar\".", campo: "ident-sexo-feminino" };
+    if (!celular && !email) return { erro: "Informe um celular ou um e-mail para a equipe falar com você.", campo: "ident-celular" };
+    if (celular && ![10, 11].includes(digitos.length)) return { erro: "Confira o celular: DDD e número, por exemplo (62) 99999-9999.", campo: "ident-celular" };
+    if (email && !/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(email)) return { erro: "Confira o e-mail, por exemplo maria@email.com.", campo: "ident-email" };
+    if (!canal) return { erro: "Escolha o canal preferido: WhatsApp ou e-mail.", campo: "ident-canal-whatsapp" };
+    if (canal === "whatsapp" && !celular) return { erro: "Para receber pelo WhatsApp, informe o celular.", campo: "ident-celular" };
+    if (canal === "email" && !email) return { erro: "Para receber por e-mail, informe o e-mail.", campo: "ident-email" };
+    if (!quem) return { erro: "Diga quem está preenchendo.", campo: "ident-quem-paciente" };
+    return { valor: { nome, nascimento, sexo, celular: celular || null, email: email || null, canal, quem_preenche: quem } };
+  }
+  function textosIdentificacao() {
+    const sobreOutro = marcado("quem", QUEM) && marcado("quem", QUEM) !== "paciente";
+    $("ident-nome-rotulo").textContent = sobreOutro ? "Nome da pessoa atendida" : "Nome";
+  }
+  function abrirIdentificacao() {
+    if (!marcado("quem", QUEM)) $(`ident-quem-${data.quem_preenche}`).checked = true;  // vem de "Como prefere responder"
+    textosIdentificacao();
+    feedback("ident-erro", "");
+    showStep("identificacao");
+  }
+  QUEM.forEach(v => $(`ident-quem-${v}`).addEventListener("change", () => {
+    // Mantém "Responder com ajuda" e quem preenche em sincronia com a escolha feita aqui.
+    if (v === "paciente") { if (mode === "assistido") changeMode("texto"); else data.quem_preenche = "paciente"; }
+    else { $("autor-ajuda").value = v; if (mode !== "assistido") changeMode("assistido"); else updateAuthor(); }
+    textosIdentificacao();
+  }));
+  $("ident-celular").addEventListener("input", () => { if ($("ident-celular").value.trim() && !$("ident-email").value.trim()) $("ident-canal-whatsapp").checked = true; });
+  $("ident-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const r = lerIdentificacao();
+    if (r.erro) {
+      feedback("ident-erro", r.erro, "error");
+      $(r.campo).setAttribute("aria-invalid", "true");
+      $(r.campo).focus();
+      return;
+    }
+    ["ident-nome", "ident-nascimento", "ident-celular", "ident-email"].forEach(id => $(id).removeAttribute("aria-invalid"));
+    feedback("ident-erro", "");
+    data.identificacao = r.valor;
+    data.quem_preenche = r.valor.quem_preenche;
+    question();
+  });
+  $("ident-voltar").onclick = () => showStep("autor");
+  $("iniciar-perguntas").onclick = abrirIdentificacao;
   $("humano").onclick = () => {
     if (!pending && !submitted) humanDialog.showModal();
   };
@@ -344,7 +409,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     return submit(null, false, true);
   };
   $("voltar-consentimento").onclick = () => showStep("consentimento");
-  $("voltar-pergunta").onclick = () => { if (index > 0) { index--; question(); } else showStep("autor"); };
+  $("voltar-pergunta").onclick = () => { if (index > 0) { index--; question(); } else showStep("identificacao"); };
   $("voltar-relato").onclick = () => { index = questions.length - 1; question(); };
   $("form-entrada").addEventListener("submit", submit);
   document.querySelectorAll("[data-resposta]").forEach(b => b.addEventListener("click", () => {
@@ -427,7 +492,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     chat.pendente = true; chat.sugestoes = []; renderSugestoes(); renderChat(); travarConversa(true);
     anunciarConversa("O assistente está escrevendo…");
     try {
-      const r = await api("/api/conversa/acolhimento", { consentimento: data.consentimento, quem_preenche: data.quem_preenche, alarmes: data.alarmes, historico: chat.msgs.map(({ papel, texto }) => ({ papel, texto })), perguntados: chat.perguntados });
+      const r = await api("/api/conversa/acolhimento", { consentimento: data.consentimento, quem_preenche: data.quem_preenche, alarmes: data.alarmes, historico: chat.msgs.map(({ papel, texto }) => ({ papel, texto })), perguntados: chat.perguntados, ocultar: [data.identificacao?.nome, data.identificacao?.celular, data.identificacao?.email].filter(Boolean) });
       chat.pendente = false;
       if (!chat.ativo || submitted) return;
       if (r.confirmar) { anunciarConversa(""); confirmar(r.confirmar, r.resposta); return; }

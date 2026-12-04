@@ -121,7 +121,7 @@ textarea { resize: vertical; display: block; }
 label { display: block; font-weight: 700; margin-bottom: .35rem; }
 form > label:not(.check-row) { margin-top: .85rem; }
 form > button { margin-top: .75rem; }
-input[type="checkbox"] {
+input[type="checkbox"], input[type="radio"] {
   flex: 0 0 23px;
   width: 23px;
   height: 23px;
@@ -358,13 +358,14 @@ input[type="checkbox"] {
 .patient-top button { font-size: var(--size-small); }
 .patient-progress { margin: .45rem 0 .85rem; }
 .step-caption { margin: 0 0 .3rem; font-size: var(--size-small); font-weight: 700; color: var(--brand); }
-#progresso { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; }
+#progresso { display: grid; grid-template-columns: repeat(6, 1fr); gap: .3rem; }
 #progresso span { height: 8px; border: 1px solid var(--control-line); border-radius: var(--radius); }
 #progresso[data-step="1"] span:first-child,
 #progresso[data-step="2"] span:nth-child(-n+2),
 #progresso[data-step="3"] span:nth-child(-n+3),
 #progresso[data-step="4"] span:nth-child(-n+4),
-#progresso[data-step="5"] span { background: var(--brand); border-color: var(--brand); }
+#progresso[data-step="5"] span:nth-child(-n+5),
+#progresso[data-step="6"] span { background: var(--brand); border-color: var(--brand); }
 
 .patient-step { margin-bottom: 1rem; }
 .patient-page .check-row { align-items: flex-start; }
@@ -902,3 +903,18 @@ dialog::backdrop { background: #202827aa; }
   .rpc-grid, .rpc-bottom { grid-template-columns: minmax(0, 1fr); }
   .toolbar-filter { max-width: none; }
 }
+
+/* Identificação do paciente (orquestrador) */
+.ident-form { display: grid; gap: .35rem; }
+.ident-form > input { margin-bottom: .6rem; }
+.ident-opcoes { border: 1px solid var(--line); border-radius: var(--radius-panel); padding: .6rem .9rem .8rem; margin: .4rem 0 .8rem; display: grid; gap: .3rem; }
+.ident-opcoes legend { font-weight: 700; padding: 0 .3rem; }
+.ident-opcoes input[type="tel"], .ident-opcoes input[type="email"] { margin-bottom: .5rem; }
+.ident-opcoes .check-row { min-height: 44px; align-items: center; margin: .15rem 0; }
+.patient-page .ident-opcoes .check-row input { margin-top: 0; }
+
+/* Identificação do paciente no resumo pré-consulta (só equipe) */
+.rpc-ident { border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: var(--radius-panel); padding: .6rem .8rem; margin: .5rem 0 .8rem; background: var(--soft); }
+.rpc-ident-linha { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; margin: .2rem 0; }
+.rpc-ident-nome { font-size: 1.1rem; }
+.rpc-ident .button { min-height: 40px; padding: .35rem .8rem; }

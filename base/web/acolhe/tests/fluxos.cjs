@@ -70,7 +70,7 @@ function environment(file, script = file, search = "") {
     };
   }
   $('orient-etapas').children=states.map(value => {const n=new Element();n.dataset.state=value;return n;});
-  for (const step of ['consentimento','autor','perguntas','relato','resposta']) $(`passo-${step}-heading`);
+  for (const step of ['consentimento','autor','identificacao','perguntas','relato','resposta']) $(`passo-${step}-heading`);
   document={activeElement:null, body:{dataset:{page: file === "index" ? "inicio" : file}}, getElementById: $, querySelectorAll(selector) {
     if (selector === '[data-modo]') return Array.from(modes.values());
     if (selector === '[data-resposta]') return answers;
@@ -96,6 +96,13 @@ async function entry(extra={}) {
 }
 async function until(ok) { for(let i=0;i<200&&!ok();i++) await new Promise(r=>setTimeout(r,10)); assert(ok()); }
 function pass(name) { checks.push(name);console.log('OK',name); }
+// Passo "Identificação" (dados sintéticos): preenche e envia o formulário mínimo.
+function identificar($, extra={}) {
+  $('ident-nome').value=extra.nome||'Maria Teste Sintética';$('ident-nascimento').value=extra.nascimento||'10/03/1958';
+  $('ident-sexo-feminino').checked=true;$('ident-celular').value=extra.celular??'(62) 99876-5432';$('ident-email').value=extra.email||'';
+  $('ident-canal-whatsapp').checked=!extra.email;$('ident-canal-email').checked=!!extra.email;
+  $('ident-form').events.submit({preventDefault(){}});
+}
 async function tele(item, request = api) {
   const e=environment('teleconsulta');
   await e.window.AcolheTele({$:e.$,api:request,sessaoAtual:()=>JSON.parse(store.get('acolhe_sessao')),esc:e.esc,feedback:e.feedback,caseURL:()=>'',dateText:v=>v,badge:()=>'',places:{},iaWarning:()=>'',warningsHTML:()=>'',reasonsHTML:()=>'',gapsHTML:()=>'',factsHTML:()=>'',selectCase:async(_,load)=>load(item),readAgenda:()=>({}),agendaHTML:()=>'',agendaKey:'test'});
@@ -234,7 +241,7 @@ async function main() {
   e.close();pass('Consentimento local, três modos e confirmação da via humana sem relato, preservando autoria familiar');
 
   e=await patient(true); $=e.$; $('consentimento').checked=true;$('consentir').onclick();
-  e.modes.get('voz').click();$('iniciar-perguntas').onclick();
+  e.modes.get('voz').click();$('iniciar-perguntas').onclick();identificar($);
   assert($('modos-persistentes').hidden);assert(!$('trocar-modo').hidden);assert.equal($('modo-status').textContent,'');
   $('trocar-modo').onclick();assert(!$('modos-persistentes').hidden);
   $('trocar-modo').onclick();assert($('modos-persistentes').hidden);
@@ -250,7 +257,7 @@ async function main() {
     e.answers[1].events.click();
   }
   assert.equal(pictures.size,10);
-  assert.equal($('progresso').dataset.step,'4');
+  assert.equal($('progresso').dataset.step,'5');
   assert.equal($('passo-relato').hidden,false);
   // Acolhimento guiado: o assistente abre a conversa; o ditado vira a próxima resposta da pessoa.
   await until(()=>$('conversa-log').innerHTML.includes('Agora me conte'));
@@ -285,14 +292,14 @@ async function main() {
   const confirmedId = item.id;
   e.close();pass('Voz pt-BR, falha TTS, troca de modo e quatro ações de confirmação com autoria ACS');
 
-  e=await patient();$=e.$;$('consentimento').checked=true;$('consentir').onclick();$('iniciar-perguntas').onclick();
+  e=await patient();$=e.$;$('consentimento').checked=true;$('consentir').onclick();$('iniciar-perguntas').onclick();identificar($);
   const previous=requests.length;e.answers[0].events.click();assert($('alarme-live').innerHTML.includes('Ligue 192 agora'));assert.equal(requests.length,previous);assert($('passo-relato').hidden);
   assert($('modos-persistentes').hidden);assert($('trocar-modo').hidden);assert.equal(e.document.activeElement.id,'emergencia-titulo');
   e.close();pass('Alarme Sim síncrono, sem rede e sem depender de TTS');
 
   // Conversa guiada: sinal citado volta como pergunta FIXA (Sim = 192 sem IA); dose da IA é barrada; IA fora = texto livre.
   async function relatoGuiado() {
-    const x=await patient();x.$('consentimento').checked=true;x.$('consentir').onclick();x.$('iniciar-perguntas').onclick();
+    const x=await patient();x.$('consentimento').checked=true;x.$('consentir').onclick();x.$('iniciar-perguntas').onclick();identificar(x.$);
     while(x.$('passo-relato').hidden) x.answers[1].events.click();
     await until(()=>x.$('conversa-log').innerHTML.includes('Agora me conte'));
     return x;
@@ -313,7 +320,7 @@ async function main() {
   assert.equal($('relato-livre').hidden,false);assert($('conversa-bloco').hidden);assert($('relato').value.includes('FALHA_IA hoje'));
   e.close();pass('Conversa guiada: alarme citado refaz a pergunta fixa (Sim = 192), dose da IA barrada, IA fora vira texto livre');
 
-  e=await patient();$=e.$;$('consentimento').checked=true;$('consentir').onclick();$('iniciar-perguntas').onclick();
+  e=await patient();$=e.$;$('consentimento').checked=true;$('consentir').onclick();$('iniciar-perguntas').onclick();identificar($);
   await $('nao-entendi').onclick();
   assert($('ajuda-texto').textContent.includes('aperto'));assert($('ajuda-lembrete').textContent.includes('toque em Sim'));assert.equal($('ajuda-pergunta').hidden,false);
   e.answers[1].events.click();assert($('ajuda-pergunta').hidden);

@@ -23,6 +23,7 @@ from .extract_regex import NEG, PADROES
 from .llm import LLMIndisponivel, complete_json
 from .orientacoes import _numeros_inventados, _remedios
 from .pii import NerIndisponivel, mascarar_com_status
+from .identificacao import ocultar as _ocultar_id  # nome/contato declarados: apagados só no texto que vai à IA
 
 MAX_TURNOS = 8          # falas da pessoa; depois disso a conversa sugere enviar
 MAX_CHARS = 600         # por fala
@@ -188,7 +189,7 @@ def _confirmar(p: dict) -> dict:
 
 
 def turno_acolhimento(regras: dict, historico: list[dict], alarmes: dict, quem: str, perguntados: list[str], *,
-                      antes_da_ia: Callable[[], None] | None = None) -> dict:
+                      antes_da_ia: Callable[[], None] | None = None, ocultar: dict | None = None) -> dict:
     qs = perguntas(regras)
     hist = _limpar_historico(historico)
     falas = [m for m in hist if m["papel"] == "pessoa"]
@@ -210,7 +211,7 @@ def turno_acolhimento(regras: dict, historico: list[dict], alarmes: dict, quem: 
     form = "\n".join(f"- {qs[k]['texto']} {({'sim': 'Sim', 'nao': 'Não', 'nao_sei': 'Não sei'}).get(v, 'sem resposta')}"
                      for k, v in (alarmes or {}).items() if k in qs) or "- (sem respostas)"
     conversa = "\n".join(f"{'Pessoa' if m['papel'] == 'pessoa' else 'Assistente'}: {m['texto']}" for m in hist)
-    user = (f"RESPOSTAS DO FORMULÁRIO:\n{form}\n\nCONVERSA (dados pessoais já mascarados):\n\"\"\"\n{_mascarar(conversa)}\n\"\"\"\n\n"
+    user = (f"RESPOSTAS DO FORMULÁRIO:\n{form}\n\nCONVERSA (dados pessoais já mascarados):\n\"\"\"\n{_mascarar(_ocultar_id(conversa, ocultar))}\n\"\"\"\n\n"
             "Responda à última fala da Pessoa.")
     sinais_txt = "\n".join(f"- {k}: {p['texto']}" for k, p in qs.items() if p["nivel"] != "historico")
     bruto, origem = complete_json(SISTEMA_ACOLHIMENTO.format(quem=QUEM.get(quem, QUEM["paciente"]), sinais=sinais_txt),

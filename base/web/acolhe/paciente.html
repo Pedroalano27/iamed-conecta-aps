@@ -21,9 +21,9 @@
       </button>
     </div>
     <div class="patient-progress">
-      <p id="passo-visivel" class="step-caption" aria-hidden="true">Passo 1 de 5 · Antes de começar</p>
-      <span id="passo-texto" class="sr-only">Passo 1 de 5</span>
-      <div id="progresso" data-step="1" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      <p id="passo-visivel" class="step-caption" aria-hidden="true">Passo 1 de 6 · Antes de começar</p>
+      <span id="passo-texto" class="sr-only">Passo 1 de 6</span>
+      <div id="progresso" data-step="1" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
     </div>
     <!-- A região existe antes do clique para anunciar o alarme imediatamente. -->
     <div id="alarme-live" role="alert" aria-live="assertive" aria-atomic="true"></div>
@@ -52,6 +52,47 @@
       <label class="check-row"><input id="consentimento" type="checkbox" aria-describedby="consentimento-erro"><span>Li e concordo em enviar estas informações de teste à equipe.</span></label>
       <p id="consentimento-erro" class="feedback" data-inline-feedback role="alert"></p>
       <button id="consentir" type="button" class="full">Concordar e continuar</button>
+    </section>
+    <section id="passo-identificacao" class="panel patient-step" hidden aria-labelledby="identificacao-titulo">
+      <h2 id="identificacao-titulo" tabindex="-1" aria-describedby="passo-texto">Identificação para o atendimento</h2>
+      <p id="ident-intro">Para a equipe saber quem está sendo atendido e como falar com você. Não pedimos CPF, endereço nem senha.</p>
+      <form id="ident-form" class="ident-form" novalidate>
+        <label for="ident-nome" id="ident-nome-rotulo">Nome</label>
+        <input id="ident-nome" autocomplete="name" maxlength="120" required>
+        <label for="ident-nascimento">Data de nascimento</label>
+        <input id="ident-nascimento" inputmode="numeric" autocomplete="bday" placeholder="dd/mm/aaaa" maxlength="10" aria-describedby="ident-nascimento-dica" required>
+        <p id="ident-nascimento-dica" class="small muted">Dia, mês e ano. Exemplo: 14/08/1958</p>
+        <fieldset class="ident-opcoes">
+          <legend>Sexo</legend>
+          <label class="check-row"><input type="radio" name="ident-sexo" id="ident-sexo-feminino" value="feminino"><span>Feminino</span></label>
+          <label class="check-row"><input type="radio" name="ident-sexo" id="ident-sexo-masculino" value="masculino"><span>Masculino</span></label>
+          <label class="check-row"><input type="radio" name="ident-sexo" id="ident-sexo-outro" value="outro"><span>Outro</span></label>
+          <label class="check-row"><input type="radio" name="ident-sexo" id="ident-sexo-nao_informado" value="nao_informado"><span>Prefiro não informar</span></label>
+        </fieldset>
+        <fieldset class="ident-opcoes">
+          <legend>Como a equipe fala com você</legend>
+          <p class="small muted">Informe pelo menos um dos dois.</p>
+          <label for="ident-celular">Celular (com DDD)</label>
+          <input id="ident-celular" type="tel" inputmode="tel" autocomplete="tel" placeholder="(62) 99999-9999" maxlength="20">
+          <label for="ident-email">E-mail</label>
+          <input id="ident-email" type="email" autocomplete="email" placeholder="maria@email.com" maxlength="200">
+        </fieldset>
+        <fieldset class="ident-opcoes">
+          <legend>Canal preferido</legend>
+          <label class="check-row"><input type="radio" name="ident-canal" id="ident-canal-whatsapp" value="whatsapp"><span>WhatsApp</span></label>
+          <label class="check-row"><input type="radio" name="ident-canal" id="ident-canal-email" value="email"><span>E-mail</span></label>
+        </fieldset>
+        <fieldset class="ident-opcoes">
+          <legend>Quem está preenchendo?</legend>
+          <label class="check-row"><input type="radio" name="ident-quem" id="ident-quem-paciente" value="paciente"><span>O próprio paciente</span></label>
+          <label class="check-row"><input type="radio" name="ident-quem" id="ident-quem-familiar" value="familiar"><span>Familiar ou acompanhante</span></label>
+          <label class="check-row"><input type="radio" name="ident-quem" id="ident-quem-acs" value="acs"><span>Agente comunitário de saúde (ACS)</span></label>
+        </fieldset>
+        <p class="small muted">A equipe da UBS vê estes dados. O assistente (IA) não recebe nome, data de nascimento nem contato.</p>
+        <p id="ident-erro" class="feedback" data-inline-feedback role="alert"></p>
+        <button id="ident-continuar" type="submit" class="full">Continuar</button>
+      </form>
+      <button id="ident-voltar" type="button" class="text-button">Voltar</button>
     </section>
     <section id="passo-perguntas" class="patient-step question-step" hidden aria-labelledby="pergunta-titulo">
       <p id="pergunta-numero" class="question-number"></p>

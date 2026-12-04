@@ -14,6 +14,8 @@ from typing import Literal
 from pydantic import BaseModel, Field, FiniteFloat, ValidationError, field_validator
 
 from . import audit, painel, pec, sessao
+from . import identificacao as _ident
+from .identificacao import Identificacao
 from .config import ROOT, env, load_task
 from .entrada_publica import MAX_RELATO, rotas_publicas, verificar_cota_conversa
 from .extract import extrair
@@ -213,6 +215,8 @@ class Acolhimento(BaseModel):
     gestante: bool | None = None
     pedido_humano: bool = False
     conversa: list[dict] = Field(default_factory=list, max_length=60)  # acolhimento guiado: falas, em ordem
+    # Identificação do episódio (sem conta). Fica com a equipe; nada dela vai para a IA (ver app/identificacao.py).
+    identificacao: Identificacao | None = None
 
     @field_validator("conversa")
     @classmethod
@@ -305,16 +309,17 @@ def acolhe_perguntas():
 def _ler_relato(a: Acolhimento, regras: dict) -> tuple[dict | None, str | None, str | None, dict]:
     """IA extrai fatos do relato → decisão completa. Falha da IA nunca perde o relato."""
     extr, erro_ia, relato_mascarado = None, None, None
+    sem_id = partial(_ident.ocultar, t=_ident.termos(a.identificacao))  # nome/contato declarados nunca vão à IA
     if a.relato.strip():
         try:
             ctx = f"quem preenche: {a.quem_preenche}"
             if a.conversa:  # perguntas do assistente dão sentido a respostas curtas; a evidência segue só no relato
-                ctx += "; " + conversa.contexto_conversa(a.conversa)
-            extr = extrair(load_task(ACOLHE_TASK), a.relato, ctx)
+                ctx += "; " + sem_id(conversa.contexto_conversa(a.conversa))
+            extr = extrair(load_task(ACOLHE_TASK), sem_id(a.relato), ctx)
             relato_mascarado = extr.get("texto")
         except LLMIndisponivel as err:
             erro_ia = f"IA indisponível ({err}): o relato NÃO foi lido pela IA. Leia o relato abaixo hoje."
-            relato_mascarado = mascarar(a.relato, uso_local=True)[0]  # o relato nunca se perde: fica mascarado para o profissional ler
+            relato_mascarado = mascarar(sem_id(a.relato), uso_local=True)[0]  # o relato nunca se perde: fica mascarado para o profissional ler
     dec = triagem.decidir(regras, a.alarmes, (extr or {}).get("campos"), a.pa_referida, a.dias_desde_presencial, a.gestante,
                           cobrar_alarmes=True, relato_nao_lido=bool(erro_ia))
     if (extr or {}).get("ner") == "falhou":
@@ -392,17 +397,24 @@ def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks, request: Request = 
                     "Muitos envios pela mesma conexão. Aguarde um pouco e tente enviar novamente.")
         return JSONResponse({"detail": mensagem, "ligar_192": pre["ligar_192"]}, status_code=429,
                             headers={"Retry-After": str(espera)})
+    if a.identificacao:  # quem preenche vem da identificação (a mesma escolha da tela)
+        a.quem_preenche = a.identificacao.quem_preenche
+    sem_id = partial(_ident.ocultar, t=_ident.termos(a.identificacao))
     agora_192 = pre["ligar_192"] and a.relato.strip()
     if agora_192:
         # "Ligue 192" volta na hora; a IA lê o relato depois, só para a equipe (o paciente já está na tela de emergência).
-        extr, erro_ia, relato_mascarado, dec = None, None, mascarar(a.relato, uso_local=True)[0], pre
+        extr, erro_ia, relato_mascarado, dec = None, None, mascarar(sem_id(a.relato), uso_local=True)[0], pre
         _tarefa_humano(a, dec)
     else:
         extr, erro_ia, relato_mascarado, dec = _ler_relato(a, regras)
-    conversa_mascarada = [{**m, "texto": mascarar(m["texto"], uso_local=True)[0]} for m in a.conversa]
+    conversa_mascarada = [{**m, "texto": mascarar(sem_id(m["texto"]), uso_local=True)[0]} for m in a.conversa]
+    if a.identificacao and _ident.idade(a.identificacao.nascimento) < 18:
+        dec.setdefault("avisos", []).append({"tipo": "menor_de_idade", "mensagem": "Pessoa com menos de 18 anos: o "
+                                             "AcolheAPS foi pensado para adultos com hipertensão. A equipe confere o fluxo."})
     item = {
         "id": uuid4().hex[:8], "criado": datetime.now(timezone.utc).isoformat(), "quem_preenche": a.quem_preenche,
-        "ubs": a.ubs, "entrada": {**a.model_dump(exclude={"relato", "conversa", "ubs"}), "conversa": conversa_mascarada},
+        "ubs": a.ubs, "entrada": {**a.model_dump(exclude={"relato", "conversa", "ubs", "identificacao"}), "conversa": conversa_mascarada},
+        "identificacao": a.identificacao.model_dump(mode="json") if a.identificacao else None,
         "relato_mascarado": relato_mascarado,
         "extracao": extr, "decisao": dec, "decisao_so_formulario": pre["prioridade"],
         "status": "aguardando_revisao", "historico": [], "erro_ia": erro_ia, "ia_em_andamento": bool(agora_192),
@@ -489,6 +501,8 @@ def acolhe_fila(s: dict = Depends(sessao.equipe)):
     itens = sorted(_copiar_fila(ubs).values(), key=lambda x: (ordem[x["decisao"]["prioridade"]], x["criado"]))
     return [{"id": x["id"], "ubs": ubs, "criado": x["criado"], "prioridade": x["decisao"]["prioridade"], "local": x["decisao"]["local"],
              "status": x["status"], "motivos": x["decisao"]["motivos"][:3], "quem_preenche": x["quem_preenche"],
+             "paciente": ({k: v for k, v in _ident.para_equipe(x["identificacao"]).items() if k in ("nome", "idade", "sexo_rotulo")}
+                          if x.get("identificacao") else None),
              "barreira": (x.get("barreira") or {}).get("rotulo"), "risco_alto": x["decisao"].get("risco_alto", False),
              "alarme_contradito": any(a.get("tipo") == "alarme_contradito" for a in x["decisao"].get("avisos", [])),
              "ia_indisponivel": bool(x.get("erro_ia")), "ia_em_andamento": bool(x.get("ia_em_andamento")), "pedido_humano": bool(x["entrada"].get("pedido_humano")),
@@ -503,6 +517,7 @@ def acolhe_item(item_id: str, s: dict = Depends(sessao.equipe)):
     with _TRAVA_ESTADO:
         item = deepcopy(_caso_da_ubs(item_id, s))
     item["remedios_citados"] = remedios_citados(item.get("relato_mascarado") or "")
+    item["identificacao"] = _ident.para_equipe(item.get("identificacao"))  # com idade calculada hoje
     return item
 
 
@@ -941,6 +956,13 @@ class TurnoAcolhimento(BaseModel):
     alarmes: dict[str, str] = {}
     historico: list[Mensagem] = Field(default_factory=list, max_length=60)
     perguntados: list[str] = []  # perguntas fixas já refeitas nesta conversa (não repete)
+    # Nome, celular e e-mail da identificação: só para apagar do texto ANTES da IA. Não são guardados nem auditados.
+    ocultar: list[str] = Field(default_factory=list, max_length=3)
+
+    @field_validator("ocultar")
+    @classmethod
+    def _ocultar(cls, v: list[str]) -> list[str]:
+        return [str(x)[:200] for x in v if x]
 
 
 @rotas_publicas.post("/api/conversa/acolhimento")
@@ -951,7 +973,10 @@ def conversa_acolhimento(t: TurnoAcolhimento, request: Request):
     espera = request.state.espera_publica
     try:
         r = conversa.turno_acolhimento(_regras_has(), [m.model_dump() for m in t.historico], t.alarmes,
-                                       t.quem_preenche, t.perguntados, antes_da_ia=partial(verificar_cota_conversa, espera))
+                                       t.quem_preenche, t.perguntados, antes_da_ia=partial(verificar_cota_conversa, espera),
+                                       ocultar=_ident.termos(nome=next((x for x in t.ocultar if "@" not in x and not any(c.isdigit() for c in x)), None),
+                                                             celular=next((x for x in t.ocultar if sum(c.isdigit() for c in x) >= 8), None),
+                                                             email=next((x for x in t.ocultar if "@" in x), None)))
     except LLMIndisponivel as e:
         raise HTTPException(503, f"O assistente está indisponível agora ({e}). Escreva do seu jeito no campo de texto.")
     if espera is None and (r["confirmar"] or r["bloqueada"]):  # sem conteúdo: só o que aconteceu

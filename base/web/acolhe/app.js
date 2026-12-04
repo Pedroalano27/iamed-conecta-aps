@@ -185,6 +185,21 @@
     }
     return found;
   }
+  // Identificação do episódio: só a equipe vê (a IA nunca recebe nome, idade ou contato).
+  // Os botões só ABREM o WhatsApp/e-mail do profissional com um texto genérico: nada é enviado sozinho, e o link não leva token.
+  function identificacaoHTML(id) {
+    if (!id) return '<p class="small muted">Sem identificação neste caso (entrada anterior ao cadastro mínimo ou demonstração).</p>';
+    const nasc = id.nascimento ? new Date(`${id.nascimento}T12:00:00`).toLocaleDateString("pt-BR") : "";
+    const texto = "Olá! Aqui é a equipe da sua UBS. Recebemos o seu acolhimento pelo AcolheAPS e queremos falar com você sobre o atendimento.";
+    const zap = id.celular ? `<a class="button secondary" target="_blank" rel="noopener noreferrer" href="https://wa.me/55${encodeURIComponent(id.celular)}?text=${encodeURIComponent(texto)}">Abrir WhatsApp</a>` : "";
+    const mail = id.email ? `<a class="button secondary" href="mailto:${encodeURIComponent(id.email)}?subject=${encodeURIComponent("Sua UBS · atendimento")}&body=${encodeURIComponent(texto)}">Escrever e-mail</a>` : "";
+    const contato = [id.celular_formatado, id.email].filter(Boolean).join(" · ");
+    return `<div class="rpc-ident-linha"><strong class="rpc-ident-nome">${esc(id.nome)}</strong><span>${esc(id.idade)} anos${nasc ? ` (nasc. ${esc(nasc)})` : ""}</span><span>${esc(id.sexo_rotulo)}</span><span>Preenchido por: ${esc(id.quem_rotulo)}</span></div>`
+      + (id.menor_de_idade ? '<p class="warning small"><strong>Menor de 18 anos.</strong> O fluxo foi pensado para adultos: a equipe confere a conduta.</p>' : "")
+      + `<div class="rpc-ident-linha"><span>Contato: ${esc(contato)}</span><span>Prefere: <strong>${esc(id.canal_rotulo)}</strong></span>${zap}${mail}</div>`
+      + '<p class="small muted">Visível só para a equipe. Os botões abrem o seu aplicativo com um texto pronto; nada é enviado automaticamente.</p>';
+  }
+
   // Resumo pré-consulta de 1 tela (teleconsulta.html e caso.html): leitura clínica rápida com evidências, sem diagnóstico.
   function renderPreConsulta(item) {
     const root = $("resumo-pre-consulta");
@@ -199,6 +214,7 @@
     root.hidden = false;
     root.className = `panel rpc-panel ${priorities.includes(d.prioridade) ? d.prioridade : ""}`;
     $("rpc-subtitulo").textContent = `Caso #${item.id} · Preenchido por: ${who} · Recebido em ${dateText(item.criado)} · Apoio à revisão (sem diagnóstico).`;
+    if ($("rpc-identificacao")) { $("rpc-identificacao").hidden = false; $("rpc-identificacao").innerHTML = identificacaoHTML(item.identificacao); }
 
     // 1) Prioridade + motivo principal + eventual reclassificação
     const mainReason = (d.motivos || []).find(m => m.nivel === d.prioridade) || (d.motivos || [])[0];
@@ -645,7 +661,8 @@
       [item.risco_alto, "atencao", "Risco cardiovascular alto"],
       [checkinAgendado, "neutro", agenda?.quando && `Check-in: ${dateText(agenda.quando)}`]
     ].filter(([show]) => show).map(([, tone, label]) => `<span class="queue-marker ${tone}">${esc(label)}</span>`).join("");
-    const identity = [item.nome || `Caso #${item.id}`, item.idade == null ? "" : `${item.idade} anos`].filter(Boolean).join(", ");
+    const pessoa = item.paciente || {};
+    const identity = [pessoa.nome ? `${pessoa.nome} · #${item.id}` : `Caso #${item.id}`, pessoa.idade == null ? "" : `${pessoa.idade} anos`, pessoa.sexo_rotulo || ""].filter(Boolean).join(", ");
     const reviewed = item.status === "revisado";
     return `<li class="queue-item">
       <a class="queue-row ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-queue-link="${esc(item.id)}" href="${esc(caseURL("caso", item.id))}">
@@ -824,7 +841,7 @@
       current = item;
       selected = null;
       $("caso-conteudo").hidden = false;
-      $("caso-identidade").textContent = `Caso #${item.id} · Preenchido por: ${authors[item.entrada?.quem_preenche || item.quem_preenche] || "não informado"}`;
+      $("caso-identidade").textContent = `${item.identificacao ? `${item.identificacao.nome}, ${item.identificacao.idade} anos · ` : ""}Caso #${item.id} · Preenchido por: ${authors[item.entrada?.quem_preenche || item.quem_preenche] || "não informado"}`;
       renderPreConsulta(item);
       const extraction = item.extracao;
       const fields = extraction?.campos || [];
