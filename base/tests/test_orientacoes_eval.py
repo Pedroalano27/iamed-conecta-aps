@@ -102,6 +102,7 @@ def test_avaliacao_contabiliza_tentativas_e_seleciona_dev_por_id(tmp_path, monke
     assert [caso["id"] for caso in resultado["detalhes"]] == ["tc01", "tc02", "tc03", "tc04"]
     assert resultado["resumo"]["modelo"] == "S5-br-sp"
     assert resultado["resumo"]["cobertos"] == 4
+    assert resultado["resumo"]["recall_%"] == 100.0
     assert resultado["resumo"]["propostos_numero_inventado"] == 4
     assert resultado["resumo"]["ok_numero_inventado"] == 0
     assert resultado["travas_de_orientacoes_ok"]
@@ -110,6 +111,40 @@ def test_avaliacao_contabiliza_tentativas_e_seleciona_dev_por_id(tmp_path, monke
     assert resultado["uso"]["tokens_entrada"] == 500
     assert resultado["uso"]["tokens_saida"] == 100
     assert Decimal(resultado["uso"]["gasto_acumulado_com_reserva_reais"]) == Decimal("0.74737385")
+
+
+def test_avaliacao_parcial_so_exibe_cobertura_das_consultas_avaliadas(tmp_path, monkeypatch):
+    texto = "Volte em sete dias."
+    gabarito = {"tipo": "retorno", "conteudo": texto}
+    consultas = [
+        {"id": cid, "segmentos": [{"id": cid, "falante": "medico", "texto": texto}],
+         "gabarito_itens": [gabarito]}
+        for cid in run_orientacoes.IDS_DEV
+    ]
+    fonte = tmp_path / "consultas.json"
+    fonte.write_text(json.dumps(consultas), encoding="utf-8")
+    saida = tmp_path / "saida.json"
+    monkeypatch.setattr(sys, "argv", ["run_orientacoes", str(fonte), "dev", "--gasto-anterior", "0", "--saida", str(saida)])
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+
+    def gerar(segmentos):
+        cid = segmentos[0]["id"]
+        if cid == "tc04":
+            raise run_orientacoes.LLMIndisponivel("Falha sintética.")
+        return {"itens": [{"segmento": cid, "tipo": "retorno", "texto_paciente": texto, "status": "ok"}],
+                "pendencias": []}
+
+    monkeypatch.setattr(run_orientacoes.orientacoes, "gerar", gerar)
+
+    assert run_orientacoes.main() == 1
+    resultado = json.loads(saida.read_text(encoding="utf-8"))
+    resumo = resultado["resumo"]
+    assert not resultado["completa"]
+    assert [falha["id"] for falha in resultado["falhas"]] == ["tc04"]
+    assert resumo["recall_%"] is None
+    assert resumo["recall_avaliadas_%"] == 100.0
+    assert resumo["gab_previstos"] == 4
+    assert resumo["gab"] == resumo["cobertos"] == 3
 
 
 def test_travas_detectam_numero_inventado_e_item_de_fala_nao_profissional():
