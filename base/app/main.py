@@ -1164,7 +1164,7 @@ def _autorizar_lembrete_equipe(request: Request):
 app.include_router(_lembretes.rotas(lambda: FILA, episodio, _alterar_estado),
                    dependencies=[Depends(_autorizar_lembrete_equipe)])
 
-# Videochamada WebRTC 1:1 (ICE, sinalização em memória e concordância; ver app/videochamada.py).
+# Videochamada WebRTC 1:1 (ICE, sinalização, concordância, áudio e encerramento; ver app/videochamada.py).
 from . import videochamada as _videochamada  # noqa: E402
 
-app.include_router(_videochamada.rotas(lambda: FILA, episodio, _alterar_estado))
+app.include_router(_videochamada.rotas(lambda: FILA, episodio, _alterar_estado, lambda: RASC))
