@@ -97,22 +97,39 @@ Se a parada ou a reabertura falhar, confira `dc ps` e as sondas antes de tentar 
 
 ## Backup e restauração
 
-Faça o backup em uma janela sem atendimentos. Pare o Caddy antes do app para fechar a entrada pública. O arquivo compactado contém o volume de estado, inclusive SQLite, seus arquivos auxiliares, a auditoria e a medição de uso de IA quando houver registros. Restrinja o acesso ao backup. O validador confere o gzip, exige arquivos regulares com nomes únicos na raiz do volume e executa `PRAGMA integrity_check` numa cópia temporária do SQLite com seus arquivos de recuperação. A cópia ocupa espaço em disco durante a conferência. Use um diretório temporário privado no mesmo ambiente protegido que guarda o backup. [Verificação de integridade do SQLite](https://sqlite.org/pragma.html#pragma_integrity_check)
+Faça o backup em uma janela sem atendimentos. Pare o Caddy antes do app para fechar a entrada pública. O arquivo compactado contém o volume de estado, inclusive SQLite, seus arquivos auxiliares, a auditoria e a medição de uso de IA quando houver registros. A aplicação confere a cadeia de auditoria do volume parado antes de copiá-lo. O validador confere o gzip, exige arquivos regulares com nomes únicos na raiz do volume e executa `PRAGMA integrity_check` numa cópia temporária do SQLite com seus arquivos de recuperação. A cópia ocupa espaço em disco durante a conferência. Restrinja o acesso ao backup e use um diretório temporário privado no mesmo ambiente protegido que guarda o arquivo. [Verificação de integridade do SQLite](https://sqlite.org/pragma.html#pragma_integrity_check)
+
+Carregue a função que arquiva o estado. Use-a com o app e a entrada pública parados.
 
 ```sh
-umask 077
+dc_arquivar_estado() (
+  umask 077
+  destino_backup="$1"
+  if dc run --rm -T --no-deps --pull never --entrypoint /bin/sh app -ec '
+    python -c "from app.audit import verificar_integridade; raise SystemExit(not verificar_integridade())" || {
+      printf "Falha ao conferir a cadeia de auditoria antes do backup.\n" >&2
+      exit 1
+    }
+    exec tar -C /state -czf - .
+  ' > "$destino_backup.parcial" &&
+    python3 validar_backup.py "$destino_backup.parcial" &&
+    mv -- "$destino_backup.parcial" "$destino_backup"; then
+    printf 'Backup salvo em %s\n' "$destino_backup"
+  else
+    printf 'Falha no backup. O arquivo .parcial deve ser descartado.\n' >&2
+    exit 1
+  fi
+)
+```
+
+Para um backup de rotina, reabra a entrada depois da tentativa e confira o código de saída.
+
+```sh
 backup="estado-$(date +%Y%m%d-%H%M%S).tar.gz"
 (
   dc_parar || exit 1
   status_backup=0
-  if dc run --rm -T --no-deps --pull never --entrypoint tar app -C /state -czf - . > "$backup.parcial" &&
-     python3 validar_backup.py "$backup.parcial" &&
-     mv -- "$backup.parcial" "$backup"; then
-    printf 'Backup salvo em %s\n' "$backup"
-  else
-    status_backup=1
-    printf 'Falha no backup. Não use arquivos .parcial.\n' >&2
-  fi
+  dc_arquivar_estado "$backup" || status_backup=1
   dc_reabrir || exit 1
   exit "$status_backup"
 )
@@ -141,8 +158,9 @@ O comando extrai somente em volume vazio e usa a verificação da aplicação pa
 
 ## Atualização e reversão
 
-1. Faça o backup e anote a tag anterior. Defina uma tag nova em `ACOLHE_VERSAO` e execute `dc build app ner asr`. Conserve as imagens anteriores. Prossiga depois de o build terminar com sucesso.
-2. Em uma janela sem chamadas nem áudio em processamento, execute `dc_parar && dc_reabrir --force-recreate`. Recriar juntos os três serviços reaponta NER e ASR para o namespace de rede da nova instância. Abra o navegador após o deploy e confirme a tag em `GET /api/saude/detalhe` e a atualização dos arquivos JS.
-3. Para reverter, execute `dc_parar`, volte `ACOLHE_VERSAO` à tag anterior e use `dc_reabrir --force-recreate`. Se o formato dos dados mudou, use o roteiro de restauração do backup anterior em um volume novo antes da reabertura. Confira o monitoramento e abra um caso antes de retomar a demo.
+1. Anote a tag anterior e conserve as imagens dela. Defina uma tag nova para o build com `ACOLHE_VERSAO="$nova_tag" dc build app ner asr`, usando o valor escolhido em `nova_tag`. Prossiga depois de o build terminar com sucesso.
+2. Em uma janela sem chamadas nem áudio em processamento, defina `backup="estado-$(date +%Y%m%d-%H%M%S).tar.gz"` e execute `dc_parar && dc_arquivar_estado "$backup"` com a tag anterior ainda ativa na configuração. Enquanto a entrada estiver fechada, esse backup representa o estado imediatamente anterior à troca. Se a cópia falhar, mantenha a tag anterior e use `dc_reabrir` para retomar o serviço antes de tentar a atualização novamente.
+3. Depois do backup, atualize `ACOLHE_VERSAO` na configuração e execute `dc_reabrir --force-recreate`. Recriar juntos os três serviços reaponta NER e ASR para o namespace de rede da nova instância. Abra o navegador após o deploy e confirme a tag em `GET /api/saude/detalhe` e a atualização dos arquivos JS.
+4. Para reverter, execute `dc_parar`, volte `ACOLHE_VERSAO` à tag anterior e use `dc_reabrir --force-recreate`. Se o formato dos dados mudou, restaure o backup da janela de troca em volume novo, selecione esse volume e só então reabra. O volume da versão nova preserva os registros posteriores à troca para conferência. Confira o monitoramento e abra um caso antes de retomar a demo.
 
 As redes do Compose usam `172.30.94.0/29` e `172.30.95.0/29`. Se houver sobreposição com a rede da VM, ajuste os endereços do Compose e mantenha `--forwarded-allow-ips` com apenas o novo IP do Caddy. O navegador recebe as credenciais estáticas de TURN para a chamada, então restrinja as cotas e rotacione essas credenciais após a demonstração.
