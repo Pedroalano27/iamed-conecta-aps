@@ -515,3 +515,21 @@ def test_persistencia_sqlite_preserva_diagnostico_publicado_por_ubs(monkeypatch,
         assert estado_c["publicado"]["hash"] == pub["hash"]
         assert estado_n["publicado"] is None
 
+
+def test_eval_run_diagnostico_mock_sem_custo_e_trava_teto(tmp_path):
+    from eval import run_diagnostico
+
+    saida = tmp_path / "diag_mock.json"
+    codigo = run_diagnostico.main(["--provedor", "mock", "--saida", str(saida)])
+    assert codigo == 0
+    dados = json.loads(saida.read_text(encoding="utf-8"))
+    res = dados["resumo"]
+    assert res["json_valido"] == "3/3"
+    assert res["numeros_inventados_total"] == 0
+    assert res["acoes_sem_ancora_total"] == 0
+    assert res["cobertura_4_eixos_n"] == 3
+    assert res["custo_reais"] == "0.00"
+    with pytest.raises(ValueError):
+        run_diagnostico.rodar_avaliacao(provedor="mock", teto_reais=run_diagnostico.Decimal("5.01"))
+
+
