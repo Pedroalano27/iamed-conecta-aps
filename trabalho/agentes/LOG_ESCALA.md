@@ -37,3 +37,11 @@
 - Testes: pytest 283 passed · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado. Os modos anteriores também passaram, com 12 acolhimentos em até 4 envios simultâneos e 60 leituras em uma UBS com 1.000 casos, ambos com zero erros. Ensaios locais com dados sintéticos e IA simulada. Capacidade sustentada, novos acolhimentos durante a leitura em várias UBS, conferência visual e áudio real não testados.
 - Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada.
 - Próximo na fila: medir acolhimentos simultâneos em duas UBS com a cota por IP vigente.
+
+## Rodada 9 — 2026-12-04 05:27
+
+- Feito: faltava medir acolhimentos concorrendo com leituras da fila em duas UBS → acrescentei `--entradas-multi-ubs`, com envios alternados, sessões independentes e conferência dos IDs durante e depois da carga. Em localhost, 60 acolhimentos sintéticos foram criados em 1,919 s, com até oito envios simultâneos e p95 de 308 ms. Os 30 casos de cada UBS conferiram e as 21 leituras terminaram sem erros. As duas sondas extras pelo mesmo IP receberam HTTP 429 com `Retry-After: 59` e as filas conservaram 30 casos cada → `base/tools/carga.py:132`, `base/tools/carga.py:285`, `trabalho/entregas/ESCALABILIDADE.md:31`.
+- Testes: pytest 296 passed · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado. Os modos de carga anteriores passaram com zero erros em 12 entradas em uma UBS e em 180 leituras de fila e painel nos dois cenários com 1.000 casos. Usei SQLite temporário, dados sintéticos e IA simulada. Capacidade sustentada, painel concorrendo com novos acolhimentos, inspeção visual e áudio real não testados.
+- Ambiente: o pytest usou uma pasta temporária exclusiva com a permissão padrão do Windows aplicada apenas aos diretórios daquele processo. A pasta foi removida ao fim.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada.
+- Próximo na fila: medir fila e painel sob novos acolhimentos em duas UBS com uma base inicial de 1.000 casos.

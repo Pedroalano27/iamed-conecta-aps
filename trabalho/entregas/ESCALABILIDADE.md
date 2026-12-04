@@ -28,7 +28,15 @@ Ensaio de 04/12/2026 às 04:49 BRT em Windows 11 com Intel Core i7-12650HX, uma 
 | Norte, fila | 400 | 499 ms | 602 ms | 0 |
 | Norte, painel | 400 | 516 ms | 619 ms | 0 |
 
-O ensaio anterior do orquestrador registrou 60 acolhimentos sintéticos com até 8 envios simultâneos, p95 de 295 ms e 0 erros. Capacidade sustentada em várias UBS, leituras concorrendo com novos acolhimentos em várias unidades, filas com históricos longos, latência de rede externa e demanda simultânea de vídeo, ASR e NER seguem como **não medidas**. [Medição anterior e plano de piloto](IMPLANTACAO_PILOTO_CUSTOS.md#infraestrutura).
+Às 05:21 BRT, na mesma máquina e configuração, um ensaio partiu de filas vazias e alternou 60 POSTs sintéticos entre duas UBS, com até 8 envios simultâneos e uma sessão lendo a fila de cada unidade. Os 60 casos foram criados em 1,919 s, com 30 em cada UBS. As sessões iniciaram 21 leituras durante os envios e as filas respeitaram a unidade de cada sessão mesmo com a outra UBS no parâmetro `ubs`. A conferência final confirmou os IDs de cada unidade. Reproduzir em `base` com `.venv/Scripts/python.exe -B tools/carga.py --entradas-multi-ubs --acolhimentos 60 --concorrencia 8`.
+
+| Operação durante o envio | Respostas bem-sucedidas | p50 | p95 | Erros |
+| --- | ---: | ---: | ---: | ---: |
+| Entrada, duas UBS | 60 | 229 ms | 308 ms | 0 |
+| Fila, Centro | 11 | 198 ms | 268 ms | 0 |
+| Fila, Norte | 10 | 196 ms | 265 ms | 0 |
+
+Depois da medição, um envio extra para cada UBS pelo mesmo IP recebeu HTTP 429 com `Retry-After: 59`, confirmando a cota compartilhada. A vazão de 1.875,7 acolhimentos/min é a extrapolação da janela de 1,919 s. Capacidade sustentada em várias UBS, novos acolhimentos concorrendo com leituras do painel, filas com históricos longos, latência de rede externa e demanda simultânea de vídeo, ASR e NER seguem como **não medidas**. [Medição anterior e plano de piloto](IMPLANTACAO_PILOTO_CUSTOS.md#infraestrutura).
 
 ## Custo marginal da IA
 
