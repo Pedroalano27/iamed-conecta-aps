@@ -39,6 +39,8 @@ Remove-Item -LiteralPath 'Env:ACOLHE_DEMO_PIN','Env:TURN_USER','Env:TURN_PASS','
 
 ## VM Linux
 
+Para medir o tráfego e validar backups, use Python 3.9 ou posterior no host.
+
 1. Aponte o DNS para o IPv4 da VM. Use um domínio próprio ou o nome formado pelo IPv4 público seguido de `.sslip.io`. Libere no firewall da nuvem e no host TCP 80 e 443, UDP e TCP 3478 e UDP 49160–49200. Se houver NAT na frente da VM, encaminhe as portas sem trocar os números.
 2. No servidor, execute `umask 077` e copie `.env.example` para `.env`. Preencha o PIN próprio e as credenciais de TURN fornecidas pelo responsável. Em `TURN_USER` use um identificador sem dois-pontos. Use credenciais dedicadas à demo.
 3. Configure `ACOLHE_PUBLIC_URL` com a origem HTTPS, sem caminho ou barra final. Use `ACOLHE_HTTP_BIND=0.0.0.0`, `ACOLHE_HTTP_PORT=80`, `ACOLHE_HTTPS_PORT=443` e deixe `CADDY_TLS` vazio para o certificado público. Configure `TURN_BIND_IP=0.0.0.0`, `TURN_PUBLIC_IP` com o IPv4 público e `TURN_URL` com `turn:<IPv4-público>:3478`. Use `?transport=tcp` na URL para o ensaio de TCP.
@@ -51,7 +53,19 @@ dc up -d --build --wait --wait-timeout 900
 dc ps
 ```
 
-Abra o domínio a partir do celular, confirme que é um contexto seguro e verifique as permissões de câmera e microfone. A partir de um caso sintético elegível, envie o link do paciente e confira a origem e a abertura no 4G. Force `iceTransportPolicy: "relay"` nos dois navegadores do ensaio e confira no `getStats()` se os candidatos do par selecionado são `relay`. Cronometre cinco minutos e registre a diferença dos contadores da interface da VM com a chamada isolada, distinguindo tráfego recebido e enviado. Se a VM usar NAT 1:1, verifique também se duas alocações do mesmo servidor trocam mídia pelo endereço anunciado. O ensaio de TURN deve usar WebRTC próprio.
+Abra o domínio a partir do celular, confirme que é um contexto seguro e verifique as permissões de câmera e microfone. A partir de um caso sintético elegível, envie o link do paciente e confira a origem e a abertura no 4G.
+
+### Medição de TURN
+
+Use o WebRTC do AcolheAPS com um aparelho no 4G e outro no Wi-Fi. Force `iceTransportPolicy: "relay"` nos dois navegadores e confira no `getStats()` se os dois candidatos do par selecionado são `relay`. Com mídia nos dois sentidos, mantenha a chamada aberta enquanto o comando abaixo coleta 300 segundos. Confira o par selecionado novamente no fim.
+
+```sh
+ip route show default
+# Substitua ens3 pela interface externa mostrada depois de "dev".
+python3 medir_turn.py ens3
+```
+
+Registre os bytes de entrada e de saída, o modo da chamada (vídeo ou só áudio) e o transporte até o TURN (UDP ou TCP). Pause outras transferências durante a coleta. A sonda mede todo o tráfego da interface, inclusive sinalização e tráfego de fundo. Se a VM usar NAT 1:1, verifique também se duas alocações do mesmo servidor trocam mídia pelo endereço anunciado. [Estatísticas de interface do Linux](https://docs.kernel.org/networking/statistics.html)
 
 ## Monitoramento
 
@@ -65,15 +79,14 @@ Use `GET /api/saude` como monitor HTTPS externo. Com a sessão da equipe, `GET /
 
 ## Backup e restauração
 
-Faça o backup em uma janela sem atendimentos. O arquivo compactado contém o volume de estado, inclusive SQLite, seus arquivos auxiliares, a auditoria e a medição de uso de IA quando houver registros. Restrinja o acesso ao backup.
+Faça o backup em uma janela sem atendimentos. O arquivo compactado contém o volume de estado, inclusive SQLite, seus arquivos auxiliares, a auditoria e a medição de uso de IA quando houver registros. Restrinja o acesso ao backup. O validador confere o gzip e executa `PRAGMA integrity_check` numa cópia temporária do SQLite com seus arquivos de recuperação. A cópia ocupa espaço em disco durante a conferência. Use um diretório temporário privado no mesmo ambiente protegido que guarda o backup. [Verificação de integridade do SQLite](https://sqlite.org/pragma.html#pragma_integrity_check)
 
 ```sh
 umask 077
 backup="estado-$(date +%Y%m%d-%H%M%S).tar.gz"
 if dc stop ner asr app &&
    dc run --rm -T --no-deps --entrypoint tar app -C /state -czf - . > "$backup.parcial" &&
-   gzip -t "$backup.parcial" &&
-   tar -tzf "$backup.parcial" ./acolhe.db >/dev/null &&
+   python3 validar_backup.py "$backup.parcial" &&
    mv -- "$backup.parcial" "$backup"; then
   printf 'Backup salvo em %s\n' "$backup"
 else
@@ -86,7 +99,7 @@ Restaure em um volume com nome novo para preservar o anterior. Use somente um ba
 
 ```sh
 volume_novo="acolhe-online-recuperacao-$(date +%Y%m%d-%H%M%S)"
-gzip -t "$backup" && tar -tzf "$backup" ./acolhe.db &&
+python3 validar_backup.py "$backup" &&
   ACOLHE_STATE_VOLUME="$volume_novo" dc run --rm -T --no-deps --entrypoint tar app -C /state -xzf - < "$backup"
 ```
 

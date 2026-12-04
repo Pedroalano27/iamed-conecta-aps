@@ -1,6 +1,6 @@
 # AcolheAPS online · checklist F10
 
-Atualizado na rodada 2, em 04/12/2026. A VM de destino aguarda escolha. O [guia da pilha](../../base/infra/online/README.md) cobre ensaio local, VM Linux, monitoramento, backup, restauração, atualização e reversão.
+Atualizado na rodada 3, em 04/12/2026. A VM de destino aguarda escolha. O [guia da pilha](../../base/infra/online/README.md) cobre ensaio local, VM Linux, medição de TURN, monitoramento, backup, restauração, atualização e reversão.
 
 O Compose CLI resolveu as configurações de ensaio e VM. O Caddy 2.11.9 adaptou o Caddyfile nos dois modos. O sandbox devolveu `permission denied` ao acessar o Docker Engine do Desktop. Nenhum contêiner desta pilha subiu. O ensaio isolado na máquina usou Caddy nativo e o servidor de testes com IA simulada.
 
@@ -30,12 +30,12 @@ Valores de referência consultados em 04/12/2026. A estimativa usa 730 horas lig
 | Disco | 50 GB de volume balançado a US$ 0,0425/GB-mês, cerca de US$ 2,13/mês. **VM e disco: US$ 47,39/mês** antes de descontos, tributos, backup adicional e IA. [Tabela de preços OCI, SKUs B91961 e B91962](https://www.oracle.com/br/a/ocom/docs/corporate/pricing/oracle-paas-and-iaas-global-price-list.pdf) |
 | ASR `small` | 20,70 s de relógio e 79,78 s acumulados de CPU para 120 s de áudio. **1,50 min de áudio/min de CPU** e 5,80 min de áudio por minuto de relógio. |
 | ASR `base` | 7,28 s de relógio e 28,06 s acumulados de CPU para 120 s de áudio. **4,28 min de áudio/min de CPU** e 16,49 min de áudio por minuto de relógio. |
-| Tráfego TURN | Sem medição. Registrar entrada e saída da VM em chamada de cinco minutos com o relay forçado. A OCI publica franquia mensal de 10 TB de saída para América do Sul e US$ 0,025/GB acima da franquia. [Tabela de preços OCI, SKU B93455](https://www.oracle.com/br/a/ocom/docs/corporate/pricing/oracle-paas-and-iaas-global-price-list.pdf) |
+| Tráfego TURN | Medição em 4G e Wi-Fi pendente. A [sonda da VM](../../base/infra/online/medir_turn.py) coleta bytes de entrada e saída da interface em 300 s. O cálculo foi conferido com contadores sintéticos. A OCI publica franquia mensal de 10 TB de saída para América do Sul e US$ 0,025/GB acima da franquia. [Tabela de preços OCI, SKU B93455](https://www.oracle.com/br/a/ocom/docs/corporate/pricing/oracle-paas-and-iaas-global-price-list.pdf) |
 
 Benchmark ASR de 04/12 executado diretamente no Windows, Intel Core i7-12650HX, com `faster-whisper` em CPU INT8, quatro threads e os parâmetros de inferência do serviço. Foram usados 120 s de áudios sintéticos em português do projeto, com pausas de 0,5 s. Cada modelo processou o áudio uma vez, com pesos já carregados e consumo integral dos segmentos. A medição de capacidade na VM, o teste de precisão e a carga concorrente ainda precisam ser avaliados.
 
 ## Operação e aceite
 
 - A sonda de monitoramento passou com o servidor de teste da API, o NER local e o ASR `small` em CPU, rodado numa porta da F10. Com endereços de teste indisponíveis para NER e ASR, reportou as duas falhas e retornou código 1. A API em `replay` também informou a versão ativa e a integridade do banco e da auditoria em `/api/saude/detalhe`.
-- O ensaio de arquivos usou `tar` nativo do Windows. A validação rejeitou um gzip truncado e a restauração preservou uma amostra sintética dos três arquivos de estado. O Compose resolveu as imagens de app, NER e ASR para duas tags. A troca de imagens, a restauração em volume Docker e a verificação HTTPS no celular seguem pendentes.
+- O ensaio de arquivos usou `tar` nativo do Windows. A restauração preservou uma amostra sintética dos três arquivos de estado. O [validador do backup](../../base/infra/online/validar_backup.py) passou com um SQLite sintético em modo WAL e rejeitou gzip truncado, banco corrompido, ausente ou vazio. O Compose resolveu as imagens de app, NER e ASR para duas tags. A troca de imagens, a restauração em volume Docker e a verificação HTTPS no celular seguem pendentes.
 - Para concluir o aceite, escolher o alvo, publicar a URL HTTPS fixa, executar a jornada e a chamada em 4G, reiniciar sem perder dados e obter três rodadas consecutivas da F11 contra a URL.
