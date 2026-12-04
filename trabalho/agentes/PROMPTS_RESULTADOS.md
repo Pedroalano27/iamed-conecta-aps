@@ -46,3 +46,15 @@ Desde a Rodada 25, quando o gabarito informa uma quantidade, a orientação prec
 Desde a Rodada 26, cada consulta no relatório inclui `pares_cobertos`. O campo mostra qual orientação passou pelo verificador e cobriu cada entrada do gabarito, com o segmento e a evidência citados. Isso permite conferir manualmente os pares que compõem a contagem de cobertura.
 
 Na Rodada 49, o teste da conversa v1 nas 30 personas reservadas e o dev das orientações encerraram antes de abrir os relatórios. A credencial da Maritaca estava ausente do ambiente do processo. Gasto adicional de R$ 0,00, com R$ 0,74672385 acumulados com reserva. Os dois avaliadores continuam usando a medição própria, com intervalo e reserva por chamada, separada do contador de uso da aplicação.
+
+## Números para o slide
+
+| Data | Fluxo e conjunto sintético | Resultado | Custo estimado | Arquivo |
+|---|---|---|---|---|
+| 04/12/2026 | Conversa guiada v1 no dev, 8 personas | 8/8 prioridades corretas, 0 subtriagens e 0 imediatos perdidos. Só formulário: 3/8 e 3 imediatos perdidos. | R$ 0,14672385, incluindo o simulador | [Conversa v1 no dev](../entregas/medicoes/conversa_maritaca_dev_v1.json) |
+| 04/12/2026 | Extração com S5-br-sp e regras de triagem no holdout2, 40 casos | 39/40 prioridades corretas, 0 subtriagens e 0 imediatos perdidos. | Sem medição no relatório | [Triagem no holdout2](../casos_holdout2_gemini.triagem_maritaca.json) |
+
+Na Rodada 50, os avaliadores da conversa reservada e das orientações no dev
+encerraram por ausência da credencial no processo. O portão de troca de modelo
+foi exercitado com mock e HTTP simulado. Gasto real de R$ 0,00 na rodada,
+com R$ 0,74672385 acumulados com reserva.

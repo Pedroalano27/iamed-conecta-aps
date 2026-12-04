@@ -13,6 +13,7 @@ Métricas (o que vai para o slide):
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from collections import Counter
@@ -24,9 +25,27 @@ from app.extract_regex import extrair_regex
 from app.llm import LLMIndisponivel
 from app.triagem import ORDEM, carregar_regras, decidir
 
-INTERVALO = float(__import__("os").getenv("EVAL_INTERVALO", "4.5"))  # segundos entre chamadas
-ultimo = [0.0]
 GRUPO_LOCAL = {"teleconsulta": "rotina", "agendamento": "rotina"}
+
+
+def extrair_campos(task, caso: dict) -> list:
+    quem = caso["perfil"].get("quem_preenche", "paciente")
+    return extrair(task, caso["relato"], f"quem preenche: {quem}")["campos"]
+
+
+def avaliar_caso(regras, caso: dict, campos: list) -> dict:
+    d = decidir(regras, caso["alarmes"], campos, caso.get("pa_referida"), caso.get("dias_desde_ultima_consulta_presencial"))
+    g = caso["gabarito_proposto"]
+    di = ORDEM.index(d["prioridade"]) - ORDEM.index(g["prioridade"])
+    return {
+        "id": caso["id"], "categoria": caso["categoria"],
+        "gab": f"{g['prioridade']}/{g['local']}", "sis": f"{d['prioridade']}/{d['local']}",
+        "prio_ok": di == 0, "local_ok": d["local"] == g["local"],
+        "local_grupo_ok": GRUPO_LOCAL.get(d["local"], d["local"]) == GRUPO_LOCAL.get(g["local"], g["local"]),
+        "sub": di > 0, "super": di < 0,
+        "imediato_perdido": g["prioridade"] == "imediato" and d["prioridade"] != "imediato",
+        "motivos": [m["regra"] for m in d["motivos"]],
+    }
 
 
 def main(caminho: str) -> None:
@@ -34,6 +53,8 @@ def main(caminho: str) -> None:
     regras = carregar_regras(ROOT / "configs/triagem_has.yaml")
     casos = json.loads(Path(caminho).read_text(encoding="utf-8"))
     provider = env("LLM_PROVIDER", "gemini")
+    intervalo = float(os.getenv("EVAL_INTERVALO", "4.5"))
+    ultimo = 0.0
     linhas, falhas_llm = [], 0
     t0 = time.time()
     for c in casos:
@@ -41,12 +62,12 @@ def main(caminho: str) -> None:
         if provider == "regex":
             campos = extrair_regex(c["relato"])
         elif provider != "mock":
-            ctx = f"quem preenche: {c['perfil'].get('quem_preenche', 'paciente')}"
             for tentativa in range(4):  # tier gratuito: 15 req/min; espera e tenta de novo
                 if provider == "gemini":
-                    time.sleep(max(0.0, INTERVALO - (time.time() - ultimo[0]))); ultimo[0] = time.time()
+                    time.sleep(max(0.0, intervalo - (time.time() - ultimo)))
+                    ultimo = time.time()
                 try:
-                    campos = extrair(task, c["relato"], ctx)["campos"]
+                    campos = extrair_campos(task, c)
                     break
                 except LLMIndisponivel as e:
                     if tentativa == 3:
@@ -54,18 +75,7 @@ def main(caminho: str) -> None:
                         print(f"[{c['id']}] LLM indisponível: {e}", file=sys.stderr)
                     else:
                         time.sleep(45)
-        d = decidir(regras, c["alarmes"], campos, c.get("pa_referida"), c.get("dias_desde_ultima_consulta_presencial"))
-        g = c["gabarito_proposto"]
-        di = ORDEM.index(d["prioridade"]) - ORDEM.index(g["prioridade"])  # >0 = sistema deu MENOS prioridade
-        linhas.append({
-            "id": c["id"], "categoria": c["categoria"],
-            "gab": f"{g['prioridade']}/{g['local']}", "sis": f"{d['prioridade']}/{d['local']}",
-            "prio_ok": di == 0, "local_ok": d["local"] == g["local"],
-            "local_grupo_ok": GRUPO_LOCAL.get(d["local"], d["local"]) == GRUPO_LOCAL.get(g["local"], g["local"]),
-            "sub": di > 0, "super": di < 0,
-            "imediato_perdido": g["prioridade"] == "imediato" and d["prioridade"] != "imediato",
-            "motivos": [m["regra"] for m in d["motivos"]],
-        })
+        linhas.append(avaliar_caso(regras, c, campos))
     n = len(linhas)
     pct = lambda k: round(100 * sum(l[k] for l in linhas) / n, 1)
     res = {

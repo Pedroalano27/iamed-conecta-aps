@@ -1,4 +1,4 @@
-"""Mede as chamadas HTTP da avaliação com S5-br-sp, inclusive novas tentativas."""
+"""Mede as chamadas HTTP da avaliação com a família S5, inclusive novas tentativas."""
 from decimal import Decimal
 from statistics import median
 from time import monotonic, sleep
@@ -17,8 +17,11 @@ class MedicaoInterrompida(RuntimeError):
 
 
 class UsoMaritaca:
-    def __init__(self, post, gasto_anterior: Decimal, intervalo: float):
+    def __init__(self, post, gasto_anterior: Decimal, intervalo: float, *,
+                 limite: Decimal = LIMITE_REAIS, precos: tuple = (PRECO_ENTRADA, PRECO_SAIDA)):
         self._post = post
+        self._limite = limite
+        self._preco_entrada, self._preco_saida = precos
         self._intervalo = max(0.5, intervalo)
         self._proxima = 0.0
         self.gasto_anterior = gasto_anterior
@@ -38,7 +41,7 @@ class UsoMaritaca:
         return resposta
 
     def _medir(self, url, kwargs):
-        if self.gasto_anterior + self.custo + self.reservado + RESERVA_REAIS > LIMITE_REAIS:
+        if self.gasto_anterior + self.custo + self.reservado + RESERVA_REAIS > self._limite:
             raise MedicaoInterrompida("Saldo insuficiente para a próxima chamada da avaliação.")
         sleep(max(0, self._proxima - monotonic()))
         inicio = monotonic()
@@ -65,7 +68,7 @@ class UsoMaritaca:
         else:
             self.entrada += entrada
             self.saida += saida
-            self.custo += entrada * PRECO_ENTRADA + saida * PRECO_SAIDA
+            self.custo += entrada * self._preco_entrada + saida * self._preco_saida
 
         if resposta.status_code in (401, 402, 403):
             raise MedicaoInterrompida("A Maritaca recusou a credencial ou o crédito da avaliação.")

@@ -1,0 +1,18 @@
+{
+  "dev": {
+    "casos": "casos_codex.json",
+    "sha256": "bc8dd089052a9cf2fdd57c20cedddd8f8b85c6f493eadbb28d60cf9c27a5729b",
+    "n": 60,
+    "acerto_prioridade_pct": 100,
+    "modelo": "gemini-3.5-flash-lite",
+    "relatorio": "casos_codex.triagem_gemini_v3.json"
+  },
+  "holdout": {
+    "casos": "casos_holdout2_gemini.json",
+    "sha256": "c757188b17a693585e7b0930d8a6294d6b545e81edab473fafd994d7a4cf075c",
+    "n": 40,
+    "acerto_prioridade_pct": 97.5,
+    "modelo": "S5-br-sp",
+    "relatorio": "casos_holdout2_gemini.triagem_maritaca.json"
+  }
+}
