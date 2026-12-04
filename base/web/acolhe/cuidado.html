@@ -91,18 +91,27 @@
     </section>
 
     <section id="lembretes-bloco" class="panel patient-step" aria-labelledby="lembretes-titulo" hidden>
-      <h2 id="lembretes-titulo">Quer um lembrete?</h2>
-      <p>No dia combinado, a equipe vai querer saber como você está.</p>
-      <p id="lembrete-quando" class="lead" hidden></p>
-      <p id="lembrete-ativo" class="feedback success" hidden>Avisos ligados neste celular.</p>
-      <div class="choice-stack">
-        <button type="button" id="lembrete-ligar" class="secondary" hidden>Receber aviso neste celular</button>
-        <a id="lembrete-agenda" class="button secondary" hidden>Pôr o lembrete na agenda do celular</a>
-        <button type="button" id="lembrete-desligar" class="text-button" hidden>Desligar os avisos</button>
+      <h2 id="lembretes-titulo" tabindex="-1">Lembrete para voltar aqui</h2>
+      <p>Quando a equipe combinar um dia para saber como você está, escolha como prefere ser lembrado.</p>
+      <p id="lembrete-quando" class="note lembrete-quando" hidden></p>
+      <p id="lembrete-ativo" class="feedback success lembrete-ativo" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 13l4 4L19 7"/></svg>
+        <span>Avisos ligados neste celular.</span>
+      </p>
+      <p class="small muted">Privacidade: o aviso não mostra nada sobre a sua saúde — só pede para você abrir o AcolheAPS.</p>
+      <div class="choice-stack lembretes-acoes" role="group" aria-labelledby="lembretes-titulo">
+        <button type="button" id="lembrete-ligar" class="secondary full lembrete-btn" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9m-4.3 13a2 2 0 0 1-3.4 0"/></svg>
+          Receber aviso neste celular
+        </button>
+        <a id="lembrete-agenda" class="button secondary full lembrete-btn" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
+          Salvar lembrete na agenda do celular
+        </a>
+        <button type="button" id="lembrete-desligar" class="text-button lembrete-desligar" hidden>Desligar os avisos</button>
       </div>
-      <p id="lembrete-sem-push" class="small muted" hidden>Este navegador não mostra avisos. Use o lembrete na agenda.</p>
-      <p class="small muted">O aviso não mostra nada sobre a sua saúde: só pede para você abrir o AcolheAPS.</p>
       <p id="lembretes-status" class="feedback" role="status" aria-live="polite"></p>
+      <p id="lembrete-sem-push" class="small muted" hidden>Este aparelho não aceita avisos automáticos. Quando houver uma data combinada, use o botão acima para salvar o lembrete na sua agenda.</p>
     </section>
 
     <p class="muted">Esta demonstração usa só dados inventados. Ela não liga, não marca consulta e não chama socorro.</p>

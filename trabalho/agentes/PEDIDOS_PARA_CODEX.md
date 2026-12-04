@@ -43,3 +43,9 @@ Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/pa
 - **O quê:** opcionalmente incluir `remedios_citados` (lista de `{ "nome": str, "evidencia": str }`) na resposta de `GET /api/acolhe/{id}` (pode reaproveitar `orientacoes._remedios` sobre `relato_mascarado`, sem mudar nenhuma regra clínica), e opcionalmente cobrir `#resumo-pre-consulta` / `#rpc-*` em `base/web/acolhe/tests/fluxos.cjs`.
 - **Por quê:** no pedido A1 ("Resumo pré-consulta" em `teleconsulta.html` e `caso.html`), o bloco `#rpc-remedios` já lê `item.remedios_citados` quando enviado pela API e hoje usa um fallback determinístico sobre `relato_mascarado` com a mesma lista de `orientacoes.py`. Expor no backend mantém uma única fonte da verdade para medicamentos citados.
 - **Onde:** `base/app/main.py` (`acolhe_item`) e opcionalmente `base/web/acolhe/tests/fluxos.cjs`.
+
+
+## 2026-12-04 00:45 — Campo opcional `lembrete_ativo` / `lembrete_enviado_em` em `GET /api/acolhe/fila` (apoio ao A4)
+- **O quê:** opcionalmente incluir `"lembrete_ativo": bool((x.get("lembrete") or {}).get("inscricoes"))` e `"lembrete_enviado_em": (x.get("lembrete") or {}).get("enviado_em")` nos itens devolvidos por `GET /api/acolhe/fila` (nunca expor `endpoint` nem `keys`), e opcionalmente cobrir `#login-ubs` / envio de lembrete em `base/web/acolhe/tests/fluxos.cjs`.
+- **Por quê:** em `acompanhamento.html` (`initFollowup` de `base/web/acolhe/app.js`), o front já lê `item.lembrete_ativo` e `item.lembrete_enviado_em` quando presentes e, enquanto não estão na fila, consulta `GET /api/acolhe/{id}` em paralelo (extraindo apenas o booleano de `lembrete.inscricoes` e `enviado_em`). Expor na fila evita chamadas N+1 conforme a lista cresce.
+- **Onde:** `base/app/main.py` (`acolhe_fila`) e opcionalmente `base/web/acolhe/tests/fluxos.cjs`.
