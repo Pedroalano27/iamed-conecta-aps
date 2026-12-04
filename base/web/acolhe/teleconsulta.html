@@ -26,6 +26,10 @@
               <button id="video-abrir-jitsi" type="button" class="secondary">Usar Jitsi</button>
               <button id="consulta-encerrar" type="button" class="vc-btn-end" hidden>Encerrar consulta</button>
               <button id="video-encerrar" type="button" class="secondary" hidden>Encerrar sala</button>
+              <button id="video-compartilhar" type="button" class="secondary" hidden>Gerar link para o paciente</button>
+            </div>
+            <div id="video-links" class="vc-consent-box" hidden>
+              <label for="video-link-paciente">Link pessoal do paciente (válido por 7 dias; envie por um canal seguro)</label><input id="video-link-paciente" type="url" readonly>
             </div>
             <p id="video-status" class="feedback" role="status" aria-live="polite"></p>
             <div id="consulta-espera-box" class="vc-wait-box" hidden>
@@ -141,7 +145,7 @@
             <p id="orient-aprovar-mensagem" class="feedback" data-inline-feedback aria-live="polite" aria-atomic="true" tabindex="-1"></p>
             <p id="trechos-status" class="small"></p><button id="descartar-trechos" type="button" class="text-button">Descartar trechos de origem</button>
           </section>
-          <section id="aprovadas-painel" class="panel approved-panel" hidden aria-labelledby="aprovadas-titulo"><h2 id="aprovadas-titulo">Orientações aprovadas</h2><p id="aprovadas-carimbo" class="small"></p><pre id="aprovadas-texto" class="approved-text"></pre><div class="fact-actions"><button id="orient-enviar" type="button" disabled>Publicar no Meu atendimento</button><button id="copiar-pec" type="button" class="secondary" disabled>Copiar texto para registro manual no PEC</button></div><p id="aprovadas-mensagem" class="feedback" role="status" aria-live="polite"></p><p class="small muted">Publicar deixa esta versão aprovada no link "Meu atendimento" do paciente. O AcolheAPS não escreve no prontuário: o registro no PEC é feito por você.</p><div id="copia-manual" hidden><label for="texto-pec">Versão aprovada para cópia manual</label><textarea id="texto-pec" rows="10" readonly></textarea></div></section>
+          <section id="aprovadas-painel" class="panel approved-panel" hidden aria-labelledby="aprovadas-titulo"><h2 id="aprovadas-titulo">Orientações aprovadas</h2><p id="aprovadas-carimbo" class="small"></p><pre id="aprovadas-texto" class="approved-text"></pre><div class="fact-actions"><button id="orient-enviar" type="button" disabled>Publicar no Meu atendimento</button><button id="orient-email" type="button" class="secondary" aria-describedby="orient-email-dica" disabled>Publicar e enviar link por e-mail</button><button id="copiar-pec" type="button" class="secondary" disabled>Copiar texto para registro manual no PEC</button></div><p id="orient-email-dica" class="small muted"></p><p id="aprovadas-mensagem" class="feedback" role="status" aria-live="polite"></p><p class="small muted">Publicar deixa esta versão aprovada no link "Meu atendimento" do paciente e tira o caso da sua fila ativa (ele segue no Acompanhamento). O e-mail leva só um link pessoal, sem texto clínico. O AcolheAPS não escreve no prontuário: o registro no PEC é feito por você.</p><div id="copia-manual" hidden><label for="texto-pec">Versão aprovada para cópia manual</label><textarea id="texto-pec" rows="10" readonly></textarea></div></section>
         </div>
       </div>
 

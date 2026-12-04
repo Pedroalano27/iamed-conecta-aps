@@ -11,9 +11,13 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     try { localStorage.setItem(EPISODIO_KEY, doLink); } catch { /* sem armazenamento: segue com o token da sessão da página */ }
     history.replaceState?.(null, "", location.pathname);
   }
+  // Um link aberto agora (por exemplo, o novo link do e-mail) vale mais que o link antigo guardado neste aparelho.
   let token = doLink;
-  try { token = localStorage.getItem(EPISODIO_KEY) || doLink; } catch { /* idem */ }
+  try { if (!token) token = localStorage.getItem(EPISODIO_KEY); } catch { /* idem */ }
   lembrarEpisodio(token);
+  window.addEventListener("hashchange", () => {  // outro link colado na mesma aba: recarrega com o atendimento certo
+    if (/^#[\w-]{40,80}$/.test(location.hash)) location.reload();
+  });
 
   if (!temVoz) document.querySelectorAll("[data-tts]").forEach(b => { b.hidden = true; });
 

@@ -10,7 +10,8 @@
   // Sem armazenamento (aba anônima restrita, política do aparelho), o token do link fica só na memória desta página.
   let episodioMemoria = "";
   const lembrarEpisodio = token => { episodioMemoria = token || ""; };
-  const episodio = () => { try { return localStorage.getItem(EPISODIO_KEY) || episodioMemoria; } catch { return episodioMemoria; } };
+  // O link aberto agora (memória) vale mais que um link antigo guardado no aparelho (ex.: link novo recebido por e-mail).
+  const episodio = () => { try { return episodioMemoria || localStorage.getItem(EPISODIO_KEY); } catch { return episodioMemoria; } };
   const priorities = ["imediato", "prioritario", "no_dia", "programado"];
   const priorityLabels = { imediato: "Imediato", prioritario: "Prioritário", no_dia: "No dia", programado: "Programado" };
   const places = { samu_upa: "SAMU / UPA", presencial_ubs: "Presencial na UBS", teleconsulta: "Teleconsulta", agendamento: "Agendamento" };
@@ -1003,17 +1004,19 @@
     const identityHTML = pessoa.nome
       ? `<strong>${esc(pessoa.nome)}</strong><span class="queue-person-meta">${esc(personMeta)}</span>`
       : `<strong>Caso #${esc(item.id)}</strong>`;
-    const reviewed = item.status === "revisado";
+    const reviewed = item.status === "revisado" || item.status === "concluido";
     return `<li class="queue-item">
       <a class="queue-row ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-queue-link="${esc(item.id)}" href="${esc(caseURL("caso", item.id))}">
         <span class="queue-priority">${badge(item.prioridade)}</span>
-        <span class="queue-identity">${identityHTML}<small class="queue-status ${reviewed ? "revisado" : "aguardando"}">${reviewed ? "Revisado" : "Aguardando revisão"}</small></span>
+        <span class="queue-identity">${identityHTML}<small class="queue-status ${reviewed ? "revisado" : "aguardando"}">${statusAtendimento(item.status)}</small></span>
         <span class="queue-reason"><strong>${esc(reason ? ruleName(reason.regra) : "Motivo não informado")}</strong><small>${esc(places[item.local] || item.local || "Local a definir")} · ${esc(authors[item.quem_preenche] || item.quem_preenche || "Não informado")}</small></span>
         ${markers ? `<span class="queue-markers">${markers}</span>` : '<span class="queue-markers" aria-hidden="true"></span>'}
         <span class="queue-wait" title="${esc(dateText(item.criado))}">${esc(waitText(item.criado))}</span>
       </a>
     </li>`;
   }
+
+  const statusAtendimento = status => ({ concluido: "Atendimento concluído", revisado: "Revisado" }[status] || "Aguardando revisão");
 
   async function initQueue() {
     let items = [];
@@ -1065,7 +1068,7 @@
       const onlyPending = Boolean(pendingToggle?.checked);
       const visible = items.filter((item) => {
         if (filter && item.prioridade !== filter) return false;
-        if (onlyPending && item.status === "revisado") return false;
+        if (onlyPending && item.status !== "aguardando_revisao") return false;
         if (query && !matchesSearch(item, query)) return false;
         return true;
       });
@@ -1250,7 +1253,7 @@
         }
         picker.innerHTML = `<form class="case-picker panel"><div><label for="caso-selecionado">Escolha um caso</label><select id="caso-selecionado">${items.map((item) => {
           const pessoa = item.paciente?.nome ? `${item.paciente.nome}${item.paciente.idade != null ? `, ${item.paciente.idade} anos` : ""} · ` : "";
-          return `<option value="${esc(item.id)}">${esc(pessoa)}#${esc(item.id)} · ${esc(priorityName(item.prioridade))} · ${esc(places[item.local] || item.local)} · ${item.status === "revisado" ? "Revisado" : "Aguardando"} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</option>`;
+          return `<option value="${esc(item.id)}">${esc(pessoa)}#${esc(item.id)} · ${esc(priorityName(item.prioridade))} · ${esc(places[item.local] || item.local)} · ${esc(statusAtendimento(item.status))} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</option>`;
         }).join("")}</select></div><button type="submit">Abrir caso</button></form>`;
         picker.querySelector("form").addEventListener("submit", (event) => { event.preventDefault(); window.location.href = caseURL(page, $("caso-selecionado").value); });
         if (focusPicker) $("caso-selecionado")?.focus?.();
@@ -1702,7 +1705,7 @@
           const lastResp = item.ultimo_checkin?.resposta || "";
           const identity = [pessoa.nome ? `${pessoa.nome} · #${item.id}` : `Caso #${item.id}`, pessoa.idade == null ? "" : `${pessoa.idade} anos`, pessoa.sexo_rotulo || ""].filter(Boolean).join(", ");
           const savedDetail = draftDetails.get(item.id) || "";
-          return `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a data-followup-case="${esc(item.id)}" href="${esc(caseURL("caso", item.id))}">${esc(identity)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local || "Local a definir")} · ${esc(authors[item.quem_preenche] || item.quem_preenche || "Não informado")} · ${item.status === "revisado" ? "Revisado" : "Aguardando revisão"}</p>${followupMarkersHTML(item)}${agendaHTML(item)}<div class="followup-reminder"><div class="followup-reminder-status" data-reminder-info>${reminderBadgeHTML(rem)}</div><button type="button" class="secondary" data-send-reminder="true">Enviar lembrete ao celular</button></div><p class="feedback${remRes?.type ? ` ${remRes.type}` : ""}" data-reminder-result role="status" aria-live="polite">${esc(remRes?.text || "")}</p>${(item.tarefas || []).length ? `<details class="follow-tasks"><summary>Últimas tarefas (${item.tarefas.length})</summary><ul class="reasons">${item.tarefas.map(t => `<li><strong>${esc(t.tarefa)}</strong><span class="source">Para: ${esc(t.para || "equipe")}</span></li>`).join("")}</ul></details>` : ""}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do retorno (opcional)</label><input id="detalhe-${index}" data-detail-case="${esc(item.id)}" value="${esc(savedDetail)}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Registrar retorno por telefone ou visita do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}" aria-pressed="${String(lastResp === key)}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`;
+          return `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a data-followup-case="${esc(item.id)}" href="${esc(caseURL("caso", item.id))}">${esc(identity)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local || "Local a definir")} · ${esc(authors[item.quem_preenche] || item.quem_preenche || "Não informado")} · ${esc(statusAtendimento(item.status))}</p>${followupMarkersHTML(item)}${agendaHTML(item)}<div class="followup-reminder"><div class="followup-reminder-status" data-reminder-info>${reminderBadgeHTML(rem)}</div><button type="button" class="secondary" data-send-reminder="true">Enviar lembrete ao celular</button></div><p class="feedback${remRes?.type ? ` ${remRes.type}` : ""}" data-reminder-result role="status" aria-live="polite">${esc(remRes?.text || "")}</p>${(item.tarefas || []).length ? `<details class="follow-tasks"><summary>Últimas tarefas (${item.tarefas.length})</summary><ul class="reasons">${item.tarefas.map(t => `<li><strong>${esc(t.tarefa)}</strong><span class="source">Para: ${esc(t.para || "equipe")}</span></li>`).join("")}</ul></details>` : ""}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do retorno (opcional)</label><input id="detalhe-${index}" data-detail-case="${esc(item.id)}" value="${esc(savedDetail)}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Registrar retorno por telefone ou visita do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}" aria-pressed="${String(lastResp === key)}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`;
         }).join("");
       } else if (hasFilter && allItems.length) {
         listNode.innerHTML = '<div class="empty"><h3>Nenhum caso encontrado com estes filtros</h3><p>Altere a busca ou limpe os filtros para ver todos os casos em acompanhamento.</p><button type="button" class="secondary" data-clear-followup-filter="true">Limpar filtros</button></div>';
@@ -1793,7 +1796,7 @@
         feedback("acompanhar-mensagem", "Atualizando casos em acompanhamento…");
       }
       try {
-        const items = await api("/api/acolhe/fila");
+        const items = await api("/api/acolhe/fila?incluir_concluidos=true");
         const needDetail = items.filter((item) => typeof item.lembrete_ativo !== "boolean" && !item.lembrete);
         if (needDetail.length) {
           const settled = await Promise.allSettled(

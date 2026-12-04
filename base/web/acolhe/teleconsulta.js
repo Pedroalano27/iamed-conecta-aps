@@ -63,6 +63,17 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
             : "";
     }
     ["orient-enviar", "copiar-pec"].forEach(id => { $(id).disabled = busy || !hasApproval; });
+    const emailBtn = $("orient-email");
+    if (emailBtn) {  // e-mail com o link (porta do PR #6): só com e-mail cadastrado no acolhimento
+      const email = current?.identificacao?.email;
+      const pub = current?.orientacao_enviada;
+      const publicada = draft && pub?.rascunho === draft.id && pub.versao === draft.versao ? pub : null;
+      emailBtn.disabled = busy || !hasApproval || !email || Boolean(publicada?.email_enviado_em);
+      if (!busy) emailBtn.textContent = publicada?.email_enviado_em ? "Link enviado por e-mail" : publicada ? "Enviar link por e-mail" : "Publicar e enviar link por e-mail";
+      $("orient-email-dica").textContent = email
+        ? (publicada?.email_enviado_em ? `Enviado para ${email} em ${dateText(publicada.email_enviado_em)}.` : `O link será enviado para ${email}.`)
+        : "Para enviar por e-mail, o e-mail precisa ter sido informado no acolhimento.";
+    }
     $("descartar-trechos").disabled = busy || !draft?.trechos_retidos;
     $("gerar-orientacoes").disabled = busy || !current;
     ["orient-texto", "notas-medico", "concordancia", "carregar-transcricao", "nova-entrada", "declaracao"].forEach(id => { $(id).disabled = busy; });
@@ -353,6 +364,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       const response = await api(`/api/orientacoes/${encodeURIComponent(draft.id)}/enviar`, { chave_idempotencia: key, simular_falha: failure });
       draft.estado = response.estado; state(response.estado);
       const ok = response.estado === "enviado";
+      if (ok && current) { const pub = current.orientacao_enviada || {}; current.orientacao_enviada = pub.rascunho === draft.id && pub.versao === response.versao ? pub : { rascunho: draft.id, versao: response.versao }; }
       const msg = ok
         ? `Versão ${response.versao} publicada no link "Meu atendimento" do paciente. Repetir o clique não publica de novo.`
         : "Falha ao publicar. A versão continua aprovada, mas o paciente ainda não a vê. Tente Publicar novamente.";
@@ -366,6 +378,21 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     } finally { setButtonBusy("orient-enviar", false, "", "Publicar no Meu atendimento"); setBusy(false); }
   }
   $("orient-enviar").onclick = () => send(false);
+  if ($("orient-email")) $("orient-email").onclick = async () => {
+    if (busy || !approved() || !draft) return;
+    if (draft.estado !== "enviado") { await send(false); if (draft.estado !== "enviado") return; }
+    const versao = draft.versao;
+    setBusy(true); setButtonBusy("orient-email", true, "Enviando e-mail…");
+    try {
+      const r = await api(`/api/orientacoes/${encodeURIComponent(draft.id)}/email`, { versao });
+      current.orientacao_enviada = { ...(current.orientacao_enviada || {}), rascunho: draft.id, versao, email_enviado_em: r.enviado_em };
+      const msg = `Versão ${versao} publicada e link enviado por e-mail${r.repetido ? " (já tinha sido enviado)" : ""}.`;
+      feedback("orient-mensagem", msg, "success"); feedback("aprovadas-mensagem", msg, "success");
+    } catch (error) {
+      const msg = `As orientações já estão no link do paciente, mas o e-mail não foi enviado: ${error.message}`;
+      feedback("orient-mensagem", msg, "error"); feedback("aprovadas-mensagem", msg, "error");
+    } finally { setButtonBusy("orient-email", false, ""); setBusy(false); }
+  };
   $("copiar-pec").onclick = async () => {
     if (busy || !approved()) return;
     const ap = draft.aprovacao;
@@ -559,6 +586,8 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     $("video-abrir").hidden = aberta || !!videoBloqueio;
     if ($("video-abrir-jitsi")) $("video-abrir-jitsi").hidden = aberta || !!videoBloqueio || !jitsi;
     $("video-encerrar").hidden = !aberta;
+    if ($("video-compartilhar")) $("video-compartilhar").hidden = !aberta;
+    if (!aberta && $("video-links")) { $("video-links").hidden = true; $("video-link-paciente").value = ""; }
     if (!aberta) {
       pararPollConsulta();
       esperaAnterior = "vazia";
@@ -604,6 +633,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
             videoUI(false);
             feedback("video-status", "Você saiu da sala Jitsi. Ela continua aberta para o paciente até você encerrar.");
             $("video-encerrar").hidden = false;
+            if ($("video-compartilhar")) $("video-compartilhar").hidden = false;
           } else if (tipo === "erro") feedback("video-status", d.mensagem, "error");
         }
       });
@@ -671,6 +701,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
             videoUI(false);
             feedback("video-status", "Você saiu da chamada. A sala continua aberta para o paciente. Abra de novo para voltar ou clique em Encerrar consulta.");
             $("video-encerrar").hidden = false;
+            if ($("video-compartilhar")) $("video-compartilhar").hidden = false;
             $("consulta-encerrar").hidden = false;
           } else if (origem === "sala_fechada") {
             pararGravacao({ descartar: true });
@@ -708,6 +739,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       } else {
         // A sala já foi aberta no servidor: permite tentar novamente, usar Jitsi ou encerrar.
         $("video-encerrar").hidden = false;
+        if ($("video-compartilhar")) $("video-compartilhar").hidden = false;
         if (r.mensagem || r.erro?.message) feedback("video-status", r.mensagem || r.erro.message, "error");
       }
     } catch (error) { feedback("video-status", error.message, "error"); }
@@ -720,6 +752,18 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
   }
   $("video-abrir").onclick = () => abrirSalaWebRTC();
   if ($("video-abrir-jitsi")) $("video-abrir-jitsi").onclick = () => abrirSalaJitsi();
+  if ($("video-compartilhar")) $("video-compartilhar").onclick = async () => {  // porta do PR #6: paciente sem o link
+    if (!current) return;
+    $("video-compartilhar").disabled = true;
+    try {
+      const links = await api(`/api/acolhe/${encodeURIComponent(current.id)}/sala/link`, {});
+      const url = links.paciente.startsWith("/") ? `${location.origin}${links.paciente}` : links.paciente;
+      $("video-link-paciente").value = url; $("video-links").hidden = false;
+      $("video-link-paciente").focus(); $("video-link-paciente").select();
+      feedback("video-status", "Link novo gerado. Ele abre o mesmo atendimento e a sala de espera.", "success");
+    } catch (error) { feedback("video-status", error.message, "error"); }
+    finally { $("video-compartilhar").disabled = false; }
+  };
   $("video-encerrar").onclick = async () => {
     if (!current) return;
     $("video-encerrar").disabled = true;
@@ -1174,6 +1218,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       gravacaoFinalizadaSala = false;
       videoUI(false);
       $("video-encerrar").hidden = true;
+      if ($("video-compartilhar")) $("video-compartilhar").hidden = true;
       $("consulta-encerrar").hidden = true;
       if (!g?.falhas) feedback("video-status", "Consulta encerrada. A sala foi fechada para o paciente.", "success");
       if (r.estado === "erro") {
@@ -1322,6 +1367,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       videoUI(false);
       salaAberta = true;
       $("video-encerrar").hidden = false;
+      if ($("video-compartilhar")) $("video-compartilhar").hidden = false;
       if ($("consulta-concordancia-box")) $("consulta-concordancia-box").hidden = false;
       feedback("video-status", "Há uma sala de vídeo aberta para este caso. Clique em Abrir sala de vídeo para entrar ou em Encerrar sala.");
       consultarEstadoChamada();

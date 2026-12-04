@@ -420,7 +420,7 @@ input[type="checkbox"], input[type="radio"] {
 /* Conversa com o assistente (acolhimento guiado e dúvidas sobre a orientação) */
 .chat-log { display: grid; gap: .6rem; max-height: 55vh; overflow-y: auto; padding: .25rem; margin: .65rem 0; }
 .chat-log:empty { display: none; }
-.chat-msg { max-width: 92%; padding: .65rem .85rem; border: 1px solid var(--control-line); border-radius: var(--radius-panel); background: var(--white); }
+.chat-msg { min-width: 0; max-width: 92%; overflow-wrap: anywhere; padding: .65rem .85rem; border: 1px solid var(--control-line); border-radius: var(--radius-panel); background: var(--white); }
 .chat-msg p { margin: 0 0 .3rem; }
 .chat-msg p:last-child { margin-bottom: 0; }
 .chat-msg.chat-assistente { justify-self: start; background: var(--soft); border-color: var(--control-line); border-left: 4px solid var(--brand); }
@@ -433,7 +433,7 @@ input[type="checkbox"], input[type="radio"] {
 .chat-suggestions:empty { display: none; }
 .chat-suggestions-label { flex: 1 0 100%; }
 .chip-button { min-height: 48px; border-radius: 14px; padding: .45rem .85rem; text-align: left; justify-content: flex-start; }
-.chat-form { display: grid; grid-template-columns: 1fr auto; gap: .5rem; align-items: end; margin: .5rem 0; }
+.chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; margin: .5rem 0; }
 .chat-form label:not(.sr-only) { grid-column: 1 / -1; }
 .chat-form textarea, .chat-form input { width: 100%; }
 .chat-confirm { border: 2px solid var(--red); background: var(--red-paper); border-radius: var(--radius-panel); padding: .85rem; margin: .65rem 0; }
@@ -856,7 +856,7 @@ dialog::backdrop { background: #202827aa; }
 .care-link p { margin-top: 0; }
 .care-link-actions { display: grid; gap: .5rem; margin-top: .5rem; }
 .demo-case-note { margin: .5rem 0 .75rem; }
-.care-text { margin: 1rem 0; padding-left: 1rem; border-left: 4px solid var(--brand); border-radius: 0; }
+.care-text { margin: 1rem 0; padding-left: 1rem; border-left: 4px solid var(--brand); border-radius: 0; overflow-wrap: anywhere; }
 .care-text p { margin: 0 0 .75rem; font-size: var(--size-base); line-height: 1.55; }
 #cuidado-alerta:empty { display: none; }
 .care-text h3 { margin: 1rem 0 .3rem; font-size: var(--size-subheading); color: var(--brand); }
@@ -1732,4 +1732,13 @@ dialog::backdrop { background: #202827aa; }
 
 @media (max-width: 340px) {
   .vc-controls { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Porta do PR #6 (Eduardo): celular estreito e em paisagem */
+@media (max-width: 360px) {
+  .patient-page .chat-form { grid-template-columns: minmax(0, 1fr); }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .patient-page .vc-stage { aspect-ratio: 16 / 9; min-height: 0; }
+  .patient-page .vc-local-wrap { width: min(25%, 84px); min-width: 58px; aspect-ratio: 4 / 3; }
 }

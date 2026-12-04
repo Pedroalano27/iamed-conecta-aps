@@ -27,6 +27,14 @@ No modo replay funcionam os 3 casos do botão "Carregar demo" e a transcrição 
 Com chave Gemini: crie `base/.env` (veja `base/.env.example`) e rode sem `-Replay`. **Nunca commite o `.env`.**
 `-Rede` libera o acesso para colegas na mesma rede Wi-Fi.
 
+## Depois da teleconsulta: e-mail e link do paciente
+- **Publicar no Meu atendimento** deixa a versão aprovada no link do paciente. O caso sai da fila ativa do médico e continua no **Acompanhamento**; um check-in "Piorei" reabre o caso.
+- **Publicar e enviar link por e-mail** (opcional) manda ao e-mail informado no acolhimento um link pessoal novo, válido por 7 dias. A mensagem não leva texto clínico.
+  - Configure em `base/.env`: `ACOLHE_PUBLIC_URL` (endereço HTTPS desta instância) e `ACOLHE_SMTP_HOST`, `ACOLHE_SMTP_PORT`, `ACOLHE_SMTP_SECURITY`, `ACOLHE_SMTP_FROM` e, se o servidor exigir, usuário e senha (veja `base/.env.example`).
+  - Para teste local, `ACOLHE_SMTP_SECURITY=local` aceita SMTP sem TLS em `127.0.0.1`.
+- **Gerar link para o paciente** (na sala aberta) cria um link novo do mesmo atendimento, para quem perdeu o link do acolhimento.
+- Dependências do serviço de voz: `python -m pip install -r ml/asr/requirements.txt`.
+
 ## Testes
 
 ```powershell
