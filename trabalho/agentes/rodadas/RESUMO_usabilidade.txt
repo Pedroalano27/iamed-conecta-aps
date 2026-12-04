@@ -1,2 +1,10 @@
 2026-12-04 01:46:04 rodada 1 terminou (saída 0) · pytest: 245 passed in 19.04s | contratos: OK | fluxos: 11 grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 01:46:05 rodada 1 commitada
+2026-12-04 02:03:00 rodada 2 terminou (saída 0) · pytest: 250 passed in 18.62s | contratos: OK | fluxos: 11 grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 02:03:03 rodada 2 commitada
+2026-12-04 02:15:11 rodada 3 terminou (saída 0) · pytest: 254 passed in 25.66s | contratos: OK | fluxos: 11 grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 02:15:15 rodada 3 commitada
+2026-12-04 02:18:05 rodada 4 terminou (saída 3) · pytest: 254 passed in 23.51s | contratos: OK | fluxos: 11 grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 02:18:05 rodada 4 commitada
+2026-12-04 02:28:47 rodada 5 terminou (saída 3) · pytest: 255 passed in 22.39s | contratos: OK | fluxos: 11 grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 02:28:50 rodada 5 commitada

@@ -1,0 +1,43 @@
+{
+  "data": "2026-12-04T02:21",
+  "maquina": "Windows 11",
+  "modelo": "S5-br-sp",
+  "tarifa_reais_por_milhao": {
+    "entrada": "0.65",
+    "saida": "3.25"
+  },
+  "ressalva": "Dados sintéticos; conversa de paciente simulado por LLM; tarifa padrão sem descontos.",
+  "acolhimento": {
+    "personas": 8,
+    "falhas": [],
+    "chamadas": 35,
+    "chamadas_por_unidade": 4.4,
+    "tokens_entrada": 74438,
+    "tokens_saida": 26991,
+    "custo_total_reais": "0.1361",
+    "custo_por_unidade_reais": "0.0170",
+    "latencia_mediana_s": 3.68,
+    "erros_http": 0
+  },
+  "teleconsulta": {
+    "falas_transcricao": 14,
+    "chamadas": 2,
+    "chamadas_por_unidade": 2.0,
+    "tokens_entrada": 2192,
+    "tokens_saida": 3608,
+    "custo_total_reais": "0.0132",
+    "custo_por_unidade_reais": "0.0132",
+    "latencia_mediana_s": 8.225,
+    "erros_http": 0
+  },
+  "simulador_excluido": {
+    "chamadas": 22,
+    "chamadas_por_unidade": 22.0,
+    "tokens_entrada": 10653,
+    "tokens_saida": 3748,
+    "custo_total_reais": "0.0191",
+    "custo_por_unidade_reais": "0.0191",
+    "latencia_mediana_s": 1.5899999999999999,
+    "erros_http": 0
+  }
+}

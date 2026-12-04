@@ -19,8 +19,25 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 # Remédios e termos da linha de cuidado: ajudam o modelo a escrever certo (ex.: "captopril", não "captuprio").
 # Só nomes de remédio (grafia). Sintomas e valores de PA ficam FORA: em silêncio/ruído o Whisper pode "ouvir" o que
 # está no prompt, e um "dor no peito" inventado é risco clínico (revisão cruzada final 03/12).
-VOCABULARIO = ("Consulta na Unidade Básica de Saúde. Losartana, captopril, anlodipino, enalapril, "
+VOCABULARIO = ("Consulta na Unidade Básica de Saúde, a UBS. Losartana, captopril, anlodipino, enalapril, "
                "hidroclorotiazida, atenolol.")
+PAUSA_S = 1.0  # pausa entre palavras que separa duas falas (numa trilha só de uma pessoa, a outra fala no meio)
+
+
+def dividir_por_pausa(seg, pausa: float = PAUSA_S):
+    """O Whisper junta falas separadas por silêncio num segmento só; corta onde há pausa longa entre palavras."""
+    palavras = [w for w in (getattr(seg, "words", None) or []) if w.word.strip()]
+    if not palavras:
+        yield seg.start, seg.end, seg.text.strip()
+        return
+    atual = [palavras[0]]
+    for w in palavras[1:]:
+        if w.start - atual[-1].end >= pausa:
+            yield atual[0].start, atual[-1].end, "".join(x.word for x in atual).strip()
+            atual = [w]
+        else:
+            atual.append(w)
+    yield atual[0].start, atual[-1].end, "".join(x.word for x in atual).strip()
 LIMITE_BYTES = 60 * 1024 * 1024  # ~1 h de opus; acima disso recusa
 
 
@@ -68,9 +85,10 @@ def main():
             try:
                 with trava:
                     segs, info = modelo.transcribe(audio, language="pt", beam_size=5, vad_filter=True,
-                                                   initial_prompt=VOCABULARIO, condition_on_previous_text=False)
-                    saida = [{"inicio": round(s.start, 2), "fim": round(s.end, 2), "texto": s.text.strip()}
-                             for s in segs if s.text.strip()]
+                                                   initial_prompt=VOCABULARIO, condition_on_previous_text=False,
+                                                   word_timestamps=True)
+                    saida = [{"inicio": round(i, 2), "fim": round(f, 2), "texto": t}
+                             for s in segs for i, f, t in dividir_por_pausa(s) if t]
             except Exception as e:
                 return self._json(422, {"erro": f"não foi possível ler o áudio ({type(e).__name__})"})
             finally:

@@ -317,7 +317,8 @@
     const btnHangup = document.createElement("button");
     btnHangup.type = "button";
     btnHangup.className = "vc-btn vc-btn-hangup";
-    btnHangup.innerHTML = `${ICONES.hangup}<span>${ehPaciente ? "Sair da consulta" : "Desligar chamada"}</span>`;
+    const rotuloHangup = opcoes.rotuloDesligar || (ehPaciente ? "Sair da consulta" : "Desligar chamada");
+    btnHangup.innerHTML = `${ICONES.hangup}<span>${rotuloHangup}</span>`;
 
     controls.append(btnMic, btnCam, btnHangup);
 
@@ -829,7 +830,7 @@
         temRemotoConectado = false;
         ui.placeholder.hidden = false;
         try { ui.remoteVideo.srcObject = null; } catch { /* DOM mínimo */ }
-        if (motivo === "encerrar" || motivo === "sala_encerrada") {
+        if (motivo === "encerrar" || motivo === "sala_encerrada" || motivo === "consulta_encerrada") {
           definirEstado("encerrado", "O médico encerrou a consulta por vídeo.", false);
           fechar({ origem: "remoto", enviarBye: false, silencioso: false, restaurarFoco: false });
         } else {
@@ -939,6 +940,10 @@
     };
 
     ui.btnHangup.onclick = () => {
+      if (typeof opcoes.onDesligar === "function") {
+        chamarSeguro(opcoes.onDesligar);
+        return;
+      }
       fechar({ origem: "local", enviarBye: true, restaurarFoco: true });
     };
 

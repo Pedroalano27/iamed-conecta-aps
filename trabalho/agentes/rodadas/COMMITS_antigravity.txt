@@ -1,0 +1,11 @@
+warning: in the working copy of 'base/app/videochamada.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_resumo_consulta.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_teleconsulta.py', LF will be replaced by CRLF the next time Git touches it
+ae0648b Antigravity · rodada 10: melhorias
+ base/app/videochamada.py           | 588 +++++++++++++++++++++++++++++++++++--
+ base/tests/test_resumo_consulta.py | 201 +++++++++++++
+ base/tests/test_teleconsulta.py    | 509 ++++++++++++++++++++++++++++++++
+ 3 files changed, 1280 insertions(+), 18 deletions(-)
+nada para commitar na rodada 11 do Antigravity
+nada para commitar na rodada 12 do Antigravity
+nada para commitar na rodada 13 do Antigravity
