@@ -235,8 +235,8 @@ def gerar(segmentos: list[dict], notas_medico: str = "", *, orientar_presencial:
             "id": f"i{len(itens) + 1}",
             "tipo": "retorno",
             "texto_paciente": (
-                "Agende uma consulta presencial na sua UBS para acompanhamento de rotina "
-                "(Resolução CFM nº 2.314/2022 — acompanhamento presencial recomendado a cada 180 dias)."
+                "Marque também uma consulta presencial na sua UBS. Quem é atendido por vídeo precisa passar "
+                "na UBS pelo menos a cada 180 dias (regra do Conselho Federal de Medicina, Resolução 2.314/2022)."
             ),
             "segmento": None,
             "falante": "sistema",
