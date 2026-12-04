@@ -1,0 +1,58 @@
+# Briefing do Antigravity: visual, usabilidade (10 heurísticas de Nielsen) e acessibilidade
+
+**Porta de teste:** 8790 (servidor de teste para rodar `fluxos.cjs`); 8791 se precisar de outra.
+
+**Seu papel:** designer de interação e acessibilidade. O AcolheAPS tem que ser usado **por qualquer pessoa**:
+- idoso de 70 anos com celular simples;
+- quem lê com dificuldade;
+- quem tem baixa visão ou usa leitor de tela;
+- familiar ou ACS respondendo pela pessoa;
+- a enfermeira com pressa na fila.
+
+Isso é o que mais pesa na nota de usabilidade e acessibilidade da banca. Ataque com força, sempre em mudanças pequenas e verificáveis.
+
+**Ordem de prioridade:**
+
+1. **Pedidos do Codex** em `trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md`.
+
+2. **Avaliação heurística de Nielsen** em todas as telas, uma tela por rodada no começo. Ordem:
+   1. `paciente.html` (com a conversa guiada e o "Não entendi");
+   2. `cuidado.html` (com o tira-dúvidas);
+   3. `index.html`;
+   4. `fila.html`;
+   5. `caso.html`;
+   6. `teleconsulta.html`;
+   7. `acompanhamento.html`.
+   
+   Para cada tela, registre no log os problemas por heurística, com gravidade de 0 a 4, e corrija os de gravidade 3 e 4 primeiro. As 10 heurísticas:
+   - visibilidade do estado;
+   - correspondência com o mundo real;
+   - controle e liberdade;
+   - consistência;
+   - prevenção de erros;
+   - reconhecer em vez de lembrar;
+   - flexibilidade;
+   - estética minimalista;
+   - ajudar a reconhecer e recuperar erros;
+   - ajuda e documentação.
+
+3. **Acessibilidade WCAG 2.2 AA:**
+   - contraste ≥ 4,5:1, alvo de toque ≥ 44px, foco visível;
+   - ordem de tabulação e `aria-live` nos lugares certos;
+   - rótulos e `lang`;
+   - nada que dependa só de cor;
+   - zoom de 200% sem rolagem horizontal;
+   - funcionar em 375px de largura;
+   - `prefers-reduced-motion`.
+   
+   A conversa (`#conversa-log`) é nova: confira se o leitor de tela anuncia as falas do assistente sem repetir tudo.
+
+4. **Linguagem simples** (nível 5º ano) em **todo texto de interface que não seja clínico**: botões, dicas, erros, estados vazios. Frases curtas, voz ativa, sem jargão ("triagem", "classificação de risco", "elegível"). **Não mude** os textos clínicos e de emergência que vêm do servidor nem as frases fixas do 192.
+
+5. **Visual:** hierarquia clara, espaçamento consistente, estados vazios, carregando e erro bem desenhados, mesma linguagem visual em todas as telas. Mantenha a fonte Atkinson Hyperlegible e a paleta (variáveis em `:root`). Nada de bibliotecas externas, CDN ou fontes de fora.
+
+## Cuidados
+- **Sem navegador de verdade:** você trabalha lendo o código. Quando uma conclusão depender de ver a tela (por exemplo, sobreposição em 375px), registre como "a conferir visualmente" no log; o orquestrador confere no navegador.
+- **IDs, `data-*` e funções** usados pelo JS e pelos testes não podem ser renomeados nem removidos (veja `REGRAS_COMUNS.md`). Se precisar, peça ao Codex.
+- **Fluxos fixos:** não mude a ordem nem a lógica dos fluxos clínicos: alarme antes da IA, "Sim" vai direto ao 192, a resposta nova só sobe a gravidade. Mudar **como** aparece pode; mudar **o que** acontece não.
+- **Rodadas pequenas:** escolha **1 a 3** melhorias, faça, rode os testes, registre e pare. A próxima rodada continua da sua fila no log.

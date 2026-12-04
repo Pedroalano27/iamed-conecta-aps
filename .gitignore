@@ -18,3 +18,7 @@ base/web/acolhe/tests/.browser-profile/
 node_modules/
 # Documentos oficiais do desafio (não redistribuir)
 trabalho/revisao_cruzada/referencias/
+
+# Laço dos agentes: cópias e patches locais de reserva (grandes, não versionar)
+trabalho/agentes/snapshot_*/
+trabalho/agentes/rodadas/*.patch
