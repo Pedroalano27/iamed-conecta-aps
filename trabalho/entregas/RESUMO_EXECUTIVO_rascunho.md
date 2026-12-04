@@ -55,6 +55,7 @@ O MVP funciona de ponta a ponta com dados sintéticos e segue 5 passos.
 - **Com Gemini 3.5 Flash-Lite**, nos mesmos conjuntos: 95% e 90%, também com 0 emergências perdidas.
 - **Os erros que restam são todos supertriagem**, a direção segura. Em geral é um alarme marcado no formulário e negado no relato: o caso vai ao 192 por decisão clínica, e a fila avisa a enfermagem.
 
+- **Conversa guiada** (8 pacientes simulados por LLM, Maritaca): 8 de 8 prioridades corretas. O formulário sozinho acertou 3 de 8 e perdeu as 3 emergências; a conversa encontrou as 3 e mostrou "Ligue 192". O conjunto é pequeno, de desenvolvimento.
 - **Dados pessoais:** o NER encontra 98,4% dos nomes; a regex encontra 0%.
 - **Rascunho pós-consulta:** recall de 94,7% dos itens do gabarito; **0** itens com número inventado aprovados; 0 itens vindos da fala do paciente.
 - **Custo medido** (Maritaca Sabiá S5, tarifa cheia):

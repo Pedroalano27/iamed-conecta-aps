@@ -2,7 +2,7 @@
 
 | Prompt | Versão | O que mudou | Dev | Teste | Latência | Tokens de entrada / saída | Custo estimado |
 |---|---|---|---|---|---|---|---|
-| `SISTEMA_ACOLHIMENTO` | v1 (atual) | Linha de base preparada com S5-br-sp | Pendente · 8 personas novas | Pendente · 30 personas reservadas | Pendente | 0 / 0 medidos | R$ 0,00 em avaliações |
+| `SISTEMA_ACOLHIMENTO` | v1 (atual) | Linha de base com S5-br-sp (medida pelo Claude, 04/12 03h) | **8/8 corretos, 0 subtriagem, 0 imediatos perdidos** (só formulário: 3/8 e 3 perdidos; primeira fala: 7/8 e 1 perdido); 3 vezes 192 na conversa; 1 resposta bloqueada | Pendente · 30 personas reservadas | turno: mediana 5,0 s, p90 7,9 s | 74.439 / 30.258 (inclui o simulador) | R$ 0,15 |
 
 **Acumulado das avaliações da noite** · 0 chamadas, 0 tokens de entrada, 0 de saída, R$ 0,00. A credencial estava ausente no ambiente das rodadas 12 a 14. O smoke real informado pelo Pedro verificou o provedor antes da avaliação. Seu consumo segue sem registro.
 

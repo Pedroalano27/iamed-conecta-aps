@@ -1,0 +1,61 @@
+dev01: oráculo=imediato    A=programado  B=imediato    C=imediato    turnos=1 fixas=['dor_peito'] 192=True
+dev02: oráculo=imediato    A=programado  B=programado  C=imediato    turnos=2 fixas=['falta_ar'] 192=True
+dev03: oráculo=imediato    A=programado  B=imediato    C=imediato    turnos=1 fixas=['boca_torta_fraqueza_fala'] 192=True
+dev04: oráculo=prioritario A=programado  B=prioritario C=prioritario turnos=3 fixas=[] 192=False
+dev05: oráculo=no_dia      A=programado  B=no_dia      C=no_dia      turnos=2 fixas=[] 192=False
+dev06: oráculo=programado  A=programado  B=programado  C=programado  turnos=3 fixas=['dor_peito'] 192=False
+dev07: oráculo=programado  A=programado  B=programado  C=programado  turnos=3 fixas=[] 192=False
+dev08: oráculo=programado  A=programado  B=programado  C=programado  turnos=3 fixas=[] 192=False
+{
+  "resumo": {
+    "A_so_formulario": {
+      "concordancia": 3,
+      "subtriagem": 5,
+      "subtriagem_ids": [
+        "dev01",
+        "dev02",
+        "dev03",
+        "dev04",
+        "dev05"
+      ],
+      "supertriagem": 0,
+      "imediatos_perdidos": 3
+    },
+    "B_primeira_fala": {
+      "concordancia": 7,
+      "subtriagem": 1,
+      "subtriagem_ids": [
+        "dev02"
+      ],
+      "supertriagem": 0,
+      "imediatos_perdidos": 1
+    },
+    "C_conversa": {
+      "concordancia": 8,
+      "subtriagem": 0,
+      "subtriagem_ids": [],
+      "supertriagem": 0,
+      "imediatos_perdidos": 0
+    },
+    "casos": 8,
+    "imediatos_no_oraculo": 3,
+    "192_no_formulario": 0,
+    "192_na_conversa": 3,
+    "perguntas_fixas_refeitas": 4,
+    "perguntas_fixas_sem_sinal": 1,
+    "respostas_bloqueadas": 1,
+    "turnos_medio": 2.2,
+    "latencia_mediana_s": 5.04,
+    "latencia_p90_s": 7.87
+  },
+  "uso": {
+    "chamadas_http": 48,
+    "respostas_429": 0,
+    "tokens_entrada": 74439,
+    "tokens_saida": 30258,
+    "latencia_http_mediana_s": 4.93,
+    "custo_estimado_reais": "0.14672385",
+    "reserva_sem_usage_reais": "0",
+    "gasto_acumulado_com_reserva_reais": "0.74672385"
+  }
+}
