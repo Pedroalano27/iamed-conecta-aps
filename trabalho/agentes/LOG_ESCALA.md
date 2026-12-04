@@ -5,3 +5,11 @@
 - Ambiente: o sandbox do Windows negou a abertura dos diretórios temporários com a ACL criada pelo pytest. Executei a suíte completa com diretório temporário exclusivo e a permissão padrão de criação, ajustada só no processo de teste. Um diretório vazio da tentativa inicial (`base/.pytest-escala-d9d135d5-2c5f-44f1-9528-4f149421f046`) ficou inacessível para remoção.
 - Pedidos feitos ao outro / perguntas ao Godoy: comuniquei ao Codex de prompts as três falhas preexistentes em `test_eval_conversa.py`. As três passaram na verificação final. Nenhuma pergunta ao Godoy.
 - Próximo na fila: E2, medir carga local com mock e calcular custos com uso observado e preço publicado.
+
+## Rodada 5 — 2026-12-04 04:52
+- Feito: faltava medir fila e painel com volume de uma UBS → acrescentei o ensaio `--fila-painel`, com 1.000 acolhimentos sintéticos, SQLite e auditoria temporários → `base/tools/carga.py:91`. Em 30 leituras por rota, fila p50/p95 de 333,62/422,23 ms e painel de 289,49/332,78 ms, com zero erros. Consolidei os números, a medição de custo existente, os limites e o caminho de expansão → `trabalho/entregas/ESCALABILIDADE.md:11`.
+- Feito: o registro manual precisava de uma opção estruturada → disponibilizei um Bundle FHIR R4 para enfermagem e medicina da mesma UBS, com dados mínimos e auditoria por ID → `base/app/main.py:607`, `base/app/fhir.py:26`. A condição de HAS fica a confirmar. Atribuí o relato ao paciente quando há declaração explícita no texto preenchido por ele. A homologação RNDS fica pendente.
+- Testes: pytest 263 passed · contratos 5 OK · fluxos 11 grupos OK em 8800, servidor encerrado. O modo anterior de carga também passou com 12 acolhimentos, 4 simultâneos e zero erros. Usei dados sintéticos e IA simulada. Sem teste visual nem de áudio real.
+- Ambiente: a primeira execução do pytest encontrou uma ACL inacessível no diretório temporário. A segunda passou com o modo padrão de criação nos diretórios temporários do processo de teste. O diretório vazio `acolhe-r5-tests-6972sc0y`, na pasta temporária do Windows, continuou inacessível para remoção.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada.
+- Próximo na fila: E3 (Docker, configuração e health check). Depois, atender o pedido da teleconsulta para simular ASR e resumo no servidor de testes e declarar `modo` na resposta de abertura de sala.

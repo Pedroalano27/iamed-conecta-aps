@@ -419,6 +419,8 @@ def test_sala_de_espera_paciente_so_entra_depois_de_admitido(api):
     enf = entrar_equipe(api, "enfermeiro")
     pac = {"X-Episodio": caso["token_paciente"]}
 
+    # Sem token de paciente, sala de espera recusa com 401.
+    assert api.post("/api/paciente/consulta/entrar").status_code == 401
     # Sem sala aberta, não há sala de espera.
     assert api.post("/api/paciente/consulta/entrar", headers=pac).status_code == 409
     assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
@@ -439,8 +441,12 @@ def test_sala_de_espera_paciente_so_entra_depois_de_admitido(api):
     eventos = [e for e in audit.listar(500) if e["evento"] in ("sala_espera_entrou", "paciente_admitido")]
     assert [e["evento"] for e in eventos] == ["sala_espera_entrou", "paciente_admitido"]
     assert all(set(e["dados"]) == {"id"} for e in eventos)
+    # Encerrar a consulta também limpa a espera no objeto salvo e na projeção.
+    assert api.post(f"/api/acolhe/{cid}/consulta/encerrar", headers=med).status_code == 202
+    assert main.FILA[cid]["consulta"]["espera"] == "vazia"
+    assert api.get(f"/api/acolhe/{cid}/consulta", headers=med).json()["sala_espera"] == "vazia"
+    assert api.get("/api/paciente/episodio", headers=pac).json()["consulta"]["sala_espera"] == "vazia"
     # Sala nova começa com a espera vazia.
-    assert api.post(f"/api/acolhe/{cid}/sala/encerrar", headers=med).status_code == 200
     assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
     assert api.get(f"/api/acolhe/{cid}/consulta", headers=med).json()["sala_espera"] == "vazia"
     assert api.get("/api/paciente/sinal", headers=pac).status_code == 409

@@ -4,3 +4,4 @@
 2026-12-04 01:58:46 rodada 3 commitada
 2026-12-04 02:09:30 rodada 4 terminou (saída 1) · pytest: 254 passed in 23.19s | contratos: OK | fluxos: 11 grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 02:09:35 rodada 4 commitada
+2026-12-04 04:52:45 rodada 5 terminou (saída 0) · pytest: 263 passed in 27.64s | contratos: OK | fluxos: 11 grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 

@@ -874,6 +874,7 @@ def rotas(
 
             audit.registrar("video_sinal", s["usuario"], {"id": item_id, "de": "medico", "tipo": "bye"})
             item.pop("sala_video", None)
+            c["espera"] = "vazia"
             audit.registrar("sala_video_encerrada", s["usuario"], {"id": item_id, "motivo": "consulta_encerrada"})
 
             conc = c["concordancia"]
