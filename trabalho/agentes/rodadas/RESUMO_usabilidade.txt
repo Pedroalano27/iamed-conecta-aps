@@ -27,3 +27,5 @@
 2026-12-04 06:48:57 rodada 14 terminou (saída 3) · pytest: 309 passed in 28.80s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 06:49:00 rodada 14 commitada
 2026-12-04 06:59:49 rodada 15 terminou (saída 3) · pytest: 309 passed in 28.21s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 06:59:52 rodada 15 commitada
+2026-12-04 07:10:41 rodada 16 terminou (saída 3) · pytest: 309 passed in 28.81s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
