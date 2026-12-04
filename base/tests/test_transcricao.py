@@ -164,6 +164,11 @@ def test_da_teleconsulta_publicada_ao_checkin_do_paciente(monkeypatch, isolar):
     sala = med.post(f"{url_caso}/sala")
     assert sala.status_code == 200
     assert pac.get(url_link).json()["sala_video"] == sala.json()["sala"]
+    # Com a sala aberta, a transcrição só roda com a concordância dos dois (porta do PR #6).
+    assert med.post(f"{url_caso}/transcrever", params={"falante": "medico", "concordam": True},
+                    content=b"audio", headers={"Content-Type": "audio/webm"}).status_code == 409
+    assert med.post(f"{url_caso}/consulta/concordancia", json={"concorda": True}).status_code == 200
+    assert pac.post("/api/paciente/consulta/concordancia", json={"concorda": True}).status_code == 200
 
     segmentos = []
     for falante in ("medico", "paciente"):
