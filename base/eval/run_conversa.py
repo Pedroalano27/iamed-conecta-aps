@@ -25,9 +25,10 @@ import hashlib
 import json
 import math
 import os
-import time
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from statistics import median
+from time import monotonic
 from unittest.mock import patch
 
 import httpx
@@ -106,24 +107,36 @@ def decisao(regras, task, form, relato, ctx, p) -> tuple[str, dict | None]:
 
 
 def simular(regras, task, p) -> dict:
-    form = formulario(regras, p)
+    form_inicial = formulario(regras, p)
+    form = form_inicial.copy()
     quem = p.get("quem", "paciente")
     hist: list[dict] = []
     perguntados: list[str] = []
-    reg = {"id": p["id"], "turnos": 0, "fixas_refeitas": [], "192": False, "bloqueadas": [], "latencias": []}
+    prioridade_a, _ = decisao(regras, task, form_inicial, "", "", p)
+    alarme_inicial = any(form_inicial.get(cid) == "sim" for cid in regras["alarmes"])
+    reg = {"id": p["id"], "turnos": 0, "fixas_refeitas": [], "192": False, "192_no_formulario": alarme_inicial,
+           "bloqueadas": [], "latencias": [], "conversa": hist, "oraculo": oraculo(regras, p),
+           "A_so_formulario": prioridade_a}
+    if alarme_inicial:
+        return {**reg, "B_primeira_fala": prioridade_a, "C_conversa": prioridade_a, "campos_encontrados": []}
+
+    def pedir_turno():
+        inicio = monotonic()
+        resposta = conversa.turno_acolhimento(regras, hist, form, quem, perguntados)
+        reg["latencias"].append(round(monotonic() - inicio, 2))
+        return resposta
+
     r = conversa.turno_acolhimento(regras, hist, form, quem, perguntados)  # abertura fixa
     hist.append({"papel": "assistente", "texto": r["resposta"]})
     primeira = None
-    grav = {"": 0, "nao": 1, "nao_sei": 2, "sim": 3}
+    grav = {"": 0, "nao": 0, "nao_sei": 1, "sim": 2}
     while True:
         fala = fala_paciente(p, hist)
         primeira = primeira or fala
         hist.append({"papel": "pessoa", "texto": fala})
         reg["turnos"] += 1
-        t0 = time.monotonic()
-        r = conversa.turno_acolhimento(regras, hist, form, quem, perguntados)
-        reg["latencias"].append(round(time.monotonic() - t0, 2))
-        while r.get("confirmar") and not reg["192"]:  # a pessoa toca no botão com a verdade dela
+        r = pedir_turno()
+        while r.get("confirmar"):  # a pessoa toca no botão com a verdade dela
             q = r["confirmar"]
             valor = "sim" if q["id"] in p["verdade"]["sinais"] else "nao"
             reg["fixas_refeitas"].append({"id": q["id"], "resposta": valor})
@@ -135,7 +148,7 @@ def simular(regras, task, p) -> dict:
             if valor == "sim" and q.get("nivel") == "imediato":
                 reg["192"] = True  # no app a tela do 192 aparece na hora, sem rede e sem IA
                 break
-            r = conversa.turno_acolhimento(regras, hist, form, quem, perguntados)
+            r = pedir_turno()
         if reg["192"]:
             break
         if r.get("bloqueada"):
@@ -143,17 +156,16 @@ def simular(regras, task, p) -> dict:
         hist.append({"papel": "assistente", "texto": r["resposta"]})
         if r.get("pronto") or reg["turnos"] > conversa.MAX_TURNOS:
             break
-    relato = " ".join(m["texto"] for m in hist if m["papel"] == "pessoa" and not m.get("fixa"))
-    perguntas = conversa.contexto_conversa([m for m in hist if not m.get("fixa")])
-    ctx = f"quem preenche: {quem}; " + conversa._mascarar(perguntas)
-    reg["conversa"] = hist
-    reg["oraculo"] = oraculo(regras, p)
-    reg["A_so_formulario"] = decidir(regras, formulario(regras, p), None, None, p["verdade"].get("dias"),
-                                     bool(p["verdade"].get("gestante")), cobrar_alarmes=True)["prioridade"]
-    reg["B_primeira_fala"], _ = decisao(regras, task, formulario(regras, p), primeira or "", f"quem preenche: {quem}", p)
-    reg["C_conversa"], campos = decisao(regras, task, form, relato, ctx, p)
+    ctx = f"quem preenche: {quem}"
+    reg["B_primeira_fala"], _ = decisao(regras, task, form_inicial, primeira or "", ctx, p)
     if reg["192"]:
-        reg["C_conversa"] = "imediato"  # a tela de 192 apareceu na hora, sem IA
+        return {**reg, "C_conversa": "imediato", "campos_encontrados": []}
+
+    relato = "\n".join(m["texto"] for m in hist if m["papel"] == "pessoa" and not m.get("fixa"))
+    perguntas = conversa.contexto_conversa(hist)
+    if perguntas:
+        ctx += "; " + conversa._mascarar(perguntas)
+    reg["C_conversa"], campos = decisao(regras, task, form, relato, ctx, p)
     reg["campos_encontrados"] = sorted(c["id"] for c in (campos or []) if c.get("status") == "encontrado" and c.get("valor")
                                        and c.get("valor") != "negado")
     return reg
@@ -170,16 +182,17 @@ def resumo(regs: list[dict]) -> dict:
             "supertriagem": sum(ORDEM.index(r[cond]) < ORDEM.index(r["oraculo"]) for r in regs),
             "imediatos_perdidos": sum(r["oraculo"] == "imediato" and r[cond] != "imediato" for r in regs),
         }
-    lat = [x for r in regs for x in r["latencias"]]
+    lat = sorted(x for r in regs for x in r["latencias"])
     out["casos"] = len(regs)
     out["imediatos_no_oraculo"] = sum(r["oraculo"] == "imediato" for r in regs)
+    out["192_no_formulario"] = sum(r["192_no_formulario"] for r in regs)
     out["192_na_conversa"] = sum(r["192"] for r in regs)
     out["perguntas_fixas_refeitas"] = sum(len(r["fixas_refeitas"]) for r in regs)
     out["perguntas_fixas_sem_sinal"] = sum(1 for r in regs for f in r["fixas_refeitas"] if f["resposta"] == "nao")
     out["respostas_bloqueadas"] = sum(len(r["bloqueadas"]) for r in regs)
     out["turnos_medio"] = round(sum(r["turnos"] for r in regs) / max(len(regs), 1), 1)
-    out["latencia_mediana_s"] = sorted(lat)[len(lat) // 2] if lat else None
-    out["latencia_p90_s"] = sorted(lat)[int(len(lat) * 0.9)] if lat else None
+    out["latencia_mediana_s"] = round(median(lat), 2) if lat else None
+    out["latencia_p90_s"] = lat[math.ceil(len(lat) * 0.9) - 1] if lat else None
     return out
 
 

@@ -1,0 +1,10 @@
+nome: Linha fictícia do simulador
+campos:
+  - id: sinal_teste
+    rotulo: Luz roxa no simulador
+    descricao: Se o relato diz que a luz do simulador ficou roxa.
+    tipo: estado
+  - id: material_teste
+    rotulo: Folheto do simulador
+    descricao: Se a pessoa já viu o folheto.
+    tipo: estado

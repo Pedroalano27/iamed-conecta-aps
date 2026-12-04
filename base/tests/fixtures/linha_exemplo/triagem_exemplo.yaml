@@ -1,0 +1,12 @@
+# Exercício de integração. Perguntas sobre um objeto fictício.
+alarmes:
+  sinal_teste: A luz do simulador ficou roxa?
+perguntas_historico:
+  material_teste: Você já viu o folheto do simulador?
+mensagens:
+  imediato: Sinal sintético acionado.
+  prioritario: Prioridade sintética.
+  no_dia: Revisão sintética.
+  programado: Fluxo sintético de rotina.
+barreira:
+  motivos: {}
