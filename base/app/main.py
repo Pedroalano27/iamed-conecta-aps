@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, FiniteFloat, ValidationError, field_validator
 
 from . import audit, sessao
 from .config import ROOT, env, load_task
@@ -553,9 +553,20 @@ ASR_URL_PADRAO = "http://127.0.0.1:8767"
 LIMITE_AUDIO = 60 * 1024 * 1024
 
 
+class SegmentoASR(BaseModel):
+    inicio: FiniteFloat
+    fim: FiniteFloat
+    texto: str
+
+
+class RespostaASR(BaseModel):
+    segmentos: list[SegmentoASR]
+    duracao: FiniteFloat | None = None
+    segundos: FiniteFloat | None = None
+
+
 def _asr(audio: bytes, tipo: str) -> dict:
     """Envia o áudio ao serviço de transcrição LOCAL (faster-whisper na GPU da UBS). Nada sai do computador."""
-    import json as _json
     import urllib.error
     import urllib.request
     url = env("ASR_URL", ASR_URL_PADRAO).rstrip("/") + "/transcrever"
@@ -563,7 +574,9 @@ def _asr(audio: bytes, tipo: str) -> dict:
     try:
         # Serviço local: ignora proxy do sistema (proxy corporativo em 127.0.0.1 devolveria erro enganoso).
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=600) as r:
-            return _json.load(r)
+            return RespostaASR.model_validate_json(r.read(), strict=True).model_dump()
+    except ValidationError as e:
+        raise HTTPException(503, "O serviço de voz retornou uma resposta inválida. Siga com notas manuais.") from e
     except urllib.error.HTTPError as e:
         if e.code in (400, 413, 422):  # o serviço leu e recusou ESTE áudio
             raise HTTPException(422, "Não foi possível ler o áudio gravado. Siga com notas manuais.") from e

@@ -8,3 +8,12 @@
 - Ambiente de teste: o Windows negou acesso às pastas temporárias criadas pelo pytest com permissão restritiva. As execuções concluídas usaram uma pasta exclusiva com as permissões herdadas do workspace. O diretório vazio criado na tentativa anterior, `base/.codex-pytest-r1-e6965bdbc34e48f3b22f3fbd82349f24`, ficou no workspace após o Windows negar a remoção.
 - Pedidos feitos ao outro / perguntas ao Godoy: nenhum. O arquivo de pedidos para o Codex estava vazio.
 - Próximo na fila: cobrir o percurso integrado do médico até o link do paciente, com ASR falso. Depois, verificar o tratamento de requisições malformadas nas rotas públicas.
+
+## Rodada 2 — 2026-12-03 23:57
+
+- Feito:
+  - Serviço de voz com JSON inválido, segmento incompleto ou tempo de início inválido → o servidor valida a resposta antes de usá-la e devolve HTTP 503 em português com a opção de seguir com notas manuais → `base/app/main.py:556`, `base/tests/test_transcricao.py:83`.
+  - Faltava um caso que ligasse as etapas da teleconsulta ao retorno à fila → o teste abre a sala, transcreve as duas trilhas com ASR falso, gera o rascunho, exige confirmação reforçada, invalida a aprovação ao editar e confere a publicação idempotente da versão aprovada por hash. Pelo link, confirma o trecho usado no tira-dúvidas e verifica que o check-in «Piorei» retira a sala do link e devolve o caso como prioritário à fila → `base/tests/test_transcricao.py:97`.
+- Testes: as três regressões do ASR falharam antes da correção e passaram depois. Total de pytest 127 passed · contratos 5/5 OK · fluxos 10 grupos OK. Testes com dados sintéticos, IA e ASR simulados e carregamento de `.env` desabilitado. Auditoria de teste isolada e pasta temporária do pytest removida. Servidor de teste da porta 8780 encerrado. Áudio real, vídeo Jitsi e conferência visual ficaram fora da rodada.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum. O arquivo de pedidos para o Codex estava vazio.
+- Próximo na fila: verificar requisições malformadas nas rotas públicas, começando por JSON inválido, campos grandes e Unicode.
