@@ -21,6 +21,8 @@ Estimativa pela tarifa padrão do S5-br-sp, sem aplicar descontos de cache ou ho
 
 Desde a rodada 13, o simulador registra o 192 do formulário e o 192 da conversa em contagens próprias. A avaliação de prioridade da conversa termina no momento do alerta, antes de qualquer extração posterior para a equipe. Nos demais casos, as perguntas fixas fazem parte do contexto da extração e o relato contém as falas livres, com uma fala por linha. A latência de turno inclui a chamada que retoma a conversa após a confirmação. A latência HTTP conta separadamente as chamadas à Maritaca.
 
+Desde a Rodada 62, o relatório também conta em `192_no_envio` os casos em que o 192 seria exibido só após o envio, pela decisão final de prioridade imediata. O campo `192_total` soma os três momentos e conta cada persona uma vez no percurso completo.
+
 Desde a rodada 14, a mediana de turno é a média dos dois valores centrais quando há um número par de medições. O p90 é o primeiro valor que cobre pelo menos 90% dos turnos.
 
 Comandos na ordem da fila, a partir de `base`, com a credencial já presente no ambiente. Em cada execução, usar como `VALOR` o `gasto_acumulado_com_reserva_reais` mais recente. O dev v1 da conversa já foi medido.

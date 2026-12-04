@@ -186,6 +186,25 @@ def test_resumo_calcula_mediana_e_p90_das_latencias(metrica, esperado):
     assert run_conversa.resumo([registro])[metrica] == esperado
 
 
+def test_resumo_conta_192_no_envio_e_uma_vez_por_persona():
+    registros = [
+        {"id": "formulario", "192_no_formulario": True, "192": False, "C_conversa": "imediato"},
+        {"id": "conversa", "192_no_formulario": False, "192": True, "C_conversa": "imediato"},
+        {"id": "envio", "192_no_formulario": False, "192": False, "C_conversa": "imediato"},
+        {"id": "sem-alerta", "192_no_formulario": False, "192": False, "C_conversa": "programado"},
+    ]
+    for registro in registros:
+        registro.update(oraculo=registro["C_conversa"], A_so_formulario="programado",
+                        B_primeira_fala="imediato", turnos=0, fixas_refeitas=[], bloqueadas=[], latencias=[])
+
+    resumo = run_conversa.resumo(registros)
+
+    assert resumo["192_no_formulario"] == 1
+    assert resumo["192_na_conversa"] == 1
+    assert resumo["192_no_envio"] == 1
+    assert resumo["192_total"] == 3
+
+
 @pytest.mark.parametrize(("versao", "prioridade", "codigo"), [
     ("v1", "programado", 1),
     ("v2", "imediato", 0),

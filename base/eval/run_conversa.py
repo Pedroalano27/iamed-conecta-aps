@@ -226,6 +226,10 @@ def resumo(regs: list[dict]) -> dict:
     out["imediatos_no_oraculo"] = sum(r["oraculo"] == "imediato" for r in regs)
     out["192_no_formulario"] = sum(r["192_no_formulario"] for r in regs)
     out["192_na_conversa"] = sum(r["192"] for r in regs)
+    out["192_no_envio"] = sum(
+        r["C_conversa"] == "imediato" and not (r["192_no_formulario"] or r["192"]) for r in regs
+    )
+    out["192_total"] = out["192_no_formulario"] + out["192_na_conversa"] + out["192_no_envio"]
     out["perguntas_fixas_refeitas"] = sum(len(r["fixas_refeitas"]) for r in regs)
     out["perguntas_fixas_sem_sinal"] = sum(1 for r in regs for f in r["fixas_refeitas"] if f["resposta"] == "nao")
     out["respostas_bloqueadas"] = sum(len(r["bloqueadas"]) for r in regs)

@@ -128,6 +128,14 @@ def _adesao(itens: list[dict], ids: set[str], registros: list[dict], quem: Count
             tempos.append((fim - inicio).total_seconds() / 60)
 
     resumos_editados: list[bool] = []
+    facilidade_paciente = {}
+    for momento in ("acolhimento", "orientacao"):
+        respostas = [item["_avaliacoes_paciente"][momento] for item in itens
+                     if momento in item.get("_avaliacoes_paciente", {})]
+        facilidade_paciente[momento] = {
+            "respostas": len(respostas),
+            "pct_facil": round(100 * respostas.count("facil") / len(respostas), 1) if respostas else None,
+        }
     for item in itens:
         resumo = (item.get("consulta") or {}).get("resumo_medico") or {}
         if resumo.get("origem_llm") != "manual" and isinstance(resumo.get("editado"), bool):
@@ -138,6 +146,7 @@ def _adesao(itens: list[dict], ids: set[str], registros: list[dict], quem: Count
         "mediana_min_ate_aprovacao": round(median(tempos), 1) if tempos else None,
         "pct_resumos_editados": round(100 * sum(resumos_editados) / len(resumos_editados), 1) if resumos_editados else None,
         "acolhimentos_por_perfil": {perfil: quem[perfil] for perfil in ("paciente", "familiar", "acs")},
+        "facilidade_paciente": facilidade_paciente,
     }
 
 

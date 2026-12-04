@@ -70,6 +70,62 @@ def test_indicadores_ia_subiu_e_espera():
     assert d["seguranca"]["pergunta_de_alarme_refeita_na_conversa"] == 1
 
 
+def test_facilidade_paciente_por_momento_e_ubs(monkeypatch, tmp_path):
+    c = _cliente(monkeypatch, tmp_path)
+    rota = "/api/paciente/avaliacao"
+    acolhimento = {"facilidade": "facil", "momento": "acolhimento"}
+    orientacao = {"facilidade": "medio", "momento": "orientacao"}
+    centro = _login(c, "medico")
+    norte = _login(c, "enfermeiro", ubs="UBS Demo Norte")
+
+    def acolher(**campos):
+        entrada = {"consentimento": True, "alarmes": dict.fromkeys(main._regras_has()["alarmes"], "nao"),
+                   "dias_desde_presencial": 30}
+        retorno = c.post("/api/acolhe/entrada", json={**entrada, **campos}).json()
+        return retorno["id"], {"X-Episodio": retorno["token_paciente"]}
+
+    cid, link = acolher()
+    _, outro_centro = acolher()
+    _, link_norte = acolher(ubs="UBS Demo Norte")
+    acolher()  # Caso sem resposta fica fora do denominador.
+
+    for headers in ({}, centro, {"X-Episodio": cid}):
+        assert c.post(rota, json=acolhimento, headers=headers).status_code == 401
+    for invalido in ({**acolhimento, "texto": "comentário sintético"},
+                     {**acolhimento, "facilidade": "ótimo"}, {**acolhimento, "momento": "outro"}):
+        assert c.post(rota, json=invalido, headers=link).status_code == 422
+    assert c.post(rota, json=orientacao, headers=link).status_code == 409
+    assert c.get("/api/paciente/episodio", headers=link).json()["avaliacoes_respondidas"] == []
+    assert c.post(rota, json=acolhimento, headers=link).json() == {"ok": True}
+    assert c.post(rota, json={**acolhimento, "facilidade": "dificil"}, headers=link).json() == {"ok": True}
+    assert c.post(rota, json={**acolhimento, "facilidade": "dificil"}, headers=outro_centro).status_code == 200
+    assert c.post(rota, json=acolhimento, headers=link_norte).status_code == 200
+
+    rasc = c.post(f"/api/acolhe/{cid}/orientacoes", headers=centro,
+                  json={"participantes_concordam": False, "notas_medico": "Retorne à unidade."}).json()
+    url_rasc = f"/api/orientacoes/{rasc['id']}"
+    assert c.post(f"{url_rasc}/aprovar", headers=centro, json={
+        "texto": "Retorne à unidade. Se tiver dor no peito, ligue 192.", "declaracao": True}).status_code == 200
+    assert c.post(rota, json=orientacao, headers=link).status_code == 409
+    assert c.post(f"{url_rasc}/enviar", headers=centro, json={"chave_idempotencia": "avaliacao"}).status_code == 200
+    assert c.post(rota, json=orientacao, headers=outro_centro).status_code == 409
+    assert c.post(rota, json=orientacao, headers=link).status_code == 200
+    assert c.get("/api/paciente/episodio", headers=link).json()["avaliacoes_respondidas"] == ["acolhimento", "orientacao"]
+    assert "_avaliacoes_paciente" not in c.get(f"/api/acolhe/{cid}", headers=centro).json()
+
+    assert c.get("/api/painel", headers=centro).json()["adesao"]["facilidade_paciente"] == {
+        "acolhimento": {"respostas": 2, "pct_facil": 50.0},
+        "orientacao": {"respostas": 1, "pct_facil": 0.0},
+    }
+    assert c.get("/api/painel", headers=norte).json()["adesao"]["facilidade_paciente"] == {
+        "acolhimento": {"respostas": 1, "pct_facil": 100.0},
+        "orientacao": {"respostas": 0, "pct_facil": None},
+    }
+    avaliacoes = [r["dados"] for r in audit.listar(100) if r["evento"] == "avaliacao_paciente_recebida"]
+    assert avaliacoes == [{"ubs": sessao.UBS_PADRAO}, {"ubs": sessao.UBS_PADRAO},
+                          {"ubs": "UBS Demo Norte"}, {"ubs": sessao.UBS_PADRAO}]
+
+
 def test_adesao_usa_primeira_aprovacao_e_so_resumos_gerados(monkeypatch):
     inicio = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
     monkeypatch.setattr(audit, "verificar_integridade", lambda: True)
@@ -106,6 +162,10 @@ def test_adesao_usa_primeira_aprovacao_e_so_resumos_gerados(monkeypatch):
         "mediana_min_ate_aprovacao": 9.0,
         "pct_resumos_editados": 50.0,
         "acolhimentos_por_perfil": {"paciente": 2, "familiar": 1, "acs": 1},
+        "facilidade_paciente": {
+            "acolhimento": {"respostas": 0, "pct_facil": None},
+            "orientacao": {"respostas": 0, "pct_facil": None},
+        },
     }
 
 

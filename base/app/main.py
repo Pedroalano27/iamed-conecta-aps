@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from typing import Literal
 
-from pydantic import BaseModel, Field, FiniteFloat, TypeAdapter, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, TypeAdapter, ValidationError, field_validator
 
 from . import audit, email_retorno, fhir, fora_da_linha, painel, pec, saude as diagnostico, sessao
 from . import identificacao as _ident
@@ -621,6 +621,7 @@ def acolhe_item(item_id: str, s: dict = Depends(sessao.equipe)):
         item["decisao"].setdefault("avisos", []).append({"tipo": "fora_da_linha", "mensagem": aviso})
     item["remedios_citados"] = remedios_citados(item.get("relato_mascarado") or "")
     item["identificacao"] = _ident.para_equipe(item.get("identificacao"))  # com idade calculada hoje
+    item.pop("_avaliacoes_paciente", None)
     if item.get("consulta") and s.get("perfil") != "medico":
         item.pop("consulta")  # transcrição e resumo da teleconsulta são do médico
     return item
@@ -1109,6 +1110,13 @@ class CheckInPaciente(BaseModel):
     resposta: Literal["melhorou", "igual", "piorou"]
 
 
+class AvaliacaoPaciente(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    facilidade: Literal["facil", "medio", "dificil"]
+    momento: Literal["acolhimento", "orientacao"]
+
+
 @app.get("/api/paciente/episodio")
 @_gravavel
 def paciente_episodio(item: dict = Depends(episodio)):
@@ -1126,9 +1134,23 @@ def paciente_episodio(item: dict = Depends(episodio)):
     return {"estado": estado, "mensagem_paciente": dec["mensagem_paciente"], "ligar_192": dec["ligar_192"],
             "local": dec["local"], "orientacao": ({"texto": env_["texto"], "quando": env_["quando"]} if env_ else None),
             "checkins": [h["checkin"] for h in item["historico"] if "checkin" in h],
+            "avaliacoes_respondidas": list(item.get("_avaliacoes_paciente", {})),
             "sala_video": (item.get("sala_video") or {}).get("nome"),
             "consulta": _videochamada.estado_paciente(item),
             "proximo_checkin": (a["quando"] if (a := item.get("checkin_agendado")) and not a.get("respondido_em") else None)}
+
+
+@app.post("/api/paciente/avaliacao")
+@_gravavel
+def paciente_avaliacao(a: AvaliacaoPaciente, item: dict = Depends(episodio)):
+    caso = FILA[item["id"]]
+    if a.momento == "orientacao" and not caso.get("orientacao_enviada"):
+        raise HTTPException(409, "As orientações da consulta ainda não chegaram.")
+    avaliacoes = caso.setdefault("_avaliacoes_paciente", {})
+    if a.momento not in avaliacoes:
+        audit.registrar("avaliacao_paciente_recebida", "paciente", {"ubs": caso.get("ubs", sessao.UBS_PADRAO)})
+        avaliacoes[a.momento] = a.facilidade
+    return {"ok": True}
 
 
 @app.post("/api/paciente/checkin")
