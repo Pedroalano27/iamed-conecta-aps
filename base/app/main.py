@@ -1388,7 +1388,7 @@ class DiagnosticoAprovarIn(DiagnosticoSalvarIn):
 def _agregados_territorio_ubs(ubs: str) -> dict:
     _verificar_silencio()
     casos = _copiar_fila(ubs)
-    return diagnostico_territorio.montar_agregados(ubs, casos, _registros_da_ubs(ubs, casos))
+    return diagnostico_territorio.montar_agregados(ubs, casos, _registros_da_ubs(ubs, casos, audit.ler_cadeia()))
 
 
 @app.get("/api/painel")
