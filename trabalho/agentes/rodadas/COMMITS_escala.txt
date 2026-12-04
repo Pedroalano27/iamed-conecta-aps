@@ -1,2 +1,247 @@
 nada para commitar na rodada 3 do Codex (escala)
 nada para commitar na rodada 4 do Codex (escala)
+warning: in the working copy of 'base/tests/test_videochamada.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/entregas/ESCALABILIDADE.md', LF will be replaced by CRLF the next time Git touches it
+23ceb57 Codex (escala) · rodada 5: faltava medir fila e painel com volume de uma UBS → acresc
+ base/app/videochamada.py                   |  1 +
+ base/tests/test_videochamada.py            |  8 ++++++-
+ trabalho/agentes/LOG_ESCALA.md             |  8 +++++++
+ trabalho/agentes/rodadas/RESUMO_escala.txt |  1 +
+ trabalho/agentes/rodadas/escala_5_saida.md |  6 +++++
+ trabalho/entregas/ESCALABILIDADE.md        | 36 ++++++++++++++++++++++++++++++
+ 6 files changed, 59 insertions(+), 1 deletion(-)
+warning: in the working copy of 'base/tests/test_orientacoes_eval.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/entregas/ESCALABILIDADE.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/Dockerfile', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/app/fora_da_linha.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/docker-compose.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/ubs/.env.example', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/ubs/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_fora_da_linha.py', LF will be replaced by CRLF the next time Git touches it
+c9d5799 Codex (escala) · rodada 7: queixas explicitamente fora da linha HAS precisavam de sinal
+ base/Dockerfile                              | 34 +++++++++++
+ base/app/fora_da_linha.py                    | 33 +++++++++++
+ base/app/main.py                             |  5 +-
+ base/docker-compose.yml                      | 79 +++++++++++++++++++++++++
+ base/infra/ubs/.env.example                  | 21 +++++++
+ base/infra/ubs/README.md                     | 25 ++++++++
+ base/tests/test_fora_da_linha.py             | 87 ++++++++++++++++++++++++++++
+ base/tests/test_orientacoes_eval.py          | 33 +++++++++++
+ trabalho/agentes/LOG_ESCALA.md               | 16 +++++
+ trabalho/agentes/PEDIDOS_PARA_USABILIDADE.md |  5 ++
+ trabalho/agentes/rodadas/RESUMO_escala.txt   |  4 ++
+ trabalho/agentes/rodadas/escala_7_saida.md   |  5 ++
+ trabalho/entregas/ESCALABILIDADE.md          |  6 ++
+ 13 files changed, 352 insertions(+), 1 deletion(-)
+warning: in the working copy of 'trabalho/entregas/ESCALABILIDADE.md', LF will be replaced by CRLF the next time Git touches it
+08e7670 Codex (escala) · rodada 8: faltava medir se fila e painel mantêm a UBS da sessão em l
+ trabalho/agentes/LOG_ESCALA.md             |  8 ++++++++
+ trabalho/agentes/rodadas/RESUMO_escala.txt |  2 ++
+ trabalho/agentes/rodadas/escala_8_saida.md |  3 +++
+ trabalho/entregas/ESCALABILIDADE.md        | 15 +++++++++++++--
+ 4 files changed, 26 insertions(+), 2 deletions(-)
+warning: in the working copy of 'trabalho/entregas/ESCALABILIDADE.md', LF will be replaced by CRLF the next time Git touches it
+846c2e3 Codex (escala) · rodada 9: faltava medir acolhimentos concorrendo com leituras da fila
+ trabalho/agentes/LOG_ESCALA.md             |  8 ++++++++
+ trabalho/agentes/rodadas/RESUMO_escala.txt |  2 ++
+ trabalho/agentes/rodadas/escala_9_saida.md |  5 +++++
+ trabalho/entregas/ESCALABILIDADE.md        | 10 +++++++++-
+ 4 files changed, 24 insertions(+), 1 deletion(-)
+warning: in the working copy of 'base/tests/test_orientacoes_eval.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/entregas/ESCALABILIDADE.md', LF will be replaced by CRLF the next time Git touches it
+f763d73 Codex (escala) · rodada 10: faltava medir fila e painel enquanto chegavam casos às duas
+ base/tests/test_orientacoes_eval.py         | 12 ++++++++++++
+ trabalho/agentes/LOG_ESCALA.md              |  9 +++++++++
+ trabalho/agentes/PROMPTS_RESULTADOS.md      |  2 ++
+ trabalho/agentes/rodadas/RESUMO_escala.txt  |  2 ++
+ trabalho/agentes/rodadas/escala_10_saida.md |  5 +++++
+ trabalho/entregas/ESCALABILIDADE.md         | 14 +++++++++++++-
+ 6 files changed, 43 insertions(+), 1 deletion(-)
+warning: in the working copy of 'trabalho/entregas/ESCALABILIDADE.md', LF will be replaced by CRLF the next time Git touches it
+7d4569a Codex (escala) · rodada 11: a latência do painel sob carga ainda estava agregada → ac
+ trabalho/agentes/LOG_ESCALA.md              |  9 +++++++++
+ trabalho/agentes/rodadas/RESUMO_escala.txt  |  2 ++
+ trabalho/agentes/rodadas/escala_11_saida.md |  5 +++++
+ trabalho/entregas/ESCALABILIDADE.md         | 13 +++++++++++++
+ 4 files changed, 29 insertions(+)
+warning: in the working copy of 'base/tests/test_orientacoes_eval.py', LF will be replaced by CRLF the next time Git touches it
+b8491cb Codex (escala) · rodada 12: melhorias
+ base/tests/test_orientacoes_eval.py         | 35 +++++++++++++++++++++++++++++
+ trabalho/agentes/rodadas/RESUMO_escala.txt  |  2 ++
+ trabalho/agentes/rodadas/escala_12_saida.md |  0
+ 3 files changed, 37 insertions(+)
+warning: in the working copy of 'base/tests/test_videochamada.py', LF will be replaced by CRLF the next time Git touches it
+64b1590 Codex (escala) · rodada 13: melhorias
+ base/app/videochamada.py                    | 45 ++++++++++++++++++++--
+ base/tests/test_teleconsulta.py             | 59 +++++++++++++++++++++++++++++
+ base/tests/test_videochamada.py             |  9 +++++
+ trabalho/agentes/rodadas/RESUMO_escala.txt  |  2 +
+ trabalho/agentes/rodadas/escala_13_saida.md |  0
+ 5 files changed, 112 insertions(+), 3 deletions(-)
+warning: in the working copy of 'base/app/resumo_consulta.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_resumo_consulta.py', LF will be replaced by CRLF the next time Git touches it
+975ad5e Codex (escala) · rodada 14: melhorias
+ base/app/resumo_consulta.py                 | 22 +++++++++++++--
+ base/tests/test_resumo_consulta.py          | 44 +++++++++++++++++++++++++++++
+ trabalho/agentes/rodadas/RESUMO_escala.txt  |  2 ++
+ trabalho/agentes/rodadas/escala_14_saida.md |  0
+ 4 files changed, 65 insertions(+), 3 deletions(-)
+f468154 Codex (escala) · rodada 15: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_15_saida.md | 0
+ 2 files changed, 2 insertions(+)
+9df3181 Codex (escala) · rodada 16: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_16_saida.md | 0
+ 2 files changed, 2 insertions(+)
+a9f95ca Codex (escala) · rodada 17: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_17_saida.md | 0
+ 2 files changed, 2 insertions(+)
+814e84b Codex (escala) · rodada 18: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_18_saida.md | 0
+ 2 files changed, 2 insertions(+)
+2d19cd9 Codex (escala) · rodada 19: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_19_saida.md | 0
+ 2 files changed, 2 insertions(+)
+66a0de7 Codex (escala) · rodada 20: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_20_saida.md | 0
+ 2 files changed, 2 insertions(+)
+c6a96c9 Codex (escala) · rodada 21: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_21_saida.md | 0
+ 2 files changed, 2 insertions(+)
+c9bc0b7 Codex (escala) · rodada 22: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_22_saida.md | 0
+ 2 files changed, 2 insertions(+)
+b58076b Codex (escala) · rodada 23: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_23_saida.md | 0
+ 2 files changed, 2 insertions(+)
+570de64 Codex (escala) · rodada 24: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_24_saida.md | 0
+ 2 files changed, 2 insertions(+)
+636f045 Codex (escala) · rodada 25: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_25_saida.md | 0
+ 2 files changed, 2 insertions(+)
+bb4e1fd Codex (escala) · rodada 26: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_26_saida.md | 0
+ 2 files changed, 2 insertions(+)
+3d0c124 Codex (escala) · rodada 27: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_27_saida.md | 0
+ 2 files changed, 2 insertions(+)
+ce5410f Codex (escala) · rodada 28: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_28_saida.md | 0
+ 2 files changed, 2 insertions(+)
+19f0466 Codex (escala) · rodada 29: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_29_saida.md | 0
+ 2 files changed, 2 insertions(+)
+11272a1 Codex (escala) · rodada 30: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_30_saida.md | 0
+ 2 files changed, 2 insertions(+)
+078023f Codex (escala) · rodada 31: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_31_saida.md | 0
+ 2 files changed, 2 insertions(+)
+af3fb12 Codex (escala) · rodada 32: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_32_saida.md | 0
+ 2 files changed, 2 insertions(+)
+6793821 Codex (escala) · rodada 33: melhorias
+ trabalho/agentes/rodadas/RESUMO_escala.txt  | 2 ++
+ trabalho/agentes/rodadas/escala_33_saida.md | 0
+ 2 files changed, 2 insertions(+)
+warning: in the working copy of 'base/app/painel.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_maritaca.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_multi_ubs.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_painel.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/app/uso_ia.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/.env.example', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/Caddyfile', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/compose.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_llm_uso.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/package-lock.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/playwright.config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/consumo.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/teleconsulta.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+a08bd75 Codex (escala) · rodada 34: o painel precisava medir quanto trabalho os rascunhos poupam
+ base/app/orientacoes.py                      |   4 +-
+ base/app/painel.py                           |  51 +++++++++
+ base/app/uso_ia.py                           | 131 ++++++++++++++++++++++
+ base/tests/test_llm_uso.py                   | 155 +++++++++++++++++++++++++++
+ base/tests/test_maritaca.py                  |   4 +-
+ base/tests/test_multi_ubs.py                 |  13 ++-
+ base/tests/test_painel.py                    |  39 +++++++
+ trabalho/BUGS_04-12.md                       |   1 +
+ trabalho/agentes/LOG_ESCALA.md               |   9 ++
+ trabalho/agentes/PEDIDOS_PARA_CODEX.md       |   4 +
+ trabalho/agentes/PEDIDOS_PARA_E2E.md         |   9 ++
+ trabalho/agentes/PEDIDOS_PARA_USABILIDADE.md |  12 +++
+ trabalho/agentes/rodadas/RESUMO_escala.txt   |   2 +
+ trabalho/agentes/rodadas/escala_34_saida.md  |   5 +
+ 17 files changed, 533 insertions(+), 20 deletions(-)
+warning: in the working copy of 'base/app/persistencia.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/compose.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_llm_uso.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/playwright.config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/app/saude.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/monitorar.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_llm_portao.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_saude.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/acolhimento.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/servidor_resiliencia.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/alarme.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/resiliencia.spec.js', LF will be replaced by CRLF the next time Git touches it
+bdca9c3 Codex (escala) · rodada 35: a equipe precisava verificar o estado dos serviços → impl
+ base/app/audit.py                            |   4 +-
+ base/app/llm.py                              |  25 +++---
+ base/app/main.py                             |  22 +++++-
+ base/app/persistencia.py                     |   8 ++
+ base/app/saude.py                            |  86 ++++++++++++++++++++
+ base/tests/test_llm_portao.py                |  83 ++++++++++++++++++++
+ base/tests/test_llm_uso.py                   |  24 +++++-
+ base/tests/test_saude.py                     | 112 +++++++++++++++++++++++++++
+ trabalho/agentes/LOG_ESCALA.md               |  10 +++
+ trabalho/agentes/PEDIDOS_PARA_CODEX.md       |   4 +
+ trabalho/agentes/PEDIDOS_PARA_ONLINE.md      |   5 ++
+ trabalho/agentes/PEDIDOS_PARA_USABILIDADE.md |   6 ++
+ trabalho/agentes/rodadas/RESUMO_escala.txt   |   2 +
+ trabalho/agentes/rodadas/escala_35_saida.md  |   5 ++
+ 14 files changed, 381 insertions(+), 15 deletions(-)
+warning: in the working copy of 'base/app/painel.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/conftest.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_eval_conversa.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_painel.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/medir_turn.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/validar_backup.py', LF will be replaced by CRLF the next time Git touches it
+37484ed Codex (escala) · rodada 36: faltava mostrar o custo de IA no painel → `GET /api/painel
+ base/app/main.py                             |  4 +-
+ base/app/painel.py                           | 57 +++++++++++++++++-
+ base/tests/conftest.py                       |  1 +
+ base/tests/test_eval_conversa.py             | 40 ++++++++++++-
+ base/tests/test_painel.py                    | 89 +++++++++++++++++++++++++++-
+ base/web/acolhe/tests/servidor.py            |  2 +-
+ trabalho/agentes/LOG_ESCALA.md               |  9 +++
+ trabalho/agentes/PEDIDOS_PARA_USABILIDADE.md |  8 +++
+ trabalho/agentes/PROMPTS_RESULTADOS.md       |  8 +--
+ trabalho/agentes/rodadas/RESUMO_escala.txt   |  2 +
+ trabalho/agentes/rodadas/escala_36_saida.md  |  5 ++
+ 11 files changed, 213 insertions(+), 12 deletions(-)

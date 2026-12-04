@@ -23,3 +23,4 @@
 2026-12-04 12:02:57 rodada 12 terminou (saída 1) · pytest: 1 failed, 339 passed in 112.37s (0:01:52) | contratos: OK | fluxos: [TypeError: fetch failed] {   [cause]: Error: connect ECONNREFUSED 127.0.0.1:8832 
 2026-12-04 12:02:59 rodada 12 NÃO commitada (testes não verdes)
 2026-12-04 12:19:09 rodada 13 terminou (saída 0) · pytest: 341 passed in 37.82s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 12:19:16 rodada 13 commitada

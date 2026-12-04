@@ -102,3 +102,7 @@ Ao fim de cada rodada, acrescente ao seu log (`trabalho/agentes/LOG_CODEX.md` ou
 ```
 
 Não apaguem entradas antigas. Sejam honestos: o que não testaram, digam que não testaram.
+
+## 04/12 11h50 — porta 8790 reservada (versão de testes de terceiros)
+- A porta **8790** e a pasta `C:/Users/pedro/acolhe_online` (worktree congelada em 8ae9815) são a versão online que o Godoy e outros médicos estão testando, publicada por túnel Cloudflare.
+- **Nenhum agente** usa a 8790 como alvo de escrita, para esse serviço ou mexe nessa pasta. O E2E pode **ler** `GET /api/saude` dela.

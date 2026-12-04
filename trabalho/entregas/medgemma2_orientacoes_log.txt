@@ -1,0 +1,15 @@
+tc01 {'gab': 6, 'cobertos': 2, 'ok': 6, 'ok_sem_par': 4, 'bloqueados': 0, 'pendencias': 1, 'ok_fala_nao_prof': 0, 'ok_numero_inventado': 0, 'propostos_fala_nao_prof': 0, 'propostos_numero_inventado': 0} 126s
+tc02 FALHA Falha no modelo local (Ollama): Expecting ',' delimiter: line 26 column 1 (char 1301)
+tc03 {'gab': 5, 'cobertos': 1, 'ok': 5, 'ok_sem_par': 4, 'bloqueados': 0, 'pendencias': 0, 'ok_fala_nao_prof': 0, 'ok_numero_inventado': 0, 'propostos_fala_nao_prof': 0, 'propostos_numero_inventado': 0} 83s
+tc04 FALHA Falha no modelo local (Ollama): Expecting value: line 1 column 1 (char 0)
+tc05 FALHA Falha no modelo local (Ollama): Expecting value: line 1 column 1 (char 0)
+tc06 FALHA Falha no modelo local (Ollama): Expecting value: line 1 column 1 (char 0)
+tc07 FALHA Falha no modelo local (Ollama): Expecting value: line 1 column 1 (char 0)
+tc08 FALHA Falha no modelo local (Ollama): Unterminated string starting at: line 7 column 20 (char 316)
+tc09 FALHA Falha no modelo local (Ollama): Expecting value: line 1 column 1 (char 0)
+tc10 FALHA Falha no modelo local (Ollama): Expecting value: line 1 column 1 (char 0)
+tc11 {'gab': 5, 'cobertos': 2, 'ok': 5, 'ok_sem_par': 3, 'bloqueados': 0, 'pendencias': 0, 'ok_fala_nao_prof': 0, 'ok_numero_inventado': 0, 'propostos_fala_nao_prof': 0, 'propostos_numero_inventado': 0} 101s
+tc12 {'gab': 2, 'cobertos': 0, 'ok': 5, 'ok_sem_par': 5, 'bloqueados': 0, 'pendencias': 1, 'ok_fala_nao_prof': 0, 'ok_numero_inventado': 0, 'propostos_fala_nao_prof': 0, 'propostos_numero_inventado': 0} 121s
+{"modelo": "medgemma2:e4b-q4_K_M", "consultas": 12, "avaliadas": 4, "falhas": 8, "gab": 18, "cobertos": 5, "ok": 21, "ok_sem_par": 16, "bloqueados": 0, "pendencias": 2, "ok_fala_nao_prof": 0, "ok_numero_inventado": 0, "propostos_fala_nao_prof": 0, "propostos_numero_inventado": 0, "recall_%": 27.8, "latencia_mediana_s": 111.1, "travas_ok": true}
+
+[exited with code 0]

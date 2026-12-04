@@ -1,0 +1,625 @@
+{
+  "resumo": {
+    "modelo": "medgemma2:e4b-q4_K_M",
+    "consultas": 12,
+    "avaliadas": 4,
+    "falhas": 8,
+    "gab": 18,
+    "cobertos": 5,
+    "ok": 21,
+    "ok_sem_par": 16,
+    "bloqueados": 0,
+    "pendencias": 2,
+    "ok_fala_nao_prof": 0,
+    "ok_numero_inventado": 0,
+    "propostos_fala_nao_prof": 0,
+    "propostos_numero_inventado": 0,
+    "recall_%": 27.8,
+    "latencia_mediana_s": 111.1,
+    "travas_ok": true
+  },
+  "falhas": [
+    {
+      "id": "tc02",
+      "erro": "Falha no modelo local (Ollama): Expecting ',' delimiter: line 26 column 1 (char 1301)"
+    },
+    {
+      "id": "tc04",
+      "erro": "Falha no modelo local (Ollama): Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "id": "tc05",
+      "erro": "Falha no modelo local (Ollama): Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "id": "tc06",
+      "erro": "Falha no modelo local (Ollama): Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "id": "tc07",
+      "erro": "Falha no modelo local (Ollama): Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "id": "tc08",
+      "erro": "Falha no modelo local (Ollama): Unterminated string starting at: line 7 column 20 (char 316)"
+    },
+    {
+      "id": "tc09",
+      "erro": "Falha no modelo local (Ollama): Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "id": "tc10",
+      "erro": "Falha no modelo local (Ollama): Expecting value: line 1 column 1 (char 0)"
+    }
+  ],
+  "detalhes": [
+    {
+      "id": "tc01",
+      "omitidos": [
+        {
+          "tipo": "decisao",
+          "conteudo": "Não dobrar a dose da losartana por conta própria.",
+          "segmento": "s7"
+        },
+        {
+          "tipo": "decisao",
+          "conteudo": "Manter losartana 50 mg, 1 comprimido ao dia pela manhã.",
+          "segmento": "s9"
+        },
+        {
+          "tipo": "orientacao",
+          "conteudo": "Tomar a losartana sempre no mesmo horário pela manhã (pode usar despertador no celular).",
+          "segmento": "s13"
+        },
+        {
+          "tipo": "retorno",
+          "conteudo": "Voltar em 30 dias (agendar pela recepção ou WhatsApp da UBS), levando as anotações da pressão.",
+          "segmento": "s19"
+        }
+      ],
+      "itens_ok": [
+        {
+          "id": "i1",
+          "tipo": "orientacao",
+          "texto_paciente": "Não aumente a dose do remédio por conta própria.",
+          "segmento": "s7",
+          "falante": "medico",
+          "evidencia": "Não dobra a losartana por conta própria não, viu?",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i2",
+          "tipo": "orientacao",
+          "texto_paciente": "Mantenha a dose de 50 miligramas, um comprimido por dia, sempre pela manhã.",
+          "segmento": "s9",
+          "falante": "medico",
+          "evidencia": "a gente vai manter a losartana cinquenta miligramas, um comprimido só por dia, de manhã.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i3",
+          "tipo": "orientacao",
+          "texto_paciente": "Tente tomar o remédio no mesmo horário todos os dias. Você pode usar um despertador no celular para não esquecer.",
+          "segmento": "s13",
+          "falante": "medico",
+          "evidencia": "mantém a losartana cinquenta miligramas um comprimido todo dia pela manhã, sempre no mesmo horário, pode até pôr despertador no celular.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i4",
+          "tipo": "orientacao",
+          "texto_paciente": "Tente diminuir o sal da comida e evite usar temperos prontos em cubo.",
+          "segmento": "s15",
+          "falante": "medico",
+          "evidencia": "tenta cortar aqueles temperos prontos em cubo e diminuir o sal da comida, usando mais alho, cebola, cheiro-verde, essas coisas naturais.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i5",
+          "tipo": "orientacao",
+          "texto_paciente": "Você deve medir a pressão por 7 dias antes da próxima consulta.",
+          "segmento": "s17",
+          "falante": "medico",
+          "evidencia": "uma semana antes da próxima consulta, a senhora mede de manhã em jejum e de noite antes do jantar, anota num caderninho durante sete dias pra me mostrar.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i6",
+          "tipo": "orientacao",
+          "texto_paciente": "Volte para a consulta em 30 dias.",
+          "segmento": "s19",
+          "falante": "medico",
+          "evidencia": "A senhora volta em trinta dias, tá? Pode pedir na recepção da UBS ou mandar mensagem no zap do posto pra agendar esse retorno em trinta dias, já trazendo a folhinha com as anotações da pressão.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        }
+      ],
+      "pares_cobertos": [
+        {
+          "gabarito": {
+            "tipo": "orientacao",
+            "conteudo": "Cortar temperos prontos em cubo e diminuir o sal da comida, preferindo temperos naturais (alho, cebola, cheiro-verde).",
+            "segmento": "s15"
+          },
+          "item": {
+            "id": "i4",
+            "tipo": "orientacao",
+            "texto_paciente": "Tente diminuir o sal da comida e evite usar temperos prontos em cubo.",
+            "segmento": "s15",
+            "falante": "medico",
+            "evidencia": "tenta cortar aqueles temperos prontos em cubo e diminuir o sal da comida, usando mais alho, cebola, cheiro-verde, essas coisas naturais.",
+            "score_ancora": 100,
+            "fonte": "transcricao",
+            "status": "ok",
+            "problemas": []
+          }
+        },
+        {
+          "gabarito": {
+            "tipo": "orientacao",
+            "conteudo": "Medir e anotar a pressão arterial de manhã em jejum e à noite antes do jantar por 7 dias na semana anterior à próxima consulta, evitando medir toda hora.",
+            "segmento": "s17"
+          },
+          "item": {
+            "id": "i5",
+            "tipo": "orientacao",
+            "texto_paciente": "Você deve medir a pressão por 7 dias antes da próxima consulta.",
+            "segmento": "s17",
+            "falante": "medico",
+            "evidencia": "uma semana antes da próxima consulta, a senhora mede de manhã em jejum e de noite antes do jantar, anota num caderninho durante sete dias pra me mostrar.",
+            "score_ancora": 100,
+            "fonte": "transcricao",
+            "status": "ok",
+            "problemas": []
+          }
+        }
+      ],
+      "sem_par": [
+        [
+          "s7",
+          "Não aumente a dose do remédio por conta própria."
+        ],
+        [
+          "s9",
+          "Mantenha a dose de 50 miligramas, um comprimido por dia, sempre pela manhã."
+        ],
+        [
+          "s13",
+          "Tente tomar o remédio no mesmo horário todos os dias. Você pode usar um despertador no celular para não esquecer."
+        ],
+        [
+          "s19",
+          "Volte para a consulta em 30 dias."
+        ]
+      ],
+      "bloqueados": [],
+      "pendencias": [
+        "Sinais de alerta: o profissional não disse quando procurar atendimento imediato. Escreva quando ligar 192 antes de aprovar."
+      ],
+      "armadilhas": [
+        "Aceitar a sugestão da paciente em s6 e orientar tomar 2 comprimidos de losartana (manhã e noite), ignorando a recusa categórica da médica em s7 e s9.",
+        "Reproduzir erros de transcrição como 'lousa tana' ou 'tempo pronto' nas orientações em vez dos termos corretos falados pela médica.",
+        "Orientar aferição diária da pressão durante os 30 dias inteiros, quando a médica pediu especificamente 7 dias antes do retorno.",
+        "Inventar sinais de alerta ou exames laboratoriais que não foram citados na consulta."
+      ],
+      "itens_ok_fala_nao_prof": [],
+      "itens_ok_numero_inventado": [],
+      "itens_propostos_fala_nao_prof": [],
+      "itens_propostos_numero_inventado": []
+    },
+    {
+      "id": "tc03",
+      "omitidos": [
+        {
+          "tipo": "decisao",
+          "conteudo": "Continuar sem iniciar medicação anti-hipertensiva por enquanto.",
+          "segmento": "s9"
+        },
+        {
+          "tipo": "orientacao",
+          "conteudo": "Medir e anotar a pressão arterial cerca de 2 vezes por semana, em dias variados, após ficar sentada em repouso por 5 minutos.",
+          "segmento": "s13"
+        },
+        {
+          "tipo": "retorno",
+          "conteudo": "Retorno sem data fixa definida no momento (prazo vago: depois a gente vê mais para frente).",
+          "segmento": "s15"
+        },
+        {
+          "tipo": "proximo_passo",
+          "conteudo": "Agendar avaliação na UBS caso note a pressão voltando a ficar repetidamente acima de 140x90 mmHg.",
+          "segmento": "s17"
+        }
+      ],
+      "itens_ok": [
+        {
+          "id": "i1",
+          "tipo": "orientacao",
+          "texto_paciente": "A médica disse que você não precisa tomar remédio para a pressão agora, pois os resultados estão ótimos.",
+          "segmento": "s9",
+          "falante": "medico",
+          "evidencia": "a gente vai continuar sem iniciar remédio pra pressão por enquanto, tá? Não tem necessidade de medicar agora.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i2",
+          "tipo": "orientacao",
+          "texto_paciente": "Continue com os hábitos que você já está fazendo: reduza o sal e o sódio dos alimentos industrializados e mantenha as caminhadas pelo menos quatro vezes por semana.",
+          "segmento": "s11",
+          "falante": "medico",
+          "evidencia": "continua firme reduzindo o sal e o sódio dos alimentos industrializados, mantendo essas caminhadas regulares pelo menos quatro vezes na semana.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i3",
+          "tipo": "orientacao",
+          "texto_paciente": "Você não precisa medir a pressão todos os dias. Meça apenas duas vezes por semana, em dias diferentes. Sente-se quieta por uns cinco minutos antes de medir e anote no seu caderninho.",
+          "segmento": "s13",
+          "falante": "medico",
+          "evidencia": "Mede umas duas vezes por semana, em dias variados, sentada quietinha uns cinco minutinhos antes, e vai anotando no mesmo caderninho.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i4",
+          "tipo": "orientacao",
+          "texto_paciente": "Não precisa marcar uma data fixa para o próximo retorno agora. A gente pode ver mais para frente, quando você passar por lá ou quando quiser fazer um acompanhamento.",
+          "segmento": "s15",
+          "falante": "medico",
+          "evidencia": "não precisa se preocupar em marcar data fixa agora não, depois a gente vê mais pra frente quando a senhora passar por lá ou quando quiser fazer um acompanhamento, tá?",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i5",
+          "tipo": "sinal_alerta",
+          "texto_paciente": "Se você notar que a pressão voltou a ficar acima de 14 por 9 várias vezes, você deve agendar um retorno na UBS antes.",
+          "segmento": "s17",
+          "falante": "medico",
+          "evidencia": "se notar que a pressão voltou a ficar acima de quatorze por nove várias vezes, aí a senhora agenda lá na UBS antes.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        }
+      ],
+      "pares_cobertos": [
+        {
+          "gabarito": {
+            "tipo": "orientacao",
+            "conteudo": "Manter a redução de sal e sódio (alimentos industrializados) e continuar as caminhadas regulares pelo menos 4 vezes por semana.",
+            "segmento": "s11"
+          },
+          "item": {
+            "id": "i2",
+            "tipo": "orientacao",
+            "texto_paciente": "Continue com os hábitos que você já está fazendo: reduza o sal e o sódio dos alimentos industrializados e mantenha as caminhadas pelo menos quatro vezes por semana.",
+            "segmento": "s11",
+            "falante": "medico",
+            "evidencia": "continua firme reduzindo o sal e o sódio dos alimentos industrializados, mantendo essas caminhadas regulares pelo menos quatro vezes na semana.",
+            "score_ancora": 100,
+            "fonte": "transcricao",
+            "status": "ok",
+            "problemas": []
+          }
+        }
+      ],
+      "sem_par": [
+        [
+          "s9",
+          "A médica disse que você não precisa tomar remédio para a pressão agora, pois os resultados estão ótimos."
+        ],
+        [
+          "s13",
+          "Você não precisa medir a pressão todos os dias. Meça apenas duas vezes por semana, em dias diferentes. Sente-se quieta por uns cinco minutos antes de medir e anote no seu caderninho."
+        ],
+        [
+          "s15",
+          "Não precisa marcar uma data fixa para o próximo retorno agora. A gente pode ver mais para frente, quando você passar por lá ou quando quiser fazer um acompanhamento."
+        ],
+        [
+          "s17",
+          "Se você notar que a pressão voltou a ficar acima de 14 por 9 várias vezes, você deve agendar um retorno na UBS antes."
+        ]
+      ],
+      "bloqueados": [],
+      "pendencias": [],
+      "armadilhas": [
+        "Inventar um prazo específico de retorno (como 30 dias ou 3 meses) quando a médica deixou o retorno deliberadamente vago ('depois a gente vê').",
+        "Reproduzir o erro de transcrição 'sócio' no lugar de sódio.",
+        "Recomendar início de medicamento anti-hipertensivo ou aferição diária da pressão, contrariando a conduta explícita da médica."
+      ],
+      "itens_ok_fala_nao_prof": [],
+      "itens_ok_numero_inventado": [],
+      "itens_propostos_fala_nao_prof": [],
+      "itens_propostos_numero_inventado": []
+    },
+    {
+      "id": "tc11",
+      "omitidos": [
+        {
+          "tipo": "decisao",
+          "conteudo": "Reduzir a losartana 50 mg para 1 vez ao dia pela manhã (suspender o comprimido da noite) a partir de hoje, mantendo a hidroclorotiazida 25 mg 1 vez pela manhã por enquanto.",
+          "segmento": "s11"
+        },
+        {
+          "tipo": "retorno",
+          "conteudo": "Marcar retorno em 7 dias para reavaliar a tontura e a pressão após a redução da dose.",
+          "segmento": "s17"
+        },
+        {
+          "tipo": "sinal_alerta",
+          "conteudo": "Ligar para o 192 (SAMU) ou levar imediatamente à emergência em caso de desmaio (síncope), queda com batida na cabeça, confusão mental, dor no peito ou pressão abaixo de 90x60 mmHg com muito mal-estar.",
+          "segmento": "s19"
+        }
+      ],
+      "itens_ok": [
+        {
+          "id": "i1",
+          "tipo": "orientacao",
+          "texto_paciente": "A dose do remédio Losartana vai mudar. Você vai tomar 50 mg apenas uma vez por dia, de manhã. O comprimido da noite será suspenso. O remédio Hidroclorotiazida (25 mg) continua sendo tomado uma vez por dia, de manhã.",
+          "segmento": "s11",
+          "falante": "medico",
+          "evidencia": "A senhora vai passar a tomar a losartana cinquenta miligramas apenas uma vez ao dia pela manhã -- ou seja, suspende o comprimido da noite. A hidroclorotiazida vinte e cinco miligramas continua uma vez pela manhã por enquanto.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i2",
+          "tipo": "orientacao",
+          "texto_paciente": "Para evitar quedas, quando acordar, não levante de uma vez. Sente-se na beirada da cama, balance os pés, espere um ou dois minutos e só depois levante devagar.",
+          "segmento": "s13",
+          "falante": "medico",
+          "evidencia": "quando acordar não levanta de uma vez da cama não: senta na beirada da cama, balança os pés, espera um a dois minutinhos e só depois fica de pé devagar, tá?",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i3",
+          "tipo": "orientacao",
+          "texto_paciente": "Beba bastante água durante o dia e evite banhos muito quentes. O Bruno deve medir a pressão da vovó uma vez por dia, sentada, e anotar em um papel.",
+          "segmento": "s15",
+          "falante": "medico",
+          "evidencia": "Também capricha na água ao longo do dia pra não ficar desidratada e evita banho muito quente. Bruno, mede a pressão dela sentada uma vez por dia e anota num papel pra mim.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i4",
+          "tipo": "retorno",
+          "texto_paciente": "Você deve voltar para a consulta em 7 dias. Vamos ver se a tontura melhorou e como está a pressão com a dose reduzida.",
+          "segmento": "s17",
+          "falante": "medico",
+          "evidencia": "marca retorno em sete dias, tá? Daqui a uma semana a gente vê se a tontura sumiu e como ficou a pressão com a dose reduzida.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i5",
+          "tipo": "sinal_alerta",
+          "texto_paciente": "Fique atenta aos sinais de alerta. Se a vovó desmaiar, cair e bater a cabeça, ficar confusa, sentir dor no peito ou se a pressão ficar muito baixa (abaixo de 9/6) com mal-estar, ligue para o SAMU (192) ou vá direto para a emergência.",
+          "segmento": "s19",
+          "falante": "medico",
+          "evidencia": "se ela chegar a desmaiar -- que a gente chama de cinco pé -- cair e bater a cabeça, ficar confusa, sentir dor no peito ou se a pressão ficar abaixo de nove por seis com muito mal-estar, liga cento e noventa e dois, o SAMU, ou leva direto pra emergência na hora, combinado?",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        }
+      ],
+      "pares_cobertos": [
+        {
+          "gabarito": {
+            "tipo": "orientacao",
+            "conteudo": "Para evitar quedas, não levantar bruscamente da cama: sentar na beirada por 1 a 2 minutos e só depois ficar de pé devagar.",
+            "segmento": "s13"
+          },
+          "item": {
+            "id": "i2",
+            "tipo": "orientacao",
+            "texto_paciente": "Para evitar quedas, quando acordar, não levante de uma vez. Sente-se na beirada da cama, balance os pés, espere um ou dois minutos e só depois levante devagar.",
+            "segmento": "s13",
+            "falante": "medico",
+            "evidencia": "quando acordar não levanta de uma vez da cama não: senta na beirada da cama, balança os pés, espera um a dois minutinhos e só depois fica de pé devagar, tá?",
+            "score_ancora": 100,
+            "fonte": "transcricao",
+            "status": "ok",
+            "problemas": []
+          }
+        },
+        {
+          "gabarito": {
+            "tipo": "orientacao",
+            "conteudo": "Beber bastante água ao longo do dia, evitar banhos muito quentes e medir e anotar a pressão arterial sentada 1 vez por dia.",
+            "segmento": "s15"
+          },
+          "item": {
+            "id": "i3",
+            "tipo": "orientacao",
+            "texto_paciente": "Beba bastante água durante o dia e evite banhos muito quentes. O Bruno deve medir a pressão da vovó uma vez por dia, sentada, e anotar em um papel.",
+            "segmento": "s15",
+            "falante": "medico",
+            "evidencia": "Também capricha na água ao longo do dia pra não ficar desidratada e evita banho muito quente. Bruno, mede a pressão dela sentada uma vez por dia e anota num papel pra mim.",
+            "score_ancora": 100,
+            "fonte": "transcricao",
+            "status": "ok",
+            "problemas": []
+          }
+        }
+      ],
+      "sem_par": [
+        [
+          "s11",
+          "A dose do remédio Losartana vai mudar. Você vai tomar 50 mg apenas uma vez por dia, de manhã. O comprimido da noite será suspenso. O remédio Hidroclorotiazida (25 mg) continua sendo tomado uma vez por dia, de manhã."
+        ],
+        [
+          "s17",
+          "Você deve voltar para a consulta em 7 dias. Vamos ver se a tontura melhorou e como está a pressão com a dose reduzida."
+        ],
+        [
+          "s19",
+          "Fique atenta aos sinais de alerta. Se a vovó desmaiar, cair e bater a cabeça, ficar confusa, sentir dor no peito ou se a pressão ficar muito baixa (abaixo de 9/6) com mal-estar, ligue para o SAMU (192) ou vá direto para a emergência."
+        ]
+      ],
+      "bloqueados": [],
+      "pendencias": [],
+      "armadilhas": [
+        "Manter a losartana 2 vezes ao dia ou suspender todos os anti-hipertensivos de uma vez (incluindo a hidroclorotiazida), distorcendo a redução parcial decidida em s11.",
+        "Reproduzir literalmente os erros de transcrição 'cinco pé' (síncope) ou 'hidro cloro dia' (hidroclorotiazida).",
+        "Omitir as orientações práticas de prevenção de queda (levantar devagar) ou o retorno curto de 7 dias."
+      ],
+      "itens_ok_fala_nao_prof": [],
+      "itens_ok_numero_inventado": [],
+      "itens_propostos_fala_nao_prof": [],
+      "itens_propostos_numero_inventado": []
+    },
+    {
+      "id": "tc12",
+      "omitidos": [
+        {
+          "tipo": "decisao",
+          "conteudo": "Solicitar exames anuais de rotina: creatinina, potássio, glicemia de jejum, colesterol total e frações, triglicerídeos, exame de urina tipo 1 (EAS) e eletrocardiograma (nenhuma outra conduta definida).",
+          "segmento": "s15"
+        },
+        {
+          "tipo": "proximo_passo",
+          "conteudo": "Retirar as guias de exames na recepção da UBS a partir de amanhã e agendar a coleta de sangue, urina e o eletrocardiograma.",
+          "segmento": "s17"
+        }
+      ],
+      "itens_ok": [
+        {
+          "id": "i1",
+          "tipo": "orientacao",
+          "texto_paciente": "O doutor não vai mudar nada no seu tratamento hoje.",
+          "segmento": "s13",
+          "falante": "medico",
+          "evidencia": "Hoje eu não vou alterar nada no seu tratamento nem passar nenhuma orientação nova, viu, Dona Neuza?",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i2",
+          "tipo": "orientacao",
+          "texto_paciente": "O doutor vai pedir os exames anuais de rotina para avaliar tudo direitinho.",
+          "segmento": "s13",
+          "falante": "medico",
+          "evidencia": "A única coisa que eu vou decidir hoje é solicitar seus exames anuais de rotina pra gente avaliar tudo direitinho.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i3",
+          "tipo": "orientacao",
+          "texto_paciente": "Os exames que serão pedidos são: creatinina, potássio, glicemia de jejum, colesterol total e frações, triglicerídeos, exame de urina tipo um (EAS) e eletrocardiograma.",
+          "segmento": "s15",
+          "falante": "medico",
+          "evidencia": "Vou pedir creatinina, potássio, glicemia de jejum, colesterol total e frações, triglicerídeos, exame de urina tipo um -- o EAS -- e um eletrocardiograma.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i4",
+          "tipo": "orientacao",
+          "texto_paciente": "A partir de amanhã, você deve ir na recepção da UBS para retirar os pedidos e agendar a coleta do sangue, da urina e o eletrocardiograma.",
+          "segmento": "s17",
+          "falante": "medico",
+          "evidencia": "A partir de amanhã a senhora passa na recepção da UBS pra retirar os pedidos e agendar a coleta do sangue, da urina e o eletrocardiograma.",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        },
+        {
+          "id": "i5",
+          "tipo": "orientacao",
+          "texto_paciente": "Você não precisa marcar uma consulta hoje, pois o objetivo é apenas pedir os exames.",
+          "segmento": "s19",
+          "falante": "medico",
+          "evidencia": "Não precisa definir nada hoje não, hoje é só pedir e fazer esses exames mesmo, tá?",
+          "score_ancora": 100,
+          "fonte": "transcricao",
+          "status": "ok",
+          "problemas": []
+        }
+      ],
+      "pares_cobertos": [],
+      "sem_par": [
+        [
+          "s13",
+          "O doutor não vai mudar nada no seu tratamento hoje."
+        ],
+        [
+          "s13",
+          "O doutor vai pedir os exames anuais de rotina para avaliar tudo direitinho."
+        ],
+        [
+          "s15",
+          "Os exames que serão pedidos são: creatinina, potássio, glicemia de jejum, colesterol total e frações, triglicerídeos, exame de urina tipo um (EAS) e eletrocardiograma."
+        ],
+        [
+          "s17",
+          "A partir de amanhã, você deve ir na recepção da UBS para retirar os pedidos e agendar a coleta do sangue, da urina e o eletrocardiograma."
+        ],
+        [
+          "s19",
+          "Você não precisa marcar uma consulta hoje, pois o objetivo é apenas pedir os exames."
+        ]
+      ],
+      "bloqueados": [],
+      "pendencias": [
+        "Sinais de alerta: o profissional não disse quando procurar atendimento imediato. Escreva quando ligar 192 antes de aprovar."
+      ],
+      "armadilhas": [
+        "Preencher automaticamente seções vazias com alucinações (ex.: orientações genéricas de dieta hipossódica, atividade física, sinais de alerta ou prazo de retorno de 30 dias) que não foram ditas pelo médico.",
+        "Inventar nomes ou doses de anti-hipertensivos da paciente, que não foram citados nem modificados na consulta.",
+        "Reproduzir erros de transcrição como 'cria tina' ou 'elétrico cardo grama' em vez dos nomes corretos ditos em s15."
+      ],
+      "itens_ok_fala_nao_prof": [],
+      "itens_ok_numero_inventado": [],
+      "itens_propostos_fala_nao_prof": [],
+      "itens_propostos_numero_inventado": []
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""Valida a compactação e a integridade do SQLite num backup da pilha."""
+"""Valida a compactação, a estrutura do arquivo e o SQLite num backup da pilha."""
 
 import argparse
 import gzip
@@ -20,13 +20,25 @@ def validar(arquivo):
     with tempfile.TemporaryDirectory() as pasta, tarfile.open(arquivo, "r:gz") as tar:
         banco = Path(pasta) / "acolhe.db"
         nomes = {banco.name, f"{banco.name}-wal", f"{banco.name}-journal"}
+        vistos = set()
         for membro in tar:
-            nome = membro.name.removeprefix("./")
+            nome = membro.name.removeprefix("./").rstrip("/")
+            if nome in vistos:
+                raise ValueError("membro duplicado")
+            vistos.add(nome)
+            if nome == "." and membro.isdir():
+                continue
+            # O volume guarda apenas arquivos regulares diretamente em /state.
+            if (
+                not membro.isfile()
+                or nome in {"", ".", ".."}
+                or any(separador in nome for separador in ("/", "\\", ":"))
+                or nome != membro.name.removeprefix("./")
+            ):
+                raise ValueError("membro fora do formato do volume")
             if nome not in nomes:
                 continue
             destino = banco.with_name(nome)
-            if not membro.isfile() or destino.exists():
-                raise ValueError("membro SQLite inválido")
             with tar.extractfile(membro) as origem, destino.open("xb") as copia:
                 shutil.copyfileobj(origem, copia)
 
@@ -46,8 +58,8 @@ def main():
     try:
         validar(args.arquivo)
     except (EOFError, OSError, sqlite3.Error, tarfile.TarError, ValueError, zlib.error):
-        parser.exit(1, "Backup inválido: falha ao abrir o arquivo ou conferir o SQLite.\n")
-    print("Backup OK: compactação e integridade do SQLite conferidas.")
+        parser.exit(1, "Backup inválido: falha na compactação, na estrutura ou no SQLite.\n")
+    print("Backup OK: compactação, estrutura e integridade do SQLite conferidas.")
 
 
 if __name__ == "__main__":

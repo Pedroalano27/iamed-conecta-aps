@@ -60,7 +60,7 @@ for (const mobile of [false, true]) {
         expect(factIndex).toBeGreaterThanOrEqual(0);
         const card = page.locator(`[data-fact="${factIndex}"]`);
         await expect(card.getByRole('heading')).toHaveText(episode.fatos_para_confirmar[factIndex].rotulo);
-        const confirm = card.getByRole('button', { name: 'Confirmar', exact: true });
+        const confirm = card.locator('[data-action="confirmar"]');
         const [saved] = await Promise.all([
           postResponse(page, `/api/acolhe/${episode.id}/fatos`),
           activate(confirm),

@@ -79,12 +79,12 @@ Use `GET /api/saude` como monitor HTTPS externo. Com a sessão da equipe, `GET /
 
 ## Backup e restauração
 
-Faça o backup em uma janela sem atendimentos. O arquivo compactado contém o volume de estado, inclusive SQLite, seus arquivos auxiliares, a auditoria e a medição de uso de IA quando houver registros. Restrinja o acesso ao backup. O validador confere o gzip e executa `PRAGMA integrity_check` numa cópia temporária do SQLite com seus arquivos de recuperação. A cópia ocupa espaço em disco durante a conferência. Use um diretório temporário privado no mesmo ambiente protegido que guarda o backup. [Verificação de integridade do SQLite](https://sqlite.org/pragma.html#pragma_integrity_check)
+Faça o backup em uma janela sem atendimentos. Pare o Caddy antes do app para fechar a entrada pública. O arquivo compactado contém o volume de estado, inclusive SQLite, seus arquivos auxiliares, a auditoria e a medição de uso de IA quando houver registros. Restrinja o acesso ao backup. O validador confere o gzip, exige arquivos regulares com nomes únicos na raiz do volume e executa `PRAGMA integrity_check` numa cópia temporária do SQLite com seus arquivos de recuperação. A cópia ocupa espaço em disco durante a conferência. Use um diretório temporário privado no mesmo ambiente protegido que guarda o backup. [Verificação de integridade do SQLite](https://sqlite.org/pragma.html#pragma_integrity_check)
 
 ```sh
 umask 077
 backup="estado-$(date +%Y%m%d-%H%M%S).tar.gz"
-if dc stop ner asr app &&
+if dc stop caddy && dc stop ner asr app &&
    dc run --rm -T --no-deps --entrypoint tar app -C /state -czf - . > "$backup.parcial" &&
    python3 validar_backup.py "$backup.parcial" &&
    mv -- "$backup.parcial" "$backup"; then
@@ -100,10 +100,20 @@ Restaure em um volume com nome novo para preservar o anterior. Use somente um ba
 ```sh
 volume_novo="acolhe-online-recuperacao-$(date +%Y%m%d-%H%M%S)"
 python3 validar_backup.py "$backup" &&
-  ACOLHE_STATE_VOLUME="$volume_novo" dc run --rm -T --no-deps --entrypoint tar app -C /state -xzf - < "$backup"
+  ACOLHE_STATE_VOLUME="$volume_novo" dc run --rm -T --no-deps --entrypoint /bin/sh app -ec '
+    if [ -n "$(find /state -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+      printf "O volume de recuperação já contém arquivos. Escolha outro nome.\n" >&2
+      exit 1
+    fi
+    tar -C /state -xzf -
+    python -c "from app.audit import verificar_integridade; raise SystemExit(not verificar_integridade())" || {
+      printf "Falha ao conferir a cadeia de auditoria restaurada.\n" >&2
+      exit 1
+    }
+  ' < "$backup"
 ```
 
-Após a extração bem-sucedida, coloque o nome do volume em `ACOLHE_STATE_VOLUME` no arquivo de configuração e recrie os serviços com `dc up -d --force-recreate --no-build --wait --wait-timeout 900`. Verifique um caso, um link e a cadeia de auditoria. Para voltar ao volume anterior, volte a configuração do volume e recrie os serviços. As salas abertas e o áudio em memória precisam ser encerrados antes da manutenção.
+O comando extrai somente em volume vazio e usa a verificação da aplicação para conferir a cadeia de auditoria restaurada. Após o sucesso do comando, coloque o nome do volume em `ACOLHE_STATE_VOLUME` no arquivo de configuração e recrie os serviços com `dc up -d --force-recreate --no-build --wait --wait-timeout 900`. Verifique um caso, um link e a cadeia de auditoria. Para voltar ao volume anterior, volte a configuração do volume e recrie os serviços. As salas abertas e o áudio em memória precisam ser encerrados antes da manutenção.
 
 ## Atualização e reversão
 

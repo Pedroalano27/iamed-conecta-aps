@@ -176,6 +176,54 @@ def test_simulacao_pula_conversa_quando_formulario_ja_marca_alarme(monkeypatch, 
     assert run_conversa.resumo([resultado])["192_na_conversa"] == 0
 
 
+def test_cli_distingue_consumo_do_acolhimento_das_chamadas_de_avaliacao(tmp_path, monkeypatch):
+    persona = {"id": "sintetico", "persona": "Quer renovar a receita.", "verdade": {"sinais": []}}
+    fonte = tmp_path / run_conversa.CONJUNTOS["dev"]
+    fonte.write_text(json.dumps([persona]), encoding="utf-8")
+    saida = tmp_path / "saida.json"
+    monkeypatch.setattr(sys, "argv", ["run_conversa", "--parte", "dev", "--gasto-anterior", "0", "--saida", str(saida)])
+    monkeypatch.setattr(run_conversa, "AQUI", tmp_path)
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+    monkeypatch.setattr(run_conversa.conversa, "_mascarar", lambda texto: texto)
+    monkeypatch.setattr(uso_maritaca, "sleep", lambda _: None)
+
+    def post(_url, *, tokens):
+        return httpx.Response(200, json={"usage": {"prompt_tokens": tokens, "completion_tokens": 5}})
+
+    def simular_fala(*_, **__):
+        httpx.post("https://provedor.example", tokens=100)
+        return {"fala": "Quero renovar a receita."}, "simulado"
+
+    def conduzir_turno(_regras, historico, *_):
+        if historico:
+            httpx.post("https://provedor.example", tokens=200)
+        return {"resposta": "Pode enviar.", "pronto": bool(historico)}
+
+    def extrair(_task, _relato, contexto):
+        httpx.post("https://provedor.example", tokens=300 if "perguntas do assistente" in contexto else 400)
+        return {"campos": []}
+
+    monkeypatch.setattr(httpx, "post", post)
+    monkeypatch.setattr(run_conversa, "complete_json", simular_fala)
+    monkeypatch.setattr(run_conversa.conversa, "turno_acolhimento", conduzir_turno)
+    monkeypatch.setattr(run_conversa, "extrair", extrair)
+
+    assert run_conversa.main() == 0
+    uso = json.loads(saida.read_text(encoding="utf-8"))["uso"]
+    assert uso["chamadas_http"] == 4
+    assert uso["tokens_entrada"] == 1000
+    assert uso["tokens_saida"] == 20
+    campos = ("chamadas_http", "tokens_entrada", "tokens_saida")
+    assert {grupo: tuple(medicao[campo] for campo in campos) for grupo, medicao in uso["por_grupo"].items()} == {
+        "paciente_simulado": (1, 100, 5),
+        "acolhimento_guiado": (2, 500, 10),
+        "comparacao_primeira_fala": (1, 400, 5),
+    }
+    assert sum(Decimal(grupo["custo_estimado_reais"]) for grupo in uso["por_grupo"].values()) == Decimal(
+        uso["custo_estimado_reais"]
+    )
+
+
 @pytest.mark.parametrize(("metrica", "esperado"), [("latencia_mediana_s", 5.5), ("latencia_p90_s", 9)])
 def test_resumo_calcula_mediana_e_p90_das_latencias(metrica, esperado):
     registro = {"oraculo": "programado", "A_so_formulario": "programado",

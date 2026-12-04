@@ -8,20 +8,49 @@ const patientName = 'Paciente Sintético F11';
 function monitor(page) {
   const errors = [];
   const allowed = [];
+  let loginStarted = false;
+  let queueProbe;
+  let expectedProbeErrorUrl;
   const match = (url, pattern) => url && pattern.test(new URL(url, page.url()).pathname);
+  page.on('request', request => {
+    const url = new URL(request.url());
+    const pageUrl = new URL(page.url());
+    if (url.origin !== pageUrl.origin) return;
+    if (request.method() === 'POST' && url.pathname === '/api/login') loginStarted = true;
+    if (!loginStarted && !queueProbe && pageUrl.pathname === `${app}/fila.html` &&
+        request.method() === 'GET' && url.pathname === '/api/acolhe/fila' && !url.search &&
+        !request.headers().authorization) {
+      queueProbe = request;
+    }
+  });
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', msg => {
     if (msg.type() !== 'error') return;
     // Chromium também anuncia no console o 503 intencional do e-mail.
     if (allowed.some(({ path, status }) => match(msg.location().url, path) && msg.text().includes(`(${status}`))) return;
-    errors.push(msg.text());
+    errors.push({ text: msg.text(), url: msg.location().url });
   });
   page.on('response', response => {
     const url = new URL(response.url());
-    if (response.status() < 500 || allowed.some(({ path, status }) => path.test(url.pathname) && status === response.status())) return;
-    errors.push(`${response.status()} ${response.request().method()} ${url.pathname}`);
+    const status = response.status();
+    const request = response.request();
+    if (status === 401 && request === queueProbe) {
+      expectedProbeErrorUrl = url.href;
+      return;
+    }
+    if (status === 401 || (status >= 500 && !allowed.some(entry => entry.path.test(url.pathname) && entry.status === status))) {
+      errors.push(`${status} ${request.method()} ${url.pathname}`);
+    }
   });
-  return { errors, allow: (path, status) => allowed.push({ path, status }) };
+  return {
+    get errors() {
+      // A mensagem de console pode chegar antes do evento da resposta HTTP.
+      const expectedIndex = errors.findIndex(error => expectedProbeErrorUrl && error.url === expectedProbeErrorUrl &&
+        /^Failed to load resource:.*\b401\b/.test(error.text));
+      return errors.filter((_, index) => index !== expectedIndex).map(error => error.text ?? error);
+    },
+    allow: (path, status) => allowed.push({ path, status }),
+  };
 }
 
 async function createCase(request) {
@@ -51,11 +80,13 @@ async function createCase(request) {
 }
 
 async function loginDoctor(page, caseId) {
-  await page.goto(`${app}/teleconsulta.html?id=${encodeURIComponent(caseId)}`);
+  await page.goto(`${app}/fila.html`);
   await page.locator('#login-ubs').selectOption(UBS);
   await page.locator('#login-perfil').selectOption('medico');
   await page.locator('#login-pin').fill(process.env.E2E_PIN);
   await page.locator('#login-entrar').click();
+  await expect(page.locator(`[data-queue-link="${caseId}"]`)).toBeVisible();
+  await page.goto(`${app}/teleconsulta.html?id=${encodeURIComponent(caseId)}`);
   await expect(page.locator('#video-abrir')).toBeVisible();
 }
 

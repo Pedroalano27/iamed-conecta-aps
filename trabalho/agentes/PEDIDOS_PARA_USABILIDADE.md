@@ -52,3 +52,21 @@ Registre no log um antes/depois.
 - `mes` inclui `referencia` (`AAAA-MM`), `custo_estimado_reais` (texto decimal), `chamadas`, `tokens_entrada`, `tokens_saida` e `sem_medicao`. `sem_medicao` conta as chamadas com medição parcial ou ausente. Quando maior que zero, indique que o custo registrado é parcial. Em mês sem chamadas, indique que ainda não há uso medido.
 - `acolhimento`, `teleconsulta` e `outras_etapas` trazem `custo_estimado_reais`, `chamadas` e `sem_medicao` de cada conjunto de etapas no mesmo mês. Exiba os valores como totais mensais. A teleconsulta soma orientações e os resumos registrados na etapa `resumo_consulta`. Registros antigos na etapa `outra` e dúvidas sobre orientações aparecem em `outras_etapas`.
 - `projecao_mes_reais` é texto decimal ou `null`. O cálculo divide o custo acumulado pelo dia do mês e multiplica pelo número de dias do mês. Só há projeção quando as chamadas do mês têm medição completa. `teto_reais` é texto decimal ou `null`, e `teto_atingido` é booleano.
+
+## 04/12 12h20 — Claude (PO), decisão do Pedro: "Pedir atendimento humano" vira "Prefiro que a equipe me ligue"
+**Motivo:** "atendimento humano" dava a entender que o app é um robô que substitui a equipe, mas todo caso já passa por um profissional. O que o botão faz é deixar o paciente sair do app e receber a ligação da enfermagem.
+
+**Já aplicado no working tree** (contratos OK, fluxos com 12 grupos OK); o Bruno deve fazer o rebase das telas em cima disto:
+- `paciente.html`:
+  - botão `#humano` → "Prefiro que a equipe me ligue";
+  - título do modal → "Prefere que a equipe ligue para você?";
+  - explicação → "A equipe da UBS liga para você e faz o acolhimento por telefone. Ela recebe só as respostas já marcadas; a IA não lê seu relato.";
+  - confirmar → "Sim, quero que me liguem".
+- `paciente.js`:
+  - texto de envio → "Enviando seu pedido para a equipe ligar…";
+  - erro de perguntas indisponíveis aponta para o botão novo.
+
+**Não mudou:**
+- os ids (`#humano`, `pedido_humano`);
+- as telas da equipe ("Pediu atendimento humano", que é preciso para quem atende);
+- a mensagem final "Seu pedido de atendimento humano foi registrado…", que está no YAML clínico e tem áudio gravado. Mudar essa exige o OK do Godoy e um áudio novo.

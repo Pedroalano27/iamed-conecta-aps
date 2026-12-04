@@ -373,7 +373,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     }
     feedback("paciente-erro", "");
     const sendingMsg = human
-      ? "Enviando seu pedido de atendimento humano… Se precisar de socorro, ligue 192 sem esperar."
+      ? "Enviando seu pedido para a equipe ligar… Se precisar de socorro, ligue 192 sem esperar."
       : "Enviando suas respostas… Se precisar de socorro, ligue 192 sem esperar.";
     if (relatoOculto) {
       feedback("paciente-status", sendingMsg);
@@ -1153,7 +1153,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       const response = await api("/api/acolhe/perguntas");
       questions = response.perguntas ? response.perguntas.map(p => [p.id, p.texto, p.nivel])
         : Object.entries(response.alarmes || {}).map(([id, texto]) => [id, texto, "imediato"]);
-      if (!questions.length) throw new Error("Perguntas indisponíveis. Use o atendimento humano ou tente novamente.");
+      if (!questions.length) throw new Error("Perguntas indisponíveis. Toque em \"Prefiro que a equipe me ligue\" ou tente novamente.");
       alarmMessage = response.mensagem_alarme || alarmMessage;
       startBtn.disabled = false;
     } catch (error) {

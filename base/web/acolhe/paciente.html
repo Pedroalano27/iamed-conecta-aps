@@ -40,7 +40,7 @@
       <div id="apoio-autor" hidden><label for="autor-ajuda">Quem está ajudando, com a permissão da pessoa?</label><select id="autor-ajuda"><option value="acs">Agente de saúde (ACS)</option><option value="familiar">Familiar ou acompanhante</option></select></div>
       <p id="voz-disponibilidade" class="small muted"></p><p id="modo-status" class="small" role="status"></p>
       <p id="humano-dica" class="small muted human-shortcut-note" hidden>Prefere não responder pelo aplicativo?</p>
-      <button id="humano" type="button" class="secondary full" hidden>Pedir atendimento humano</button>
+      <button id="humano" type="button" class="secondary full" hidden>Prefiro que a equipe me ligue</button>
       <button id="fechar-modos" type="button" class="text-button" hidden>Fechar opções</button>
     </section>
     <div id="passo-autor" hidden><p id="autor-instrucao">Na próxima tela, pedimos seu nome, data de nascimento e contato, depois fazemos perguntas rápidas.</p><button type="button" id="iniciar-perguntas" class="full">Continuar</button><button type="button" id="voltar-consentimento" class="text-button">Voltar</button></div>
@@ -199,9 +199,9 @@
     </section>
   </main>
   <dialog id="humano-modal" aria-modal="true" aria-labelledby="humano-titulo" aria-describedby="humano-explicacao">
-    <h2 id="humano-titulo">Pedir atendimento humano?</h2>
-    <p id="humano-explicacao">A equipe recebe só as respostas já marcadas. A IA não lê seu relato.</p>
-    <div class="modal-actions"><button id="humano-cancelar" type="button" class="secondary" autofocus>Voltar</button><button id="humano-confirmar" type="button">Sim, pedir atendimento humano</button></div>
+    <h2 id="humano-titulo">Prefere que a equipe ligue para você?</h2>
+    <p id="humano-explicacao">A equipe da UBS liga para você e faz o acolhimento por telefone. Ela recebe só as respostas já marcadas; a IA não lê seu relato.</p>
+    <div class="modal-actions"><button id="humano-cancelar" type="button" class="secondary" autofocus>Voltar</button><button id="humano-confirmar" type="button">Sim, quero que me liguem</button></div>
   </dialog>
 </body>
 </html>
