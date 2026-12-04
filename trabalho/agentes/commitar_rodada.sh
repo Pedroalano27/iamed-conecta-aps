@@ -10,14 +10,14 @@ case "$AG" in
   codex)       NOME=Codex;       LOG=$DIR/LOG_CODEX.md
                DONO="base/app base/tests base/web/acolhe/tests base/eval base/tools ml" ;;
   antigravity) NOME=Antigravity; LOG=$DIR/LOG_ANTIGRAVITY.md
-               DONO=$(ls base/web/acolhe/*.html base/web/acolhe/*.js base/web/acolhe/styles.css base/app/videochamada.py base/app/resumo_consulta.py base/tests/test_videochamada*.py base/tests/test_resumo_consulta*.py base/tests/test_teleconsulta*.py 2>/dev/null) ;;
+               DONO=$(ls base/web/acolhe/*.html base/web/acolhe/*.js base/web/acolhe/styles.css base/app/videochamada.py base/app/resumo_consulta.py base/tests/test_videochamada*.py base/tests/test_resumo_consulta*.py base/tests/test_teleconsulta*.py 2>/dev/null || true) ;;
   escala)      NOME="Codex (escala)"; LOG=$DIR/LOG_ESCALA.md
                DONO="base/app base/tests base/web/acolhe/tests base/tools base/infra base/docs base/Dockerfile base/docker-compose.yml base/.env.example trabalho/entregas/ESCALABILIDADE.md" ;;
   usabilidade) NOME="Antigravity (usabilidade)"; LOG=$DIR/LOG_USABILIDADE.md
-               DONO=$(ls base/web/acolhe/*.html base/web/acolhe/*.js base/web/acolhe/styles.css) ;;
+               DONO=$(ls base/web/acolhe/*.html base/web/acolhe/*.js base/web/acolhe/styles.css 2>/dev/null || true) ;;
   *) echo "agente inválido"; exit 1 ;;
 esac
-DONO=$(for p in $DONO; do [ -e "$p" ] && echo "$p"; done)  # pathspec inexistente derrubaria o git add
+DONO=$(for p in $DONO; do if [ -e "$p" ]; then echo "$p"; fi; done)  # pathspec inexistente derrubaria o git add
 # Arquivos do agente que mudaram (protegidos nunca entram, mesmo se aparecerem).
 git add -A -- $DONO
 git reset -q -- base/configs base/.env 2>/dev/null || true
