@@ -56,3 +56,10 @@
 - Bugs registrados: nenhum novo.
 - Testes do laço: pytest 379 aprovados em 35,42 s · 5 contratos OK · 12 grupos de fluxos OK na 8832. Temporários do pytest isolados na pasta ignorada do E2E. Servidor próprio encerrado e porta 8832 conferida.
 - Próximo na fila: conferir as auditorias no próximo resultado da 8838 e reproduzir eventuais violações antes de encaminhá-las. Estender a verificação por teclado ao alarme. “Foi fácil?” e o bloco de custo de IA aguardam as telas correspondentes.
+
+## Rodada 23 — 2026-12-04 17:45
+- Feito: às 360×740, o novo cenário usa Tab e Enter nas perguntas de alarme, confere o foco no título “Ligue 192 agora” e no link `tel:192` com contorno visível, registra a resposta pelo teclado e verifica o tráfego da API → base/web/acolhe/tests/e2e/specs/acessibilidade.spec.js:99. O cenário de API usa relato sintético que nega a falta de ar e pede prioridade programada: confirma o 192 na resposta inicial, na revisão após a extração sintética do sinal negado e no link pessoal → base/web/acolhe/tests/e2e/specs/equipe.spec.js:91.
+- Execuções: laço externo na 8838 às 17h36, antes da rodada → 11 aprovados, 0 falhas, 4 pulados (51 s, R$ 0). Playwright → 21 testes listados (2,35 s). API direta na 8832 → 1/1 (0,06 s, R$ 0). A navegação por teclado e suas capturas aguardam o Chromium externo. Sem execução na 8835, no online, de V4 ou de TURN.
+- Bugs registrados: nenhum novo.
+- Testes do laço: pytest 379 aprovados em 33,72 s após ajustar a criação dos temporários da rodada no processo de teste para contornar `WinError 5` do sandbox. 5 contratos OK · 12 grupos de fluxos OK na 8832. Servidor de teste encerrado e porta conferida sem processo em escuta.
+- Próximo na fila: conferir auditorias axe e navegação por teclado na próxima execução da 8838. “Foi fácil?” e o bloco de custo de IA aguardam as telas correspondentes.

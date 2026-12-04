@@ -62,3 +62,5 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 17:41 (R22) | Playwright, listagem local | 1052644 + alterações locais | 19 listados, 0 executados | 2,18 s | R$ 0 | auditorias e teclado aguardam a 8838 |
 | 04/12 17:41 (R22) | HTTP direto :8832, IA falsa | 1052644 + alterações locais | 8 páginas OK, primeira checagem do episódio falhou | — | R$ 0 | expectativa da sondagem corrigida, sem bug do produto |
 | 04/12 17:41 (R22) | HTTP direto :8832, IA falsa | 1052644 + alterações locais | 8 páginas e episódio sintético OK | 0,15 s | R$ 0 | nenhum bug |
+| 04/12 17:47 (R23) | Playwright, listagem local | fba4fb7 + alterações locais | 21 listados, 0 executados | 2,35 s | R$ 0 | navegador aguarda a 8838 |
+| 04/12 17:48 (R23) | API direta na 8832, IA falsa | fba4fb7 + alterações locais | 1/1: 192 preservado no envio, na revisão após extração sintética e no link pessoal | 0,06 s | R$ 0 | nenhum bug |
