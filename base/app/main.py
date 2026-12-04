@@ -985,6 +985,7 @@ def paciente_episodio(item: dict = Depends(episodio)):
             "local": dec["local"], "orientacao": ({"texto": env_["texto"], "quando": env_["quando"]} if env_ else None),
             "checkins": [h["checkin"] for h in item["historico"] if "checkin" in h],
             "sala_video": (item.get("sala_video") or {}).get("nome"),
+            "consulta": _videochamada.estado_paciente(item),
             "proximo_checkin": (a["quando"] if (a := item.get("checkin_agendado")) and not a.get("respondido_em") else None)}
 
 
@@ -1136,3 +1137,8 @@ def _autorizar_lembrete_equipe(request: Request):
 
 app.include_router(_lembretes.rotas(lambda: FILA, episodio, _alterar_estado),
                    dependencies=[Depends(_autorizar_lembrete_equipe)])
+
+# Videochamada WebRTC 1:1 (ICE, sinalização em memória e concordância; ver app/videochamada.py).
+from . import videochamada as _videochamada  # noqa: E402
+
+app.include_router(_videochamada.rotas(lambda: FILA, episodio, _alterar_estado))

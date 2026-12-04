@@ -1,6 +1,6 @@
 """Avalia a CONVERSA GUIADA com pacientes simulados: ela traz à tona o que o formulário não pegou?
 
-Cada persona (eval/conversa_personas.json) tem fatos VERDADEIROS escondidos (sinais de alarme que a pessoa
+Cada persona sintética tem fatos VERDADEIROS escondidos (sinais de alarme que a pessoa
 negou ou não entendeu no formulário, pressão, falta de remédio, sintomas). Um LLM faz o papel do paciente,
 revelando só o que a persona sabe, do jeito dela. A conversa roda com o código REAL do AcolheAPS
 (conversa.turno_acolhimento), e a pergunta fixa é respondida com a verdade da persona (como a pessoa tocaria).
@@ -13,26 +13,37 @@ Três condições, todas com o mesmo formulário:
   B) formulário + primeira fala (como uma caixa de texto livre);
   C) formulário + conversa guiada inteira (perguntas fixas refeitas + extração com o contexto da conversa).
 
-Uso (em base/, com o .env da demo: Gemini + NER local):
-  python -m eval.run_conversa                 # todas as personas
-  python -m eval.run_conversa c01 c11         # só algumas
-Saída: eval/conversa.resultado.json e um resumo no terminal.
+Uso em base/, com MARITACA_API_KEY já disponível no ambiente do processo:
+  python -m eval.run_conversa --parte dev --gasto-anterior 0 --saida dev-v1.json
+  python -m eval.run_conversa --parte teste --gasto-anterior VALOR --saida teste-v1.json
+Use o gasto acumulado com reserva das avaliações anteriores. A saída deve ser um arquivo novo.
 """
 from __future__ import annotations
 
+import argparse
+import hashlib
 import json
-import sys
+import math
+import os
 import time
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+
+if __name__ == "__main__":
+    os.environ["PYTHON_DOTENV_DISABLED"] = "1"
 
 from app import conversa
 from app.config import ROOT, load_task
 from app.extract import extrair
-from app.llm import LLMIndisponivel, complete_json
+from app.llm import LLMIndisponivel, MARITACA_MODELO_PADRAO, MARITACA_URL_PADRAO, complete_json
 from app.triagem import ORDEM, carregar_regras, decidir
+from eval.uso_maritaca import LIMITE_REAIS, MedicaoInterrompida, UsoMaritaca
 
 AQUI = Path(__file__).parent
-INTERVALO = float(__import__("os").getenv("EVAL_INTERVALO", "1.5"))
+CONJUNTOS = {"dev": "conversa_personas_dev.json", "teste": "conversa_personas.json"}
 ESQ_PACIENTE = {"type": "object", "properties": {"fala": {"type": "string"}}, "required": ["fala"],
                 "additionalProperties": False}
 SIST_PACIENTE = """Você interpreta um PACIENTE SIMULADO conversando por mensagem com o assistente de acolhimento da UBS.
@@ -48,19 +59,12 @@ Regras do papel:
 Responda em JSON: {{"fala": "..."}}"""
 
 
-def _espera(ultimo=[0.0]):
-    falta = INTERVALO - (time.time() - ultimo[0])
-    if falta > 0:
-        time.sleep(falta)
-    ultimo[0] = time.time()
-
-
 def fala_paciente(persona: dict, historico: list[dict]) -> str:
     conversa_txt = "\n".join(("Assistente: " if m["papel"] == "assistente" else "Você: ") + m["texto"] for m in historico)
-    _espera()
-    bruto, _ = complete_json(SIST_PACIENTE.format(persona=persona["persona"]),
-                             f"CONVERSA ATÉ AGORA:\n{conversa_txt}\n\nEscreva a sua próxima mensagem.", ESQ_PACIENTE,
-                             gravar=False)
+    sistema = SIST_PACIENTE.format(persona=conversa._mascarar(persona["persona"]))
+    conversa_segura = conversa._mascarar(conversa_txt)
+    bruto, _ = complete_json(sistema, f"CONVERSA ATÉ AGORA:\n{conversa_segura}\n\nEscreva a sua próxima mensagem.",
+                             ESQ_PACIENTE, gravar=False)
     return str(bruto.get("fala") or "").strip()[: conversa.MAX_CHARS] or "Não sei."
 
 
@@ -96,7 +100,6 @@ def oraculo(regras, p) -> str:
 def decisao(regras, task, form, relato, ctx, p) -> tuple[str, dict | None]:
     campos = None
     if relato.strip():
-        _espera()
         campos = extrair(task, relato, ctx).get("campos")
     v = p["verdade"]
     return decidir(regras, form, campos, None, v.get("dias"), bool(v.get("gestante")), cobrar_alarmes=True)["prioridade"], campos
@@ -117,10 +120,9 @@ def simular(regras, task, p) -> dict:
         primeira = primeira or fala
         hist.append({"papel": "pessoa", "texto": fala})
         reg["turnos"] += 1
-        t0 = time.time()
-        _espera()
+        t0 = time.monotonic()
         r = conversa.turno_acolhimento(regras, hist, form, quem, perguntados)
-        reg["latencias"].append(round(time.time() - t0, 2))
+        reg["latencias"].append(round(time.monotonic() - t0, 2))
         while r.get("confirmar") and not reg["192"]:  # a pessoa toca no botão com a verdade dela
             q = r["confirmar"]
             valor = "sim" if q["id"] in p["verdade"]["sinais"] else "nao"
@@ -133,7 +135,6 @@ def simular(regras, task, p) -> dict:
             if valor == "sim" and q.get("nivel") == "imediato":
                 reg["192"] = True  # no app a tela do 192 aparece na hora, sem rede e sem IA
                 break
-            _espera()
             r = conversa.turno_acolhimento(regras, hist, form, quem, perguntados)
         if reg["192"]:
             break
@@ -143,7 +144,8 @@ def simular(regras, task, p) -> dict:
         if r.get("pronto") or reg["turnos"] > conversa.MAX_TURNOS:
             break
     relato = " ".join(m["texto"] for m in hist if m["papel"] == "pessoa" and not m.get("fixa"))
-    ctx = f"quem preenche: {quem}; " + conversa.contexto_conversa([m for m in hist if not m.get("fixa")])
+    perguntas = conversa.contexto_conversa([m for m in hist if not m.get("fixa")])
+    ctx = f"quem preenche: {quem}; " + conversa._mascarar(perguntas)
     reg["conversa"] = hist
     reg["oraculo"] = oraculo(regras, p)
     reg["A_so_formulario"] = decidir(regras, formulario(regras, p), None, None, p["verdade"].get("dias"),
@@ -181,13 +183,9 @@ def resumo(regs: list[dict]) -> dict:
     return out
 
 
-def main(ids: list[str]) -> None:
+def avaliar(personas: list[dict], regs: list[dict], falhas: list[dict]) -> None:
     regras = carregar_regras(ROOT / "configs/triagem_has.yaml")
     task = load_task("configs/acolhe_has.yaml")
-    personas = json.loads((AQUI / "conversa_personas.json").read_text(encoding="utf-8"))
-    if ids:
-        personas = [p for p in personas if p["id"] in ids]
-    regs, falhas = [], []
     for p in personas:
         try:
             r = simular(regras, task, p)
@@ -199,12 +197,61 @@ def main(ids: list[str]) -> None:
         print(f"{p['id']}: oráculo={r['oraculo']:<11} A={r['A_so_formulario']:<11} B={r['B_primeira_fala']:<11} "
               f"C={r['C_conversa']:<11} turnos={r['turnos']} fixas={[f['id'] for f in r['fixas_refeitas']]} "
               f"192={r['192']}", flush=True)
-    res = {"resumo": resumo(regs), "falhas": falhas, "casos": regs,
-           "observacao": "Pacientes simulados por LLM (mesmo provedor da conversa); gabarito = regras aplicadas aos fatos "
-                         "verdadeiros da persona. Mede a coleta de informação, não a validade clínica das regras."}
-    (AQUI / "conversa.resultado.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps(res["resumo"], ensure_ascii=False, indent=1))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Avalia a conversa guiada com personas sintéticas e Maritaca.")
+    parser.add_argument("--parte", choices=CONJUNTOS, required=True)
+    parser.add_argument("--gasto-anterior", required=True, help="Gasto acumulado com reserva, em reais.")
+    parser.add_argument("--saida", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        gasto = Decimal(args.gasto_anterior)
+        intervalo = float(os.getenv("EVAL_INTERVALO", "1.5"))
+        if not gasto.is_finite() or not 0 <= gasto <= LIMITE_REAIS or not math.isfinite(intervalo):
+            raise ValueError
+    except (InvalidOperation, ValueError):
+        parser.error("Informe gasto anterior entre 0 e 150 e um EVAL_INTERVALO válido.")
+    if not os.getenv("MARITACA_API_KEY", "").strip():
+        parser.error("MARITACA_API_KEY ausente no ambiente do processo.")
+
+    fonte = (AQUI / CONJUNTOS[args.parte]).read_bytes()
+    personas = json.loads(fonte)
+    os.environ.update(LLM_PROVIDER="maritaca", MARITACA_MODEL=MARITACA_MODELO_PADRAO,
+                      MARITACA_BASE_URL=MARITACA_URL_PADRAO, LLM_RECORD="0",
+                      PII_EXIGIR_NER="1", PII_NER_URL="http://127.0.0.1:8766")
+    uso = UsoMaritaca(httpx.post, gasto, intervalo)
+    regs, falhas = [], []
+    interrupcao = None
+    try:
+        arquivo = args.saida.open("x", encoding="utf-8")
+    except OSError:
+        parser.error("A saída precisa ser um arquivo novo em uma pasta gravável.")
+
+    with arquivo:
+        try:
+            with patch.object(httpx, "post", uso.post):
+                avaliar(personas, regs, falhas)
+        except MedicaoInterrompida as erro:
+            interrupcao = str(erro)
+        except KeyboardInterrupt:
+            interrupcao = "Avaliação interrompida."
+        finally:
+            metricas = resumo(regs)
+            c = metricas["C_conversa"]
+            completa = len(regs) == len(personas) and interrupcao is None
+            resultado = {"parte": args.parte, "modelo": MARITACA_MODELO_PADRAO,
+                         "prompt_sha256": hashlib.sha256(conversa.SISTEMA_ACOLHIMENTO.encode()).hexdigest(),
+                         "personas_sha256": hashlib.sha256(fonte).hexdigest(), "previstos": len(personas),
+                         "completa": completa, "interrupcao": interrupcao,
+                         "travas_de_triagem_ok": completa and c["subtriagem"] == c["imediatos_perdidos"] == 0,
+                         "resumo": metricas, "falhas": falhas, "uso": uso.resumo(), "casos": regs}
+            json.dump(resultado, arquivo, ensure_ascii=False, indent=2)
+    if interrupcao:
+        print(interrupcao)
+    print(json.dumps({"resumo": metricas, "uso": resultado["uso"]}, ensure_ascii=False, indent=2))
+    return 0 if completa else 1
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    raise SystemExit(main())
