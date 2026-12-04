@@ -7,7 +7,7 @@
 
 | Boa prática do C5 | Como o AcolheAPS ajuda |
 |---|---|
-| **A.** Consulta **presencial ou remota** com médico ou enfermeiro nos últimos 6 meses | A teleconsulta conta como consulta remota. O app traz de volta quem está há mais de 180 dias sem consulta presencial (`dias_max_sem_presencial`) e o check-in mensal mantém o vínculo |
+| **A.** Consulta **presencial ou remota** com médico ou enfermeiro nos últimos 6 meses | A teleconsulta conta como consulta remota. Quem está há mais de 180 dias sem consulta presencial (`dias_max_sem_presencial`) **não é bloqueado** na teleconsulta (CFM 2.314/2022 art. 6º § 3º, decisão clínica PR #22): o app alerta a equipe e inclui orientação de acompanhamento presencial, além de manter o vínculo pelo check-in mensal |
 | **B.** Registro de aferição de PA nos últimos 6 meses | O acolhimento e o check-in pedem a última medida. A equipe registra no PEC; se a PA referida pelo paciente conta para o indicador, a conferir com o município |
 | **C.** Peso e altura nos últimos 12 meses | Não coletamos hoje. Fica como pendência na orientação pós-consulta, se o médico pedir |
 | **D.** Duas visitas do ACS em 12 meses | No modo assistido, o ACS faz o acolhimento na casa da pessoa. Quem registra a visita é o ACS, no e-SUS |
@@ -46,18 +46,18 @@ Isso dá cerca de **1.600 hipertensos por UBS**.
 - Mesmo com 10 vezes mais uso, a IA fica abaixo de R$ 400 por UBS por mês.
 
 ### Infraestrutura
-**Medido** (servidor do app com a IA simulada, `python -m tools.carga`):
-- 60 acolhimentos com 8 envios simultâneos em 1,9 s;
-- latência p50 de 235 ms e p95 de 295 ms, com 0 erros;
-- leitura da fila com p95 de 244 ms.
-
-O servidor não é o gargalo; a IA externa responde em segundos e roda em paralelo.
+**Medido** (servidor do app com a IA simulada, `python -m tools.carga` — ver detalhes completos em `ESCALABILIDADE.md` e `trabalho/tarefas_extras/PESQUISA_VIABILIDADE_ESCALA.md`):
+- fila vazia (60 acolhimentos, c=8): **0,998–1,9 s**, p95 **171–295 ms**, 0 erros;
+- base de 1.000 casos, 2 UBS simultâneas (`--multi-ubs`): p95 de **506–627 ms**, 0 erros, 100% isolamento;
+- carga mista em 1.000 casos (c=8): p95 entrada **2,2–2,8 s**, painel **3,4–3,9 s**, 0 erros; em estresse c=24, painel p95 **6,85 s** devido à leitura linear de `audit.jsonl` por escrita (`app/audit.py:18-48`) + SQLite single-writer.
+- **Referência de VM cotada (04/12/2026, `DEPLOY_ONLINE.md`):** OCI São Paulo `VM.Standard.E4.Flex` (4 vCPU, 8 GB RAM, 50 GB disco, 10 TB egresso) = **US$ 47,39/mês** (~R$ 284/mês a R$ 6/USD, hipótese).
+- **ASR em CPU medido em notebook (`DEPLOY_ONLINE.md`):** `faster-whisper small` = **1,50 min de áudio/min de CPU** (20,70 s para 120 s); `base` = **4,28 min/min de CPU** (7,28 s).
 
 **Não medido:**
-- o custo de hospedagem do NER e do ASR em CPU para várias UBS;
-- o tempo de transcrição por minuto de consulta em servidor dedicado.
+- capacidade sustentada do NER + ASR em CPU dentro da VM Linux pública com teleconsultas concorrentes;
+- tráfego real de relay TURN em 4G/Wi-Fi (`base/infra/online/medir_turn.py` pronto para executar na VM).
 
-No piloto, a proposta é uma VM no datacenter do município ou numa nuvem no Brasil, compartilhada por todas as UBS (o app já separa as unidades; ver seção 5).
+No piloto, a proposta é uma VM no datacenter do município ou numa nuvem no Brasil, compartilhada por várias UBS (o app já separa as unidades; ver seção 5). Para escala municipal (ex.: Goiânia ~75–107 UBS), migrar estado e auditoria para PostgreSQL + Redis.
 
 **Custo que importa mais do que a IA:** o tempo da equipe.
 - A conversa guiada chega com o resumo pronto, as fontes indicadas (formulário ou relato) e as divergências destacadas.
@@ -108,14 +108,15 @@ O ganho de tempo é a métrica principal do piloto, ainda **não medida** com pr
   - A: prioridade, motivos, reclassificação com justificativa e sugestão de CIAP-2 K86 a confirmar;
   - P: orientação aprovada (versão e hash);
   - **resumo da teleconsulta revisado pelo médico**, marcado como "editado pelo médico" ou "texto gerado pela IA: conferir".
-- **Por que copiar e não enviar:** o registro no PEC é o que conta para o C5 (atendimento individual com CBO de médico ou enfermeiro). Quem registra é o profissional, depois de revisar.
+- `GET /api/acolhe/fila/{id}/fhir` (já implementado em `base/app/fhir.py`): exporta um `Bundle` **FHIR R4** mínimo com o paciente sem contato, o acolhimento, a PA referida quando disponível e a condição de hipertensão a confirmar (acesso de enfermagem/médico da mesma UBS, auditado sem conteúdo).
+- **Por que copiar e não enviar automaticamente ainda:** o registro no PEC é o que conta para o C5 (atendimento individual com CBO de médico ou enfermeiro) e depende da revisão do profissional e de credenciamento municipal.
 
 **No piloto:**
 - buscar a pessoa no cadastro do e-SUS por CNS ou CPF; o C5 identifica por nome, nascimento e CPF ou CNS, que o canal não pede ao paciente;
-- enviar o atendimento pela integração oficial do e-SUS APS (Thrift/LEDI) ou como FHIR R4 para a RNDS, quando o município habilitar. O FHIR mínimo está na fila do agente Escala.
+- enviar o atendimento pela integração oficial do e-SUS APS (Thrift/LEDI) ou conectar o `Bundle` FHIR R4 já implementado ao barramento da RNDS (mTLS ICP-Brasil), quando o município habilitar.
 
 ## 7. O que ainda não está provado
 - Nenhum teste com paciente ou profissional real.
 - As regras clínicas foram revisadas por um estudante de Medicina (Godoy) em casos sintéticos, não validadas clinicamente.
-- Não medimos tempo de equipe, desfecho clínico nem custo de hospedagem.
-- A política de retenção da Maritaca precisa ser conferida no contrato (DPA) antes de dado real. A alternativa é o modelo local, que o app já suporta (Ollama).
+- Não medimos tempo de equipe, desfecho clínico nem desempenho de ASR/TURN em VM pública real (a cotação da VM OCI e o benchmark local de ASR já constam em `DEPLOY_ONLINE.md`, e a análise completa de viabilidade e escala com fontes oficiais consta em `trabalho/tarefas_extras/PESQUISA_VIABILIDADE_ESCALA.md`).
+- A política de retenção da Maritaca precisa ser conferida no contrato (DPA) antes de dado real. A alternativa é o modelo local, que o app já suporta (Ollama — Qwen 2.5 7B e MedGemma 2 E4B com `num_ctx=16384`).

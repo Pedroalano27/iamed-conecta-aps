@@ -309,4 +309,86 @@
 
 ---
 
-*(Volta 5 em andamento — Temas 9 e 10, atualização de `VIABILIDADE_ESCALA_DOSSIE.md` / `IMPLANTACAO_PILOTO_CUSTOS.md`, "Slide 7 em 30 segundos" e "6 perguntas da banca".)*
+## Volta 5 — Dependência de Fornecedor, Novas Linhas de Cuidado e Fechamento para a Banca (Temas 9 e 10)
+
+### Tema 9 — Dependência de fornecedor (Maritaca AI, portabilidade de LLM e Plano B local)
+
+#### Cenário de estresse: o que acontece se a Maritaca dobrar de preço ou sair do ar por 48 h?
+
+1. **Queda de 48 horas (resiliência operacional já implementada no código):**
+   - **Acolhimento não para e a segurança não degrada:** em `base/app/llm.py` (`LLMIndisponivel`) e `base/app/main.py`, quando a API externa falha, dá timeout ou atinge o teto mensal configurado em `ACOLHE_TETO_IA_MES` (`base/app/uso_ia.py`), o episódio continua normalmente pelo formulário estruturado determinístico (`configs/triagem_has.yaml`), o aviso **192** continua imediato sem IA e o caso entra na fila marcado como `ia_indisponivel_revisao_manual` (contabilizado no painel da gestão).
+   - **Teleconsulta não para:** o WebRTC (`videochamada.py`), o registro SOAP (`pec.py`) e a transcrição local (`faster-whisper`) continuam funcionando sem LLM externo; o médico apenas escreve o resumo/orientações manualmente até o provedor voltar ou ser trocado.
+2. **Aumento de 2× no preço da Maritaca (impacto financeiro real):**
+   - Com a tarifa atual de `S5-br-sp` (R$ 0,65/1M entrada, R$ 3,25/1M saída — [Preços Maritaca](https://docs.maritaca.ai/en/precos), acesso 04/12/2026), o custo medido (`custo_2026-12-04.json`) é R$ 0,017/acolhimento e R$ 0,013/teleconsulta (~**R$ 31,40/UBS/mês** para 1.600 hipertensos ativos).
+   - Se o preço **dobrasse** (2×), o gasto por UBS iria para **~R$ 63/mês** (~R$ 754/ano = ainda ~21% do valor de uma única AIH média de ICSAP-HAS em Goiânia de R$ 3.669). O gestor ainda pode travar o orçamento com `ACOLHE_TETO_IA_MES` (`base/app/uso_ia.py`) em reais por mês.
+3. **Troca de provedor e portão automático de qualidade:**
+   - **Camada desacoplada (`base/app/llm.py`):** aceita `LLM_PROVIDER` em `maritaca`, `gemini`, `ollama` (com `OLLAMA_NUM_CTX` e `OLLAMA_THINK`), `anthropic`, `replay` (demo offline) e `mock`. O LLM **não decide prioridade** — apenas extrai fatos e redige rascunhos; as regras clínicas determinísticas ficam em YAML.
+   - **Portão automático (`base/eval/portao.py` + `base/eval/linha_de_base.json`):** verifica o SHA-256 dos conjuntos sintéticos `dev` (60 casos, ref. 100%) e `holdout` (40 casos, ref. 97,5%) e **reprova** qualquer candidato com `subtriagem > 0`, `imediatos_perdidos > 0` ou queda > 2 p.p. em relação à linha de base.
+   - **Lacuna honesta descoberta no código (`base/eval/portao.py:68`):** hoje `eval/portao.py` aceita pela CLI apenas `LLM_PROVIDER=mock` ou `maritaca` (`S5`, `S5-br-sp`, `S5-nano`). Para validar `ollama` ou `gemini` antes de trocar em produção, roda-se `eval/run_triagem.py` / `eval/run_diagnostico.py` (recomendação pós-entrega: habilitar `ollama` e `gemini` diretamente no `portao.py`).
+4. **Plano B 100% local (Ollama, custo por token = R$ 0,00 — evidências medidas no repositório):**
+
+| Modelo local (Ollama, R$ 0/token) | Tarefa avaliada | Resultado medido | Fonte no repositório |
+|---|---|---|---|
+| **Qwen 2.5 7B** | Triagem sintética (`dev` 60 + `holdout2` 40) | **95,0%** no `dev`, **87,5%** no `holdout2`, **0 subtriagens**, **0 emergências perdidas**, ~34 s/caso | `trabalho/entregas/MEDGEMMA2_VIABILIDADE.md` |
+| **MedGemma 2 E4B q4** (contexto padrão 4096 + pensamento ligado) | Orientações pós-consulta (12 teleconsultas) | **4/12 JSONs válidos**, recall 27,8%, ~111 s/caso; **0 itens perigosos aprovados** (travas seguraram) | `trabalho/entregas/MEDGEMMA2_VIABILIDADE.md` |
+| **MedGemma 2 E4B q4** (`num_ctx=16384`, `think=false`) | Diagnóstico situacional do território (3 territórios sintéticos) | **3/3 JSONs válidos**, **0 números fora da entrada**, **4/4 eixos SUS**, mediana **12,56 s**, R$ 0,00 *(1 troca semântica de ano `339` de 2023→2025 reforça revisão humana obrigatória)* | `trabalho/tarefas_extras/DIAGNOSTICO_MODELOS.md` |
+
+- **Quando vale GPU local vs. API:** para 1 a 10 UBS, a API mascarada (~R$ 32–320/mês) é muito mais barata que alugar ou manter servidor com GPU de 24 GB; o modelo local (Ollama) compensa quando o município/consórcio já dispõe de GPU própria, concentra dezenas de UBS ou exige política de zero tráfego externo (mesmo mascarado).
+
+---
+
+### Tema 10 — Outras linhas de cuidado: Diabetes Mellitus (C4) e Pré-natal (C3)
+
+#### Fontes oficiais e código-fonte auditado (04/12/2026)
+- **Portaria GM/MS nº 3.493/2024 (Componente de Qualidade da APS — Anexo V e Notas Metodológicas SAPS/MS):**
+  - **Indicador C3 — Cuidado na Gestação e Puerpério:** consultas de pré-natal com início precoce, exames (sorologias/glicemia), vacinação (dTpa), visitas domiciliares do ACS e consulta puerperal (`oficial`).
+  - **Indicador C4 — Cuidado da Pessoa com Diabetes:** registro CID-10/CIAP-2 no PEC, consultas médicas/enfermagem periódicas, exames de monitoramento (hemoglobina glicada — HbA1c), aferição de parâmetros clínicos e visitas do ACS (`oficial`).
+  - **Indicador C5 — Cuidado da Pessoa com Hipertensão:** já coberto no MVP (`oficial`).
+  - Fonte: [Ministério da Saúde — SAPS / Notas Metodológicas do Componente de Qualidade](https://www.gov.br/saude/pt-br/composicao/saps/publicacoes/fichas-tecnicas) (acesso 04/12/2026).
+- **Auditoria direta da base de código (`base/app/` = 7.378 linhas em 29 arquivos; `base/web/acolhe/` = 11.164 linhas; `base/docs/LINHAS_DE_CUIDADO.md`):**
+
+| Camada do sistema | Reaproveitado direto (agnóstico de linha) | Específico por linha (precisa criar/adaptar) |
+|---|---|---|
+| **Backend (`base/app/`, 7.378 LOC)** | **~70–75% reaproveitado:** `linhas.py` (40), `sessao.py` (143), `identificacao.py` (210), `persistencia.py` (60), `audit.py` (62), `pii.py` (102), `extract.py` (164), `extract_regex.py` (35), `llm.py` (379), `uso_ia.py` (131), `entrada_publica.py` (95), `videochamada.py` (1.004), `lembretes.py` (236), `email_retorno.py` (88), `saude.py` (86), `painel.py` (267), `diagnostico_territorio.py` (925), `rag.py` (79), `config.py` (52), `rules.py` (45) = **4.203 LOC 100% agnósticas** + núcleo de roteamento/fila em `main.py` (1.523 LOC, parametrizando campos específicos como `pa_referida`) | **~25–30% específico:** `configs/triagem_<linha>.yaml` + `configs/acolhe_<linha>.yaml`; módulo de decisão equivalente a `triagem.py` (316 LOC — `decidir`, `destino`, `barreira_acesso`); filtros de `conversa.py` (342 LOC) e `fora_da_linha.py` (33 LOC); códigos CIAP-2/CID/SNOMED em `pec.py` (207 LOC) e `fhir.py` (74 LOC); prompts/seções clínicas de `orientacoes.py` (371 LOC) e `resumo_consulta.py` (309 LOC) |
+| **Frontend (`base/web/acolhe/`, 11.164 LOC)** | Estilos acessíveis (`styles.css` 1.956), motor de vídeo (`videochamada.js` 1.181, `jitsi.js` 597), lembretes/push (`lembretes.js` 98, `sw.js` 22), estrutura de fila, painel e guia | Textos de perguntas, figuras ilustrativas de sinais de alarme, campos específicos (glicemia/HbA1c ou IG/movimentação fetal em vez de PA) em `paciente.js`, `app.js`, `cuidado.js`, `guia.html` |
+| **Validação clínica e segurança (gargalo principal)** | Fluxo de fase sombra, portão de qualidade (`0 subtriagem`, `0 emergência perdida`), consentimento e aprovação por hash | **O trabalho mais difícil NÃO é código:** validação por médico de família/endocrinologista/obstetra; definição de sinais de alarme imediatos sem IA (**DM2:** hipoglicemia grave/confusão, vômitos/cetoacidose, pé diabético com infecção/isquemia; **Pré-natal:** sangramento vaginal, cefaleia/escotomas/PA alta [pré-eclâmpsia], perda de líquido, redução de movimentos fetais); criação de conjuntos `dev` + `holdout` sintéticos auditados e aprovação no portão antes do piloto |
+
+- **Limitação arquitetural atual (`base/docs/LINHAS_DE_CUIDADO.md`):** hoje o processo aceita **uma linha ativa por processo** (`ACOLHE_LINHA=has`). Para rodar HAS + DM2 + Pré-natal na mesma UBS sem subir três processos separados, será preciso evoluir o roteamento para selecionar a linha por episódio na entrada (`linha_id` já é salvo em cada episódio — `LINHAS_DE_CUIDADO.md:5`).
+
+---
+
+## Fechamento para a Banca
+
+### Slide 7 em 30 segundos (roteiro falado — ~85 palavras)
+
+> *"Na UBS, o AcolheAPS não exige hardware novo nem aplicativo: a equipe usa o navegador do computador do e-SUS e o paciente usa o próprio celular — ou o modo assistido com o ACS para os 30% de idosos sem internet. Um servidor municipal de **US$ 47/mês** (cotado em São Paulo) atende várias UBS; a IA custa **R$ 0,017 por acolhimento** e **R$ 0,013 por teleconsulta** (medido), cerca de **R$ 32/mês por UBS** (estimado) — uma única internação evitada em Goiânia (**R$ 3.669** na tabela SUS) equivale a cerca de **9 anos** dessa IA. Com teto mensal, troca de modelo por variável e código simples em Python e Docker, o município começa num piloto sombra sem lock-in."*
+
+*(Todos os números acima conferem 100% com o build e medições de 04/12/2026: `custo_2026-12-04.json`, `DEPLOY_ONLINE.md`, `numeros_goiania.md`, PNAD Contínua TIC 2024.)*
+
+---
+
+### 6 Perguntas da Banca (respostas curtas + fonte que prova)
+
+#### 1. Gestão Pública — *"Quanto isso custa de verdade para a prefeitura, de onde sai o dinheiro agora que o Informatiza APS acabou, e como contratamos sem travar na licitação?"*
+- **Resposta curta (25 s):** O gasto medido de IA é R$ 0,017 por acolhimento e R$ 0,013 por teleconsulta — cerca de R$ 32/mês numa UBS com 1.600 hipertensos ativos (estimado), com teto mensal configurável (`ACOLHE_TETO_IA_MES`). A VM de referência em São Paulo custa US$ 47,39/mês (~R$ 284/mês) e pode ser rateada entre várias UBS ou por consórcio regional. Como o Informatiza APS foi revogado pela Portaria 3.493/2024, o financiamento hoje conversa com o **Componente de Qualidade C5** (Portaria 3.493/2024), o **Programa SUS Digital** (Portaria 3.232/2024 + PAISD) e **Consórcios** (Lei 11.107/2005). Para contratar piloto com segurança jurídica, existe o **CPSI da LC 182/2021** (até R$ 1,6 milhão com contratação subsequente sem nova licitação).
+- **Prova / fonte:** `trabalho/entregas/medicoes/custo_2026-12-04.json`, `trabalho/entregas/DEPLOY_ONLINE.md` (OCI SKUs B93113/B93114/B91961), `base/app/uso_ia.py`, Portaria GM/MS 3.493/2024, Portaria GM/MS 3.232/2024 e LC 182/2021 art. 13–15 (ver Temas 4 e 5 acima).
+
+#### 2. Assistência — *"Na UBS a consulta dura 6 minutos e quase metade dos desconectados tem 60+ anos. Isso não exclui o idoso nem cria mais trabalho ou risco jurídico na teleconsulta?"*
+- **Resposta curta (25 s):** A literatura confirma consultas médias de 6,1 a 7,1 min na APS brasileira (Irving *BMJ Open*) e a PNAD TIC 2024 mostra 30,2% dos 60+ fora da internet. Por isso desenhamos dois pilares: primeiro, o paciente sem smartphone ou com baixa escolaridade entra pelo **modo assistido** com o ACS ou familiar, além de áudio falado ("Ouvir"), voz e atendimento presencial normal; segundo, o médico recebe resumo, SOAP de 1 clique e rascunho de orientações já montados com evidência literal — e a regra dos 180 dias (CFM 2.314/2022 art. 6º § 3º) **alerta a equipe e inclui retorno presencial sem bloquear o atendimento**.
+- **Prova / fonte:** Irving et al., *BMJ Open* 2017; IBGE PNAD Contínua TIC 2024; Res. CFM 2.314/2022 art. 6º § 3º; `base/app/triagem.py`, `base/app/pec.py`, `base/web/acolhe/paciente.js` e decisão PR #22 em `trabalho/tarefas_extras/MATERIAL_CANONICO.md` (ver Temas 2, 3 e 6).
+
+#### 3. Tecnologia — *"Qual é o gargalo real para sair de 1 UBS para toda Goiânia (100+ UBS) e como vocês integram no e-SUS PEC e na RNDS?"*
+- **Resposta curta (25 s):** Medimos localmente na porta `8854` com `LLM_PROVIDER=mock`: até 1.000 casos e 2 UBS simultâneas tivemos **0 erros**, isolamento 100% preservado e HTTP 429 validado. Mas o estresse (`c=24`) provou com transparência o limite do MVP: hoje o backend roda em 1 worker com SQLite e `audit.py` lê o `audit.jsonl` inteiro a cada escrita (`O(N)`), levando o painel a p95 de 6,85 s sob carga mista intensa. Para escalar a Goiânia (~75–107 UBS), o caminho já mapeado é **PostgreSQL + Redis + réplicas stateless + pool de ASR**. Na interoperabilidade, hoje entregamos cópia **SOAP de 1 clique** e exportação **FHIR R4** (`GET /api/acolhe/fila/{id}/fhir`); no piloto, acoplamos LEDI/Thrift do e-SUS e credenciamento mTLS da RNDS com a secretaria.
+- **Prova / fonte:** `base/tools/carga.py`, `base/app/audit.py:18-48`, `base/app/persistencia.py`, `base/app/fhir.py`, `trabalho/entregas/ESCALABILIDADE.md` e Guia oficial RNDS (`fhir.saude.gov.br`) (ver Temas 3, 7 e 8).
+
+#### 4. Healthtech — *"A Anvisa não enquadra triagem com IA como dispositivo médico (SaMD)? E o que acontece se o provedor de IA subir o preço, cair ou vazar dado pessoal?"*
+- **Resposta curta (25 s):** Sim — somos transparentes quanto à **RDC 657/2022 da Anvisa**: a aba de diagnóstico territorial trabalha só com agregados (fora de SaMD), mas o módulo clínico de acolhimento/suporte à decisão precisa de consulta formal de enquadramento e validação clínica na Fase 0 do piloto antes de uso assistencial rotineiro. Sobre LGPD e lock-in: nomes e identificadores são mascarados **localmente** (regex + BERTimbau NER) antes de qualquer chamada externa, a IA não decide prioridade nem dose, o sistema degrada com segurança para revisão manual se a IA cair ou bater o teto, e trocar para modelo local (**Qwen 7B** na triagem ou **MedGemma 2 E4B** com `num_ctx=16384` no território, R$ 0/token) é uma variável de ambiente condicionada ao portão automático de qualidade (`0 subtriagem`).
+- **Prova / fonte:** Anvisa RDC 657/2022; `base/app/pii.py`, `base/app/llm.py`, `base/eval/portao.py`, `trabalho/entregas/MEDGEMMA2_VIABILIDADE.md`, `trabalho/tarefas_extras/DIAGNOSTICO_MODELOS.md` e `trabalho/entregas/IMPLANTACAO_PILOTO_CUSTOS.md` §3 (ver Temas 6 e 9).
+
+#### 5. Investimento — *"Isso vira negócio sustentável ou morre quando acabar o desafio? E qual o esforço para expandir além de hipertensão?"*
+- **Resposta curta (25 s):** Há três caminhos compatíveis — bem público apoiado pelo CEIA Saúde, consórcio regional rateado ou spin-off contratável via CPSI/SaaS municipal com SLA, hospedagem e atualização de modelos (a escolha da licença — Apache-2.0 ou AGPL-3.0 — está mapeada como decisão aberta do time). O *unit economics* é muito favorável (~R$ 0,24/hipertenso/ano de IA medida), e cerca de **70–75% do backend** (4.203 linhas puramente agnósticas + núcleo de `main.py`, vídeo, auditoria, mascaramento, painel e diagnóstico) já é reaproveitado diretamente para **Diabetes (C4)** e **Pré-natal (C3)** via registro plugável (`ACOLHE_LINHA`), ficando o esforço principal concentrado onde deve estar: validação clínica das regras e sinais de alarme.
+- **Prova / fonte:** `base/app/linhas.py`, `base/docs/LINHAS_DE_CUIDADO.md`, `trabalho/entregas/VIABILIDADE_ESCALA_DOSSIE.md` §8, Portaria GM/MS 3.493/2024 (C3/C4/C5) e LC 182/2021 (ver Temas 5 e 10).
+
+#### 6. Pergunta Surpresa — *"Vocês não testaram com nenhum paciente ou médico real da UBS, nem gravam direto no PEC. Por que a banca deveria acreditar que o médico vai aderir e que o piloto funciona?"*
+- **Resposta curta (25 s):** Exatamente porque não prometemos o que não testamos — seguir o rigor ético da LGPD, da CFM 2.454/2026 e do edital exige não expor paciente real a um protótipo sem CEP/CONEP e validação clínica. Em vez de afirmar adesão no papel, colocamos no próprio produto os mecanismos que **provam ou refutam** a adesão no piloto: fase **sombra de 8 semanas** (a equipe decide como hoje, o app só mede concordância e tempo), indicador automático de **% de rascunhos aprovados sem edição** e tempo até aprovação no painel (`painel.py`), pergunta de 1 toque **"Foi fácil?"** para o paciente, e **regra de parada imediata** se qualquer emergência falhar. O piloto só avança se os dados reais da UBS provarem ganho de tempo e segurança.
+- **Prova / fonte:** `trabalho/entregas/IMPLANTACAO_PILOTO_CUSTOS.md` §3–§4 e §7, `base/app/painel.py`, `trabalho/entregas/VIABILIDADE_ESCALA_DOSSIE.md` §4–§5 e `trabalho/tarefas_extras/MATERIAL_CANONICO.md` (edital itens 14 e 26).
