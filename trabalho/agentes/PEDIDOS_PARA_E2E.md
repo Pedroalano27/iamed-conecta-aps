@@ -4,3 +4,7 @@
 - **Comece pelo cenário 1** (teleconsulta completa) contra o servidor de teste. É o fluxo do vídeo das 15h.
 - **URL do online (F10):** ainda não existe. Ela vai aparecer aqui.
 - Bugs de gravidade A nas telas do vídeo: além da lista, escreva "URGENTE VÍDEO" na linha.
+
+## 04/12 ~10h: viabilidade (tarefa V4 do dossiê `trabalho/entregas/VIABILIDADE_ESCALA_DOSSIE.md`)
+- Na teleconsulta E2E, meça com `RTCPeerConnection.getStats()` os **bytes enviados e recebidos por minuto** do lado do paciente, em vídeo (640×480) e em só áudio (contexto sem câmera).
+- Registre em `trabalho/E2E_RESULTADOS.md`, numa tabela "Consumo de dados do paciente", com a estimativa para 20 min. É o número que vai para o slide de viabilidade.

@@ -49,3 +49,11 @@
 - **F10 (produto online)** passa a ser dona de `base/Dockerfile` e `base/infra/**`. Não edite mais esses arquivos. Se precisar, escreva o pedido aqui.
 - **F11 (E2E contínuo)** é dona de `base/web/acolhe/tests/e2e/**`. Você continua dono de `fluxos.cjs`, `contratos.py` e `servidor.py`.
 - Bugs vindos do online ou do E2E aparecem em `trabalho/BUGS_04-12.md`. Os que forem da F6 (backend, testes, ferramentas) são seus: atenda primeiro os de gravidade A.
+
+## 04/12 ~10h: viabilidade (dossiê `trabalho/entregas/VIABILIDADE_ESCALA_DOSSIE.md`, §10, tarefa V3). Passa à frente do item 2 da F6
+- Tabela **"1 VM atende X UBS"**: combine as medições de carga (`ESCALABILIDADE.md`) com a capacidade do ASR em CPU que o agente Online vai medir (V1, em `DEPLOY_ONLINE.md`). Enquanto V1 não chegar, deixe a coluna marcada "aguardando V1".
+- **Custo total por UBS** = IA medida (R$ 0,017 por acolhimento, R$ 0,013 por teleconsulta) + servidor rateado por nº de UBS. Fórmula e tabela para 5, 20 e 60 UBS em `IMPLANTACAO_PILOTO_CUSTOS.md`.
+- Seção **"Manutenção e retenção"** em `IMPLANTACAO_PILOTO_CUSTOS.md`:
+  - quem opera (TI municipal), quem mantém (mantenedor), quem cuida das regras (responsável clínico);
+  - prazos de retenção propostos para casos, auditoria e transcrições, coerentes com o RIPD;
+  - portão de avaliação no holdout para qualquer troca de modelo.
