@@ -1096,6 +1096,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     else $("conversa-texto").focus();
   };
   updateModeIndicator();
+  textosIdentificacao();
   async function load() {
     const startBtn = $("iniciar-perguntas");
     startBtn.disabled = true;
