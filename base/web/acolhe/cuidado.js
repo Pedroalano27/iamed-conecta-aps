@@ -545,7 +545,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       if (lista) {
         const meds = ep.medicoes || [];
         lista.innerHTML = meds.length
-          ? `<ul class="reasons">${meds.slice(-5).reverse().map(m => `<li><strong>${esc(m.valor)} mmHg</strong> · ${esc(m.motivo || m.alerta)}</li>`).join("")}</ul>`
+          ? `<ul class="reasons">${meds.slice(-5).reverse().map(m => `<li><strong>${esc(m.valor)} mmHg</strong> · ${esc(({ prioritario: "fora da faixa segura: a equipe foi avisada", atencao: "acima da meta: a equipe vai acompanhar", elevada: "um pouco acima da meta", normal: "dentro da faixa esperada" })[m.alerta] || "registrada")}</li>`).join("")}</ul>`
           : '<p class="muted">Nenhuma aferição registrada ainda.</p>';
       }
     }
@@ -579,7 +579,10 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
         const res = await api("/api/paciente/medicoes", { tipo: "pa", valor, observacao: obs });
         if ($("medicao-valor")) $("medicao-valor").value = "";
         if ($("medicao-obs")) $("medicao-obs").value = "";
-        feedback("medicao-status", `Aferição ${res.medicao.valor} mmHg registrada.`, "success");
+        const critica = res.medicao.alerta === "prioritario";
+        feedback("medicao-status", critica
+          ? `Aferição ${res.medicao.valor} mmHg registrada. Esse valor está fora da faixa segura: a equipe da UBS foi avisada e deve entrar em contato hoje. ${res.alerta_192 || ""}`
+          : `Aferição ${res.medicao.valor} mmHg registrada.`, critica ? "error" : "success");
         await carregar(false);
       } catch (err) { feedback("medicao-status", err.message, "error"); }
     };

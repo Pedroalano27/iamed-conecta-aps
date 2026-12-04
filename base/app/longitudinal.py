@@ -474,6 +474,10 @@ def rotas(
             if avaliado["alerta"] == "prioritario":
                 if triagem.ORDEM.index(dec["prioridade"]) > 1:
                     dec["prioridade"] = "prioritario"
+                    dec.setdefault("motivos", []).append({
+                        "nivel": "prioritario", "regra": "medicao_domiciliar",
+                        "detalhe": f"Aferição em casa: {avaliado['motivo']}", "fonte": "configs/triagem_has.yaml (limiares)",
+                    })
                 caso["status"] = "aguardando_revisao"
                 dec.setdefault("tarefas", []).append({
                     "para": "Enfermagem",
