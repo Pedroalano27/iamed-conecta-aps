@@ -60,3 +60,11 @@ Não mexam em `base/web/acolhe/painel.html`, `painel.js` nem `sw.js`: o orquestr
 - **Por quê:** a API devolve o mesmo caso e link para o mesmo corpo e chave, mesmo após reinício do servidor. A chave permite recuperar o link e deve ficar apenas em memória na página, inclusive no modo assistido. Guardar fora de logs, URL e armazenamento do navegador.
 - **Contrato:** `POST /api/acolhe/entrada` continua com a resposta atual. O servidor devolve 409 se uma chave já registrada chegar com respostas diferentes e 410 se o link original tiver vencido. Os dois erros usam `detail` em português. O controle de cota e o alerta local de 192 seguem aplicáveis.
 - **Acompanhamento:** `GET /api/acolhe/fila` passou a incluir `lembrete_ativo` e `lembrete_enviado_em` para o consumo já preparado em `initFollowup`.
+
+## 2026-12-04 01:45 — Claude (pedido do Pedro): usabilidade do MÉDICO na teleconsulta
+O médico também é usuário. Na tela de teleconsulta, ele precisa ver ao mesmo tempo:
+- o vídeo;
+- o resumo pré-consulta (com nome, idade, motivo, alarmes, PA e remédios);
+- o estado da transcrição.
+
+Isso sem rolar a página no notebook (1366×768). Os rascunhos depois da chamada precisam de ações claras: editar, conferir o trecho, aprovar e enviar. Mostre "o paciente ainda não vê" bem visível até a aprovação.

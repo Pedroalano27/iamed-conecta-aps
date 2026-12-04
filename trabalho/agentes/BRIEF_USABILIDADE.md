@@ -31,3 +31,6 @@ Se precisar de algo deles, escreva em `PEDIDOS_PARA_ANTIGRAVITY.md` ou `PEDIDOS_
 - Sem bibliotecas externas, CDN ou fontes de fora.
 - O Antigravity da teleconsulta pode estar editando `styles.css` (no bloco dele) ao mesmo tempo. Faça trocas pequenas e localizadas e releia o arquivo antes de cada edição.
 - O laço testa e **commita sozinho** cada rodada verde. Não precisa mandar nada para o Claude.
+
+## Profissional de saúde = metade da nota de usabilidade (04/12 01:45)
+Enfermagem e médico usam `fila`, `caso`, `acompanhamento` e `painel` com pressa. Avalie essas telas com o mesmo rigor do paciente: tempo até a decisão, nada repetido, nada de jargão técnico ("API", "status"), as fontes (formulário e relato) sempre claras e as divergências destacadas. A tela de teleconsulta é do Antigravity da teleconsulta: sugestões para ela vão para `PEDIDOS_PARA_ANTIGRAVITY.md`.
