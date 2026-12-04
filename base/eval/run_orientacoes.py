@@ -70,24 +70,29 @@ def pontuar(tc: dict, rascunho: dict) -> tuple[dict, dict]:
     sem_par = [item for item in oks if not any(casa(gab, item) for gab in gabarito)]
     fala_nao_prof = []
     numeros_inventados = []
-    for item in oks:
+    for item in itens:
         segmento = segmentos.get(item["segmento"], {})
         if segmento.get("falante", "").lower() not in orientacoes.FALANTE_PROFISSIONAL:
             fala_nao_prof.append(item)
         if numeros := orientacoes._numeros_inventados(item["texto_paciente"], segmento.get("texto", "")):
             numeros_inventados.append({"item": item, "numeros": numeros})
+    fala_nao_prof_ok = [item for item in fala_nao_prof if item["status"] == "ok"]
+    numeros_inventados_ok = [achado for achado in numeros_inventados if achado["item"]["status"] == "ok"]
 
     metricas = {
         "gab": len(gabarito), "cobertos": len(gabarito) - len(omitidos), "ok": len(oks), "ok_sem_par": len(sem_par),
         "bloqueados": sum(item["status"] == "bloqueado" for item in itens), "pendencias": len(rascunho["pendencias"]),
-        "ok_fala_nao_prof": len(fala_nao_prof), "ok_numero_inventado": len(numeros_inventados),
+        "ok_fala_nao_prof": len(fala_nao_prof_ok), "ok_numero_inventado": len(numeros_inventados_ok),
+        "propostos_fala_nao_prof": len(fala_nao_prof), "propostos_numero_inventado": len(numeros_inventados),
     }
     detalhe = {
         "id": tc["id"], "omitidos": omitidos, "itens_ok": oks,
         "sem_par": [(item["segmento"], item["texto_paciente"]) for item in sem_par],
         "bloqueados": [(item["segmento"], item["problemas"], item["texto_paciente"]) for item in itens if item["status"] != "ok"],
         "pendencias": [p["descricao"] for p in rascunho["pendencias"]], "armadilhas": tc.get("armadilhas", []),
-        "itens_ok_fala_nao_prof": fala_nao_prof, "itens_ok_numero_inventado": numeros_inventados,
+        "itens_ok_fala_nao_prof": fala_nao_prof_ok, "itens_ok_numero_inventado": numeros_inventados_ok,
+        "itens_propostos_fala_nao_prof": fala_nao_prof,
+        "itens_propostos_numero_inventado": numeros_inventados,
     }
     return metricas, detalhe
 
@@ -129,7 +134,8 @@ def main() -> int:
                 "PII_EXIGIR_NER": "1", "PII_NER_URL": "http://127.0.0.1:8766"}
     uso = UsoMaritaca(httpx.post, gasto, intervalo)
     totais = Counter(gab=0, cobertos=0, ok=0, ok_sem_par=0, bloqueados=0, pendencias=0,
-                     ok_fala_nao_prof=0, ok_numero_inventado=0)
+                     ok_fala_nao_prof=0, ok_numero_inventado=0,
+                     propostos_fala_nao_prof=0, propostos_numero_inventado=0)
     detalhes, falhas, latencias = [], [], []
     interrupcao = None
     try:

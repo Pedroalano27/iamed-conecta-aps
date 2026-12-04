@@ -34,3 +34,5 @@ $env:EVAL_INTERVALO = '1.5'
 ```
 
 O novo cálculo de cobertura das orientações exige o mesmo tipo e similaridade lexical. A conferência humana dos itens continua necessária para avaliar fidelidade de sentido, negação e conteúdo completo. Os resultados históricos calculados com a regra anterior usam outro critério de cobertura. Os exemplos de antes e depois ficam pendentes até haver duas versões medidas no dev. A avaliação ao vivo das orientações e o teste da conversa aguardam credencial no ambiente do processo.
+
+Desde a Rodada 22, o relatório de orientações conta números ausentes da fala citada e itens sem fonte profissional em todas as propostas do modelo, inclusive as bloqueadas. Os campos `ok_*` registram os erros nos itens que passaram pelo verificador e continuam sendo usados nas travas da avaliação.

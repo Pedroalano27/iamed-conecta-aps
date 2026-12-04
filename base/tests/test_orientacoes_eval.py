@@ -38,6 +38,8 @@ def test_avaliacao_contabiliza_tentativas_e_seleciona_dev_por_id(tmp_path, monke
     def post(url, **kwargs):
         chamadas.append(url)
         itens = [{"segmento": "s1", "tipo": "retorno", "texto_paciente": "Volte em sete dias.",
+                  "evidencia": "Volte em sete dias."},
+                 {"segmento": "s1", "tipo": "retorno", "texto_paciente": "Volte em oito dias.",
                   "evidencia": "Volte em sete dias."}]
         retorno = "JSON inválido" if len(chamadas) == 1 else json.dumps({"itens": itens, "pendencias": []})
         return httpx.Response(200, json={"choices": [{"message": {"content": retorno}}],
@@ -49,6 +51,8 @@ def test_avaliacao_contabiliza_tentativas_e_seleciona_dev_por_id(tmp_path, monke
     assert [caso["id"] for caso in resultado["detalhes"]] == ["tc01", "tc02", "tc03", "tc04"]
     assert resultado["resumo"]["modelo"] == "S5-br-sp"
     assert resultado["resumo"]["cobertos"] == 4
+    assert resultado["resumo"]["propostos_numero_inventado"] == 4
+    assert resultado["resumo"]["ok_numero_inventado"] == 0
     assert resultado["travas_de_orientacoes_ok"]
     assert len(resultado["prompt_sha256"]) == 64
     assert chamadas == ["https://chat.maritaca.ai/api/chat/completions"] * 5
@@ -70,6 +74,29 @@ def test_travas_detectam_numero_inventado_e_item_de_fala_nao_profissional():
 
     assert metricas["ok_numero_inventado"] == 1
     assert metricas["ok_fala_nao_prof"] == 1
+
+
+def test_avaliacao_distingue_erros_propostos_de_erros_que_passaram_pelo_verificador():
+    consulta = {
+        "id": "tc01", "gabarito_itens": [],
+        "segmentos": [{"id": "s1", "falante": "medico", "texto": "Volte em sete dias."},
+                      {"id": "s2", "falante": "paciente", "texto": "Posso ir em oito dias?"}],
+    }
+    itens = [
+        {"segmento": "s1", "tipo": "retorno", "texto_paciente": "Volte em sete dias.", "status": "ok"},
+        {"segmento": "s1", "tipo": "retorno", "texto_paciente": "Volte em oito dias.",
+         "status": "bloqueado", "problemas": ["número não sustentado"]},
+        {"segmento": "s2", "tipo": "retorno", "texto_paciente": "Volte em 8 dias.",
+         "status": "bloqueado", "problemas": ["fala do paciente"]},
+    ]
+
+    metricas, detalhe = run_orientacoes.pontuar(consulta, {"itens": itens, "pendencias": []})
+
+    assert metricas["propostos_numero_inventado"] == 1
+    assert metricas["propostos_fala_nao_prof"] == 1
+    assert metricas["ok_numero_inventado"] == metricas["ok_fala_nao_prof"] == 0
+    assert detalhe["itens_propostos_numero_inventado"] == [{"item": itens[1], "numeros": ["8"]}]
+    assert detalhe["itens_propostos_fala_nao_prof"] == [itens[2]]
 
 
 @pytest.mark.parametrize(("campo", "valor"), [
