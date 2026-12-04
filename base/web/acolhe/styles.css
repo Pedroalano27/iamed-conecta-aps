@@ -305,6 +305,7 @@ input[type="checkbox"] {
 .patient-top h1 { font-size: var(--size-heading); margin: 0; }
 .patient-top button { font-size: var(--size-small); }
 .patient-progress { margin: .45rem 0 .85rem; }
+.step-caption { margin: 0 0 .3rem; font-size: var(--size-small); font-weight: 700; color: var(--brand); }
 #progresso { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; }
 #progresso span { height: 8px; border: 1px solid var(--control-line); border-radius: var(--radius); }
 #progresso[data-step="1"] span:first-child,
@@ -324,10 +325,11 @@ input[type="checkbox"] {
 .choice-stack button { width: 100%; }
 .patient-page [aria-pressed="true"] {
   border-color: var(--brand);
-  background: var(--soft);
-  outline: 1px solid var(--brand);
-  outline-offset: -3px;
+  background: var(--brand);
+  color: var(--white);
 }
+
+.patient-page [aria-pressed="true"]:hover { background: var(--ink); border-color: var(--ink); color: var(--white); }
 
 .patient-page [aria-pressed="true"]:focus-visible {
   outline: 3px solid var(--brand);
@@ -337,25 +339,30 @@ input[type="checkbox"] {
 /* Conversa com o assistente (acolhimento guiado e dúvidas sobre a orientação) */
 .chat-log { display: grid; gap: .6rem; max-height: 55vh; overflow-y: auto; padding: .25rem; margin: .65rem 0; }
 .chat-log:empty { display: none; }
-.chat-msg { max-width: 92%; padding: .65rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--white); }
+.chat-msg { max-width: 92%; padding: .65rem .85rem; border: 1px solid var(--control-line); border-radius: var(--radius-panel); background: var(--white); }
 .chat-msg p { margin: 0 0 .3rem; }
 .chat-msg p:last-child { margin-bottom: 0; }
-.chat-msg.chat-assistente { justify-self: start; background: var(--soft); border-color: var(--soft); }
+.chat-msg.chat-assistente { justify-self: start; background: var(--soft); border-color: var(--control-line); border-left: 4px solid var(--brand); }
 .chat-msg.chat-pessoa { justify-self: end; background: var(--white); }
 .chat-quem { font-size: var(--size-small); font-weight: 700; color: var(--muted); }
 .chat-fonte { color: var(--muted); border-left: 3px solid var(--brand); padding-left: .5rem; }
-.chat-ouvir { min-height: 36px; padding: .1rem .3rem; font-size: var(--size-small); }
+.chat-ouvir { min-height: 44px; padding: .35rem .65rem; font-size: var(--size-small); }
 .chat-digitando { color: var(--muted); font-style: italic; margin: 0; }
-.chat-suggestions { display: flex; flex-wrap: wrap; gap: .45rem; margin: .35rem 0; }
+.chat-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: .5rem 0; }
 .chat-suggestions:empty { display: none; }
-.chip-button { min-height: 44px; border-radius: 999px; padding: .35rem .9rem; }
+.chat-suggestions-label { flex: 1 0 100%; }
+.chip-button { min-height: 48px; border-radius: 999px; padding: .4rem .95rem; }
 .chat-form { display: grid; grid-template-columns: 1fr auto; gap: .5rem; align-items: end; margin: .5rem 0; }
 .chat-form label:not(.sr-only) { grid-column: 1 / -1; }
 .chat-form textarea, .chat-form input { width: 100%; }
 .chat-confirm { border: 2px solid var(--red); background: var(--red-paper); border-radius: var(--radius-panel); padding: .85rem; margin: .65rem 0; }
 .chat-confirm h3 { margin-top: 0; }
-.help-box { border-left: 4px solid var(--blue); background: var(--blue-paper); padding: .65rem .85rem; margin: .5rem 0; border-radius: var(--radius); }
+.help-box { border-left: 4px solid var(--blue); background: var(--blue-paper); padding: .75rem .9rem; margin: .55rem 0; border-radius: var(--radius); }
 .help-box p:empty { display: none; }
+.help-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .45rem 0; }
+.send-section { margin-top: 1.25rem; padding-top: 1rem; border-top: 2px solid var(--control-line); }
+.send-section[data-pronto="true"] { background: var(--soft); padding: 1rem; border-radius: var(--radius-panel); border: 2px solid var(--brand); }
+.send-heading { margin-bottom: .25rem; }
 .chat-transcript { padding-left: 1.2rem; margin: .5rem 0 0; }
 .chat-transcript li { margin-bottom: .35rem; }
 .chat-transcript .chat-assistente { color: var(--muted); background: none; }
@@ -629,9 +636,18 @@ dialog::backdrop { background: #202827aa; }
   }
 }
 
+@media (max-width: 480px) {
+  .chat-form { grid-template-columns: minmax(0, 1fr); }
+  .chat-form button { width: 100%; }
+}
+
 @media (max-width: 380px) {
   .patient-top h1 { font-size: 1.25rem; }
   .patient-top button { padding-inline: .2rem; gap: .3rem; }
+}
+
+@media (max-width: 360px) {
+  .mode-options, .patient-page .fact-actions { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {
