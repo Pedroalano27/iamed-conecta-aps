@@ -15,33 +15,34 @@ Esqueleto genérico, sem relação com o desafio específico (que ainda não era
 | `eval/` | Script de métricas e gerador de casos sintéticos | Equipe, antes do evento |
 
 ## Bibliotecas e serviços de terceiros
-FastAPI, Uvicorn, Pydantic, PyYAML, pypdf, rank-bm25, RapidFuzz, pandas/pyarrow, google-genai (Gemini API, modelo em `LLM_MODEL`),
-Ollama + Qwen2.5 (modelo aberto local, comparação), PyTorch, Hugging Face Transformers/Datasets, seqeval, faster-whisper/CTranslate2 (STT local, avaliação), jiwer (WER), Web Speech API do navegador (voz no MVP), System.Speech do Windows (voz sintética Microsoft Maria para gerar áudio de teste).
+FastAPI, Uvicorn, Pydantic, PyYAML, pypdf, rank-bm25, RapidFuzz, httpx, cryptography, pandas/pyarrow,
+**Maritaca AI** (API Sabiá, modelo principal **`S5-br-sp`**, com inferência e logs do modelo `br-sp` no Brasil, sem uso de dados da API para treino),
+google-genai (Gemini API, modelo em `LLM_MODEL`, avaliação comparativa),
+**Ollama + `qwen2.5:7b`** (modelo aberto local, plano B sem envio externo de dados),
+PyTorch, Hugging Face Transformers/Datasets, seqeval, **faster-whisper / CTranslate2** (ASR local `large-v3-turbo` em CPU/GPU, áudio apenas em memória), jiwer (WER), Web Speech API do navegador (voz no MVP), System.Speech do Windows (voz sintética Microsoft Maria para gerar áudio de teste).
 Fonte tipográfica Atkinson Hyperlegible Next (Braille Institute, licença SIL OFL 1.1; arquivos em `web/acolhe/fonts/`, obtidos do Fontsource).
-Jitsi Meet via docker-jitsi-meet (8x8/Jitsi, licença Apache 2.0), hospedado localmente em Docker; baixado pelo script `infra/jitsi/subir_jitsi.ps1`, não versionado no repositório.
-Modelos pré-treinados para o NER de dados pessoais: BERTimbau (neuralmind), BioBERTpt-clin (PUCPR), XLM-RoBERTa base (Meta).
-Ferramentas de desenvolvimento assistido: Claude Code (orquestração, backend), Codex (casos sintéticos de desenvolvimento, telas),
-Antigravity/Gemini (extração das regras dos protocolos com página, casos sintéticos de teste e holdout, teleconsultas sintéticas com gabarito).
-Modelos de LLM usados: gemini-3.5-flash-lite (triagem), gemini-3.1-flash-lite (rascunho de orientações e medição de tokens), Qwen2.5 7B/3B via Ollama (comparação local).
+**WebRTC 1:1** (sala de vídeo nativa ponto a ponto, sem gravação, com sinalização no servidor) e **Jitsi Meet** via `docker-jitsi-meet` (8x8/Jitsi, licença Apache 2.0, alternativa hospedada localmente em Docker pelo script `infra/jitsi/subir_jitsi.ps1`, não versionado).
+Modelos pré-treinados para o **NER de dados pessoais**: **BERTimbau** (neuralmind — modelo em produção no serviço local), BioBERTpt-clin (PUCPR) e XLM-RoBERTa base (Meta, avaliação comparativa).
+Ferramentas de desenvolvimento assistido: Claude Code (orquestração, revisão PO, backend), Codex (casos sintéticos de desenvolvimento, telas, escalabilidade, E2E),
+Antigravity/Gemini (extração das regras dos protocolos com página, casos sintéticos de teste e holdout, teleconsultas sintéticas com gabarito, auditoria LGPD/IA).
+Modelos de LLM usados: **Maritaca `S5-br-sp`** (principal em produção/demo), **`qwen2.5:7b` via Ollama** (plano B 100% local), `gemini-3.5-flash-lite` e `gemini-3.1-flash-lite` (comparação e medição de tokens).
 
 ## Desenvolvido DURANTE a competição (a partir de 02/12/2026, 20h)
 - Tarefa AcolheAPS (campos com estado presente/negado/não informado/contraditório): `configs/acolhe_has.yaml`
 - Regras de prioridade e local, com fonte por limiar: `configs/triagem_has.yaml`, `app/triagem.py` (o sistema só sobe a prioridade; baixar é humano, com justificativa)
 - Linha de base sem IA para comparação: `app/extract_regex.py`
 - Endpoints da jornada (entrada, fila, revisão, reclassificação, check-in): `app/main.py` (seção AcolheAPS)
-- Integração Gemini e Ollama: `app/llm.py`
-- Avaliação de triagem (concordância, subtriagem, supertriagem): `eval/run_triagem.py`
-- Telas AcolheAPS: `web/acolhe/`
-- NER de dados pessoais (fine-tune): `../ml/ner_pii/train_ner.py`
-- Números de Goiânia (SIH, SIM, Vigitel; só agregados): `../trabalho/numeros/`
-- Lacunas e confirmação de FATOS (doc. v2 §5.3): `app/triagem.py` (`lacunas`) e `POST /api/acolhe/{id}/fatos`
-- Rascunho de orientações pós-teleconsulta (doc. v2 §5.4, §9.7): `app/orientacoes.py`, com ancoragem por trecho, bloqueio de número inventado, pendências, aprovação por versão, confirmação reforçada, envio idempotente e descarte da transcrição; endpoints `/api/acolhe/{id}/orientacoes` e `/api/orientacoes/...`
-- Link do paciente sem conta (token por atendimento, orientação enviada e check-in): `app/main.py` (`/api/paciente/...`)
-- Sala de vídeo na teleconsulta e no link do paciente (nome sorteado pelo backend, sem gravação): `app/main.py` (`/api/acolhe/{id}/sala`), `web/acolhe/jitsi.js`, `infra/jitsi/` (scripts e config gerados com o Gemini e revisados pela equipe)
-- Avaliação do rascunho: `eval/run_orientacoes.py`, com teleconsultas sintéticas em `../trabalho/teleconsultas_sinteticas.json`
-- Serviço local do NER (só 127.0.0.1, não registra texto): `../ml/ner_pii/servico.py`, integrado em `app/pii.py` (NER e depois regex)
-- Avaliação de STT local com áudio sintético: `../ml/asr/sintetizar.ps1` e `../ml/asr/avaliar_asr.py`
-- Casos sintéticos: `../trabalho/casos_codex.json` (desenvolvimento) e `../trabalho/casos_teste_gemini.json` (teste), gabaritos PROPOSTOS por modelo e revisados por: (integrante de Medicina, preencher)
+- Integração Maritaca AI (`S5-br-sp`), Gemini e Ollama (`qwen2.5:7b`) + contabilidade/teto mensal de custo (`app/uso_ia.py`): `app/llm.py`
+- Conversa guiada de acolhimento, explicação de perguntas ("Não entendi") e tira-dúvidas ancorado nas orientações aprovadas: `app/conversa.py`
+- Identificação mínima do episódio e ocultamento determinístico de nome, nascimento, celular e e-mail antes do LLM/auditoria: `app/identificacao.py`
+- Persistência em SQLite (`app/persistencia.py`), sessões multi-UBS com limite de tentativas de PIN (`app/sessao.py`) e painel de indicadores (`app/painel.py`)
+- Videochamada WebRTC 1:1 com sala de espera, dupla concordância, captura em duas trilhas e pipeline pós-consulta: `app/videochamada.py`, `web/acolhe/videochamada.js` (e alternativa Jitsi em `web/acolhe/jitsi.js`)
+- Resumo clínico da teleconsulta exclusivo para o médico (ancorado por trecho): `app/resumo_consulta.py`
+- Exportação SOAP para registro manual no e-SUS PEC (`app/pec.py`) e HL7 FHIR R4 (`app/fhir.py`)
+- Lembretes de check-in via Web Push/VAPID sem conteúdo clínico (`app/lembretes.py`) e envio de links por SMTP sem texto clínico (`app/email_retorno.py`)
+- Serviço local do NER BERTimbau (só 127.0.0.1, não registra texto): `../ml/ner_pii/servico.py`, integrado em `app/pii.py` (NER com falha fechada `PII_EXIGIR_NER=1` + regex)
+- Serviço local de ASR (`faster-whisper large-v3-turbo`, só 127.0.0.1, áudio descartado em memória): `../ml/asr/servico.py`, `../ml/asr/sintetizar.ps1` e `../ml/asr/avaliar_asr.py`
+- Casos sintéticos: `../trabalho/casos_codex.json` (desenvolvimento), `../trabalho/casos_teste_gemini.json` (teste) e holdouts sintéticos, revisados clinicamente por João Pedro de Godoy Pitaluga (Medicina, UFG — protótipo não validado clinicamente)
 
 ## Fontes de dados
 - Documentos públicos: CAB 37 (Hipertensão, MS 2013), CAB 28 vol. I (Acolhimento, MS 2013), Portaria SAS/MS 221/2008 (ICSAP).

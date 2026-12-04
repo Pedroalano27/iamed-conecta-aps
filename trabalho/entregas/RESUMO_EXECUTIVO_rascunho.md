@@ -24,7 +24,7 @@ O MVP funciona de ponta a ponta com dados sintéticos e segue 5 passos.
 3. **Classificação por regra fixa.** A prioridade e o local seguem regras do CAB 28 e do CAB 37, cada limiar com sua fonte:
    - prioridade: imediato / prioritário / no dia / programado;
    - local: SAMU/UPA, UBS, teleconsulta ou agendamento.
-   A teleconsulta só entra se a última consulta presencial tiver sido há ≤180 dias (CFM 2.314/2022).
+   Pela Resolução CFM nº 2.314/2022 (art. 6º, § 3º), ficar 180 dias ou mais sem consulta presencial (ou sem data informada) não bloqueia a teleconsulta: o sistema avisa a equipe e inclui automaticamente nas orientações ao paciente a recomendação de acompanhamento presencial posterior na UBS.
 4. **Revisão.** Na fila, a enfermagem vê as evidências grifadas e as **lacunas** com a pergunta sugerida. Só um humano pode baixar a prioridade, e precisa justificar.
 5. **Teleconsulta e orientações.**
    - O médico abre a sala de vídeo. O paciente entra pelo link *Meu atendimento* e espera na **sala de espera** até ser admitido.
