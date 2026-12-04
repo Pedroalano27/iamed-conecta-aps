@@ -7,3 +7,4 @@ __pycache__/
 eval/*.resultado.json
 data/acolhe.db*
 data/vapid*
+eval/conversa.log
