@@ -669,3 +669,17 @@ dialog::backdrop { background: #202827aa; }
 #cuidado-alerta:empty { display: none; }
 .care-text h3 { margin: 1rem 0 .3rem; font-size: var(--size-subheading); color: var(--brand); }
 .care-text h3:first-child { margin-top: 0; }
+
+/* Painel da UBS (orquestrador): números grandes com rótulo e explicação; cor só reforça, o texto diz tudo. */
+.painel-bloco { margin-block: 1.5rem; }
+.painel-bloco h2 { font-size: var(--size-heading); margin-bottom: .6rem; }
+.painel-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .75rem; }
+.painel-numero { display: grid; gap: .2rem; align-content: start; padding: .8rem .9rem; background: var(--white); border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: var(--radius-panel); }
+.painel-numero strong { font-size: var(--size-title); line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.painel-rotulo { font-weight: 700; }
+.painel-numero.atencao { border-left-color: var(--orange); background: var(--orange-paper); }
+.painel-numero.critico { border-left-color: var(--red); background: var(--red-paper); }
+.painel-tabela { margin-top: .9rem; border-collapse: collapse; min-width: 18rem; }
+.painel-tabela caption { text-align: left; font-weight: 700; padding-bottom: .4rem; }
+.painel-tabela th, .painel-tabela td { padding: .45rem .7rem; border-bottom: 1px solid var(--line); text-align: left; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }

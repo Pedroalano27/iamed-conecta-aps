@@ -812,3 +812,7 @@ def api_auditoria(s: dict = Depends(sessao.clinico)):
 
 
 app.include_router(rotas_publicas)
+
+# Painel de gestão da UBS (só contagens agregadas; ver app/painel.py).
+from . import painel as _painel  # noqa: E402
+app.include_router(_painel.rotas(lambda: FILA, _verificar_silencio))

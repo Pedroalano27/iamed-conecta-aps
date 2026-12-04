@@ -2,3 +2,30 @@
 - **O quê:** incluir um grupo de testes de handlers para `cuidado.html` + `cuidado.js` em `base/web/acolhe/tests/fluxos.cjs` (sem token, estado aguardando + "Ver se já chegou", orientação publicada + toggle Ouvir/Parar, tira-dúvidas com `#duvidas-anuncio` + restauração de texto em erro + foco em `#cuidado-192` quando `r.alarme=true`, check-in com persistência do último valor + rollback em erro + "Piorei" fechando `#cuidado-video` e mostrando `#checkin-alerta-192`).
 - **Por quê:** `fluxos.cjs` já cobre todas as outras telas (`paciente`, `teleconsulta`, `index`, `caso`, `fila`, `acompanhamento`), mas ainda não exercita `cuidado.js`. Na Rodada 2 do Antigravity, fizemos melhorias de acessibilidade e segurança em `cuidado.html`/`cuidado.js` (ver `LOG_ANTIGRAVITY.md`) e seria ótimo manter regressão automatizada na suíte oficial.
 - **Onde:** `base/web/acolhe/tests/fluxos.cjs` (e, se quiser, checagens estáticas em `base/web/acolhe/tests/contratos.py`).
+
+## 2026-12-04 00:20 — (orquestrador / Pedro) PLANO DAS 36 H: estes passam na frente de tudo, nesta ordem
+Contexto: `trabalho/AVALIACAO_CRITERIOS_E_PLANO_36H.md`. Meta: subir "Qualidade e funcionamento do MVP" e "Escalabilidade". Para estes itens, a regra 10 ("nada de reescrita grande") fica relaxada: podem levar 2–3 rodadas, mas cada rodada termina verde.
+
+### P1 — Persistência em SQLite (os dados não podem sumir quando o servidor reinicia)
+- **O quê:** `FILA`, `EPISODIOS` (links do paciente), `RASC` (rascunhos/versões), `SESSOES` e o que mais estiver só em memória sobrevivem a um reinício do uvicorn.
+- **Sugestão de desenho** (simples e seguro; mude se achar melhor e explique no log):
+  - novo `base/app/persistencia.py`, com `sqlite3` da biblioteca padrão e sem ORM nem dependência nova;
+  - uma tabela `registros(colecao TEXT, chave TEXT, json TEXT, PRIMARY KEY(colecao, chave))`;
+  - carregar tudo no startup;
+  - gravar depois de cada requisição que muda estado (middleware em POST/PUT/PATCH/DELETE) e ao fim das BackgroundTasks, como gravação inteira das coleções numa transação. É pouco dado, então não precisa ser incremental.
+- **Onde fica o banco:** caminho em `ACOLHE_DB`. O padrão é `base/data/acolhe.db`; nos testes, `:memory:` ou `tmp_path`. Os testes existentes não podem ficar mais lentos nem compartilhar o banco.
+- **Sessões que vencem** continuam vencendo.
+- **Testes:** criar caso → "reiniciar" (recarregar o módulo ou chamar a carga de novo) → o caso, o link, o rascunho aprovado e a sessão de login ainda estão lá; a auditoria continua íntegra.
+- **Demo:** precisa existir um jeito de **zerar** (ex.: `POST /api/demo/zerar`, só para perfil clínico, ou um script em `base/tools/`), para gravar o vídeo partindo do zero.
+
+### P2 — Multi-UBS (escalabilidade)
+- Cada caso e cada sessão de login têm `ubs` (padrão `"UBS Demo Centro"`). O login de demo ganha a escolha da UBS e a fila mostra só a UBS da sessão.
+- **Mudança de HTML:** peça ao Antigravity o seletor no login (ids novos: `#login-ubs`).
+- A API só **acrescenta** campos; nada quebra.
+
+### P3 — Exportação para o e-SUS PEC
+- `GET /api/acolhe/fila/{id}/exportar` devolve: texto SOAP pronto para colar no PEC (S: queixa e relato mascarado; O: PA referida e sinais; A: prioridade com motivos; P: orientação aprovada, se houver) e um JSON estruturado com os mesmos campos e um código CIAP-2 sugerido, **marcado como sugestão** (K86 para hipertensão sem complicação).
+- Só para o perfil clínico. Registra `exportacao_pec` na auditoria.
+- **Mudança de HTML:** peça ao Antigravity o botão "Copiar para o PEC" na tela do caso.
+
+Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/painel.*` nem `base/eval/conversa_*`: o orquestrador (Claude) está criando esses arquivos agora.

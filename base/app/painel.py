@@ -1,0 +1,154 @@
+"""Painel de gestão da UBS: indicadores de acesso, segurança, uso da IA, teleconsulta e continuidade do cuidado.
+
+Só leitura e só contagens: nenhum texto do paciente sai daqui, apenas números agregados dos casos da fila e dos
+eventos da auditoria. É a visão da coordenação da UBS ou da gestão municipal: mostra se o acolhimento digital
+está chegando a quem precisa e se a equipe consegue responder a tempo. Num piloto, os mesmos números alimentariam
+os indicadores do Previne Brasil e o acompanhamento das ICSAP (Portaria SAS/MS 221/2008).
+"""
+from __future__ import annotations
+
+from collections import Counter
+from datetime import datetime, timezone
+from statistics import median
+from typing import Callable
+
+from fastapi import APIRouter, Depends
+
+from . import audit, sessao, triagem
+
+# Ações que contam como "a equipe respondeu" ao caso (qualquer perfil logado).
+ACOES_EQUIPE = {"reclassificacao", "sala_video_aberta", "checkin_agendado", "orientacao_publicada", "transcricao_local"}
+
+
+def _quando(texto: str | None) -> datetime | None:
+    if not texto:
+        return None
+    try:
+        d = datetime.fromisoformat(texto)
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def _minutos(a: datetime, b: datetime) -> float:
+    return round((b - a).total_seconds() / 60, 1)
+
+
+def _mais_urgente(a: str, b: str) -> bool:
+    return triagem.ORDEM.index(a) < triagem.ORDEM.index(b)
+
+
+def indicadores(fila: dict, registros: list[dict], agora: datetime | None = None) -> dict:
+    """Calcula os indicadores a partir dos casos (FILA) e da auditoria. Função pura: fácil de testar."""
+    agora = agora or datetime.now(timezone.utc)
+    itens = list(fila.values())
+    ids = {x["id"] for x in itens}
+    por_caso: dict[str, list[dict]] = {}
+    inicio = min((_quando(x["criado"]) for x in itens if _quando(x["criado"])), default=agora)
+    globais: Counter = Counter()
+    for r in registros:
+        cid = (r.get("dados") or {}).get("id")
+        if cid in ids:
+            por_caso.setdefault(cid, []).append(r)
+        elif cid is None and (_quando(r.get("quando")) or agora) >= inicio:
+            globais[r.get("evento", "")] += 1
+
+    prioridade = Counter(x["decisao"]["prioridade"] for x in itens)
+    quem = Counter(x.get("quem_preenche", "paciente") for x in itens)
+
+    # Prioridade que o SISTEMA deu (com a IA), antes de qualquer mudança humana: o último evento de entrada/leitura.
+    ia_subiu = so_formulario_teria_perdido_192 = 0
+    humano_subiu = humano_baixou = 0
+    primeira_acao: list[float] = []
+    for x in itens:
+        evs = por_caso.get(x["id"], [])
+        sistema = next((e["dados"]["prioridade"] for e in reversed(evs)
+                        if e["evento"] in ("acolhimento", "acolhimento_relato_lido") and e["dados"].get("prioridade")),
+                       None)
+        if sistema is None:  # sem auditoria (ex.: testes): usa a 1ª prioridade antes de reclassificação humana
+            sistema = next((h["de"] for h in x.get("historico", []) if "de" in h), x["decisao"]["prioridade"])
+        form = x.get("decisao_so_formulario") or sistema
+        if _mais_urgente(sistema, form):
+            ia_subiu += 1
+            if sistema == "imediato":
+                so_formulario_teria_perdido_192 += 1
+        for h in x.get("historico", []):
+            if "de" in h and "para" in h:
+                humano_baixou += bool(h.get("baixou"))
+                humano_subiu += _mais_urgente(h["para"], h["de"])
+        criado = _quando(x["criado"])
+        acao = next((_quando(e["quando"]) for e in evs if e["evento"] in ACOES_EQUIPE), None)
+        if criado and acao:
+            primeira_acao.append(_minutos(criado, acao))
+
+    aguardando = [x for x in itens if x["status"] == "aguardando_revisao"]
+    espera = {}
+    for p in triagem.ORDEM:
+        tempos = [_minutos(c, agora) for x in aguardando if x["decisao"]["prioridade"] == p and (c := _quando(x["criado"]))]
+        espera[p] = {"casos": len(tempos), "mais_antigo_min": max(tempos) if tempos else None}
+
+    checkins = Counter(h["checkin"] for x in itens for h in x.get("historico", []) if "checkin" in h)
+    tarefas = [t for x in itens for t in x["decisao"].get("tarefas", [])]
+    eventos_caso = Counter(e["evento"] for evs in por_caso.values() for e in evs)
+    casos_com = lambda ev: sum(1 for evs in por_caso.values() if any(e["evento"] == ev for e in evs))  # noqa: E731
+    publicadas = sum(1 for x in itens if x.get("orientacao_enviada"))
+
+    return {
+        "gerado_em": agora.isoformat(),
+        "desde": inicio.isoformat(),
+        "acesso": {
+            "acolhimentos": len(itens),
+            "por_quem_preenche": dict(quem),
+            "com_ajuda": quem.get("familiar", 0) + quem.get("acs", 0),
+            "pedido_atendimento_humano": sum(1 for x in itens if x["entrada"].get("pedido_humano")),
+            "barreira_de_acesso": sum(1 for x in itens if x.get("barreira")),
+            "conversa_guiada": sum(1 for x in itens if x.get("conversa")),
+        },
+        "seguranca": {
+            "por_prioridade": {p: prioridade.get(p, 0) for p in triagem.ORDEM},
+            "orientados_192": prioridade.get("imediato", 0),
+            "pergunta_de_alarme_refeita_na_conversa": globais.get("conversa_pergunta_fixa_refeita", 0),
+            "respostas_da_ia_bloqueadas": globais.get("conversa_resposta_bloqueada", 0),
+            "auditoria_integra": audit.verificar_integridade(),
+        },
+        "ia": {
+            "ia_subiu_prioridade": ia_subiu,
+            "imediatos_que_so_o_formulario_nao_veria": so_formulario_teria_perdido_192,
+            "ia_indisponivel_revisao_manual": sum(1 for x in itens if x.get("erro_ia")),
+            "humano_subiu": humano_subiu,
+            "humano_baixou_com_justificativa": humano_baixou,
+            "duvidas_respondidas_no_link": eventos_caso.get("duvida_paciente", 0),
+        },
+        "equipe": {
+            "aguardando_revisao": len(aguardando),
+            "espera_por_prioridade": espera,
+            "casos_com_acao_da_equipe": len(primeira_acao),
+            "mediana_min_ate_primeira_acao": median(primeira_acao) if primeira_acao else None,
+        },
+        "teleconsulta": {
+            "elegiveis": sum(1 for x in itens if x["decisao"].get("elegivel_teleconsulta")),
+            "salas_abertas": casos_com("sala_video_aberta"),
+            "orientacoes_publicadas": publicadas,
+            "orientacoes_lidas_pelo_paciente": casos_com("orientacao_vista"),
+        },
+        "continuidade": {
+            "links_abertos_pelo_paciente": casos_com("link_paciente_aberto"),
+            "checkins_agendados": sum(1 for x in itens if x.get("checkin_agendado")),
+            "checkins": {k: checkins.get(k, 0) for k in ("melhorou", "igual", "piorou", "barreira", "sem_resposta")},
+            "piora_voltou_para_fila": checkins.get("piorou", 0),
+            "busca_ativa_pendente": sum(1 for t in tarefas if t.get("tarefa", "").startswith("Busca ativa")),
+            "tarefas_acs": sum(1 for t in tarefas if t.get("para") == "ACS"),
+        },
+    }
+
+
+def rotas(fila: Callable[[], dict], antes: Callable[[], None] = lambda: None) -> APIRouter:
+    """Rotas do painel. `fila` devolve o dicionário de casos atual (pode ser trocado pela persistência)."""
+    r = APIRouter()
+
+    @r.get("/api/painel")
+    def painel(s: dict = Depends(sessao.clinico)):
+        antes()  # ex.: marca silêncio vencido como busca ativa antes de contar
+        return indicadores(fila(), audit.listar(10**9))
+
+    return r

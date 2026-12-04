@@ -199,7 +199,7 @@
   }
 
   function header() {
-    const nav = [["fila", "fila.html", "Fila"], ["caso", "caso.html", "Revisão"], ["teleconsulta", "teleconsulta.html", "Teleconsulta"], ["acompanhamento", "acompanhamento.html", "Acompanhamento"]];
+    const nav = [["fila", "fila.html", "Fila"], ["caso", "caso.html", "Revisão"], ["teleconsulta", "teleconsulta.html", "Teleconsulta"], ["acompanhamento", "acompanhamento.html", "Acompanhamento"], ["painel", "painel.html", "Painel"]];
     const session = patientPage ? null : sessaoAtual();
     $("cabecalho").innerHTML = `<header class="site-header">
       <div class="header-inner">
@@ -600,7 +600,7 @@
   }
 
   header();
-  const initialize = { inicio: initDemo, paciente: initPatient, cuidado: initCare, fila: initQueue, caso: initReview, teleconsulta: initTeleconsultation, acompanhamento: initFollowup }[page];
+  const initialize = { inicio: initDemo, paciente: initPatient, cuidado: initCare, fila: initQueue, caso: initReview, teleconsulta: initTeleconsultation, acompanhamento: initFollowup, painel: () => window.AcolhePainel({ $, api, esc, feedback, priorityName, badge }) }[page];
   if (initialize) initialize().catch((error) => {
     // Última proteção para falhas inesperadas sem apagar o restante da navegação.
     const message = document.createElement("p");
