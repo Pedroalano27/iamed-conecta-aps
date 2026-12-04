@@ -293,6 +293,7 @@ def main() -> int:
         parser.error(str(erro))
 
     ambiente = {"LLM_PROVIDER": "maritaca", "MARITACA_MODEL": MARITACA_MODELO_PADRAO,
+                "ACOLHE_USO_IA": "0", "ACOLHE_TETO_IA_MES": "",
                 "MARITACA_BASE_URL": MARITACA_URL_PADRAO, "LLM_RECORD": "0",
                 "PII_EXIGIR_NER": "1", "PII_NER_URL": "http://127.0.0.1:8766"}
     uso = UsoMaritaca(httpx.post, gasto, intervalo)
