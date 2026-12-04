@@ -6,6 +6,18 @@ const app = '/static/acolhe';
 const patientName = 'Paciente Sintético F11';
 const patientEmail = 'acolheaps-f11@example.invalid';
 const followUpAdvice = /marque (?:também )?uma consulta presencial na sua UBS/i;
+const patientEpisodePath = '/api/paciente/episodio';
+
+async function expectPatientEpisode(response, orientation, privateNote) {
+  expect(response.ok()).toBe(true);
+  const episode = await response.json();
+  expect(episode.orientacao).toEqual(orientation);
+  for (const key of ['resumo_medico', 'segmentos', 'orientacoes_id', 'rascunho']) {
+    expect(episode).not.toHaveProperty(key);
+    expect(episode.consulta).not.toHaveProperty(key);
+  }
+  expect(JSON.stringify(episode)).not.toContain(privateNote);
+}
 
 function monitor(page, closingCall = () => false) {
   const errors = [];
@@ -141,6 +153,7 @@ async function openCall(doctor, patient, baseURL, capture) {
       video.srcObject?.getAudioTracks().some(track => track.readyState === 'live' && !track.muted),
     ), { timeout: 20000 }).toBe(true);
   }
+  return patientUrl;
 }
 
 async function assertEvidence(panel) {
@@ -194,11 +207,11 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
   });
 
   let caseId;
-  await step('Abrir a sala, gerar link pessoal, esperar e admitir', async () => {
+  const patientUrl = await step('Abrir a sala, gerar link pessoal, esperar e admitir', async () => {
     ({ id: caseId } = await createCase(doctor.request, { daysSinceVisit: 180 }));
     await loginDoctor(doctor, caseId);
     await expect(doctor.locator('#tele-resumo')).toContainText(/orientar acompanhamento presencial posterior/i);
-    await openCall(doctor, patient, baseURL, capture);
+    return openCall(doctor, patient, baseURL, capture);
   });
 
   await step('Gravar as duas trilhas após dupla concordância', async () => {
@@ -221,6 +234,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
 
   const draft = doctor.locator('#orient-texto');
   const patientPlan = patient.locator('#cuidado-orientacao');
+  const patientHeaders = { 'X-Episodio': patientUrl.hash.slice(1) };
   const privateNote = 'Nota interna de revisão do ensaio F11.';
   let savedSummary;
   let approvedText;
@@ -247,6 +261,8 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
     await summaryText.fill(savedSummary);
     await doctor.locator('#resumo-consulta-salvar').click();
     await expect(doctor.locator('#resumo-consulta-meta')).toContainText('Versão 2');
+    const episode = await patient.request.get(patientEpisodePath, { headers: patientHeaders });
+    await expectPatientEpisode(episode, null, privateNote);
   });
 
   await step('Bloquear aprovação com [PENDENTE] e aprovar a versão revisada', async () => {
@@ -265,10 +281,16 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
     await doctor.locator('#declaracao').check();
     await approve.click();
     await expect(doctor.locator('#aprovadas-texto')).toHaveText(approvedText);
-    const refresh = patient.waitForResponse(r => new URL(r.url()).pathname === '/api/paciente/episodio');
-    await patient.locator('#cuidado-atualizar').click();
-    const episode = await (await refresh).json();
-    expect(episode.orientacao).toBeNull();
+    const [episode] = await Promise.all([
+      patient.waitForResponse(response => new URL(response.url()).pathname === patientEpisodePath),
+      patient.locator('#cuidado-atualizar').click(),
+    ]);
+    await expectPatientEpisode(episode, null, privateNote);
+    const question = await patient.request.post('/api/paciente/duvida', {
+      headers: patientHeaders, data: { pergunta: 'Quando devo voltar à unidade?' },
+    });
+    expect(question.status()).toBe(409);
+    expect(await question.json()).toMatchObject({ detail: expect.stringMatching(/orientações.*ainda não chegaram/i) });
     await expect(patientPlan).toBeHidden();
     await capture(doctor, '08-aprovado-ainda-nao-publicado');
   });
@@ -286,6 +308,8 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
       await doctor.locator('#orient-enviar').click();
     }
     await expect(patientPlan).toBeVisible({ timeout: 20000 });
+    const episode = await patient.request.get(patientEpisodePath, { headers: patientHeaders });
+    await expectPatientEpisode(episode, { texto: approvedText, quando: expect.any(String) }, privateNote);
     const lines = approvedText.split('\n').map(line => line.trim()).filter(Boolean)
       .map(line => /^[-•]/.test(line) ? line.replace(/^[-•]\s*/, '') : line.replace(/:$/, ''));
     await expect(patient.locator('#orientacao-texto > *')).toHaveText(lines);

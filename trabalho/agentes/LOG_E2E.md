@@ -70,3 +70,10 @@
 - Bugs registrados: nenhum novo. As capturas confirmam que os dois comportamentos esperados estavam presentes.
 - Testes do laço: pytest 379 aprovados em 37,10 s · 5 contratos OK · 12 grupos de fluxos OK na 8832. Temporários e auditoria do pytest isolados na pasta ignorada do E2E. Servidor encerrado e porta 8832 conferida.
 - Próximo na fila: conferir os dois cenários corrigidos na próxima execução da 8838. “Foi fácil?” no acolhimento e o cartão de custo de IA aguardam as telas correspondentes.
+
+## Rodada 25 — 2026-12-04 18:03
+- Feito: o cenário do diagnóstico do território envia uma nota sintética de “Foi fácil?” pela API do paciente e confere que tanto a contagem quanto o percentual aparecem como `<5`, sem identificador nem token do episódio nos agregados → base/web/acolhe/tests/e2e/specs/equipe.spec.js:162. A teleconsulta confere a resposta da API pelo link gerado no vídeo em três momentos: rascunho, aprovação e publicação. A API recusa dúvidas com 409 antes de publicar e depois entrega apenas o texto aprovado e a data da orientação, sem resumo nem transcrição → base/web/acolhe/tests/e2e/teleconsulta.js:264.
+- Execuções: Playwright → 21 testes listados em 2,06 s. TestClient com IA falsa → 2/2 checagens de API aprovadas em 0,13 s. Custo R$ 0. O último resultado da 8838 ainda é o das 17h52 (15 aprovados, 2 falhas de texto, 4 pulados), anterior aos ajustes da rodada 24. A validação em Chromium das duas rodadas aguarda o laço externo. Sem execução na 8835, no online, de V4 ou de TURN.
+- Bugs registrados: nenhum novo.
+- Testes do laço: pytest 379 aprovados em 34,42 s · 5 contratos OK · 12 grupos de fluxos OK na 8832. Temporários e auditoria do pytest isolados na pasta ignorada do E2E. Servidor próprio encerrado e porta 8832 conferida.
+- Próximo na fila: conferir teleconsulta, e-mail sem SMTP e a avaliação agregada na próxima 8838. O controle “Foi fácil?” no fim do acolhimento e o cartão de custo de IA ainda aguardam as telas correspondentes.

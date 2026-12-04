@@ -67,3 +67,5 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 17:52 | contínuo :8838 | 0e334c7 | 15 ok, 2 falhas, 4 pulados | 67 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 04/12 17:55 (R24) | Playwright, listagem e sintaxe local | c4d37d9 + alterações locais | 21 listados, 0 executados | 4,04 s | R$ 0 | teleconsulta e e-mail aguardam confirmação na 8838 |
 | 04/12 17:55 (R24) | Verificação textual das capturas da 8838 | c4d37d9 + alterações locais | 2/2: orientação de consulta presencial e aviso de envio automático desativado | 0,18 s | R$ 0 | falhas nas expectativas dos testes |
+| 04/12 18:03 (R25) | Playwright, listagem e sintaxe local | 0bc0474 + alterações locais | 21 listados, 0 executados | 2,06 s | R$ 0 | teleconsulta e diagnóstico aguardam o Chromium externo |
+| 04/12 18:03 (R25) | TestClient, IA falsa | 0bc0474 + alterações locais | 2/2: avaliação agregada com supressão e episódio antes/depois da publicação | 0,13 s | R$ 0 | nenhum bug |

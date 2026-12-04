@@ -159,6 +159,15 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
     sexo: 'nao_informado', email: 'sintetico-territorio@example.invalid', canal: 'email',
   };
   const episode = await createQueueCase(page.request, north, { alarm: 'dor_peito', identification });
+  const completedIntake = await createQueueCase(page.request, north);
+  const patientHeaders = { 'X-Episodio': completedIntake.token_paciente };
+  const rating = await page.request.post('/api/paciente/avaliacao', {
+    headers: patientHeaders, data: { momento: 'acolhimento', facilidade: 'facil' },
+  });
+  await expect(rating).toBeOK();
+  const ratedEpisode = await page.request.get('/api/paciente/episodio', { headers: patientHeaders });
+  await expect(ratedEpisode).toBeOK();
+  expect(await ratedEpisode.json()).toMatchObject({ avaliacoes_respondidas: ['acolhimento'] });
   const queue = await enterQueue(page, north);
   const northCases = await queue.json();
   expect(northCases).toEqual(expect.arrayContaining([
@@ -187,6 +196,13 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
   const count = panel.locator('#diag-acolhe-grade .painel-numero')
     .filter({ has: page.getByText('orientados ao 192', { exact: true }) }).locator('strong');
   await expect(count).toHaveText('<5');
+  expect(agregados.acolheaps_ubs).toMatchObject({
+    respostas_facilidade_acolhimento: '<5', facilidade_acolhimento_pct: '<5',
+  });
+  const ratingTile = panel.locator('#diag-acolhe-grade .painel-numero')
+    .filter({ has: page.getByText('“Foi fácil?” no acolhimento', { exact: true }) });
+  await expect(ratingTile.locator('strong')).toHaveText('<5');
+  await expect(ratingTile.getByText('respostas: <5', { exact: true })).toBeVisible();
 
   const c5 = graficos.pa_vs_meta.itens.find(item => item.id === 'pa_aferida_semestre');
   const c5Row = panel.getByRole('row').filter({ has: page.getByRole('rowheader', { name: c5.rotulo }) });
@@ -195,12 +211,14 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
 
   const raw = await response.text();
   const rendered = await panel.innerText();
-  for (const value of [episode.id, episode.token_paciente, identification.nome, identification.nascimento, identification.email]) {
+  for (const value of [episode.id, episode.token_paciente, identification.nome, identification.nascimento,
+    identification.email, completedIntake.id, completedIntake.token_paciente]) {
     expect(raw).not.toContain(value);
     expect(rendered).not.toContain(value);
   }
   await count.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('01-territorio-contagem-protegida.png') });
+  await ratingTile.screenshot({ path: info.outputPath('02-avaliacao-acolhimento-protegida.png') });
   await territory.press('Home');
   await expect(indicators).toBeFocused();
   await expect(panel).toBeHidden();
