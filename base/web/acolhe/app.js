@@ -1425,16 +1425,42 @@
       const tasks = decision.tarefas || [];
       const session = sessaoAtual();
       const isDoctor = session?.perfil === "medico";
-      const teleHint = decision.ligar_192
-        ? "Caso com sinal de alarme (192): teleconsulta não se aplica."
-        : decision.elegivel_teleconsulta
-          ? "Elegível para teleconsulta pela regra atual."
-          : "Não elegível para teleconsulta pela regra atual (atendimento presencial).";
+      const isConcluded = item.status === "concluido";
+      const resumoMed = item.consulta?.resumo_medico?.texto_final ? item.consulta.resumo_medico : null;
+      const orientPub = item.orientacao_enviada?.texto ? item.orientacao_enviada : null;
+      if ($("caso-consulta-concluida") && $("caso-consulta-conteudo")) {
+        if (isConcluded || resumoMed || orientPub) {
+          $("caso-consulta-concluida").hidden = false;
+          const blocos = [];
+          if (isConcluded) blocos.push('<p class="feedback success">Atendimento concluído e orientações publicadas ao paciente.</p>');
+          if (resumoMed) {
+            blocos.push(`<h3>Resumo médico salvo (versão ${esc(resumoMed.versao || 1)})</h3><pre class="approved-text">${esc(resumoMed.texto_final)}</pre>`);
+          }
+          if (orientPub) {
+            blocos.push(`<h3>Orientações publicadas ao paciente (versão ${esc(orientPub.versao || 1)}${orientPub.quando ? ` · ${esc(dateText(orientPub.quando))}` : ""})</h3><pre class="approved-text">${esc(orientPub.texto)}</pre>`);
+          }
+          $("caso-consulta-conteudo").innerHTML = blocos.join("");
+        } else {
+          $("caso-consulta-concluida").hidden = true;
+          $("caso-consulta-conteudo").innerHTML = "";
+        }
+      }
+      const teleHint = isConcluded
+        ? "Teleconsulta concluída e orientações já enviadas ao paciente."
+        : decision.ligar_192
+          ? "Caso com sinal de alarme (192): teleconsulta não se aplica."
+          : decision.elegivel_teleconsulta
+            ? (decision.orientar_presencial_pos_tele
+              ? "Elegível para teleconsulta (Res. CFM 2.314/2022: orientar acompanhamento presencial posterior na UBS)."
+              : "Elegível para teleconsulta pela regra atual.")
+            : "Não elegível para teleconsulta pela regra atual (atendimento presencial).";
       const teleRoleHint = isDoctor ? "" : " Acesso exclusivo do perfil médico(a).";
-      const teleBtnClass = isDoctor && decision.elegivel_teleconsulta ? "" : "secondary";
-      const teleBtnLabel = isDoctor
-        ? (decision.elegivel_teleconsulta ? "Abrir teleconsulta e orientações" : "Abrir painel de teleconsulta")
-        : "Área médica: teleconsulta e orientações";
+      const teleBtnClass = !isConcluded && isDoctor && decision.elegivel_teleconsulta ? "" : "secondary";
+      const teleBtnLabel = isConcluded
+        ? "Ver registro da teleconsulta"
+        : isDoctor
+          ? (decision.elegivel_teleconsulta ? "Abrir teleconsulta e orientações" : "Abrir painel de teleconsulta")
+          : "Área médica: teleconsulta e orientações";
       $("tarefas-acs").innerHTML = `<div class="case-tele-action"><a class="button ${teleBtnClass}" href="${esc(caseURL("teleconsulta", item.id))}">${esc(teleBtnLabel)}</a><p class="small muted">${esc(teleHint + teleRoleHint)}</p></div><h4 class="case-sub-title">Tarefas da equipe</h4>${tasks.length ? `<ul class="reasons">${tasks.map((task) => `<li><strong>${esc(task.tarefa)}</strong>${task.detalhe ? `<br>${esc(task.detalhe)}` : ""}<span class="source">Para: ${esc(task.para || "ACS")}</span></li>`).join("")}</ul>` : '<p class="small muted">Nenhuma tarefa pendente.</p>'}`;
       const mayLower = ["enfermeiro", "medico"].includes(session?.perfil);
       if ($("pec-painel")) $("pec-painel").hidden = !mayLower;

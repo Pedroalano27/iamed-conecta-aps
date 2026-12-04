@@ -220,8 +220,10 @@ def test_checkin_agendado_no_servidor_aparece_no_link_e_silencio_vira_busca_ativ
 
 def test_sala_de_video_recusada_para_caso_inelegivel_ou_com_alarme():
     med = equipe()
-    sem_presencial = acolher(dias_desde_presencial=None)  # última consulta presencial desconhecida: só presencial
-    resp = med.post(f"/api/acolhe/{sem_presencial['id']}/sala")
+    sem_presencial = acolher(dias_desde_presencial=None)  # Res. CFM 2.314/2022: permite teleconsulta com aviso presencial
+    assert med.post(f"/api/acolhe/{sem_presencial['id']}/sala").status_code == 200
+    gestante = acolher(gestante=True)
+    resp = med.post(f"/api/acolhe/{gestante['id']}/sala")
     assert resp.status_code == 409 and "presencial" in resp.json()["detail"]
     alarme = acolher(alarmes={**{a: "nao" for a in ALARMES}, ALARMES[0]: "sim"})
     resp = med.post(f"/api/acolhe/{alarme['id']}/sala")
