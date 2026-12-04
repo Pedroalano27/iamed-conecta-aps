@@ -43,6 +43,13 @@ Vocês dois trabalham **ao mesmo tempo, na mesma pasta**, em rodadas contínuas 
 9. Não removam funcionalidades. Não prometam na tela nada que o app não faça: item 26 do edital, nada de "enviamos SMS", "o SAMU foi chamado", "consulta marcada".
 10. Nada de reescrita grande. Mudanças pequenas e verificáveis, uma de cada vez.
 
+## Atualização 04/12 manhã: novos donos
+O Antigravity e a Usabilidade estão desligados (limite do agy).
+- **Bloco do Antigravity (teleconsulta):** passa para a **frente F3** (agentes do Eduardo).
+- **Bloco da Usabilidade (telas, `app.js`, `styles.css`):** passa para a **frente F4** (agentes do Bruno).
+- Codex (F5) e Escala (F6) mantêm os seus.
+Ver `trabalho/FRENTES_2026-12-04.md`.
+
 ## Divisão de arquivos (desde 04/12 02:00, com QUATRO agentes; para não pisar um no outro)
 | Quem | É dono de (pode editar) |
 |---|---|
