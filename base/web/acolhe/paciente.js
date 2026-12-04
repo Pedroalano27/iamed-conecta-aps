@@ -250,13 +250,32 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     }
     if (!button) return;
     if (button.dataset.action === "corrigir") {
+      const form = card.querySelector("[data-correction]");
+      const opening = form.hidden;
       card.querySelector("input")?.removeAttribute("aria-invalid");
-      card.querySelector("[data-correction]").hidden = false;
-      button.setAttribute?.("aria-expanded", "true");
-      card.querySelector("input").focus();
+      const status = card.querySelector("[data-fact-status]");
+      if (status && status.className === "feedback error") { status.className = "feedback"; status.textContent = ""; }
+      form.hidden = !opening;
+      button.setAttribute?.("aria-expanded", String(opening));
+      if (opening) card.querySelector("input").focus();
+      else button.focus?.();
       return;
     }
     saveFact(card, button.dataset.action, button.dataset.action === "confirmar" ? String(result.fatos_para_confirmar[Number(card.dataset.fact)].valor) : null);
+  });
+  $("fatos-lista").addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    const card = event.target.closest?.("[data-fact]");
+    const form = card?.querySelector?.("[data-correction]");
+    if (!form || form.hidden) return;
+    event.preventDefault();
+    card.querySelector("input")?.removeAttribute("aria-invalid");
+    const status = card.querySelector("[data-fact-status]");
+    if (status && status.className === "feedback error") { status.className = "feedback"; status.textContent = ""; }
+    form.hidden = true;
+    const editBtn = card.querySelector('[data-action="corrigir"]');
+    editBtn?.setAttribute?.("aria-expanded", "false");
+    editBtn?.focus?.();
   });
   $("fatos-lista").addEventListener("submit", event => {
     event.preventDefault();
@@ -302,6 +321,11 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (!$("consentimento").checked || !data.consentimento) {
       showStep("consentimento");
       consentError("Leia e marque a concordância para enviar suas informações.");
+      return;
+    }
+    if (!onlyAlarm && !human && chat.confirmar) {
+      $("conversa-confirmar-texto")?.focus?.();
+      $("conversa-confirmar")?.scrollIntoView?.({ block: "center" });
       return;
     }
     clearDaysError();
@@ -362,6 +386,8 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       feedback("paciente-erro", "");
       feedback("paciente-status", "");
       feedback("envio-status", "");
+      chat.confirmar = null;
+      $("form-entrada").hidden = false;
       $("conversa-form").hidden = true; $("conversa-sugestoes").innerHTML = ""; $("conversa-confirmar").hidden = true;
       const finalText = human ? "Seu pedido de atendimento humano foi registrado. A equipe fará contato para ouvir você e confirmar as informações." : result.mensagem_paciente;
       showStep("resposta");
@@ -422,6 +448,28 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       const lead = $("resposta-conteudo").querySelector(".lead");
       $("barreira").hidden = human || result.ligar_192 || emergencyShown || !["presencial_ubs", "agendamento"].includes(result.local);
       if ($("barreira-alterar")) $("barreira-alterar").hidden = true;
+      let barreiraSalva = null;
+      function syncBarreiraSelection() {
+        $("barreira-opcoes").querySelectorAll("button").forEach(x => {
+          x.disabled = false;
+          x.setAttribute?.("aria-pressed", String(Boolean(barreiraSalva && x.dataset?.barreira === barreiraSalva.chave)));
+        });
+      }
+      function fecharBarreira(focar = true) {
+        $("barreira-motivos").hidden = true;
+        if (barreiraSalva) {
+          $("barreira-abrir").hidden = true;
+          if ($("barreira-alterar")) $("barreira-alterar").hidden = false;
+          feedback("barreira-status", barreiraSalva.statusMsg, "success");
+          if (focar) $("barreira-alterar")?.focus?.();
+        } else {
+          $("barreira-abrir").hidden = false;
+          $("barreira-abrir").disabled = false;
+          if ($("barreira-alterar")) $("barreira-alterar").hidden = true;
+          feedback("barreira-status", "");
+          if (focar) $("barreira-abrir").focus();
+        }
+      }
       async function abrirBarreira() {
         const trigger = $("barreira-abrir");
         trigger.disabled = true;
@@ -431,9 +479,10 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
         feedback("barreira-status", "");
         try {
           const motivos = await api("/api/acolhe/barreira/motivos");
-          $("barreira-opcoes").innerHTML = Object.entries(motivos).map(([k, v]) => `<button type="button" data-barreira="${esc(k)}" class="secondary">${esc(v)}</button>`).join("");
+          $("barreira-opcoes").innerHTML = Object.entries(motivos).map(([k, v]) => `<button type="button" data-barreira="${esc(k)}" class="secondary" aria-pressed="false">${esc(v)}</button>`).join("");
+          syncBarreiraSelection();
           $("barreira-motivos").hidden = false; trigger.hidden = true;
-          $("barreira-opcoes").querySelector("button")?.focus();
+          ($("barreira-opcoes").querySelector('button[aria-pressed="true"]') || $("barreira-opcoes").querySelector("button"))?.focus();
         } catch (error) { feedback("barreira-status", error.message, "error"); trigger.disabled = false; }
         finally {
           trigger.removeAttribute("aria-busy");
@@ -445,19 +494,18 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
         if ($("barreira-opcoes").innerHTML) {
           $("barreira-motivos").hidden = false;
           $("barreira-alterar").hidden = true;
-          $("barreira-opcoes").querySelectorAll("button").forEach(x => { x.disabled = false; });
-          $("barreira-opcoes").querySelector("button")?.focus();
+          syncBarreiraSelection();
+          ($("barreira-opcoes").querySelector('button[aria-pressed="true"]') || $("barreira-opcoes").querySelector("button"))?.focus();
         } else {
           abrirBarreira();
         }
       };
-      $("barreira-cancelar").onclick = () => {
-        $("barreira-motivos").hidden = true;
-        $("barreira-abrir").hidden = false;
-        $("barreira-abrir").disabled = false;
-        if ($("barreira-alterar")) $("barreira-alterar").hidden = true;
-        feedback("barreira-status", "");
-        $("barreira-abrir").focus();
+      $("barreira-cancelar").onclick = () => fecharBarreira(true);
+      $("barreira-motivos").onkeydown = event => {
+        if (event.key === "Escape" && !$("barreira-motivos").hidden) {
+          event.preventDefault();
+          fecharBarreira(true);
+        }
       };
       $("barreira-opcoes").onclick = async event => {
         const b = event.target.closest("[data-barreira]");
@@ -468,13 +516,15 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
         try {
           const r = await api(`/api/acolhe/${encodeURIComponent(result.id)}/barreira`, { motivo: b.dataset.barreira, quem: who() });
           spoken = r.mensagem_paciente;
-          lead.textContent = r.mensagem_paciente;
+          if (lead) lead.textContent = r.mensagem_paciente;
           $("barreira-motivos").hidden = true;
-          feedback("barreira-status", `Registrado${motivoLabel ? ` (${motivoLabel})` : ""}. A equipe já vê isso na fila.`, "success");
+          const statusMsg = `Registrado${motivoLabel ? ` (${motivoLabel})` : ""}. A equipe já vê isso na fila.`;
+          barreiraSalva = { chave: b.dataset.barreira, rotulo: motivoLabel, statusMsg };
+          feedback("barreira-status", statusMsg, "success");
           if ($("barreira-alterar")) $("barreira-alterar").hidden = !!r.ligar_192;
           if (r.ligar_192) emergency(false);
           else {
-            lead.setAttribute("tabindex", "-1"); lead.focus();
+            lead?.setAttribute("tabindex", "-1"); lead?.focus();
             speak(r.mensagem_paciente);
           }
         } catch (error) { feedback("barreira-status", error.message, "error"); $("barreira-opcoes").querySelectorAll("button").forEach(x => { x.disabled = false; }); }
@@ -691,6 +741,11 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     $("ident-nome-rotulo").textContent = sobreOutro ? "Nome da pessoa atendida" : "Nome";
     $("ident-nascimento-rotulo").textContent = sobreOutro ? "Data de nascimento da pessoa" : "Data de nascimento";
     $("ident-contato-legenda").textContent = sobreOutro ? "Como a equipe fala com a pessoa ou com quem ajuda" : "Como a equipe fala com você";
+    if ($("ident-canal-legenda")) {
+      $("ident-canal-legenda").textContent = sobreOutro
+        ? "Por onde prefere que a equipe fale com a pessoa ou com quem ajuda?"
+        : "Por onde prefere que a equipe fale?";
+    }
     $("conversa-texto-rotulo").textContent = sobreOutro ? "Resposta sobre a pessoa" : "Sua resposta";
     $("relato-rotulo").textContent = sobreOutro ? "Como a pessoa está?" : "Como você está?";
     $("relato").placeholder = sobreOutro ? "Hoje a pessoa está…" : "Hoje eu…";
@@ -759,7 +814,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     const r = lerIdentificacao();
     if (r.erro) {
       if (r.erroId) feedback(r.erroId, r.erro, "error");
-      feedback("ident-erro", r.erro, "error");
+      feedback("ident-erro", r.erro, r.erroId ? "sr-only" : "error");
       (r.grupo || [r.campo]).forEach(id => $(id)?.setAttribute("aria-invalid", "true"));
       $(r.campo).focus();
       $(r.campo).scrollIntoView?.({ block: "center" });
@@ -791,7 +846,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     return submit(null, false, true);
   };
   $("voltar-consentimento").onclick = () => showStep("consentimento");
-  $("voltar-pergunta").onclick = () => { if (index > 0) { index--; question(); } else showStep("identificacao"); };
+  $("voltar-pergunta").onclick = () => { if (index > 0) { index--; question(); } else abrirIdentificacao(); };
   $("voltar-relato").onclick = () => { index = questions.length - 1; question(); };
   $("form-entrada").addEventListener("submit", submit);
   document.querySelectorAll("[data-resposta]").forEach(b => b.addEventListener("click", () => {
@@ -960,6 +1015,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     renderChat();
     $("conversa-form").hidden = true;
     $("conversa-escrever").hidden = true;
+    $("form-entrada").hidden = true;
     $("conversa-confirmar-texto").textContent = pergunta.texto;
     $("conversa-confirmar").hidden = false;
     $("conversa-confirmar-texto").focus();
@@ -972,7 +1028,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (!b || !p || submitted) return;
     const valor = b.dataset.confirmar;
     chat.confirmar = null;
-    $("conversa-confirmar").hidden = true; $("conversa-form").hidden = false; $("conversa-escrever").hidden = false;
+    $("conversa-confirmar").hidden = true; $("conversa-form").hidden = false; $("conversa-escrever").hidden = false; $("form-entrada").hidden = false;
     // A resposta nova só SOBE a gravidade do que já foi marcado no formulário (nunca apaga um "Sim").
     if (GRAVIDADE[valor] >= GRAVIDADE[data.alarmes[p.id] || ""]) data.alarmes[p.id] = valor;
     chat.perguntados.push(p.id);

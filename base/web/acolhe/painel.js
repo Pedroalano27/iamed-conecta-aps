@@ -58,14 +58,17 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       tile(tempo(e.mediana_min_ate_primeira_acao), "tempo mediano até a 1ª ação da equipe", esperaExplica),
     ].join("");
     const esperaMap = e.espera_por_prioridade || {};
-    $("painel-espera").querySelector("tbody").innerHTML = Object.entries(esperaMap).map(([p, v]) => {
-      const qtd = Number(v?.casos) || 0;
-      const casosCell = qtd > 0
-        ? `<a class="painel-espera-link" href="fila.html?prioridade=${encodeURIComponent(p)}">${esc(plural(qtd, "caso", "casos"))} · ver na fila</a>`
-        : "0";
-      const esperaCell = qtd > 0 ? esc(tempo(v?.mais_antigo_min)) : '<span aria-label="Sem casos aguardando">—</span>';
-      return `<tr><th scope="row">${badge(p)}</th><td>${casosCell}</td><td>${esperaCell}</td></tr>`;
-    }).join("");
+    const esperaRows = Object.entries(esperaMap);
+    $("painel-espera").querySelector("tbody").innerHTML = esperaRows.length
+      ? esperaRows.map(([p, v]) => {
+        const qtd = Number(v?.casos) || 0;
+        const casosCell = qtd > 0
+          ? `<a class="painel-espera-link" href="fila.html?prioridade=${encodeURIComponent(p)}">${esc(plural(qtd, "caso", "casos"))} · ver na fila</a>`
+          : "0";
+        const esperaCell = qtd > 0 ? esc(tempo(v?.mais_antigo_min)) : '<span aria-label="Sem casos aguardando">—</span>';
+        return `<tr><th scope="row">${badge(p)}</th><td>${casosCell}</td><td>${esperaCell}</td></tr>`;
+      }).join("")
+      : '<tr><td colspan="3" class="muted">Nenhum dado de espera disponível.</td></tr>';
     const integra = s.auditoria_integra !== false;
     $("painel-seguranca").innerHTML = [
       tile(num(s.orientados_192 ?? 0), "orientados a ligar 192 na hora", "sem esperar a IA nem a equipe", s.orientados_192 ? "critico" : ""),

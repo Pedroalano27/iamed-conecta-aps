@@ -41,8 +41,10 @@
             <label for="acompanhar-busca">Buscar paciente ou nº do caso</label>
             <input id="acompanhar-busca" type="search" placeholder="Ex.: Lúcia ou 12" autocomplete="off">
           </div>
+          <button id="acompanhar-limpar-filtros" type="button" class="text-button toolbar-clear" hidden>Limpar filtros</button>
         </div>
         <p id="acompanhar-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1">Carregando casos…</p>
+        <p id="acompanhar-atualizada" class="small muted"></p>
         <div id="acompanhamento-lista" class="queue-list"></div>
       </section>
       <aside aria-label="Auditoria da unidade">

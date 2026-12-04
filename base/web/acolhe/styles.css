@@ -322,6 +322,7 @@ input[type="checkbox"], input[type="radio"] {
 
 .feedback { margin: .65rem 0; }
 .feedback:empty:not([data-inline-feedback]) { display: none; }
+.feedback.sr-only { margin: 0; padding: 0; border: 0; }
 [data-inline-feedback]:empty { margin: 0; }
 .feedback.error, .error-box, .feedback.success, .success-box, .feedback.caution, .warning, .note, .audit-integrity {
   padding: .65rem .8rem;
@@ -412,6 +413,7 @@ input[type="checkbox"], input[type="radio"] {
 }
 
 #modo-opcoes button[aria-pressed="true"]::before,
+#barreira-opcoes button[aria-pressed="true"]::before,
 .patient-page .fact-actions button[aria-pressed="true"]::before { content: "✓ "; font-weight: 700; }
 .retry-inline { display: block; margin-top: .5rem; }
 
@@ -553,7 +555,7 @@ button.stat[aria-pressed="true"] {
   border-color: var(--priority, var(--brand));
   box-shadow: inset 0 0 0 1px var(--priority, var(--brand));
 }
-button.stat[aria-pressed="true"]::after { content: " ✓"; font-weight: 700; color: var(--priority, var(--brand)); }
+button.stat[aria-pressed="true"]::after { content: " ✓"; font-weight: 700; color: var(--priority-ink, var(--brand)); }
 .toolbar { justify-content: space-between; align-items: end; margin-bottom: .6rem; }
 .toolbar-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem 1rem; flex: 1 1 28rem; min-width: 0; }
 .toolbar-filter { flex: 1 1 13rem; min-width: 0; max-width: 18rem; }
@@ -619,7 +621,7 @@ button.stat[aria-pressed="true"]::after { content: " ✓"; font-weight: 700; col
 
 .source-text { line-height: 1.7; min-height: 8rem; max-height: 48vh; }
 .source-text mark { background: var(--amber-paper); color: var(--amber-ink); }
-.source-text mark.active { outline: 2px solid var(--amber); outline-offset: 1px; }
+.source-text mark.active { background: var(--brand); color: var(--white); outline: 2px solid var(--ink); outline-offset: 1px; padding: 0 .15rem; border-radius: 2px; }
 .chips { display: flex; flex-wrap: wrap; gap: .35rem; margin: .65rem 0; }
 .field-card { padding: .65rem 0; border-bottom: 1px solid var(--line); }
 .field-card.blocked { background: var(--red-paper); border-left: 4px solid var(--red); border-radius: var(--radius); padding: .65rem .75rem; margin-bottom: .5rem; }
@@ -761,6 +763,9 @@ blockquote { white-space: pre-wrap; margin: .65rem 0; padding: .4rem .7rem; bord
 .followup-reminder button { font-size: var(--size-small); }
 .checkin-actions, .follow-detail { margin-top: .55rem; }
 .checkin-actions button { font-size: var(--size-small); }
+.checkin-actions button[aria-pressed="true"] { background: var(--brand); color: var(--white); border-color: var(--brand); }
+.checkin-actions button[aria-pressed="true"]:hover { background: var(--ink); border-color: var(--ink); color: var(--white); }
+.checkin-actions button[aria-pressed="true"]::before { content: "✓ "; font-weight: 700; }
 .audit-list { max-height: 46rem; overflow: auto; }
 .audit-entry { padding: .65rem 0; border-bottom: 1px solid var(--line); font-size: var(--size-small); }
 .audit-entry strong { display: block; }
@@ -886,6 +891,9 @@ dialog::backdrop { background: #202827aa; }
 .painel-empty, .painel-restricted { margin-bottom: 1rem; }
 .painel-empty-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }
 .table-wrap { overflow-x: auto; }
+@media (max-width: 480px) {
+  .painel-tabela th, .painel-tabela td { padding: .4rem .35rem; font-size: var(--size-small); }
+}
 
 /* Resumo pré-consulta de 1 tela (teleconsulta.html e caso.html): leitura clínica em 20 s com evidências. */
 .rpc-panel {
@@ -1046,6 +1054,7 @@ dialog::backdrop { background: #202827aa; }
   display: inline-flex;
   align-items: center;
   gap: .3rem;
+  max-width: 100%;
   padding: .25rem .6rem;
   border-radius: 999px;
   border: 1px solid var(--control-line);
@@ -1096,12 +1105,14 @@ dialog::backdrop { background: #202827aa; }
   border-color: var(--emergency);
   color: var(--white);
 }
-.vc-btn-end:hover { background: #6f0e1e; border-color: #6f0e1e; }
+.vc-btn-end:hover:not(:disabled) { background: #6f0e1e; border-color: #6f0e1e; }
+.vc-btn-end:disabled { opacity: .78; }
 
 .vc-transcricao-badge {
   display: inline-flex;
   align-items: center;
   gap: .45rem;
+  max-width: 100%;
   padding: .26rem .68rem;
   border-radius: 999px;
   border: 2px solid var(--red);
@@ -1127,6 +1138,7 @@ dialog::backdrop { background: #202827aa; }
 .vc-consent-box {
   margin: .65rem 0 .25rem;
   padding: .7rem .85rem;
+  max-width: 100%;
   border: 1px solid var(--control-line);
   border-left: 4px solid var(--brand);
   border-radius: var(--radius-panel);
@@ -1170,6 +1182,7 @@ dialog::backdrop { background: #202827aa; }
   display: inline-flex;
   align-items: center;
   gap: .25rem;
+  max-width: 100%;
   padding: .2rem .55rem;
   border-radius: var(--radius);
   border: 1px solid var(--control-line);
@@ -1194,16 +1207,24 @@ dialog::backdrop { background: #202827aa; }
 .vc-consent-actions { margin-top: .35rem; }
 .vc-consent-actions button { min-height: 46px; }
 .patient-page .vc-consent-actions button { min-height: 52px; }
+.vc-consent-actions button.secondary[aria-pressed="true"],
 .vc-consent-actions button[aria-pressed="true"] {
   background: var(--brand);
   color: var(--white);
   border-color: var(--brand);
+}
+.vc-consent-actions button.secondary[aria-pressed="true"]:hover:not(:disabled),
+.vc-consent-actions button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--white);
+  border-color: var(--ink);
 }
 .vc-consent-actions button[aria-pressed="true"]::before { content: "✓"; font-weight: 700; }
 
 .vc-progress-box {
   margin-top: .65rem;
   padding: .75rem .9rem;
+  max-width: 100%;
   border: 1px solid var(--blue);
   border-left: 4px solid var(--blue);
   border-radius: var(--radius-panel);
@@ -1278,7 +1299,7 @@ dialog::backdrop { background: #202827aa; }
   }
   body[data-page="teleconsulta"] .tele-cockpit-rpc .rpc-panel {
     padding: .65rem .8rem;
-    max-height: calc(100dvh - 9.2rem);
+    max-height: max(22rem, calc(100dvh - 9.2rem));
     overflow-y: auto;
   }
   body[data-page="teleconsulta"] .tele-cockpit-rpc .rpc-head {
@@ -1339,6 +1360,7 @@ dialog::backdrop { background: #202827aa; }
   display: inline-flex;
   align-items: center;
   gap: .35rem;
+  max-width: 100%;
   padding: .28rem .65rem;
   border-radius: 999px;
   font-size: var(--size-small);
@@ -1441,6 +1463,7 @@ dialog::backdrop { background: #202827aa; }
   gap: .5rem .85rem;
   margin: .5rem 0;
   padding: .65rem .85rem;
+  max-width: 100%;
   border: 2px solid var(--amber);
   border-left-width: 5px;
   border-radius: var(--radius-panel);
@@ -1448,7 +1471,7 @@ dialog::backdrop { background: #202827aa; }
   color: var(--amber-ink);
 }
 .vc-wait-box[hidden] { display: none; }
-.vc-wait-box p { margin: 0; flex: 1 1 14rem; }
+.vc-wait-box p { margin: 0; flex: 1 1 12rem; min-width: 0; }
 .vc-wait-box button { flex: 0 0 auto; min-height: 46px; }
 .vc-wait-patient { display: block; margin: .75rem 0; }
 .rc-turn.is-focus { outline: 3px solid var(--amber-ink); outline-offset: 2px; }
@@ -1459,6 +1482,7 @@ dialog::backdrop { background: #202827aa; }
 .vc-pos-consulta {
   margin: .75rem 0 1rem;
   padding: .85rem 1rem;
+  max-width: 100%;
   border: 2px solid var(--brand);
   border-left-width: 5px;
   border-radius: var(--radius-panel);
@@ -1478,6 +1502,11 @@ dialog::backdrop { background: #202827aa; }
   display: grid;
   gap: .75rem;
   max-width: 100%;
+}
+.vc-root:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+  border-radius: var(--radius-panel);
 }
 .vc-topbar {
   display: flex;
@@ -1586,6 +1615,11 @@ dialog::backdrop { background: #202827aa; }
   max-width: calc(100% - 1.5rem);
   box-shadow: 0 6px 20px #00000080;
 }
+.vc-unmute-btn:focus-visible {
+  outline: 3px solid var(--white);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px #162020, 0 6px 20px #00000080;
+}
 .vc-unmute-btn[hidden] { display: none; }
 
 .vc-controls {
@@ -1598,18 +1632,26 @@ dialog::backdrop { background: #202827aa; }
   padding: .6rem .75rem;
   font-size: var(--size-base);
 }
+.vc-btn:not(.vc-btn-hangup):disabled,
+#video-entrar:disabled {
+  opacity: 1;
+  background: var(--soft);
+  color: var(--muted);
+  border: 1px solid var(--control-line);
+}
 .vc-btn.is-off {
   background: var(--white);
   color: var(--red);
   border: 2px solid var(--red);
 }
-.vc-btn.is-off:hover { background: var(--red-paper); color: var(--red); }
+.vc-btn.is-off:hover:not(:disabled) { background: var(--red-paper); color: var(--red); }
 .vc-btn-hangup {
   background: var(--emergency);
   border-color: var(--emergency);
   color: var(--white);
 }
-.vc-btn-hangup:hover { background: #6f0e1e; border-color: #6f0e1e; }
+.vc-btn-hangup:hover:not(:disabled) { background: #6f0e1e; border-color: #6f0e1e; }
+.vc-btn-hangup:disabled { opacity: .78; }
 
 .vc-aux-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .vc-aux-actions[hidden] { display: none; }
@@ -1617,6 +1659,7 @@ dialog::backdrop { background: #202827aa; }
 
 .vc-help-card {
   padding: 1rem;
+  max-width: 100%;
   border: 1px solid var(--red);
   border-left: 4px solid var(--red);
   border-radius: var(--radius-panel);
@@ -1640,7 +1683,7 @@ dialog::backdrop { background: #202827aa; }
 
 .patient-page .vc-stage {
   aspect-ratio: 3 / 4;
-  min-height: 300px;
+  min-height: min(280px, 52dvh);
   max-height: 62dvh;
 }
 .patient-page .vc-local-wrap {
@@ -1651,7 +1694,7 @@ dialog::backdrop { background: #202827aa; }
 @media (max-width: 680px) {
   .vc-stage {
     aspect-ratio: 3 / 4;
-    min-height: 290px;
+    min-height: min(280px, 52dvh);
     max-height: 60dvh;
   }
   .vc-local-wrap {
@@ -1663,6 +1706,13 @@ dialog::backdrop { background: #202827aa; }
 @media (max-width: 560px) {
   .vc-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vc-btn-hangup { grid-column: 1 / -1; min-height: 56px; }
+  .vc-wait-box button { width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .vc-status-pill,
+  .vc-transcricao-badge,
+  .tele-privacy-pill { border-radius: var(--radius-panel); }
 }
 
 @media (max-width: 340px) {

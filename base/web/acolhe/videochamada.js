@@ -231,6 +231,9 @@
 
     const root = document.createElement("div");
     root.className = "vc-root";
+    root.setAttribute("role", "region");
+    root.setAttribute("aria-label", ehPaciente ? "Área da consulta por vídeo" : "Área da teleconsulta por vídeo");
+    root.tabIndex = -1;
     root.dataset.papel = opcoes.papel;
     root.dataset.estado = "conectando";
 
@@ -1120,6 +1123,9 @@
 
     if (!encerrada && conexaoIniciada) {
       pollSinais();
+    }
+    if (!encerrada) {
+      ui.root.focus?.({ preventScroll: true });
     }
 
     return { ok: true, sessao: controle, soAudio };

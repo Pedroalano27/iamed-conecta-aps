@@ -137,14 +137,22 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     uiGravando(false); feedback("gravar-status", msg || "");
   }
   async function enviarAudio(trilha, blob) {
-    const s = sessaoAtual();
-    const resp = await fetch(`/api/acolhe/${encodeURIComponent(current.id)}/transcrever?falante=${trilha}&concordam=${$("concordancia").checked}`, {
-      method: "POST", body: blob,
-      headers: { "Content-Type": blob.type || "audio/webm", ...(s?.token ? { Authorization: `Bearer ${s.token}` } : {}) }
-    });
-    const dados = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(typeof dados.detail === "string" ? dados.detail : "A transcrição falhou. Siga com notas manuais.");
-    return dados.segmentos || [];
+    for (let tentativa = 0; tentativa < 2; tentativa++) {
+      const s = sessaoAtual();
+      const resp = await fetch(`/api/acolhe/${encodeURIComponent(current.id)}/transcrever?falante=${trilha}&concordam=${$("concordancia").checked}`, {
+        method: "POST", body: blob,
+        headers: { "Content-Type": blob.type || "audio/webm", ...(s?.token ? { Authorization: `Bearer ${s.token}` } : {}) }
+      });
+      if (resp.status === 401 && tentativa === 0) {
+        const renovou = await reautenticarSessao(current.id);
+        if (renovou) continue;
+        throw new Error("Sua sessão expirou. Entre novamente como médico(a) para transcrever; suas notas nesta página continuam preservadas.");
+      }
+      const dados = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(typeof dados.detail === "string" ? dados.detail : "A transcrição falhou. Siga com notas manuais.");
+      return dados.segmentos || [];
+    }
+    throw new Error("Sua sessão expirou. Entre novamente como médico(a) para transcrever; suas notas nesta página continuam preservadas.");
   }
   $("gravar-iniciar").onclick = async () => {
     if (!current || busy || gravacao) return;
@@ -390,6 +398,23 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
   let transcricaoAnterior = false;
   let ultimosSegmentosConsulta = [];
   let resumoSalvoTexto = "";
+  let reautenticacaoAtiva = null;
+  async function reautenticarSessao(casoId) {
+    if (!casoId) return false;
+    if (reautenticacaoAtiva) return reautenticacaoAtiva;
+    reautenticacaoAtiva = (async () => {
+      try {
+        // Reusa api(), que abre o diálogo de login sem recarregar a página e preserva notas e rascunhos digitados.
+        await api(`/api/acolhe/${encodeURIComponent(casoId)}/consulta`);
+        return true;
+      } catch {
+        return false;
+      } finally {
+        reautenticacaoAtiva = null;
+      }
+    })();
+    return reautenticacaoAtiva;
+  }
   function pararPollConsulta() { clearTimeout(consultaTimer); consultaTimer = null; }
   function anunciarConsulta(texto) {
     const el = $("consulta-anuncio");
@@ -412,10 +437,12 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       return;
     }
     const expandido = concordanciaExpandidaManual;
+    const focoEstavaNoCorpo = !expandido && typeof document !== "undefined" && document.activeElement && corpo.contains?.(document.activeElement);
     corpo.hidden = !expandido;
     toggle.hidden = false;
     toggle.textContent = expandido ? "Ocultar opções" : "Alterar";
     toggle.setAttribute("aria-expanded", String(expandido));
+    if (focoEstavaNoCorpo) toggle.focus?.({ preventScroll: true });
   }
   function rotuloConcordancia(quem, valor) {
     return `${quem}: ${valor === true ? "concordou" : valor === false ? "não concordou" : "aguardando"}`;
@@ -486,6 +513,10 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       }
       if (error?.status === 404 || error?.status === 401 || error?.status === 403) {
         pararPollConsulta();
+      }
+      if (error?.status === 401 || error?.status === 403) {
+        if (grav) pararGravacao({ descartar: true });
+        feedback("video-status", "Sua sessão expirou ou o perfil atual não tem acesso à teleconsulta. Suas notas e textos nesta página continuam preservados; entre novamente como médico(a).", "error");
       }
     }
   }
@@ -614,6 +645,11 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
             videoUI(false);
             $("consulta-encerrar").hidden = true;
             feedback("video-status", "Sala encerrada. Ela não aparece mais no link do paciente.");
+          } else if (origem === "erro") {
+            pararGravacao({ descartar: true });
+            videoUI(false);
+            $("consulta-encerrar").hidden = true;
+            feedback("video-status", "A chamada foi interrompida porque a sessão expirou ou perdeu acesso. Suas notas e textos nesta página continuam preservados; entre novamente como médico(a).", "error");
           }
         },
         onErro: ({ mensagem }) => {
@@ -767,14 +803,28 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
   }
   async function enviarPedaco(g, falante, seq, blob) {
     if (!g.ativa || !current || current.id !== g.casoId) return;
-    const s = sessaoAtual();
+    let tentouReautenticar = false;
     for (let tentativa = 0; tentativa < 3; tentativa++) {
+      if (!g.ativa || !current || current.id !== g.casoId) return;
+      const s = sessaoAtual();
       try {
         const resp = await fetch(`/api/acolhe/${encodeURIComponent(g.casoId)}/consulta/audio?falante=${falante}&seq=${seq}&offset_s=0`, {
           method: "POST", body: blob,
           headers: { "Content-Type": (blob.type || "audio/webm").split(";")[0], ...(s?.token ? { Authorization: `Bearer ${s.token}` } : {}) }
         });
         if (resp.ok) { g.enviados++; return; }
+        if (resp.status === 401 && !tentouReautenticar) {
+          tentouReautenticar = true;
+          const renovou = await reautenticarSessao(g.casoId);
+          if (renovou && g.ativa) continue;
+        }
+        if (resp.status === 401 || resp.status === 403) {
+          g.ativa = false;
+          g.falhas++;
+          pararGravacao({ descartar: true });
+          feedback("video-status", "Sua sessão expirou durante a gravação. Entre novamente como médico(a) para continuar; suas notas e textos nesta página continuam preservados.", "error");
+          return;
+        }
         if (resp.status === 409) {  // concordância retirada ou sala fechada: para de gravar e não reenvia
           g.ativa = false;
           const d = await resp.json().catch(() => ({}));
@@ -945,7 +995,17 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       let d;
       try { d = await api(`/api/acolhe/${encodeURIComponent(casoId)}/consulta`); }
       catch (error) {
-        if ([401, 403, 404].includes(error?.status)) return;
+        if ([401, 403, 404].includes(error?.status)) {
+          const msgSessao = error?.status === 404
+            ? "Este caso não foi encontrado no servidor. Suas notas manuais nesta página continuam preservadas."
+            : "Sua sessão expirou durante o processamento. Entre novamente como médico(a) para acompanhar os rascunhos; suas notas nesta página continuam preservadas.";
+          progresso("erro", msgSessao);
+          if ($("consulta-resumo-manual") && $("resumo-consulta-painel")?.hidden) {
+            $("consulta-resumo-manual").hidden = false;
+          }
+          if (focar) $("consulta-progresso-titulo")?.focus?.();
+          return;
+        }
         pipelineTimer = setTimeout(passo, 3000);
         return;
       }
@@ -961,6 +1021,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
           ? "Pronto. Confira os dois rascunhos abaixo. O paciente só vê as orientações depois que você aprovar e publicar."
           : `${d.erro || "Não foi possível concluir."}${temAlgo ? " O que ficou pronto está abaixo." : " Use as notas manuais abaixo."}`);
         if (focar && temAlgo) $("rascunhos-consulta-titulo")?.focus();
+        else if (focar && d.estado === "erro") $("consulta-progresso-titulo")?.focus?.();
       }
     };
     await passo();
@@ -975,8 +1036,10 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       if (modoVideoAtivo === "webrtc") {
         await video?.ativa?.()?.iniciarConexao?.();
         feedback("video-status", "Paciente admitido. Conectando a chamada…", "success");
+        $("video-palco")?.querySelector?.(".vc-root")?.focus?.({ preventScroll: true });
       } else {
         feedback("video-status", "Paciente admitido. Clique em Abrir sala de vídeo para entrar na chamada.", "success");
+        $("video-abrir")?.focus?.({ preventScroll: true });
       }
     } catch (error) { feedback("video-status", error.message, "error"); }
     finally {
@@ -1030,7 +1093,10 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       if (r.estado === "erro") {
         progresso("erro", `${r.erro || "A consulta não foi transcrita."} Use as notas manuais abaixo.`);
         if ($("consulta-resumo-manual")) $("consulta-resumo-manual").hidden = false;
+        $("consulta-progresso-titulo")?.focus?.();
       } else {
+        progresso(r.estado || "transcrevendo", "Transcrevendo as falas do médico e do paciente neste servidor. O áudio é apagado logo depois.");
+        $("consulta-progresso-titulo")?.focus?.();
         await acompanharPipeline(casoId);
       }
     } catch (error) {

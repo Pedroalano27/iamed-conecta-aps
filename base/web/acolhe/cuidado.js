@@ -405,6 +405,8 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
             esperarOrientacao();
           } else if (origem === "local") {
             feedback("video-status", "Você saiu da consulta. Pode entrar de novo pelo botão acima.");
+          } else if (origem === "erro") {
+            pararPollSala();
           }
         },
         onErro: ({ mensagem }) => {
@@ -439,6 +441,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       naEspera = true;
       atualizarBotaoEntrar();
       feedback("video-status", "");
+      $("video-espera-box")?.focus?.({ preventScroll: true });
       iniciarPollSala();
     } catch (error) {
       // Servidor antigo sem sala de espera: entra direto, como antes.
