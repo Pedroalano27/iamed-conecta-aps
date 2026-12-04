@@ -57,3 +57,38 @@
   - quem opera (TI municipal), quem mantém (mantenedor), quem cuida das regras (responsável clínico);
   - prazos de retenção propostos para casos, auditoria e transcrições, coerentes com o RIPD;
   - portão de avaliação no holdout para qualquer troca de modelo.
+
+## 04/12 ~10h: viabilidade como melhoria de produto (dossiê, §11). Vem ANTES do V3 e do resto da F6
+**Ordem:**
+1. **P1.**
+2. **I1.**
+3. **C3**, quando o C1 do Codex existir; até lá, faça P1 e I1.
+4. **A2** (backend).
+5. **M2.**
+6. **V3** (documentos).
+
+Só backend e testes. As telas do painel são do Bruno (F4): para cada campo novo, escreva o nome e o formato em `trabalho/agentes/PEDIDOS_PARA_USABILIDADE.md`, e o Claude repassa.
+
+- **P1, indicadores de adesão:** em `GET /api/painel`, um bloco `adesao` com:
+  - % de rascunhos de orientação aprovados **sem edição** (o hash do aprovado igual ao do rascunho, ou o tipo `reforcada_sem_alteracao`);
+  - mediana de minutos entre rascunho pronto e aprovado;
+  - % de resumos da teleconsulta editados pelo médico;
+  - acolhimentos por perfil.
+  
+  Tudo a partir dos dados do caso e da auditoria. Testes.
+- **I1, `GET /api/saude/detalhe`:** só equipe; `/api/saude` continua igual. Mostra:
+  - banco OK;
+  - cadeia de auditoria íntegra;
+  - NER e ASR respondendo, via o `/saude` de cada serviço, com timeout curto;
+  - provedor e modelo da IA configurados e o último erro da IA (sem chamar a IA);
+  - versão;
+  - há quanto tempo está no ar.
+  
+  Sem dado de paciente. Testes com os serviços fora do ar.
+- **C3, `custo_ia` no painel:** use `uso_ia.resumo()` (C1, do Codex): mês, por acolhimento, por teleconsulta, projeção do mês e teto.
+- **A2, "Foi fácil?":** `POST /api/paciente/avaliacao` com `{"facilidade": "facil" | "medio" | "dificil", "momento": "acolhimento" | "orientacao"}`.
+  - Sem texto livre.
+  - Uma resposta por episódio e momento.
+  - Auditada sem conteúdo.
+  - No painel, o percentual de "fácil".
+- **M2:** `GET /api/versao` (tag e commit do git, ou variável `ACOLHE_VERSAO` no contêiner) + `CHANGELOG.md` na raiz, com o que entrou hoje.

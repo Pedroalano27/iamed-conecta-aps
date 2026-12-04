@@ -15,3 +15,7 @@
   - **backup e restauração** do SQLite e da auditoria;
   - **atualização e reversão** (imagem com tag);
   - **monitoramento** (`/api/saude` + NER + ASR, com saída clara de OK/falha).
+
+## 04/12 ~10h: viabilidade (dossiê, §11)
+- O monitoramento do V2 pode usar o novo `GET /api/saude/detalhe` (I1, do Escala) quando ele existir. Até lá, `/api/saude` + o `/saude` do NER e do ASR.
+- No `.env.example` do online, inclua sem valor: `ACOLHE_TETO_IA_MES`, `IA_PRECO_ENTRADA_MTOK`, `IA_PRECO_SAIDA_MTOK` e `ACOLHE_VERSAO`.
