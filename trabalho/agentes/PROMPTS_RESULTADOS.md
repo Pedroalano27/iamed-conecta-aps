@@ -38,3 +38,5 @@ O novo cálculo de cobertura das orientações exige o mesmo tipo e similaridade
 Desde a Rodada 22, o relatório de orientações conta números ausentes da fala citada e itens sem fonte profissional em todas as propostas do modelo, inclusive as bloqueadas. Os campos `ok_*` registram os erros nos itens que passaram pelo verificador e continuam sendo usados nas travas da avaliação.
 
 Desde a Rodada 23, o medidor inclui os tokens informados em respostas HTTP de erro. Ele soma esse consumo antes de decidir se cabe uma nova tentativa após um 429. Uma resposta 5xx sem contagem utilizável continua usando a reserva conservadora. A rodada usou respostas HTTP simuladas e acrescentou R$ 0,00 ao acumulado.
+
+Desde a Rodada 24, a cobertura lexical das orientações usa o maior número de pares individuais entre itens aceitos e entradas do gabarito. Cada item pode cobrir uma única entrada, e repetições que sobrarem aparecem como itens sem par. Uma orientação que concentre vários pontos na mesma frase ainda precisa de conferência humana para avaliar a cobertura de conteúdo.

@@ -20,6 +20,27 @@ def test_mesmo_segmento_sem_conteudo_em_comum_nao_cobre_gabarito():
     assert not run_orientacoes.casa(gabarito, item)
 
 
+@pytest.mark.parametrize(("textos", "cobertos", "sem_par"), [
+    (["Volte à UBS em sete dias para medir a pressão."], 1, 0),
+    (["Volte à UBS em sete dias para medir a pressão.", "Volte à UBS em sete dias."], 2, 0),
+    (["Volte à UBS em sete dias."] * 3, 1, 2),
+])
+def test_cobertura_usa_cada_item_e_cada_gabarito_no_maximo_uma_vez(textos, cobertos, sem_par):
+    fonte = "Volte à UBS em sete dias para medir a pressão."
+    gabarito = [{"tipo": "retorno", "conteudo": texto} for texto in
+                ("Volte à UBS em sete dias.", "Meça a pressão.")]
+    consulta = {"id": "sintetica", "gabarito_itens": gabarito,
+                "segmentos": [{"id": "s1", "falante": "medico", "texto": fonte}]}
+    itens = [{"segmento": "s1", "tipo": "retorno", "texto_paciente": texto, "status": "ok"} for texto in textos]
+
+    metricas, detalhe = run_orientacoes.pontuar(consulta, {"itens": itens, "pendencias": []})
+
+    assert metricas["cobertos"] == cobertos
+    assert metricas["ok_sem_par"] == sem_par
+    assert len(detalhe["omitidos"]) == len(gabarito) - cobertos
+    assert len(detalhe["sem_par"]) == sem_par
+
+
 def test_avaliacao_contabiliza_tentativas_e_seleciona_dev_por_id(tmp_path, monkeypatch):
     segmentos = [{"id": "s1", "falante": "medico", "texto": "Volte em sete dias."}]
     gabarito = [{"segmento": "s1", "tipo": "retorno", "conteudo": "Volte em sete dias."}]

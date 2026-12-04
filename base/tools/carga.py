@@ -88,6 +88,13 @@ def ids_fila(resposta):
     return [item["id"] for item in resposta]
 
 
+def validar_painel(resposta, minimo, maximo):
+    total = resposta["acesso"]["acolhimentos"]
+    if type(total) is not int or not minimo <= total <= maximo or resposta["seguranca"]["auditoria_integra"] is not True:
+        raise ValueError("Contagem do painel ou integridade da auditoria inválida")
+    return total
+
+
 async def sessao_equipe(cliente, ubs):
     sessao = await cliente.post("/api/login", json={"perfil": "enfermeiro", "pin": PIN_DE_TESTE, "ubs": ubs})
     return {"Authorization": f"Bearer {sessao.raise_for_status().json()['token']}"}
@@ -101,16 +108,14 @@ async def medir_consultas(ids_esperados, repeticoes, ubs, outra_ubs=None):
         if len(ids) != len(ids_esperados) or set(ids) != ids_esperados or any(item["ubs"] != ubs for item in resposta):
             raise ValueError("Fila não confere com a carga sintética")
 
-    def validar_painel(resposta):
-        if resposta["acesso"]["acolhimentos"] != len(ids_esperados) or not resposta["seguranca"]["auditoria_integra"]:
-            raise ValueError("Painel não confere com a carga sintética")
-
+    total = len(ids_esperados)
     params = {"ubs": outra_ubs} if outra_ubs else None
     async with httpx.AsyncClient(base_url=f"http://{ENDERECO}:{PORTA}", timeout=10, trust_env=False) as cliente:
         equipe = await sessao_equipe(cliente, ubs)
         for _ in range(repeticoes):
             await fila.requisitar(cliente, "GET", "/api/acolhe/fila", validar_fila, headers=equipe, params=params)
-            await painel.requisitar(cliente, "GET", "/api/painel", validar_painel, headers=equipe, params=params)
+            await painel.requisitar(cliente, "GET", "/api/painel",
+                                    lambda resposta: validar_painel(resposta, total, total), headers=equipe, params=params)
 
     return {
         "quando": datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -129,25 +134,32 @@ async def medir_duas_ubs(centro, norte, ids_por_ubs):
     return dict(zip((centro, norte), resultados))
 
 
-async def medir(total, concorrencia, unidades):
+async def medir(total, concorrencia, unidades, ids_iniciais=None):
     entradas = Medidas()
     filas = {ubs: Medidas() for ubs in unidades}
+    paineis = {ubs: Medidas() for ubs in unidades} if ids_iniciais else {}
+    base_por_ubs = ids_iniciais or {ubs: set() for ubs in unidades}
     ids_lidos = {ubs: set() for ubs in unidades}
+    totais_painel = {ubs: len(ids) for ubs, ids in base_por_ubs.items()}
     terminou = asyncio.Event()
     limite = asyncio.Semaphore(concorrencia)
 
     def validar_fila(resposta, ubs):
         ids = ids_fila(resposta)
-        if len(set(ids)) != len(ids) or any(item["ubs"] != ubs for item in resposta):
-            raise ValueError("Fila contém duplicata ou caso de outra UBS")
-        return set(ids)
+        unicos = set(ids)
+        if len(unicos) != len(ids) or any(item["ubs"] != ubs for item in resposta) or not base_por_ubs[ubs] <= unicos:
+            raise ValueError("Fila perdeu casos iniciais, contém duplicata ou caso de outra UBS")
+        return unicos
 
     async with httpx.AsyncClient(base_url=f"http://{ENDERECO}:{PORTA}", timeout=10, trust_env=False) as cliente:
         equipes = {ubs: await sessao_equipe(cliente, ubs) for ubs in unidades}
         parametros = {ubs: {"ubs": outra} for ubs, outra in zip(unidades, reversed(unidades)) if ubs != outra}
         formulario = (await cliente.get("/api/acolhe/perguntas")).raise_for_status().json()
         perguntas = formulario["perguntas"]
-        casos = [entrada_sintetica(n + 1, perguntas) | {"ubs": unidades[n % len(unidades)]} for n in range(total)]
+        num_inicial = sum(map(len, base_por_ubs.values()))
+        casos = [entrada_sintetica(num_inicial + n + 1, perguntas) | {"ubs": unidades[n % len(unidades)]}
+                 for n in range(total)]
+        previstos = Counter(caso["ubs"] for caso in casos)
 
         async def acolher(caso):
             async with limite:
@@ -162,8 +174,20 @@ async def medir(total, concorrencia, unidades):
                 if ids is not None:
                     ids_lidos[ubs].update(ids)
 
+        async def ler_painel(ubs):
+            maximo = len(base_por_ubs[ubs]) + previstos[ubs]
+            while not terminou.is_set():
+                contagem = await paineis[ubs].requisitar(
+                    cliente, "GET", "/api/painel",
+                    lambda resposta: validar_painel(resposta, totais_painel[ubs], maximo),
+                    headers=equipes[ubs], params=parametros[ubs],
+                )
+                if contagem is not None:
+                    totais_painel[ubs] = contagem
+
         inicio = perf_counter()
         leituras = [asyncio.create_task(ler_fila(ubs)) for ubs in unidades]
+        leituras.extend(asyncio.create_task(ler_painel(ubs)) for ubs in paineis)
         try:
             criados = await asyncio.gather(*(acolher(caso) for caso in casos))
             duracao = perf_counter() - inicio
@@ -187,13 +211,26 @@ async def medir(total, concorrencia, unidades):
         for caso, id_criado in zip(casos, criados):
             if id_criado is not None:
                 ids_por_ubs[caso["ubs"]].append(id_criado)
-        conferencias = {}
+        por_ubs = {}
         for ubs, ids in ids_por_ubs.items():
-            final = await cliente.get("/api/acolhe/fila", headers=equipes[ubs], params=parametros.get(ubs))
-            esperados = set(ids)
-            conferencias[ubs] = (len(esperados) == len(ids)
-                                 and validar_fila(final.raise_for_status().json(), ubs) == esperados
-                                 and ids_lidos[ubs] <= esperados)
+            filtros = {"headers": equipes[ubs], "params": parametros.get(ubs)}
+            final = await cliente.get("/api/acolhe/fila", **filtros)
+            esperados = base_por_ubs[ubs] | set(ids)
+            por_ubs[ubs] = {
+                "acolhimentos_criados": len(ids),
+                "fila": filas[ubs].resumo(),
+                "fila_conferida": (len(esperados) == len(base_por_ubs[ubs]) + len(ids)
+                                   and validar_fila(final.raise_for_status().json(), ubs) == esperados
+                                   and ids_lidos[ubs] <= esperados),
+            }
+            if ubs in paineis:
+                final = await cliente.get("/api/painel", **filtros)
+                total_esperado = len(esperados)
+                total_final = validar_painel(final.raise_for_status().json(), total_esperado, total_esperado)
+                por_ubs[ubs].update(
+                    casos_iniciais=len(base_por_ubs[ubs]), painel=paineis[ubs].resumo(),
+                    maior_total_lido_em_concorrencia=totais_painel[ubs], total_painel_final_conferido=total_final,
+                )
 
     resultado = {
         "quando": datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -202,19 +239,18 @@ async def medir(total, concorrencia, unidades):
         "duracao_s": round(duracao, 3),
         "acolhimentos_por_minuto": round(len(entradas.latencias_ms) * 60 / duracao, 1),
         "entrada": entradas.resumo(),
-        "fila_final_conferida": all(conferencias.values()),
+        "fila_final_conferida": all(ubs["fila_conferida"] for ubs in por_ubs.values()),
     }
     if len(unidades) == 1:
         return {**resultado, "fila": filas[unidades[0]].resumo()}
     return {
         **resultado,
-        "por_ubs": {ubs: {"acolhimentos_criados": len(ids_por_ubs[ubs]), "fila": filas[ubs].resumo(),
-                          "fila_conferida": conferencias[ubs]} for ubs in unidades},
+        "por_ubs": por_ubs,
         "sondas_cota": cotas,
     }
 
 
-def executar(total, concorrencia, medir_fila_painel, medir_multi_ubs=False, entradas_multi_ubs=False):
+def executar(total, concorrencia, medir_fila_painel, medir_multi_ubs=False, entradas_multi_ubs=False, carga_mista=False):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         if sys.platform == "win32":
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -244,7 +280,7 @@ def executar(total, concorrencia, medir_fila_painel, medir_multi_ubs=False, entr
                     if not thread.is_alive() or perf_counter() >= prazo:
                         raise RuntimeError("O servidor de teste não iniciou.")
                     sleep(0.025)
-                if medir_fila_painel or medir_multi_ubs:
+                if medir_fila_painel or medir_multi_ubs or carga_mista:
                     from fastapi import BackgroundTasks
                     from app.main import Acolhimento, acolhe_entrada, acolhe_perguntas
 
@@ -255,11 +291,13 @@ def executar(total, concorrencia, medir_fila_painel, medir_multi_ubs=False, entr
                     ids_por_ubs: dict[str, set[str]] = {centro: set(), norte: set()}
                     for numero in range(1, 1001):
                         # Totais distintos detectam também uma troca de UBS no painel de contagens.
-                        ubs = norte if medir_multi_ubs and numero % 5 in (0, 1) else centro
+                        ubs = norte if (medir_multi_ubs or carga_mista) and numero % 5 in (0, 1) else centro
                         caso = Acolhimento(ubs=ubs, **entrada_sintetica(numero, perguntas))
                         ids_por_ubs[ubs].add(id_acolhimento(acolhe_entrada(caso, BackgroundTasks())))
                     if len(set.union(*ids_por_ubs.values())) != 1000:
                         raise RuntimeError("O banco de teste não recebeu 1.000 casos distintos.")
+                    if carga_mista:
+                        return asyncio.run(medir(total, concorrencia, UNIDADES, ids_iniciais=ids_por_ubs))
                     if medir_multi_ubs:
                         return asyncio.run(medir_duas_ubs(centro, norte, ids_por_ubs))
                     return asyncio.run(medir_consultas(ids_por_ubs[centro], 30, centro))
@@ -284,14 +322,16 @@ def main():
                        help="Mede fila e painel simultaneamente em duas UBS, com 1.000 casos sintéticos ao todo.")
     modos.add_argument("--entradas-multi-ubs", action="store_true",
                        help="Alterna novos acolhimentos entre duas UBS e lê as duas filas. Com 60, verifica a cota comum.")
+    modos.add_argument("--carga-mista", action="store_true",
+                       help="Parte de 1.000 casos em duas UBS e mede novos acolhimentos, filas e painéis simultâneos.")
     args = cli.parse_args()
     if not (args.fila_painel or args.multi_ubs) and not 1 <= args.concorrencia <= args.acolhimentos <= 60:
         cli.error("Use 1 <= concorrência <= acolhimentos <= 60.")
-    if args.entradas_multi_ubs and args.concorrencia < 2:
+    if (args.entradas_multi_ubs or args.carga_mista) and args.concorrencia < 2:
         cli.error("O ensaio de entradas em duas UBS exige ao menos 2 envios simultâneos.")
     try:
         resultado = executar(args.acolhimentos, args.concorrencia, args.fila_painel, args.multi_ubs,
-                             args.entradas_multi_ubs)
+                             args.entradas_multi_ubs, carga_mista=args.carga_mista)
     except (OSError, RuntimeError, ValueError, httpx.HTTPError) as erro:
         cli.exit(1, f"Ensaio interrompido ({type(erro).__name__}). Confira se a porta {PORTA} está livre.\n")
     print(json.dumps(resultado, ensure_ascii=False, indent=2))
@@ -299,10 +339,15 @@ def main():
         consultas = resultado.values() if args.multi_ubs else (resultado,)
         return int(any(ubs[rota]["sucessos"] != ubs["leituras_por_rota"]
                        for ubs in consultas for rota in ("fila", "painel")))
-    filas = [ubs["fila"] for ubs in resultado["por_ubs"].values()] if args.entradas_multi_ubs else [resultado["fila"]]
+    if args.carga_mista:
+        leituras = [ubs[rota] for ubs in resultado["por_ubs"].values() for rota in ("fila", "painel")]
+    elif args.entradas_multi_ubs:
+        leituras = [ubs["fila"] for ubs in resultado["por_ubs"].values()]
+    else:
+        leituras = [resultado["fila"]]
     sondas = resultado.get("sondas_cota", {}).values()
     return int(resultado["entrada"]["sucessos"] != args.acolhimentos or not resultado["fila_final_conferida"]
-               or any(fila["erros"] or not fila["sucessos"] for fila in filas)
+               or any(leitura["erros"] or not leitura["sucessos"] for leitura in leituras)
                or any(sonda["status"] != 429 or not 1 <= (sonda["retry_after_s"] or 0) <= 60 for sonda in sondas))
 
 

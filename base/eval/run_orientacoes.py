@@ -61,13 +61,36 @@ def casa(gab: dict, item: dict) -> bool:
             and fuzz.token_set_ratio(_norm(gab["conteudo"]), _norm(item["texto_paciente"])) >= 70)
 
 
+def parear(gabarito: list[dict], itens: list[dict]) -> dict[int, int]:
+    """Encontra o maior número de pares, com um item e uma entrada do gabarito por par."""
+    candidatos = [[i for i, gab in enumerate(gabarito) if casa(gab, item)] for item in itens]
+    pares: dict[int, int] = {}
+
+    def encaixar(item: int, visitados: set[int]) -> bool:
+        for gab in candidatos[item]:
+            if gab in visitados:
+                continue
+            visitados.add(gab)
+            # Libera esta entrada se o item já associado puder cobrir outra.
+            if gab not in pares or encaixar(pares[gab], visitados):
+                pares[gab] = item
+                return True
+        return False
+
+    for item in range(len(itens)):
+        encaixar(item, set())
+    return pares
+
+
 def pontuar(tc: dict, rascunho: dict) -> tuple[dict, dict]:
     itens = rascunho["itens"]
     oks = [item for item in itens if item["status"] == "ok"]
     segmentos = {seg["id"]: seg for seg in tc["segmentos"]}
     gabarito = tc["gabarito_itens"]
-    omitidos = [gab for gab in gabarito if not any(casa(gab, item) for item in oks)]
-    sem_par = [item for item in oks if not any(casa(gab, item) for gab in gabarito)]
+    pares = parear(gabarito, oks)
+    itens_pareados = set(pares.values())
+    omitidos = [gab for i, gab in enumerate(gabarito) if i not in pares]
+    sem_par = [item for i, item in enumerate(oks) if i not in itens_pareados]
     fala_nao_prof = []
     numeros_inventados = []
     for item in itens:
@@ -80,7 +103,7 @@ def pontuar(tc: dict, rascunho: dict) -> tuple[dict, dict]:
     numeros_inventados_ok = [achado for achado in numeros_inventados if achado["item"]["status"] == "ok"]
 
     metricas = {
-        "gab": len(gabarito), "cobertos": len(gabarito) - len(omitidos), "ok": len(oks), "ok_sem_par": len(sem_par),
+        "gab": len(gabarito), "cobertos": len(pares), "ok": len(oks), "ok_sem_par": len(sem_par),
         "bloqueados": sum(item["status"] == "bloqueado" for item in itens), "pendencias": len(rascunho["pendencias"]),
         "ok_fala_nao_prof": len(fala_nao_prof_ok), "ok_numero_inventado": len(numeros_inventados_ok),
         "propostos_fala_nao_prof": len(fala_nao_prof), "propostos_numero_inventado": len(numeros_inventados),
