@@ -41,8 +41,16 @@ Modelos de LLM usados: **Maritaca `S5-br-sp`** (principal em produção/demo), *
 - Exportação SOAP para registro manual no e-SUS PEC (`app/pec.py`) e HL7 FHIR R4 (`app/fhir.py`)
 - Lembretes de check-in via Web Push/VAPID sem conteúdo clínico (`app/lembretes.py`) e envio de links por SMTP sem texto clínico (`app/email_retorno.py`)
 - Serviço local do NER BERTimbau (só 127.0.0.1, não registra texto): `../ml/ner_pii/servico.py`, integrado em `app/pii.py` (NER com falha fechada `PII_EXIGIR_NER=1` + regex)
-- Serviço local de ASR (`faster-whisper large-v3-turbo`, só 127.0.0.1, áudio descartado em memória): `../ml/asr/servico.py`, `../ml/asr/sintetizar.ps1` e `../ml/asr/avaliar_asr.py`
-- Casos sintéticos: `../trabalho/casos_codex.json` (desenvolvimento), `../trabalho/casos_teste_gemini.json` (teste) e holdouts sintéticos, revisados clinicamente por João Pedro de Godoy Pitaluga (Medicina, UFG — protótipo não validado clinicamente)
+- Serviço local de ASR (`faster-whisper`: `large-v3-turbo` com GPU, `small` em CPU; só 127.0.0.1, áudio descartado em memória): `../ml/asr/servico.py`; avaliação com áudio sintético em `../ml/asr/sintetizar.ps1` e `../ml/asr/avaliar_asr.py`
+- Lacunas e confirmação de FATOS (doc. v2 §5.3): `app/triagem.py` (`lacunas`) e `POST /api/acolhe/{id}/fatos`
+- Rascunho de orientações pós-teleconsulta (doc. v2 §5.4, §9.7): `app/orientacoes.py`, com ancoragem por trecho, bloqueio de número inventado, pendências, aprovação por versão, confirmação reforçada, envio idempotente, descarte da transcrição e aviso de acompanhamento presencial (CFM 2.314/2022); endpoints `/api/acolhe/{id}/orientacoes` e `/api/orientacoes/...`
+- Link do paciente sem conta (token por atendimento, orientação publicada e check-in): `app/main.py` (`/api/paciente/...`)
+- Telas AcolheAPS (entrada do paciente com escolha da UBS, área da equipe, fila, revisão, teleconsulta, painel, guia): `web/acolhe/`
+- Avaliação de triagem (concordância, subtriagem, supertriagem): `eval/run_triagem.py`; avaliação do rascunho de orientações: `eval/run_orientacoes.py`, com teleconsultas sintéticas em `../trabalho/teleconsultas_sinteticas.json`
+- Testes automatizados: `tests/` (pytest), `web/acolhe/tests/` (contratos e fluxos) e `web/acolhe/tests/e2e/` (Playwright com auditoria axe)
+- NER de dados pessoais (fine-tune): `../ml/ner_pii/train_ner.py`
+- Números de Goiânia (SIH, SIM, Vigitel; só agregados): `../trabalho/numeros/`
+- Casos sintéticos: `../trabalho/casos_codex.json` (desenvolvimento), `../trabalho/casos_teste_gemini.json` (teste) e holdouts sintéticos. Gabaritos PROPOSTOS por modelo; regras e decisões clínicas revisadas por João Pedro de Godoy Pitaluga (Medicina, UFG). Protótipo não validado clinicamente.
 
 ## Fontes de dados
 - Documentos públicos: CAB 37 (Hipertensão, MS 2013), CAB 28 vol. I (Acolhimento, MS 2013), Portaria SAS/MS 221/2008 (ICSAP).
