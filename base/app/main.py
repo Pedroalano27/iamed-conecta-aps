@@ -15,7 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, FiniteFloat, TypeAdapter, ValidationError, field_validator
 
-from . import audit, fhir, fora_da_linha, painel, pec, sessao
+from . import audit, email_retorno, fhir, fora_da_linha, painel, pec, sessao
 from . import identificacao as _ident
 from .identificacao import Identificacao
 from .config import ROOT, env, load_task
@@ -29,6 +29,7 @@ from .llm import LLMIndisponivel
 
 _BANCO: Banco | None = None
 _TRAVA_ESTADO = RLock()
+_EMAILS_EM_ENVIO: set[tuple[str, str, int]] = set()
 
 
 def _colecoes():
@@ -171,6 +172,13 @@ VALIDADE_LINK = timedelta(days=7)
 
 def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _emitir_link(item_id: str) -> str:
+    """Novo link pessoal do mesmo atendimento (e-mail ou link da consulta). O token só existe na resposta."""
+    token = secrets.token_urlsafe(32)
+    EPISODIOS[_hash_token(token)] = {"id": item_id, "expira": datetime.now(timezone.utc) + VALIDADE_LINK}
+    return token
 
 
 def episodio(x_episodio: str | None = Header(None)) -> dict:
@@ -372,6 +380,12 @@ def _pedir_leitura_manual(dec: dict, erro_ia: str) -> None:
 @_gravavel
 def _recuperar_leituras_interrompidas() -> None:
     for item in FILA.values():
+        consulta = item.get("consulta")
+        if isinstance(consulta, dict) and consulta.get("estado") in {"gravando", "transcrevendo", "gerando"}:
+            # O áudio fica só em memória: depois de reiniciar, não há o que transcrever. O médico segue pelas notas.
+            item.pop("sala_video", None)
+            consulta.update(estado="erro", erro="A consulta foi interrompida pelo reinício do servidor. Use suas notas para continuar.")
+            audit.registrar("consulta_interrompida", "sistema", {"id": item["id"]})
         if item.get("ia_em_andamento"):
             erro = "A leitura pela IA foi interrompida quando o servidor reiniciou. Leia o relato hoje."
             item.update(ia_em_andamento=False, erro_ia=erro)
@@ -402,7 +416,7 @@ def _registrar_leitura(item_id: str, regras: dict, extr, erro_ia, relato_mascara
     if not item:
         return
     item.update(extracao=extr, erro_ia=erro_ia, relato_mascarado=relato_mascarado, ia_em_andamento=False)
-    if item["status"] != "revisado":  # não desfaz o que o profissional já decidiu
+    if item["status"] == "aguardando_revisao":  # não desfaz o que o profissional já decidiu (revisado ou concluído)
         # Enquanto a IA lia, o paciente pode ter registrado barreira, fatos ou check-in: nada disso se perde,
         # e a prioridade nunca desce (alarme SIM do formulário continua imediato).
         atual = item["decisao"]
@@ -567,11 +581,14 @@ def _copiar_fila(ubs: str) -> dict:
 
 
 @app.get("/api/acolhe/fila")
-def acolhe_fila(s: dict = Depends(sessao.equipe)):
+def acolhe_fila(s: dict = Depends(sessao.equipe), incluir_concluidos: bool | None = None):
     _verificar_silencio()
     ubs = s.get("ubs", sessao.UBS_PADRAO)
     ordem = {p: i for i, p in enumerate(triagem.ORDEM)}
-    itens = sorted(_copiar_fila(ubs).values(), key=lambda x: (ordem[x["decisao"]["prioridade"]], x["criado"]))
+    if incluir_concluidos is None:  # o médico vê só o que falta atender; enfermagem e ACS seguem vendo tudo
+        incluir_concluidos = s.get("perfil") != "medico"
+    itens = sorted((x for x in _copiar_fila(ubs).values() if incluir_concluidos or x["status"] != "concluido"),
+                   key=lambda x: (ordem[x["decisao"]["prioridade"]], x["criado"]))
     return [{"id": x["id"], "ubs": ubs, "criado": x["criado"], "prioridade": x["decisao"]["prioridade"], "local": x["decisao"]["local"],
              "status": x["status"], "motivos": x["decisao"]["motivos"][:3], "quem_preenche": x["quem_preenche"],
              "paciente": ({k: v for k, v in _ident.para_equipe(x["identificacao"]).items() if k in ("nome", "idade", "sexo_rotulo")}
@@ -596,6 +613,8 @@ def acolhe_item(item_id: str, s: dict = Depends(sessao.equipe)):
         item["decisao"].setdefault("avisos", []).append({"tipo": "fora_da_linha", "mensagem": aviso})
     item["remedios_citados"] = remedios_citados(item.get("relato_mascarado") or "")
     item["identificacao"] = _ident.para_equipe(item.get("identificacao"))  # com idade calculada hoje
+    if item.get("consulta") and s.get("perfil") != "medico":
+        item.pop("consulta")  # transcrição e resumo da teleconsulta são do médico
     return item
 
 
@@ -897,7 +916,9 @@ async def transcrever(item_id: str, request: Request, falante: Literal["medico",
                       concordam: bool = False, s: dict = Depends(sessao.medico)):
     """Uma trilha de áudio da teleconsulta (microfone do médico OU áudio da chamada, com a fala do paciente).
     O áudio só existe em memória durante a transcrição e é descartado; a auditoria guarda duração, não conteúdo."""
-    _caso_da_ubs(item_id, s)
+    item = _caso_da_ubs(item_id, s)
+    if item.get("sala_video") and not _videochamada._transcricao_ligada(item):
+        raise HTTPException(409, "Aguarde a concordância do médico e do paciente para transcrever.")
     if not concordam:
         raise HTTPException(400, "Sem a concordância dos participantes a consulta não é transcrita.")
     audio = await request.body()
@@ -960,13 +981,54 @@ def orient_enviar(rid: str, e: Envio, s: dict = Depends(sessao.medico)):
         raise HTTPException(409, str(err))
     publicada = item.get("orientacao_enviada")
     if (res["estado"] == "enviado" and not res.get("repetido")
-            and not (publicada and publicada["rascunho"] == rid and publicada["versao"] > res["versao"])):
+            and not (publicada and publicada["rascunho"] == rid and publicada["versao"] >= res["versao"])):
         # O paciente vê a CÓPIA imutável da versão aprovada e enviada; repetição de envio nunca republica.
         item["orientacao_enviada"] = {"texto": res["texto"], "versao": res["versao"], "hash": res["hash"],
                                      "quando": res["quando"], "rascunho": rid}
+        item["status"] = "concluido"  # sai da fila ativa do médico e segue no acompanhamento; "Piorei" reabre
         audit.registrar("orientacao_publicada", s["usuario"], {"id": item["id"], "rascunho": rid, "versao": res["versao"],
                                                                "hash": res["hash"][:16]})
     return {k: v for k, v in res.items() if k not in ("texto", "hash", "repetido")}  # repetir devolve a mesma resposta
+
+
+class EmailOrientacoes(BaseModel):
+    versao: int = Field(ge=1)
+
+
+@app.post("/api/orientacoes/{rid}/email")
+def orient_email(rid: str, e: EmailOrientacoes, s: dict = Depends(sessao.medico)):
+    """Envia por e-mail um link pessoal novo (7 dias) para a versão publicada. A mensagem não leva texto clínico."""
+    with _TRAVA_ESTADO:
+        item = _caso_do_rascunho(rid, s)
+        publicada = item.get("orientacao_enviada") or {}
+        if publicada.get("rascunho") != rid or publicada.get("versao") != e.versao:
+            raise HTTPException(409, "Publique esta versão das orientações antes de enviar o e-mail.")
+        if publicada.get("email_enviado_em"):
+            return {"enviado_em": publicada["email_enviado_em"], "repetido": True}
+        destino = (item.get("identificacao") or {}).get("email")
+        if not destino:
+            raise HTTPException(409, "Este atendimento ainda não tem e-mail cadastrado.")
+        chave = (item["id"], rid, e.versao)
+        if chave in _EMAILS_EM_ENVIO:
+            raise HTTPException(409, "O envio deste e-mail já está em andamento.")
+        _EMAILS_EM_ENVIO.add(chave)
+    try:
+        origem = email_retorno.origem_publica()
+        with _alterar_estado():
+            token = _emitir_link(item["id"])
+        email_retorno.enviar_orientacoes(destino, f"{origem}/static/acolhe/cuidado.html#{token}")
+        agora = datetime.now(timezone.utc).isoformat()
+        with _alterar_estado():
+            atual = FILA[item["id"]].get("orientacao_enviada") or {}
+            if (atual.get("rascunho"), atual.get("versao")) == (rid, e.versao):
+                atual["email_enviado_em"] = agora
+            audit.registrar("orientacao_email_enviado", s["usuario"], {"id": item["id"], "rascunho": rid, "versao": e.versao})
+        return {"enviado_em": agora, "repetido": False}
+    except email_retorno.EmailIndisponivel as erro:
+        raise HTTPException(503, str(erro)) from erro
+    finally:
+        with _TRAVA_ESTADO:
+            _EMAILS_EM_ENVIO.discard(chave)
 
 
 # ---------- Sala de vídeo (Jitsi hospedado pela própria rede, sem conta para o paciente) ----------
@@ -984,6 +1046,7 @@ def _revisar_sala(item: dict, quem: str) -> None:
     """Se o caso piorou ou mudou de destino, a sala aberta fecha e some do link do paciente."""
     if item.get("sala_video") and _sala_bloqueada(item):
         item.pop("sala_video")
+        _videochamada.limpar_memoria(item["id"])  # áudio e sinais da sala que fechou não ficam na memória
         audit.registrar("sala_video_encerrada", quem, {"id": item["id"], "motivo": "caso_deixou_de_ser_elegivel"})
 
 
@@ -994,10 +1057,33 @@ def sala_abrir(item_id: str, s: dict = Depends(sessao.medico)):
     item = _caso_da_ubs(item_id, s)
     if motivo := _sala_bloqueada(item):
         raise HTTPException(409, motivo)
+    if item["status"] == "concluido":
+        raise HTTPException(409, "O atendimento já foi concluído. Consulte o acompanhamento.")
+    if (item.get("consulta") or {}).get("estado") in {"transcrevendo", "gerando"}:
+        raise HTTPException(409, "Aguarde o processamento da consulta antes de abrir outra sala.")
     if not item.get("sala_video"):
         item["sala_video"] = {"nome": f"acolheaps-{secrets.token_hex(8)}", "criada": datetime.now(timezone.utc).isoformat()}
         audit.registrar("sala_video_aberta", s["usuario"], {"id": item_id})
     return {"sala": item["sala_video"]["nome"], "modo": "webrtc"}
+
+
+@app.post("/api/acolhe/{item_id}/sala/link")
+@_gravavel
+def sala_link(item_id: str, s: dict = Depends(sessao.medico)):
+    """Gera um link pessoal novo para o paciente entrar (quando ele perdeu o link do acolhimento)."""
+    item = _caso_da_ubs(item_id, s)
+    if not item.get("sala_video") or _sala_bloqueada(item):
+        raise HTTPException(409, "Abra a sala de vídeo antes de compartilhar o link.")
+    try:
+        origem = email_retorno.origem_publica()
+    except email_retorno.EmailIndisponivel:
+        if env("ACOLHE_PUBLIC_URL").strip():
+            raise HTTPException(503, "O endereço público do AcolheAPS está inválido.") from None
+        origem = ""
+    token = _emitir_link(item_id)
+    audit.registrar("sala_link_gerado", s["usuario"], {"id": item_id})
+    return {"paciente": f"{origem}/static/acolhe/cuidado.html#{token}",
+            "medico": f"{origem}/static/acolhe/teleconsulta.html?id={item_id}"}
 
 
 @app.post("/api/acolhe/{item_id}/sala/encerrar")
