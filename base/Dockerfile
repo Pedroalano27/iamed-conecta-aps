@@ -11,7 +11,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HF_HOME=/modelos
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir faster-whisper==1.2.1 \
+    && pip install --no-cache-dir faster-whisper==1.2.1 av==18.1.1 \
     && install -d -o 10001 -g 10001 /modelos
 COPY ml/asr/servico.py /servico.py
 USER 10001:10001

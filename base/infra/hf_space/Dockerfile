@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm 
 RUN pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
 COPY base/requirements.txt /app/base/requirements.txt
 RUN pip install --no-cache-dir -r /app/base/requirements.txt 'cryptography>=44' \
-    transformers==5.25.1 faster-whisper==1.2.1 huggingface_hub
+    transformers==5.25.1 faster-whisper==1.2.1 av==18.1.1 huggingface_hub
 # Whisper "small" (público) baixado no build, para a 1ª transcrição não esperar download.
 RUN python -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')" \
     && chmod -R a+rX /opt/hf
