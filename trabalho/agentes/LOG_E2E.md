@@ -77,3 +77,11 @@
 - Bugs registrados: nenhum novo.
 - Testes do laço: pytest 379 aprovados em 34,42 s · 5 contratos OK · 12 grupos de fluxos OK na 8832. Temporários e auditoria do pytest isolados na pasta ignorada do E2E. Servidor próprio encerrado e porta 8832 conferida.
 - Próximo na fila: conferir teleconsulta, e-mail sem SMTP e a avaliação agregada na próxima 8838. O controle “Foi fácil?” no fim do acolhimento e o cartão de custo de IA ainda aguardam as telas correspondentes.
+
+
+## Rodada 26 — 2026-12-04 18:06
+- Feito: o cenário da teleconsulta confirma que a API publicou a mesma versão que seria enviada por e-mail. No ensaio sem SMTP, exige 503, aviso de que a orientação já está no link e acesso pelo paciente → base/web/acolhe/tests/e2e/teleconsulta.js:299. A auditoria do caso precisa registrar o descarte das duas trilhas, o resumo salvo e a versão publicada, sem nome, e-mail, token, textos clínicos ou registro de e-mail enviado quando o SMTP falha → base/web/acolhe/tests/e2e/teleconsulta.js:365.
+- Execuções: laço externo na 8838 às 18h08 → 17 aprovados, 0 falhas e 4 pulados (52 s, R$ 0). Essa execução confirmou as rodadas 24 e 25. Playwright local → 21 testes listados (1,96 s). TestClient com IA e ASR falsos → 2/2 checagens de API aprovadas para a publicação com SMTP 503 e a privacidade da auditoria (0,58 s, R$ 0). Os passos novos em Chromium aguardam a próxima execução externa.
+- Bugs registrados: nenhum novo.
+- Testes do laço: pytest 379 aprovados em 35,72 s · 5 contratos OK · 12 grupos de fluxos OK na 8832. Temporários e auditoria do pytest isolados na pasta ignorada do E2E. Servidor da 8832 encerrado e porta conferida.
+- Próximo na fila: confirmar os passos novos na 8838. Adaptar Tab, axe e o caminho da UBS Norte assim que a nova entrada do PR #28 chegar à branch de rodadas. “Foi fácil?” no acolhimento e o cartão de custo de IA seguem aguardando as telas correspondentes. Sem execução na 8835, no online, de V4 ou de TURN.

@@ -238,6 +238,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
   const privateNote = 'Nota interna de revisão do ensaio F11.';
   let savedSummary;
   let approvedText;
+  let publication;
   await step('Encerrar e conferir as evidências dos dois rascunhos', async () => {
     const closePath = `/api/acolhe/${caseId}/consulta/encerrar`;
     doctor.on('request', request => {
@@ -296,16 +297,30 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
   });
 
   await step('Publicar e conferir a orientação no mesmo link', async () => {
-    if (expectNoSmtp) {
-      const emailPath = /^\/api\/orientacoes\/[^/]+\/email$/;
-      doctorLog.allow(emailPath, 503);
-      const response = doctor.waitForResponse(r => r.request().method() === 'POST' && emailPath.test(new URL(r.url()).pathname));
-      await doctor.locator('#orient-email').click();
-      expect((await response).status()).toBe(503);
-      await expect(doctor.locator('#aprovadas-mensagem')).toContainText(/e-mail não foi enviado.*SMTP/i);
+    const publishPath = /^\/api\/orientacoes\/([^/]+)\/enviar$/;
+    const emailPath = /^\/api\/orientacoes\/[^/]+\/email$/;
+    const waitForPost = path => doctor.waitForResponse(response => response.request().method() === 'POST' &&
+      path.test(new URL(response.url()).pathname));
+    if (expectNoSmtp) doctorLog.allow(emailPath, 503);
+    const [published, emailResponse] = await Promise.all([
+      waitForPost(publishPath),
+      expectNoSmtp ? waitForPost(emailPath) : null,
+      doctor.locator(expectNoSmtp ? '#orient-email' : '#orient-enviar').click(),
+    ]);
+    expect(published.ok()).toBe(true);
+    const { estado, versao } = await published.json();
+    expect(estado).toBe('enviado');
+    expect(versao).toEqual(expect.any(Number));
+    const [, draftId] = new URL(published.url()).pathname.match(publishPath);
+    publication = { draftId, version: versao };
+    if (emailResponse) {
+      expect(emailResponse.status()).toBe(503);
+      expect(new URL(emailResponse.url()).pathname).toBe(`/api/orientacoes/${draftId}/email`);
+      expect(emailResponse.request().postDataJSON()).toEqual({ versao });
+      await expect(doctor.locator('#aprovadas-mensagem')).toContainText(
+        /orientações já estão no link do paciente.*e-mail não foi enviado.*SMTP/i,
+      );
       await capture(doctor, '09-publicado-smtp-indisponivel');
-    } else {
-      await doctor.locator('#orient-enviar').click();
     }
     await expect(patientPlan).toBeVisible({ timeout: 20000 });
     const episode = await patient.request.get(patientEpisodePath, { headers: patientHeaders });
@@ -346,6 +361,33 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
     const blocked = await doctor.request.post(`/api/acolhe/${caseId}/sala`, { headers });
     expect(blocked.status()).toBe(409);
     expect(await blocked.json()).toMatchObject({ detail: expect.stringMatching(/atendimento já foi concluído/i) });
+
+    await step('Conferir a publicação e o descarte de áudio na auditoria sem conteúdo clínico', async () => {
+      const audit = await doctor.request.get('/api/auditoria', { headers });
+      await expect(audit).toBeOK();
+      const { registros } = await audit.json();
+      const events = registros.filter(({ dados }) =>
+        dados.id === caseId || dados.episodio === caseId || dados.rascunho === publication.draftId);
+      for (const speaker of ['medico', 'paciente']) {
+        expect(events).toContainEqual(expect.objectContaining({
+          evento: 'transcricao_local',
+          dados: expect.objectContaining({ falante: speaker, audio_descartado: true, segmentos: expect.any(Number) }),
+        }));
+      }
+      expect(events).toContainEqual(expect.objectContaining({ evento: 'resumo_consulta_salvo' }));
+      expect(events).toContainEqual(expect.objectContaining({
+        evento: 'orientacao_publicada',
+        dados: expect.objectContaining({ rascunho: publication.draftId, versao: publication.version }),
+      }));
+      const auditText = JSON.stringify(events);
+      for (const privateValue of [
+        patientName, patientEmail, patientHeaders['X-Episodio'], privateNote, 'Texto conferido no ensaio F11.',
+      ]) {
+        expect(auditText).not.toContain(privateValue);
+      }
+      expect(auditText).not.toMatch(/losartana|passe na unidade em sete dias/i);
+      if (expectNoSmtp) expect(events.map(event => event.evento)).not.toContain('orientacao_email_enviado');
+    });
   });
 
   await step('Check-in Piorei devolve o caso à fila ativa do médico', async () => {
