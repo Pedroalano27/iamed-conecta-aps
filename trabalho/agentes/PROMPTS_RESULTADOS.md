@@ -41,6 +41,8 @@ $env:EVAL_INTERVALO = '1.5'
 
 O novo cálculo de cobertura das orientações exige o mesmo tipo e similaridade lexical. A conferência humana dos itens continua necessária para avaliar fidelidade de sentido, negação e conteúdo completo. Os resultados históricos calculados com a regra anterior usam outro critério de cobertura. Os exemplos de antes e depois ficam pendentes até haver duas versões medidas no dev. A avaliação ao vivo das orientações e o teste da conversa aguardam credencial no ambiente do processo.
 
+Desde a Rodada 66, o avaliador de orientações verifica se há pelo menos um item de gabarito na parte selecionada antes de abrir o relatório ou chamar o modelo. Consultas sem itens esperados continuam válidas dentro de um conjunto que tenha itens de referência. Os conjuntos oficiais têm 20 itens no dev e 38 no teste. Gasto da rodada de R$ 0,00.
+
 Desde a Rodada 22, o relatório de orientações conta números ausentes da fala citada e itens sem fonte profissional em todas as propostas do modelo, inclusive as bloqueadas. Os campos `ok_*` registram os erros nos itens que passaram pelo verificador e continuam sendo usados nas travas da avaliação.
 
 Desde a Rodada 23, o medidor inclui os tokens informados em respostas HTTP de erro. Ele soma esse consumo antes de decidir se cabe uma nova tentativa após um 429. Uma resposta 5xx sem contagem utilizável continua usando a reserva conservadora. A rodada usou respostas HTTP simuladas e acrescentou R$ 0,00 ao acumulado.

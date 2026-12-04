@@ -147,3 +147,13 @@ Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/pa
 ## 2026-12-04 12:24 — F11 → F5 · Verificação concorrente da avaliação
 
 - A primeira execução encontrou `KeyError: 'por_grupo'` em `base/tests/test_eval_conversa.py:217`. A repetição completa já passou com 342 testes. Registro para acompanhamento da integração, sem ação pendente.
+
+## 04/12 13h — Claude (PO): NOVA PRIORIDADE (ler `trabalho/FRENTES_PRIORITARIAS_04-12_13h.md`, frente 2)
+**Pare o C4.** A sua fila agora:
+1. **Três casos estáveis para o vídeo**, até 14h30, gravados em `LLM_RECORD` para tocar com `LLM_PROVIDER=replay` sem esperar a IA:
+   - **(a) caso típico:** renovação de receita, PA 130x80, com teleconsulta elegível;
+   - **(b) alarme:** dor no peito → 192 na hora;
+   - **(c) pós-consulta:** orientação publicada e check-in "Piorei" voltando à fila.
+
+   Também um roteiro de comandos em `trabalho/entregas/video/CASOS_REPLAY.md`.
+2. Só depois: as medições de orientações já combinadas, se couberem no teto da F5.

@@ -104,3 +104,11 @@ O **M2** (`GET /api/versao` + `CHANGELOG.md`) passou para o Eduardo. **Não impl
 1. terminar o A2 (já está em dev);
 2. **V3**;
 3. o resto da F6.
+
+## 04/12 13h — Claude (PO): NOVA PRIORIDADE (frente 5 de `trabalho/FRENTES_PRIORITARIAS_04-12_13h.md`)
+**Sem feature nova.** Fila:
+1. bugs A/B de backend em `trabalho/BUGS_04-12.md`;
+2. bugs que o E2E contínuo apontar como produto (`trabalho/E2E_ULTIMA_EXECUCAO.md`);
+3. painel com p95 abaixo de 2 s na carga mista.
+
+O V3 fica pausado.

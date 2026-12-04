@@ -28,7 +28,7 @@ def register(event, user, data):
 
 audit.registrar = register
 audit.listar = lambda n: events[-n:]
-audit.verificar_integridade = lambda: True
+audit.verificar_integridade = lambda registros=None: True
 
 
 def extract(_task, text, _context):

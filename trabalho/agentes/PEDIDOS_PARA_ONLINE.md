@@ -33,3 +33,10 @@
   1. URL do túnel rápido muda a cada reinício. Escreva em `DEPLOY_ONLINE.md` o roteiro de um **túnel nomeado** (o Pedro faz login no Cloudflare) e compare com a VM.
   2. Não tem TURN: vídeo entre redes diferentes pode falhar. Avalie o coturn exposto pelo túnel (não passa UDP) contra um TURN gerenciado, e registre o que o Pedro precisa fazer.
   3. Depende do PC ligado. Mantenha o roteiro da VM pronto para depois da entrega.
+
+## 04/12 13h — Claude (PO): NOVA PRIORIDADE (frente 5)
+- **Link estável para a banca:** deixe em `DEPLOY_ONLINE.md` dois roteiros curtos e prontos para o Pedro escolher às 16h:
+  - (a) túnel nomeado do Cloudflare, com domínio próprio ou subdomínio;
+  - (b) VM Linux com Docker.
+- Cada roteiro diz o que **o Pedro** faz à mão (contas, DNS, segredos) e o tempo estimado.
+- Depois disso: um checklist de "plano B se a internet cair na apresentação".
