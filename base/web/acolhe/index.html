@@ -13,17 +13,32 @@
   <div id="cabecalho"></div>
   <main id="conteudo" class="container home-container">
     <h1>Acolhimento na UBS</h1>
-    <p class="lead">A IA organiza o relato, regras fixas classificam, o profissional decide.</p>
-    <nav class="home-doors" aria-label="Entrar no acolhimento">
-      <a class="button" href="paciente.html">Sou paciente</a>
-      <a class="button secondary" href="fila.html">Sou da equipe</a>
+    <p class="lead">Atendimento para adultos com pressão alta na UBS. Responda sozinho ou com ajuda de um familiar ou agente de saúde. Quem decide o seu cuidado é sempre a equipe de saúde.</p>
+    <p class="home-emergency" role="note"><strong>Se for urgência agora:</strong> <a class="home-samu-link" href="tel:192">Ligue 192 (SAMU)</a></p>
+    <nav class="home-doors" aria-label="Escolher como entrar">
+      <a class="button home-door" href="paciente.html">
+        <span class="door-title">Sou paciente</span>
+        <span class="door-desc">Começar meu acolhimento (sozinho, com familiar ou agente de saúde)</span>
+      </a>
+      <a class="button secondary home-door" href="fila.html">
+        <span class="door-title">Sou da equipe</span>
+        <span class="door-desc">Entrar como enfermagem, médico(a) ou ACS para ver a fila</span>
+      </a>
     </nav>
+    <section id="atalho-cuidado" class="care-shortcut" aria-labelledby="atalho-cuidado-titulo" hidden>
+      <h2 id="atalho-cuidado-titulo">Você já tem um atendimento salvo neste aparelho</h2>
+      <p>Abra para ver o andamento, entrar na consulta por vídeo, ler orientações ou avisar como você está.</p>
+      <a class="button secondary" href="cuidado.html">Abrir meu atendimento</a>
+    </section>
     <section class="demo-panel" aria-labelledby="demo-titulo">
-      <h2 id="demo-titulo">Casos de demonstração</h2>
-      <p>Carregue três exemplos com dados inventados para revisar na fila da equipe.</p>
-      <button id="carregar-demo" class="secondary" type="button">Carregar demo</button>
+      <h2 id="demo-titulo">Área de teste: casos de demonstração</h2>
+      <p>Carregue quatro exemplos com dados inventados para revisar na fila da equipe (um deles pode seguir para consulta por vídeo). Se você é paciente, toque em <strong>Sou paciente</strong> acima.</p>
+      <div class="demo-actions">
+        <button id="carregar-demo" class="secondary" type="button">Carregar demo</button>
+        <a id="demo-ir-fila" class="button" href="fila.html" hidden>Abrir fila da equipe</a>
+      </div>
       <p id="demo-mensagem" class="feedback" role="status" aria-live="polite"></p>
-      <ul id="demo-resultados" class="compact-list"></ul>
+      <ul id="demo-resultados" class="compact-list demo-results"></ul>
     </section>
   </main>
 </body>

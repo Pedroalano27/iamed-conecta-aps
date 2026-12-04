@@ -58,3 +58,12 @@ def test_evidencia_com_elipse_e_fragmento_inventado():
     fonte = ex._norm("a mão direita ficou boba a xícara caiu no chão o braço dela arriou e a língua enrolou")
     assert ex._verifica("a mão direita ficou boba [...] a língua enrolou", fonte) == 100
     assert ex._verifica("a mão direita ficou boba ... ela desmaiou no banheiro", fonte) < ex.LIMIAR_EVIDENCIA
+
+
+def test_status_ausente_com_valor_afirmado_nao_vira_negado(monkeypatch):
+    from app import main
+    task = load_task(main.ACOLHE_TASK)
+    alarme = next(c for c in task.campos if c.tipo == "estado")
+    monkeypatch.setattr(ex, "complete_json", lambda *a, **k: ({alarme.id: {"valor": "negado", "evidencia": None, "status": "ausente"}}, "teste"))
+    c = {x["id"]: x for x in ex.extrair(task, "Estou com dor de cabeça.")["campos"]}
+    assert c[alarme.id]["valor"] == "nao_informado"

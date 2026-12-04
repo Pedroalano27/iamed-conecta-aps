@@ -25,6 +25,20 @@ if (Test-Path $ner) {
     if ($nerOk) { Write-Host "NER pronto." } else { Write-Warning "NER não respondeu: o sistema segue só com regex (nomes podem não ser mascarados)." }
 }
 
+# 1b) Transcrição local da teleconsulta (faster-whisper na GPU). O áudio não sai deste computador.
+if (Test-Path $ner) {
+    $asrOk = $false
+    try { Invoke-RestMethod -Uri "http://127.0.0.1:8767/saude" -TimeoutSec 2 | Out-Null; $asrOk = $true } catch {}
+    if (-not $asrOk) {
+        Start-Process -WindowStyle Minimized -FilePath $ner -ArgumentList "ml\asr\servico.py"
+        Write-Host "Subindo a transcrição local em 127.0.0.1:8767 (carrega o modelo de voz, até 1 minuto)..."
+        for ($i = 0; $i -lt 40 -and -not $asrOk; $i++) {
+            try { Invoke-RestMethod -Uri "http://127.0.0.1:8767/saude" -TimeoutSec 2 | Out-Null; $asrOk = $true } catch { Start-Sleep -Seconds 2 }
+        }
+    }
+    if ($asrOk) { Write-Host "Transcrição local pronta." } else { Write-Warning "Transcrição local não respondeu: a teleconsulta segue com notas manuais." }
+}
+
 # 2) Servidor do AcolheAPS
 if ($Replay) { $env:LLM_PROVIDER = "replay"; Write-Host "MODO REPLAY: só funcionam os casos de demo e textos já gravados." }
 $hostIp = "127.0.0.1"

@@ -72,12 +72,18 @@ def test_paciente_ve_so_a_orientacao_enviada_nunca_o_relato(monkeypatch):
     assert p.get("/api/paciente/episodio").json()["orientacao"] is None  # aprovado ainda não é enviado
     env = med.post(f"/api/orientacoes/{rasc['id']}/enviar", json={"chave_idempotencia": "k1"}).json()
     assert env["estado"] == "enviado"
-    aviso = env["aviso_simulado"]["texto"]
-    assert "losartana" not in aviso and "192" in aviso and r["token_paciente"] not in aviso  # aviso sem conteúdo clínico
+    assert "texto" not in env and "aviso_simulado" not in env  # nada de prévia de mensagem externa
     ep = p.get("/api/paciente/episodio").json()
     assert ep["estado"] == "orientacao_disponivel" and ep["orientacao"]["texto"] == texto
     # Editar depois do envio não muda o que o paciente recebeu.
     med.post(f"/api/orientacoes/{rasc['id']}/salvar", json={"texto": texto + "\nRascunho novo"})
+    assert p.get("/api/paciente/episodio").json()["orientacao"]["texto"] == texto
+    # Repetir o envio com a mesma chave (clique duplo, rede instável) não publica o rascunho novo, que não foi aprovado.
+    rep = med.post(f"/api/orientacoes/{rasc['id']}/enviar", json={"chave_idempotencia": "k1"})
+    assert rep.status_code == 200 and rep.json() == env
+    assert p.get("/api/paciente/episodio").json()["orientacao"]["texto"] == texto
+    # E um envio novo, sem aprovar o rascunho editado, é recusado.
+    assert med.post(f"/api/orientacoes/{rasc['id']}/enviar", json={"chave_idempotencia": "k2"}).status_code >= 400
     assert p.get("/api/paciente/episodio").json()["orientacao"]["texto"] == texto
 
 
@@ -123,3 +129,103 @@ def test_sala_de_video_so_o_medico_abre_e_o_paciente_ve_pelo_link():
     assert paciente(outro["token_paciente"]).get("/api/paciente/episodio").json()["sala_video"] is None
     med.post(f"/api/acolhe/{r['id']}/sala/encerrar")
     assert pac.get("/api/paciente/episodio").json()["sala_video"] is None
+
+
+def test_checkin_agendado_no_servidor_aparece_no_link_e_silencio_vira_busca_ativa():
+    r = acolher()
+    pac, enf = paciente(r["token_paciente"]), equipe("enfermeiro")
+    url = f"/api/acolhe/{r['id']}/checkin/agendar"
+    assert TestClient(main.app).post(url, json={"quando": "2099-01-01T10:00:00Z"}).status_code == 401
+    assert enf.post(url, json={"quando": "2000-01-01T10:00:00Z"}).status_code == 400  # passado
+    futuro = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()
+    assert enf.post(url, json={"quando": futuro, "nota": "ligar para a filha"}).status_code == 200
+    assert pac.get("/api/paciente/episodio").json()["proximo_checkin"]
+    fila = {x["id"]: x for x in enf.get("/api/acolhe/fila").json()}
+    assert fila[r["id"]]["checkin_agendado"]["respondido"] is False
+    # o paciente responde pelo link: o agendamento fica respondido e some do link
+    pac.post("/api/paciente/checkin", json={"resposta": "melhorou"})
+    assert pac.get("/api/paciente/episodio").json()["proximo_checkin"] is None
+    item = {x["id"]: x for x in enf.get("/api/acolhe/fila").json()}[r["id"]]
+    assert item["checkin_agendado"]["respondido"] and item["ultimo_checkin"]["resposta"] == "melhorou"
+    assert item["ultimo_checkin"]["quem"] == "paciente"
+
+    # outro caso: a data passa sem resposta → pendência de busca ativa criada pelo sistema, uma vez só
+    r2 = acolher()
+    enf.post(f"/api/acolhe/{r2['id']}/checkin/agendar", json={"quando": futuro})
+    main.FILA[r2["id"]]["checkin_agendado"]["quando"] = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
+    enf.get("/api/acolhe/fila"); enf.get("/api/acolhe/fila")
+    c = main.FILA[r2["id"]]
+    buscas = [t for t in c["decisao"]["tarefas"] if "Busca ativa" in t["tarefa"]]
+    assert len(buscas) == 1 and c["historico"][-1]["quem"] == "sistema"
+
+
+def test_sala_de_video_recusada_para_caso_inelegivel_ou_com_alarme():
+    med = equipe()
+    sem_presencial = acolher(dias_desde_presencial=None)  # última consulta presencial desconhecida: só presencial
+    resp = med.post(f"/api/acolhe/{sem_presencial['id']}/sala")
+    assert resp.status_code == 409 and "presencial" in resp.json()["detail"]
+    alarme = acolher(alarmes={**{a: "nao" for a in ALARMES}, ALARMES[0]: "sim"})
+    resp = med.post(f"/api/acolhe/{alarme['id']}/sala")
+    assert resp.status_code == 409 and "192" in resp.json()["detail"]
+    assert paciente(alarme["token_paciente"]).get("/api/paciente/episodio").json()["sala_video"] is None
+
+
+def test_sala_aberta_fecha_sozinha_quando_o_paciente_piora():
+    r = acolher()
+    med, pac = equipe(), paciente(r["token_paciente"])
+    assert med.post(f"/api/acolhe/{r['id']}/sala").status_code == 200
+    pac.post("/api/paciente/checkin", json={"resposta": "piorou"})
+    assert pac.get("/api/paciente/episodio").json()["sala_video"] is None
+    assert med.post(f"/api/acolhe/{r['id']}/sala").status_code == 409
+
+
+def test_alarme_novo_depois_de_rebaixamento_reabre_o_caso():
+    r = acolher(alarmes={**{a: "nao" for a in ALARMES}, ALARMES[0]: "sim"})
+    med = equipe()
+    assert med.get(f"/api/acolhe/{r['id']}").json()["decisao"]["prioridade"] == "imediato"
+    med.post(f"/api/acolhe/{r['id']}/reclassificar", json={"nova_prioridade": "programado",
+             "justificativa": "Avaliado por telefone: dor era muscular, sem alarme"})
+    # Reconfirmar o alarme que o profissional já avaliou não desfaz o rebaixamento...
+    pac = paciente(r["token_paciente"])
+    pac.post(f"/api/acolhe/{r['id']}/fatos", json={"campo": ALARMES[0], "acao": "confirmar", "valor": "sim"})
+    assert med.get(f"/api/acolhe/{r['id']}").json()["decisao"]["prioridade"] == "programado"
+    # ...mas um alarme NOVO reabre o caso na hora, com 192.
+    resp = pac.post(f"/api/acolhe/{r['id']}/fatos", json={"campo": ALARMES[1], "acao": "confirmar", "valor": "sim"}).json()
+    assert resp["subiu_prioridade"] and resp["prioridade"] == "imediato"
+    assert pac.get("/api/paciente/episodio").json()["ligar_192"] is True
+
+
+def test_piorei_repetido_nao_duplica_a_tarefa_aberta():
+    r = acolher()
+    pac = paciente(r["token_paciente"])
+    for _ in range(3):
+        msg = pac.post("/api/paciente/checkin", json={"resposta": "piorou"}).json()["mensagem"]
+    assert "fila" in msg and "vai entrar em contato" not in msg
+    tarefas = equipe().get(f"/api/acolhe/{r['id']}").json()["decisao"]["tarefas"]
+    assert sum(t["tarefa"].startswith("Check-in: piorou") for t in tarefas) == 1
+
+
+def test_fatos_confirmar_pa_por_extenso_e_corrigir_sem_remedio():
+    r = acolher()
+    pac, med = paciente(r["token_paciente"]), equipe()
+    assert pac.post(f"/api/acolhe/{r['id']}/fatos", json={"campo": "pa_no_texto", "acao": "confirmar", "valor": "alta"}).status_code == 200
+    assert pac.post(f"/api/acolhe/{r['id']}/fatos", json={"campo": "pa_no_texto", "acao": "corrigir", "valor": "alta"}).status_code == 400
+    resp = pac.post(f"/api/acolhe/{r['id']}/fatos", json={"campo": "sem_remedio", "acao": "corrigir", "valor": "sim"}).json()
+    assert resp["subiu_prioridade"] and resp["prioridade"] == "no_dia" and resp["mensagem_paciente"]
+    assert med.get(f"/api/acolhe/{r['id']}").json()["decisao"]["prioridade"] == "no_dia"
+    # risco alto confirmado depois entra no recálculo (cefaleia súbita + risco alto vira 192)
+    pac.post(f"/api/acolhe/{r['id']}/fatos", json={"campo": "risco_alto", "acao": "confirmar", "valor": "sim"})
+    resp = pac.post(f"/api/acolhe/{r['id']}/fatos", json={"campo": "dor_cabeca_subita_forte", "acao": "confirmar", "valor": "sim"}).json()
+    assert resp["prioridade"] == "imediato"
+
+
+def test_leitura_tardia_do_relato_nao_apaga_barreira_registrada_enquanto_isso():
+    corpo = {"consentimento": True, "relato": "Aperto no peito", "alarmes": {**{a: "nao" for a in ALARMES}, ALARMES[0]: "sim"},
+             "dias_desde_presencial": 30}
+    r = acolher(**{k: v for k, v in corpo.items() if k != "consentimento"})
+    pac = paciente(r["token_paciente"])
+    pac.post(f"/api/acolhe/{r['id']}/fatos", json={"campo": "risco_alto", "acao": "confirmar", "valor": "sim"})
+    main.FILA[r["id"]]["decisao"].setdefault("tarefas", []).append({"para": "ACS", "tarefa": "Tarefa registrada antes da IA"})
+    main._completar_relato(r["id"], main.Acolhimento(**corpo))  # a IA termina DEPOIS
+    dec = main.FILA[r["id"]]["decisao"]
+    assert dec["prioridade"] == "imediato" and any(t["tarefa"] == "Tarefa registrada antes da IA" for t in dec["tarefas"])

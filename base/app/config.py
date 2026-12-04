@@ -1,7 +1,4 @@
-"""Carrega a configuração da tarefa (YAML) que define campos, instruções, corpus e regras.
-
-Toda a lógica do app é genérica: o problema específico entra só pelo YAML em configs/.
-"""
+"""Carrega a configuração YAML da tarefa de extração."""
 from __future__ import annotations
 
 import os
@@ -49,7 +46,7 @@ def env(name: str, default: str = "") -> str:
 
 
 @lru_cache(maxsize=8)
-def load_task(path: str | None = None) -> TaskConfig:
+def load_task(path: str | Path | None = None) -> TaskConfig:
     p = ROOT / (path or env("TASK_CONFIG", "configs/exemplo.yaml"))
     with open(p, encoding="utf-8") as f:
         return TaskConfig(**yaml.safe_load(f))

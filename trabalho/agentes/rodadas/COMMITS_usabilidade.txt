@@ -1,0 +1,16 @@
+warning: in the working copy of 'base/web/acolhe/jitsi.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/paciente.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/paciente.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/styles.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/videochamada.js', LF will be replaced by CRLF the next time Git touches it
+a93d8b3 Antigravity (usabilidade) · rodada 1: melhorias
+ base/web/acolhe/app.js            |  136 ++++-
+ base/web/acolhe/caso.html         |   23 +-
+ base/web/acolhe/jitsi.js          |   51 +-
+ base/web/acolhe/paciente.html     |   76 +--
+ base/web/acolhe/paciente.js       |  405 ++++++++++++--
+ base/web/acolhe/styles.css        |   47 +-
+ base/web/acolhe/teleconsulta.html |   37 +-
+ base/web/acolhe/teleconsulta.js   |  364 +++++++++++--
+ base/web/acolhe/videochamada.js   | 1048 +++++++++++++++++++++++++++++++++++++
+ 9 files changed, 2012 insertions(+), 175 deletions(-)

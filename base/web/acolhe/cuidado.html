@@ -8,7 +8,9 @@
   <title>AcolheAPS · Meu atendimento</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="jitsi.js"></script>
+  <script defer src="videochamada.js"></script>
   <script defer src="cuidado.js"></script>
+  <script defer src="lembretes.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body data-page="cuidado" class="patient-page">
@@ -17,46 +19,121 @@
   <main id="conteudo" class="patient-container">
     <div class="patient-top"><h1>Meu atendimento</h1></div>
     <div id="cuidado-alerta" role="alert" aria-live="assertive" aria-atomic="true"></div>
+    <p id="cuidado-carregando" class="feedback" role="status" aria-live="polite">Carregando seu atendimento…</p>
     <p id="cuidado-erro" class="feedback" role="alert"></p>
+    <div id="cuidado-erro-acoes" class="choice-stack" hidden>
+      <button id="cuidado-tentar" type="button" class="secondary">Tentar de novo</button>
+      <a class="button secondary" href="paciente.html">Começar um novo acolhimento</a>
+    </div>
 
     <section id="cuidado-video" class="panel patient-step" aria-labelledby="video-titulo" hidden>
-      <h2 id="video-titulo" tabindex="-1">Consulta por vídeo</h2>
-      <p class="lead">O médico abriu a sala. Toque no botão para entrar.</p>
-      <p>O celular vai pedir para usar a câmera e o microfone. Toque em <strong>Permitir</strong>.</p>
+      <div class="vc-panel-head">
+        <h2 id="video-titulo" tabindex="-1">Consulta por vídeo</h2>
+        <span id="video-transcricao-badge" class="vc-transcricao-badge" role="status" aria-live="polite" hidden><span class="vc-dot" aria-hidden="true"></span><span>Transcrição ligada</span></span>
+      </div>
+      <p class="lead">O médico abriu a sala. Toque no botão abaixo para entrar.</p>
+      <p>O celular vai pedir para usar a câmera e o microfone. Toque em <strong>Permitir</strong>. O vídeo não é gravado.</p>
+      <details class="vc-perm-help">
+        <summary>E se eu negar a câmera ou o microfone sem querer?</summary>
+        <p class="small">Toque no ícone de cadeado ou configurações perto do endereço lá em cima da tela, libere a Câmera e o Microfone e toque de novo em Entrar. Se não conseguir, a equipe da UBS fala com você por telefone.</p>
+      </details>
+      <div id="video-concordancia" class="vc-consent-box">
+        <h3 id="video-concordancia-titulo">Passar a fala para texto</h3>
+        <p>O áudio desta consulta será transformado em texto para o médico. O áudio não é guardado. Você concorda?</p>
+        <div class="choice-stack vc-consent-actions" role="group" aria-labelledby="video-concordancia-titulo">
+          <button id="video-concordar-sim" type="button" class="secondary full" aria-pressed="false">Sim, eu concordo</button>
+          <button id="video-concordar-nao" type="button" class="secondary full" aria-pressed="false">Não concordo</button>
+        </div>
+        <p id="video-concordancia-status" class="feedback" role="status" aria-live="polite"></p>
+        <p class="small muted">Se você não concordar, a consulta por vídeo acontece normalmente, só sem gravar o áudio.</p>
+      </div>
       <button id="video-entrar" type="button" class="full">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h12v10H3zm12 4 6-4v10l-6-4"/></svg>Entrar na consulta por vídeo
       </button>
       <button id="video-sair" type="button" class="secondary full" hidden>Sair da consulta</button>
       <p id="video-status" class="feedback" role="status" aria-live="polite"></p>
       <div id="video-palco"></div>
+      <details id="video-alt-jitsi" class="vc-alt-jitsi">
+        <summary>Não conseguiu abrir o vídeo? Outras opções</summary>
+        <p class="small muted">Se o vídeo principal não conectar neste aparelho, você pode tentar a sala alternativa (Jitsi). Se ainda não funcionar, a equipe da UBS fala com você por telefone.</p>
+        <button id="video-usar-jitsi" type="button" class="secondary full">Usar Jitsi</button>
+      </details>
     </section>
 
     <section id="cuidado-estado" class="panel patient-step" aria-labelledby="estado-titulo" hidden>
       <h2 id="estado-titulo" tabindex="-1">A equipe está conferindo</h2>
       <p id="estado-texto" class="lead"></p>
-      <p class="muted">Quando o médico abrir a consulta por vídeo ou aprovar as orientações, isso aparece aqui.</p>
+      <p class="muted">Quando houver consulta por vídeo ou orientações novas, elas aparecem nesta página. Toque no botão abaixo para conferir.</p>
       <button id="cuidado-atualizar" type="button" class="secondary full">Ver se já chegou</button>
+      <p id="estado-status" class="feedback" role="status" aria-live="polite"></p>
     </section>
 
     <section id="cuidado-orientacao" class="panel patient-step" aria-labelledby="orientacao-titulo" hidden>
       <div class="question-heading">
         <h2 id="orientacao-titulo" tabindex="-1">Orientações da sua consulta</h2>
-        <button id="ouvir-orientacao" data-tts type="button" class="secondary speaker-button" aria-label="Ouvir as orientações" title="Ouvir as orientações">
+        <button id="ouvir-orientacao" data-tts type="button" class="secondary audio-button" aria-pressed="false" aria-label="Ouvir as orientações" title="Ouvir as orientações">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9h4l5-4v14l-5-4H3zm12-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
+          <span id="ouvir-orientacao-texto">Ouvir</span>
         </button>
       </div>
+      <p id="orientacao-audio-status" class="feedback small" role="status" aria-live="polite"></p>
       <div id="orientacao-texto" class="care-text"></div>
       <p id="orientacao-quando" class="muted small"></p>
     </section>
 
+    <section id="cuidado-duvidas" class="panel patient-step" aria-labelledby="duvidas-titulo" hidden>
+      <h2 id="duvidas-titulo" tabindex="-1">Tirar dúvidas sobre as orientações</h2>
+      <p class="small muted">O assistente só explica o que a equipe escreveu acima. Ele não muda nenhuma orientação. Se a resposta não estiver no texto, pergunte à equipe da UBS. Em emergência, ligue 192.</p>
+      <div id="duvidas-log" class="chat-log" role="region" aria-label="Dúvidas sobre as orientações" tabindex="0"></div>
+      <p id="duvidas-anuncio" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+      <div id="duvidas-sugestoes" class="chat-suggestions" role="group" aria-label="Perguntas prontas sobre as orientações">
+        <span class="chat-suggestions-label small muted">Perguntas prontas:</span>
+        <button type="button" class="secondary chip-button" data-duvida="Como devo tomar o remédio?">Como devo tomar o remédio?</button>
+        <button type="button" class="secondary chip-button" data-duvida="Quando devo voltar à UBS?">Quando devo voltar à UBS?</button>
+        <button type="button" class="secondary chip-button" data-duvida="Quando devo ligar 192?">Quando devo ligar 192?</button>
+      </div>
+      <form id="duvidas-form" class="chat-form"><label for="duvidas-texto" class="small">Ou escreva outra dúvida</label><textarea id="duvidas-texto" rows="2" maxlength="600" placeholder="Escreva sua dúvida aqui…"></textarea><button type="submit" id="duvidas-enviar">Perguntar</button></form>
+      <p id="duvidas-status" class="feedback" role="status" aria-live="polite"></p>
+    </section>
+
     <section id="cuidado-checkin" class="panel patient-step" aria-labelledby="checkin-titulo" hidden>
       <h2 id="checkin-titulo" tabindex="-1">Como você está desde o atendimento?</h2>
+      <p id="checkin-proximo" class="lead" hidden></p>
+      <p class="small muted">Toque em uma opção para avisar a equipe da UBS. Isso não chama o SAMU: em emergência, ligue 192.</p>
       <div class="choice-stack" role="group" aria-labelledby="checkin-titulo">
-        <button type="button" class="secondary" data-checkin="melhorou"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 14 6-6 6 6"/></svg>Melhorei</button>
-        <button type="button" class="secondary" data-checkin="igual"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg>Estou igual</button>
-        <button type="button" class="secondary" data-checkin="piorou"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 10 6 6 6-6"/></svg>Piorei</button>
+        <button type="button" class="secondary" data-checkin="melhorou" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 14 6-6 6 6"/></svg>Melhorei</button>
+        <button type="button" class="secondary" data-checkin="igual" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg>Estou igual</button>
+        <button type="button" class="secondary" data-checkin="piorou" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 10 6 6 6-6"/></svg>Piorei</button>
       </div>
       <p id="checkin-status" class="feedback" role="status" aria-live="polite"></p>
+      <div id="checkin-alerta-192" class="warning" hidden>
+        <p>Se piorar muito ou tiver dor no peito, falta de ar, boca torta, fraqueza de um lado ou desmaio, ligue 192 agora.</p>
+        <a class="button secondary full" href="tel:192">Ligar para 192</a>
+      </div>
+    </section>
+
+    <section id="lembretes-bloco" class="panel patient-step" aria-labelledby="lembretes-titulo" hidden>
+      <h2 id="lembretes-titulo" tabindex="-1">Lembrete para voltar aqui</h2>
+      <p>Quando a equipe combinar um dia para saber como você está, escolha como prefere ser lembrado.</p>
+      <p id="lembrete-quando" class="note lembrete-quando" hidden></p>
+      <p id="lembrete-ativo" class="feedback success lembrete-ativo" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 13l4 4L19 7"/></svg>
+        <span>Avisos ligados neste celular.</span>
+      </p>
+      <p class="small muted">Privacidade: o aviso não mostra nada sobre a sua saúde — só pede para você abrir o AcolheAPS.</p>
+      <div class="choice-stack lembretes-acoes" role="group" aria-labelledby="lembretes-titulo">
+        <button type="button" id="lembrete-ligar" class="secondary full lembrete-btn" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9m-4.3 13a2 2 0 0 1-3.4 0"/></svg>
+          Receber aviso neste celular
+        </button>
+        <a id="lembrete-agenda" class="button secondary full lembrete-btn" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
+          Salvar lembrete na agenda do celular
+        </a>
+        <button type="button" id="lembrete-desligar" class="text-button lembrete-desligar" hidden>Desligar os avisos</button>
+      </div>
+      <p id="lembretes-status" class="feedback" role="status" aria-live="polite"></p>
+      <p id="lembrete-sem-push" class="small muted" hidden>Este aparelho não aceita avisos automáticos. Quando houver uma data combinada, use o botão acima para salvar o lembrete na sua agenda.</p>
     </section>
 
     <p class="muted">Esta demonstração usa só dados inventados. Ela não liga, não marca consulta e não chama socorro.</p>

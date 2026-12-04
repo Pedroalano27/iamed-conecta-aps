@@ -36,6 +36,9 @@ limiares:
   pa_alta: {sistolica: 160, diastolica: 100}
   # Com sintoma leve -> no dia. Estágio 1 [cab37 p.35]; combinação com sintoma = [convenção - validar com João Pedro].
   pa_elevada: {sistolica: 140, diastolica: 90}
+  # PA BAIXA -> prioritário presencial no dia (hipotensão por excesso de remédio/desidratação).
+  # PAS <90 ou PAD <60 = [convenção de segurança - validar com João Pedro].
+  pa_baixa: {sistolica: 90, diastolica: 60}
   # Res. CFM 2.314/2022 art. 6º (crônico: presencial em intervalo ≤180 dias). Desconhecido = tratar como >180.
   # Teleconsulta de enfermagem segue a Res. Cofen 696/2022 (telenfermagem).
   dias_max_sem_presencial: 180

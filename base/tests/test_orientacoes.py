@@ -61,7 +61,7 @@ def test_aprovacao_e_envio(R):
     assert ap["aprovacao"]["tipo"] == "normal_com_edicao"
     assert R.enviar(r["id"], "k2", "dra", simular_falha=True)["estado"] == "falha_envio"
     e1 = R.enviar(r["id"], "k3", "dra"); e2 = R.enviar(r["id"], "k3", "dra")
-    assert e1 is e2 and e1["estado"] == "enviado"
+    assert e2.get("repetido") and {k: v for k, v in e2.items() if k != "repetido"} == e1 and e1["estado"] == "enviado"
     assert "aprovacao_invalidada" in R.eventos
 
 
@@ -151,3 +151,30 @@ def test_cache_so_com_gravacao_explicita_e_descarte_apaga(monkeypatch, tmp_path)
     assert len(list(tmp_path.glob("*.json"))) == 1
     R.descartar_trechos(r["id"], "medico")
     assert not list(tmp_path.glob("*.json"))
+
+
+# ---------- revisão cruzada final 03/12 (Antigravity) ----------
+def test_artigo_uma_na_fala_nao_libera_dose_1_inventada(monkeypatch):
+    segs = [{"id": "s1", "falante": "medico", "texto": "Tome meio comprimido de losartana e traga uma caderneta."}]
+    monkeypatch.setattr(o, "complete_json", _um_item("Tome 1 comprimido de losartana.", "s1", "comprimido de losartana"))
+    item = o.gerar(segs)["itens"][0]
+    assert item["status"] == "bloqueado" and any("1" in p for p in item["problemas"])
+
+
+def test_remedio_de_fala_distante_nao_sustenta_e_vizinha_sustenta(monkeypatch):
+    segs = [{"id": "s1", "falante": "medico", "texto": "Vamos suspender o atenolol."}] + [
+        {"id": f"s{i}", "falante": "paciente", "texto": "Certo."} for i in range(2, 7)] + [
+        {"id": "s7", "falante": "medico", "texto": "Tome de manhã."}]
+    monkeypatch.setattr(o, "complete_json", _um_item("Tome atenolol de manhã.", "s7", "Tome de manhã"))
+    assert o.gerar(segs)["itens"][0]["status"] == "bloqueado"
+    segs = [{"id": "s1", "falante": "medico", "texto": "Vou renovar a losartana do mesmo jeito."},
+            {"id": "s2", "falante": "paciente", "texto": "E se eu tomar dois?"},
+            {"id": "s3", "falante": "medico", "texto": "Não precisa compensar. Volta a tomar normal, um por dia."}]
+    monkeypatch.setattr(o, "complete_json", _um_item("Tome a losartana, um comprimido por dia.", "s3", "um por dia"))
+    assert o.gerar(segs)["itens"][0]["status"] == "ok"
+
+
+def test_pa_192_no_texto_nao_vale_como_orientacao_de_ligar_192(R):
+    r = R.criar("ep1", SEGS)
+    with pytest.raises(ValueError):
+        R.aprovar(r["id"], "Sua PA estava 192x100. Continue a losartana.", "dra", True)

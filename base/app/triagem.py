@@ -100,6 +100,14 @@ def decidir(regras: dict, alarmes_form: dict | None, campos: list[dict] | None,
             sobe("prioritario", f"duvida_{aid}", "Relato ambíguo/contraditório sobre um sinal de alarme", "relato · na dúvida, sobe [convenção de segurança - validar]")
 
     pa = ler_pa(pa_referida, (por_id.get("pa_no_texto") or {}).get("valor"), *(pa_extra or []))
+    # PA BAIXA (revisão cruzada final 03/12): "ontem 140x90, hoje 80x50" não pode sumir atrás da mais alta.
+    baixa_lim = lim.get("pa_baixa") or {"sistolica": 90, "diastolica": 60}
+    baixas = [p_ for t in (pa_referida, (por_id.get("pa_no_texto") or {}).get("valor"), *(pa_extra or [])) if t
+              for p_ in _leituras_pa(str(t)) if p_[0] < baixa_lim["sistolica"] or p_[1] < baixa_lim["diastolica"]]
+    if baixas:
+        pb = min(baixas)
+        sobe("prioritario", "pa_baixa", f"PA referida {pb[0]}x{pb[1]} baixa: avaliar hoje (pode ser efeito do remédio)",
+             "PAS <90 ou PAD <60 [convenção de segurança - validar com Medicina]")
     risco_alto = (alarmes_form.get("risco_alto") or "").lower() == "sim"
 
     # Perguntas de prioridade (Godoy 03/12): "sim"/"não sei"/relato → prioritário; nunca 192 sozinhas.
@@ -206,6 +214,16 @@ def lacunas(regras: dict, alarmes_form: dict, por_id: dict, pa, dias_presencial)
             out.append({"campo": aid, "situacao": "nao_conclusivo" if resp else "nao_informado",
                         "texto": f"{pergunta} resposta {'não conclusiva' if resp else 'não informada'}",
                         "pergunta_sugerida": f"Perguntar durante a consulta: {pergunta.lower()}", "evidencia": None})
+    # Perguntas de prioridade (Godoy 03/12): "não sei" ou relato ambíguo sobe para prioritário E vira pergunta da consulta.
+    for pid, pergunta in (regras.get("perguntas_prioridade") or {}).items():
+        resp = (alarmes_form.get(pid) or "").lower()
+        c = por_id.get(pid) or {}
+        if resp == "sim" or c.get("valor") == "presente":
+            continue
+        if resp in ("nao_sei", "não sei") or c.get("valor") == "contraditorio":
+            out.append({"campo": pid, "situacao": "nao_conclusivo" if resp else "contraditorio",
+                        "texto": f"{pergunta} resposta {'não conclusiva' if resp else 'ambígua no relato'}",
+                        "pergunta_sugerida": f"Perguntar durante a consulta: {pergunta.lower()}", "evidencia": c.get("evidencia")})
     if not pa:
         out.append({"campo": "pa", "situacao": "nao_informado", "texto": "PA atual: não informada",
                     "pergunta_sugerida": "Aferir ou perguntar o último valor medido, com data e local.", "evidencia": None})

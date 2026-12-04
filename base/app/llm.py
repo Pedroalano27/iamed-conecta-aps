@@ -2,6 +2,7 @@
 
 Provedores (env LLM_PROVIDER):
 - gemini:    Google Gemini (padrão da equipe) com saída JSON por schema.
+- maritaca:  Sabiá da Maritaca AI, com validação local do JSON.
 - ollama:    modelo aberto local (Qwen/Llama) — dados não saem da máquina.
 - anthropic: chama o Claude (Anthropic SDK) com structured outputs.
 - replay:    só usa respostas gravadas em data/cache (palco sem internet).
@@ -11,12 +12,19 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 
 from .config import ROOT, env
 
 CACHE = ROOT / "data" / "cache"
 DEMO_CACHE = ROOT / "data" / "demo_cache"  # versionado: SÓ respostas dos casos sintéticos da demo
+MARITACA_MODELO_PADRAO = "S5-br-sp"
+MARITACA_URL_PADRAO = "https://chat.maritaca.ai/api"
+
+_TIPOS_JSON = {"object": (dict,), "array": (list,), "string": (str,), "boolean": (bool,),
+              "integer": (int,), "number": (int, float), "null": (type(None),)}
+_PALAVRAS_ESQUEMA = {"type", "enum", "properties", "required", "additionalProperties", "items", "description", "title"}
 
 
 class LLMIndisponivel(RuntimeError):
@@ -152,7 +160,97 @@ def _ollama_json(system: str, user: str, schema: dict) -> dict:
         raise LLMIndisponivel(f"Falha no modelo local (Ollama): {e}") from e
 
 
-PROVEDORES = {"anthropic": _anthropic_json, "gemini": _gemini_json, "ollama": _ollama_json}
+def _respeita_esquema(valor, esquema: dict) -> bool:
+    """Valida o subconjunto de JSON Schema dos contratos do app."""
+    if not _PALAVRAS_ESQUEMA.issuperset(esquema):
+        return False
+    tipos = esquema.get("type")
+    if isinstance(tipos, str):
+        tipos = [tipos]
+    if tipos is not None and not any(type(valor) in _TIPOS_JSON.get(tipo, ()) for tipo in tipos):
+        return False
+    if type(valor) is float and not math.isfinite(valor):
+        return False
+    if "enum" in esquema and valor not in esquema["enum"]:
+        return False
+    if isinstance(valor, dict):
+        if not valor.keys() >= set(esquema.get("required", ())):
+            return False
+        propriedades = esquema.get("properties", {})
+        adicionais = esquema.get("additionalProperties", {})
+        for chave, item in valor.items():
+            subesquema = propriedades.get(chave, adicionais)
+            if subesquema is False or (subesquema is not True and not _respeita_esquema(item, subesquema)):
+                return False
+    elif isinstance(valor, list) and "items" in esquema:
+        return all(_respeita_esquema(item, esquema["items"]) for item in valor)
+    return True
+
+
+def _json_maritaca(resposta, schema: dict) -> dict | None:
+    from pydantic_core import from_json
+
+    try:
+        escolha = resposta.json()["choices"][0]
+        if escolha.get("finish_reason") not in (None, "stop") or escolha["message"].get("refusal"):
+            return None
+        texto = escolha["message"]["content"].strip()
+        if texto.startswith("```") and texto.endswith("```"):
+            texto = texto.partition("\n")[2][:-3].strip()
+        if texto and texto[0] not in "{[" and "{" in texto:
+            texto = texto[texto.index("{"):texto.rindex("}") + 1]
+        dados = from_json(texto, allow_inf_nan=False)
+        if isinstance(dados, dict) and _respeita_esquema(dados, schema):
+            return dados
+    except (ValueError, AttributeError, KeyError, IndexError, TypeError, RecursionError):
+        # A resposta e os erros do parser podem conter o texto recebido.
+        pass
+    return None
+
+
+def _maritaca_json(system: str, user: str, schema: dict, *, tentativas: int = 2) -> dict:
+    import httpx
+
+    key = env("MARITACA_API_KEY").strip()
+    if not key:
+        raise LLMIndisponivel("MARITACA_API_KEY não configurada.")
+    base_url = env("MARITACA_BASE_URL") or MARITACA_URL_PADRAO
+    model = env("MARITACA_MODEL") or MARITACA_MODELO_PADRAO
+    instrucao = f"{system}\n\nResponda só com um objeto JSON conforme este esquema: {json.dumps(schema, ensure_ascii=False)}"
+    corpo = {"model": model, "response_format": {"type": "json_object"}}
+    if model.lower() in {"s5", "s5-br-sp", "s5-nano"}:
+        corpo["reasoning_effort"] = "low"
+
+    for tentativa in range(tentativas):
+        sistema = instrucao if tentativa == 0 else f"{instrucao}\nConfira todos os campos e tipos antes de responder."
+        mensagens = [{"role": "system", "content": sistema}, {"role": "user", "content": user}]
+        try:
+            resposta = httpx.post(f"{base_url.rstrip('/')}/chat/completions",
+                                  headers={"Authorization": f"Bearer {key}"},
+                                  json={**corpo, "messages": mensagens}, timeout=60)
+        except httpx.TimeoutException:
+            raise LLMIndisponivel("A Maritaca excedeu o tempo de resposta.") from None
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError):
+            raise LLMIndisponivel("Falha de conexão com a Maritaca.") from None
+
+        status = resposta.status_code
+        if status in (400, 422) and "response_format" in resposta.text and tentativa + 1 < tentativas:
+            corpo.pop("response_format", None)
+            continue
+        if status == 401:
+            raise LLMIndisponivel("Falha de autenticação na Maritaca.")
+        if status == 429:
+            raise LLMIndisponivel("A Maritaca atingiu o limite de requisições.")
+        if not 200 <= status < 300:
+            raise LLMIndisponivel(f"Erro da API Maritaca ({status}).")
+        dados = _json_maritaca(resposta, schema)
+        if dados is not None:
+            return dados
+
+    raise LLMIndisponivel("A Maritaca devolveu JSON inválido para a tarefa.")
+
+
+PROVEDORES = {"anthropic": _anthropic_json, "gemini": _gemini_json, "maritaca": _maritaca_json, "ollama": _ollama_json}
 
 
 def chave_cache(system: str, user: str, schema: dict) -> str:

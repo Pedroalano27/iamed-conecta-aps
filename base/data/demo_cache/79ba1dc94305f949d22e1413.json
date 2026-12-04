@@ -2,27 +2,27 @@
   "itens": [
     {
       "tipo": "decisao",
-      "texto_paciente": "Vou renovar a receita do seu remédio da pressao.",
+      "texto_paciente": "Vou renovar a sua receita da losartana do jeito que você já tomava.",
       "segmento": "s6",
       "evidencia": "vou renovar a receita da losartana do mesmo jeito que a senhora já tomava"
-    },
-    {
-      "tipo": "orientacao",
-      "texto_paciente": "Tome um remedio por dia, igual antes. Não precisa tomar dois para compensar.",
-      "segmento": "s8",
-      "evidencia": "Não, dona Lúcia, não precisa compensar não. Volta a tomar normal, um por dia como antes."
     },
     {
       "tipo": "proximo_passo",
       "texto_paciente": "O agente de saúde vai ajudar a pegar o remédio na farmácia do posto hoje.",
       "segmento": "s6",
-      "evidencia": "e o agente de saúde ajuda a pegar na farmácia da unidade hoje."
+      "evidencia": "o agente de saúde ajuda a pegar na farmácia da unidade hoje."
+    },
+    {
+      "tipo": "orientacao",
+      "texto_paciente": "Não precisa tomar dois comprimidos. Tome um comprimido por dia como antes.",
+      "segmento": "s8",
+      "evidencia": "Não, dona Lúcia, não precisa compensar não. Volta a tomar normal, um por dia como antes."
     },
     {
       "tipo": "retorno",
-      "texto_paciente": "Venha ao posto daqui a sete dias para medir a pressão.",
+      "texto_paciente": "Vá ao posto de saúde daqui a sete dias para medir a pressão.",
       "segmento": "s9",
-      "evidencia": "quero que a senhora passe na unidade em sete dias pra gente medir a pressão presencialmente."
+      "evidencia": "E eu quero que a senhora passe na unidade em sete dias pra gente medir a pressão presencialmente."
     },
     {
       "tipo": "sinal_alerta",
@@ -33,11 +33,7 @@
   ],
   "pendencias": [
     {
-      "descricao": "Dose da losartana não foi especificada na fala do médico além de 'do mesmo jeito que a senhora já tomava'.",
-      "segmento": "s6"
-    },
-    {
-      "descricao": "Trecho inaudível sobre exame de sangue em fala incerta.",
+      "descricao": "Trecho inaudível sobre exame de sangue",
       "segmento": "s10"
     }
   ]

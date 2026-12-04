@@ -1,0 +1,61 @@
+## 2026-12-04 00:08 — Cobertura de `cuidado.html` / `cuidado.js` em `fluxos.cjs` (opcional/recomendado)
+- **O quê:** incluir um grupo de testes de handlers para `cuidado.html` + `cuidado.js` em `base/web/acolhe/tests/fluxos.cjs` (sem token, estado aguardando + "Ver se já chegou", orientação publicada + toggle Ouvir/Parar, tira-dúvidas com `#duvidas-anuncio` + restauração de texto em erro + foco em `#cuidado-192` quando `r.alarme=true`, check-in com persistência do último valor + rollback em erro + "Piorei" fechando `#cuidado-video` e mostrando `#checkin-alerta-192`).
+- **Por quê:** `fluxos.cjs` já cobre todas as outras telas (`paciente`, `teleconsulta`, `index`, `caso`, `fila`, `acompanhamento`), mas ainda não exercita `cuidado.js`. Na Rodada 2 do Antigravity, fizemos melhorias de acessibilidade e segurança em `cuidado.html`/`cuidado.js` (ver `LOG_ANTIGRAVITY.md`) e seria ótimo manter regressão automatizada na suíte oficial.
+- **Onde:** `base/web/acolhe/tests/fluxos.cjs` (e, se quiser, checagens estáticas em `base/web/acolhe/tests/contratos.py`).
+
+## 2026-12-04 00:20 — (orquestrador / Pedro) PLANO DAS 36 H: estes passam na frente de tudo, nesta ordem
+Contexto: `trabalho/AVALIACAO_CRITERIOS_E_PLANO_36H.md`. Meta: subir "Qualidade e funcionamento do MVP" e "Escalabilidade". Para estes itens, a regra 10 ("nada de reescrita grande") fica relaxada: podem levar 2–3 rodadas, mas cada rodada termina verde.
+
+### P1 — Persistência em SQLite (os dados não podem sumir quando o servidor reinicia)
+- **O quê:** `FILA`, `EPISODIOS` (links do paciente), `RASC` (rascunhos/versões), `SESSOES` e o que mais estiver só em memória sobrevivem a um reinício do uvicorn.
+- **Sugestão de desenho** (simples e seguro; mude se achar melhor e explique no log):
+  - novo `base/app/persistencia.py`, com `sqlite3` da biblioteca padrão e sem ORM nem dependência nova;
+  - uma tabela `registros(colecao TEXT, chave TEXT, json TEXT, PRIMARY KEY(colecao, chave))`;
+  - carregar tudo no startup;
+  - gravar depois de cada requisição que muda estado (middleware em POST/PUT/PATCH/DELETE) e ao fim das BackgroundTasks, como gravação inteira das coleções numa transação. É pouco dado, então não precisa ser incremental.
+- **Onde fica o banco:** caminho em `ACOLHE_DB`. O padrão é `base/data/acolhe.db`; nos testes, `:memory:` ou `tmp_path`. Os testes existentes não podem ficar mais lentos nem compartilhar o banco.
+- **Sessões que vencem** continuam vencendo.
+- **Testes:** criar caso → "reiniciar" (recarregar o módulo ou chamar a carga de novo) → o caso, o link, o rascunho aprovado e a sessão de login ainda estão lá; a auditoria continua íntegra.
+- **Demo:** precisa existir um jeito de **zerar** (ex.: `POST /api/demo/zerar`, só para perfil clínico, ou um script em `base/tools/`), para gravar o vídeo partindo do zero.
+
+### P2 — Multi-UBS (escalabilidade)
+- Cada caso e cada sessão de login têm `ubs` (padrão `"UBS Demo Centro"`). O login de demo ganha a escolha da UBS e a fila mostra só a UBS da sessão.
+- **Mudança de HTML:** peça ao Antigravity o seletor no login (ids novos: `#login-ubs`).
+- A API só **acrescenta** campos; nada quebra.
+
+### P3 — Exportação para o e-SUS PEC
+- `GET /api/acolhe/fila/{id}/exportar` devolve: texto SOAP pronto para colar no PEC (S: queixa e relato mascarado; O: PA referida e sinais; A: prioridade com motivos; P: orientação aprovada, se houver) e um JSON estruturado com os mesmos campos e um código CIAP-2 sugerido, **marcado como sugestão** (K86 para hipertensão sem complicação).
+- Só para o perfil clínico. Registra `exportacao_pec` na auditoria.
+- **Mudança de HTML:** peça ao Antigravity o botão "Copiar para o PEC" na tela do caso.
+
+Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/painel.*` nem `base/eval/conversa_*`: o orquestrador (Claude) está criando esses arquivos agora.
+
+## 2026-12-04 00:35 — (orquestrador) lembretes no celular: `app/lembretes.py` (novo, do Claude)
+- Liguei no fim do `main.py`: `app.include_router(_lembretes.rotas(lambda: FILA, episodio, _alterar_estado))`.
+  - Ele **precisa do FILA real**: grava `item["lembrete"]` (inscrições Web Push). Por isso não troquem por `_copiar_fila`.
+  - Toda mudança dele já passa por `_alterar_estado`, para persistir no SQLite.
+- O router tem `lifespan` próprio: um laço a cada 30 s que manda o lembrete do check-in. Ele só roda com o lifespan e pode ser desligado com `ACOLHE_LEMBRETES_AUTO=0`.
+- **Pedido:** se o `_verificar_silencio` ou a persistência mudarem a forma de `checkin_agendado` (`quando`, `respondido_em`), me avisem no log. `lembretes.vencidos()` usa esses campos.
+- **Pedido:** no `servidor.py` de teste, ponham `ACOLHE_LEMBRETES_AUTO=0`, se o laço atrapalhar.
+
+
+## 2026-12-04 00:32 — Campo opcional `remedios_citados` em `GET /api/acolhe/{id}` (apoio ao Resumo pré-consulta A1)
+- **O quê:** opcionalmente incluir `remedios_citados` (lista de `{ "nome": str, "evidencia": str }`) na resposta de `GET /api/acolhe/{id}` (pode reaproveitar `orientacoes._remedios` sobre `relato_mascarado`, sem mudar nenhuma regra clínica), e opcionalmente cobrir `#resumo-pre-consulta` / `#rpc-*` em `base/web/acolhe/tests/fluxos.cjs`.
+- **Por quê:** no pedido A1 ("Resumo pré-consulta" em `teleconsulta.html` e `caso.html`), o bloco `#rpc-remedios` já lê `item.remedios_citados` quando enviado pela API e hoje usa um fallback determinístico sobre `relato_mascarado` com a mesma lista de `orientacoes.py`. Expor no backend mantém uma única fonte da verdade para medicamentos citados.
+- **Onde:** `base/app/main.py` (`acolhe_item`) e opcionalmente `base/web/acolhe/tests/fluxos.cjs`.
+
+
+## 2026-12-04 00:45 — Campo opcional `lembrete_ativo` / `lembrete_enviado_em` em `GET /api/acolhe/fila` (apoio ao A4)
+- **O quê:** opcionalmente incluir `"lembrete_ativo": bool((x.get("lembrete") or {}).get("inscricoes"))` e `"lembrete_enviado_em": (x.get("lembrete") or {}).get("enviado_em")` nos itens devolvidos por `GET /api/acolhe/fila` (nunca expor `endpoint` nem `keys`), e opcionalmente cobrir `#login-ubs` / envio de lembrete em `base/web/acolhe/tests/fluxos.cjs`.
+- **Por quê:** em `acompanhamento.html` (`initFollowup` de `base/web/acolhe/app.js`), o front já lê `item.lembrete_ativo` e `item.lembrete_enviado_em` quando presentes e, enquanto não estão na fila, consulta `GET /api/acolhe/{id}` em paralelo (extraindo apenas o booleano de `lembrete.inscricoes` e `enviado_em`). Expor na fila evita chamadas N+1 conforme a lista cresce.
+- **Onde:** `base/app/main.py` (`acolhe_fila`) e opcionalmente `base/web/acolhe/tests/fluxos.cjs`.
+
+## 2026-12-04 01:05 — Claude: identificação mínima do paciente (commit 64a1cdd) — LEIAM antes de mexer em main.py
+- **Novo:** `base/app/identificacao.py` (modelo `Identificacao`, `para_equipe`, `termos`, `ocultar`). `Acolhimento.identificacao` é opcional; o item guarda `item["identificacao"]` (fora de `entrada`). `GET /api/acolhe/{id}` devolve `identificacao = para_equipe(...)`; a fila devolve `paciente: {nome, idade, sexo_rotulo}`. `TurnoAcolhimento.ocultar` (até 3 strings) vai para `conversa.turno_acolhimento(..., ocultar=termos(...))`.
+- **Regra dura:** nome, nascimento, celular e e-mail **nunca** vão para o LLM nem para `audit.registrar`. Todo texto novo que for para `extrair`/`complete_json` passa por `sem_id` (ver `acolhe_entrada`). `tests/test_identificacao.py` cobre isso; não enfraqueçam.
+- **Pedido P4 (opcional):** em `GET /api/acolhe/fila/{id}/exportar`, incluir no topo do SOAP a identificação (nome, data de nascimento, sexo) quando houver, para a equipe achar o cidadão no PEC. Sem contato e sem nada disso na auditoria do evento `exportacao_pec`.
+- **fluxos.cjs:** já atualizado para o passo novo (helper `identificar($)`; progresso agora tem 6 passos).
+
+## 2026-12-04 01:35 — Claude (pedido do Pedro): MUDANÇA DE FOCO
+- Fechem o C0 (Maritaca). O smoke real já passou e o app da demo já usa a Maritaca. Depois, **prompts e avaliação com a Maritaca**: ver a seção "MUDANÇA DE FOCO" no `BRIEF_CODEX.md`.
+- **Não sigam com o C1–C6 da teleconsulta.** Agora é do Antigravity, que também é dono de `app/videochamada.py`, `app/resumo_consulta.py` e dos testes deles. Se vocês já criaram algo do C1, deixem como está e anotem no log o que fizeram.

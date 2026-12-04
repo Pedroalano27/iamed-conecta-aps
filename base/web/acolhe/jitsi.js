@@ -223,8 +223,8 @@
     return p;
   }
 
-  // Fallback seguro quando o Jitsi local não responde ou o certificado ainda não foi aceito.
-  function renderizarFallback(container, urlSala) {
+  // Fallback seguro quando o Jitsi local não responde ou o navegador bloqueia o vídeo embutido.
+  function renderizarFallback(container, urlSala, ehPaciente = false) {
     const caixa = document.createElement("div");
     caixa.className = "acolhe-jitsi-fallback";
     caixa.setAttribute("role", "status");
@@ -239,14 +239,17 @@
     const titulo = document.createElement("p");
     titulo.style.margin = "0 0 0.5rem";
     titulo.style.fontWeight = "700";
-    titulo.textContent = MSG_INDISPONIVEL;
+    titulo.textContent = ehPaciente ? "A consulta por vídeo não abriu aqui." : MSG_INDISPONIVEL;
 
     const dica = document.createElement("p");
     dica.style.margin = "0 0 0.75rem";
     dica.style.color = "#202827";
-    dica.textContent = "Se preferir, tente abrir a sala em outra aba (em teste local, isso permite aceitar o certificado do servidor).";
+    dica.textContent = ehPaciente
+      ? "Toque no botão abaixo para tentar abrir em outra janela. Se não abrir, a equipe da UBS fala com você por telefone."
+      : "Você também pode tentar abrir a sala em outra aba (em ambiente local, pode ser preciso aceitar o aviso de segurança do servidor).";
 
     const link = document.createElement("a");
+    link.className = "button secondary";
     link.href = urlSala;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
@@ -259,7 +262,7 @@
     link.style.background = "#ffffff";
     link.style.border = "1px solid #124957";
     link.style.borderRadius = "4px";
-    link.textContent = "Abrir sala em outra aba";
+    link.textContent = ehPaciente ? "Abrir vídeo em outra janela" : "Abrir sala em outra aba";
 
     caixa.append(titulo, dica, link);
     container.replaceChildren(caixa);
@@ -356,6 +359,10 @@
     }
 
     const seq = ++sequenciaAbertura;
+    const nomeExibicao = obterNomeExibicao(opcoes);
+    const ehPaciente = opcoes.contexto === "paciente"
+      || document.body?.dataset?.page === "cuidado"
+      || nomeExibicao.toLowerCase() === "paciente";
     let baseUrl;
     let dominio;
     let sala;
@@ -364,20 +371,19 @@
       sala = montarNomeSala(opcoes);
     } catch (erro) {
       const urlFallback = `${JITSI_URL_PADRAO}/acolheaps-sessao`;
-      renderizarFallback(alvo, urlFallback);
+      renderizarFallback(alvo, urlFallback, ehPaciente);
       emitir(opcoes, "erro", { motivo: "configuracao", mensagem: MSG_INDISPONIVEL, detalhe: erro.message });
       return { ok: false, sala: null, urlSala: urlFallback, erro };
     }
 
     const urlSala = `${baseUrl}/${encodeURIComponent(sala)}`;
-    const nomeExibicao = obterNomeExibicao(opcoes);
     const tituloIframe = String(opcoes.tituloIframe || "Sala de vídeo da teleconsulta — AcolheAPS");
     const altura = typeof opcoes.altura === "number"
       ? `${opcoes.altura}px`
       : (typeof opcoes.altura === "string" && opcoes.altura.trim() ? opcoes.altura.trim() : "520px");
     const timeoutMs = Number.isFinite(opcoes.timeoutMs) ? opcoes.timeoutMs : TIMEOUT_PADRAO_MS;
 
-    const statusCarregando = criarStatus("Conectando à sala de vídeo…");
+    const statusCarregando = criarStatus(ehPaciente ? "Entrando na consulta por vídeo…" : "Conectando à sala de vídeo…");
     alvo.replaceChildren(statusCarregando);
 
     try {
@@ -386,7 +392,7 @@
       if (seq !== sequenciaAbertura) {
         return { ok: false, sala, urlSala, erro: new Error("Abertura cancelada.") };
       }
-      renderizarFallback(alvo, urlSala);
+      renderizarFallback(alvo, urlSala, ehPaciente);
       emitir(opcoes, "erro", {
         motivo: "indisponivel",
         mensagem: MSG_INDISPONIVEL,
@@ -405,12 +411,13 @@
     const wrapper = document.createElement("div");
     wrapper.className = "acolhe-jitsi-wrapper";
 
-    const status = criarStatus("Carregando sala de vídeo…");
+    const status = criarStatus(ehPaciente ? "Abrindo a consulta por vídeo…" : "Carregando sala de vídeo…");
     const palco = document.createElement("div");
     palco.className = "acolhe-jitsi-palco";
     palco.style.width = "100%";
+    palco.style.maxWidth = "100%";
     palco.style.height = altura;
-    palco.style.minHeight = "380px";
+    palco.style.minHeight = "300px";
     palco.style.background = "#1a2221";
     palco.style.borderRadius = "4px";
     palco.style.overflow = "hidden";
@@ -479,7 +486,9 @@
       configurarIframe(iframe, tituloIframe);
       iframe.addEventListener("load", () => {
         if (sessaoAtiva !== sessao) return;
-        status.textContent = "Sala de vídeo aberta. Use Tab para acessar os controles.";
+        status.textContent = ehPaciente
+          ? "Consulta por vídeo aberta. Use os botões na tela para microfone, câmera ou sair."
+          : "Sala de vídeo aberta. Use os controles na tela ou a tecla Tab para navegar.";
         iframe.focus({ preventScroll: true });
       }, { once: true });
       sessao.api = { dispose: () => iframe.remove() };
@@ -504,7 +513,9 @@
           const iframeCarregado = typeof api.getIFrame === "function" ? api.getIFrame() : palco.querySelector("iframe");
           configurarIframe(iframeCarregado, tituloIframe);
           if (sessaoAtiva === sessao) {
-            status.textContent = "Sala de vídeo aberta. Use Tab para acessar os controles.";
+            status.textContent = ehPaciente
+              ? "Consulta por vídeo aberta. Use os botões na tela para microfone, câmera ou sair."
+              : "Sala de vídeo aberta. Use os controles na tela ou a tecla Tab para navegar.";
             if (iframeCarregado && typeof iframeCarregado.focus === "function") {
               iframeCarregado.focus({ preventScroll: true });
             } else {
@@ -539,19 +550,25 @@
 
       api.addEventListener("cameraError", (detalhe) => {
         if (sessaoAtiva !== sessao) return;
-        status.textContent = "Não foi possível acessar a câmera. Verifique a permissão no navegador.";
+        status.textContent = ehPaciente
+          ? "Não conseguimos ligar a câmera. Libere a câmera no celular ou siga sem vídeo."
+          : "Não foi possível acessar a câmera. Verifique a permissão no navegador.";
         emitir(opcoes, "erro", { motivo: "camera", mensagem: status.textContent, sala, urlSala, detalhe });
       });
 
       api.addEventListener("micError", (detalhe) => {
         if (sessaoAtiva !== sessao) return;
-        status.textContent = "Não foi possível acessar o microfone. Verifique a permissão no navegador ou siga por telefone.";
+        status.textContent = ehPaciente
+          ? "Não conseguimos ligar o microfone. Libere o microfone no celular ou fale com a UBS por telefone."
+          : "Não foi possível acessar o microfone. Verifique a permissão no navegador ou siga por telefone.";
         emitir(opcoes, "erro", { motivo: "microfone", mensagem: status.textContent, sala, urlSala, detalhe });
       });
 
       api.addEventListener("errorOccurred", (evento) => {
         if (sessaoAtiva !== sessao) return;
-        const mensagem = "Ocorreu um erro na sala de vídeo. Se o problema continuar, faça o contato por telefone.";
+        const mensagem = ehPaciente
+          ? "O vídeo parou de funcionar. Se continuar assim, a equipe da UBS fala com você por telefone."
+          : "Ocorreu um erro na sala de vídeo. Se o problema continuar, faça o contato por telefone.";
         status.textContent = mensagem;
         emitir(opcoes, "erro", { motivo: "jitsi", mensagem, sala, urlSala, detalhe: evento });
       });
@@ -559,7 +576,7 @@
       return { ok: true, sala, urlSala, fechar: () => fechar() };
     } catch (erro) {
       sessaoAtiva = null;
-      renderizarFallback(alvo, urlSala);
+      renderizarFallback(alvo, urlSala, ehPaciente);
       emitir(opcoes, "erro", {
         motivo: "inicializacao",
         mensagem: MSG_INDISPONIVEL,

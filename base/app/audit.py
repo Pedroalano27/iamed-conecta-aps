@@ -5,20 +5,19 @@ import hashlib
 import json
 import threading
 from datetime import datetime, timezone
+from pathlib import Path
 
-from .config import ROOT
+from .config import ROOT, env
 
-LOG = ROOT / "data" / "audit.jsonl"
+LOG = Path(env("ACOLHE_AUDIT", "") or ROOT / "data" / "audit.jsonl")
 # Ler o último hash e anexar a linha são UMA operação: duas requisições ao mesmo tempo não podem ler o mesmo
 # hash anterior (a cadeia quebraria). Um processo do protótipo; num piloto, banco com transação.
 _TRAVA = threading.Lock()
 
 
 def _ultimo_hash() -> str:
-    if not LOG.exists():
-        return "0" * 64
-    linhas = LOG.read_text(encoding="utf-8").strip().splitlines()
-    return json.loads(linhas[-1])["hash"] if linhas else "0" * 64
+    registros = listar(1)
+    return registros[0]["hash"] if registros else "0" * 64
 
 
 def registrar(evento: str, usuario: str, dados: dict) -> dict:
@@ -44,7 +43,9 @@ def _registrar(evento: str, usuario: str, dados: dict) -> dict:
 def listar(n: int = 50) -> list[dict]:
     if not LOG.exists():
         return []
-    return [json.loads(l) for l in LOG.read_text(encoding="utf-8").strip().splitlines()[-n:]]
+    texto = LOG.read_text(encoding="utf-8").strip()
+    # Só LF delimita registros JSONL. Outros separadores Unicode podem fazer parte de um campo.
+    return [json.loads(linha) for linha in texto.split("\n")[-n:]] if texto else []
 
 
 def verificar_integridade() -> bool:

@@ -5,3 +5,6 @@ data/audit.jsonl
 __pycache__/
 .pytest_cache/
 eval/*.resultado.json
+data/acolhe.db*
+data/vapid*
+eval/conversa.log

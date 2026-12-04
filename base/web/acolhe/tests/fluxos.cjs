@@ -9,9 +9,10 @@ const base = process.env.ACOLHE_TEST_SERVER || 'http://127.0.0.1:8769';
 const requests = [], store = new Map(), checks = [];
 let token = '';
 const states = ['rascunho', 'em_revisao', 'aprovado', 'envio_pendente', 'enviado', 'falha_envio'];
-async function api(url, body) {
+async function api(url, body, extraHeaders = {}) {
   requests.push({url, body});
-  const r = await fetch(base + url, {method: body === undefined ? 'GET' : 'POST', headers: {'Content-Type':'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})}, ...(body === undefined ? {} : {body:JSON.stringify(body)})});
+  const auth = token && !extraHeaders['X-Episodio'] ? {Authorization: 'Bearer ' + token} : {};
+  const r = await fetch(base + url, {method: body === undefined ? 'GET' : 'POST', headers: {'Content-Type':'application/json', ...auth, ...extraHeaders}, ...(body === undefined ? {} : {body:JSON.stringify(body)})});
   const data = await r.json();
   if (!r.ok) { const e = new Error(typeof data.detail === 'string' ? data.detail : data.detail.mensagem); e.status = r.status; e.detail = data.detail; throw e; }
   return data;
@@ -42,10 +43,16 @@ function environment(file, script = file, search = "") {
     n.checked=/\bchecked\b/.test(match[0]);
     n.value=match[0].match(/\bvalue="([^"]*)"/)?.[1] || ''; elements.set(n.id,n);
   }
+  const ids = new Set(elements.keys());
   const $ = id => { if (!elements.has(id)) elements.set(id,new Element(id)); return elements.get(id); };
   const answers = ['sim','nao','nao_sei'].map(value => {const n=new Element();n.dataset.resposta=value;return n;});
   const modes = new Map(Array.from(html.matchAll(/<button[^>]*data-modo="([^"]+)"[^>]*>/g), ([, mode]) => {
     const button=new Element();button.dataset.modo=mode;return [mode,button];
+  }));
+  const checkin = new Map(Array.from(html.matchAll(/<button[^>]*data-checkin="([^"]+)"[^>]*>/g), ([, value]) => {
+    const button = new Element();
+    button.dataset.checkin = value;
+    return [value, button];
   }));
   $('autor-ajuda').value='acs';
   if (file === 'fila') {
@@ -63,10 +70,11 @@ function environment(file, script = file, search = "") {
     };
   }
   $('orient-etapas').children=states.map(value => {const n=new Element();n.dataset.state=value;return n;});
-  for (const step of ['consentimento','autor','perguntas','relato','resposta']) $(`passo-${step}-heading`);
+  for (const step of ['consentimento','autor','identificacao','perguntas','relato','resposta']) $(`passo-${step}-heading`);
   document={activeElement:null, body:{dataset:{page: file === "index" ? "inicio" : file}}, getElementById: $, querySelectorAll(selector) {
     if (selector === '[data-modo]') return Array.from(modes.values());
     if (selector === '[data-resposta]') return answers;
+    if (selector === '[data-checkin]') return Array.from(checkin.values());
     if (selector === '[data-tts]') return [$('ouvir-pergunta'),$('ouvir-final')];
     return selector.split(',').map(s => $(s.trim().replace(/^#/,'')));
   }, createElement(){return new Element()}};
@@ -80,13 +88,21 @@ function environment(file, script = file, search = "") {
   const esc = value => String(value ?? '').replace(/[<>]/g,'');
   const feedback = (id,text) => {$(id).textContent=text};
   vm.runInContext(fs.readFileSync(path.join(root,script+'.js'),'utf8'),context);
-  return {$,window,context,document,Element,answers,modes,feedback,esc,close(){timers.forEach(clearTimeout);window.events.pagehide?.()}};
+  return {$,window,context,document,Element,answers,modes,checkin,ids,feedback,esc,close(){timers.forEach(clearTimeout);window.events.pagehide?.()}};
 }
 async function entry(extra={}) {
   const q=await api('/api/acolhe/perguntas');
   return api('/api/acolhe/entrada',{consentimento:true,quem_preenche:'acs',relato:'O remédio acabou faz 4 dias',alarmes:Object.fromEntries(Object.keys(q.alarmes).map(k=>[k,'nao'])),...extra});
 }
+async function until(ok) { for(let i=0;i<200&&!ok();i++) await new Promise(r=>setTimeout(r,10)); assert(ok()); }
 function pass(name) { checks.push(name);console.log('OK',name); }
+// Passo "Identificação" (dados sintéticos): preenche e envia o formulário mínimo.
+function identificar($, extra={}) {
+  $('ident-nome').value=extra.nome||'Maria Teste Sintética';$('ident-nascimento').value=extra.nascimento||'10/03/1958';
+  $('ident-sexo-feminino').checked=true;$('ident-celular').value=extra.celular??'(62) 99876-5432';$('ident-email').value=extra.email||'';
+  $('ident-canal-whatsapp').checked=!extra.email;$('ident-canal-email').checked=!!extra.email;
+  $('ident-form').events.submit({preventDefault(){}});
+}
 async function tele(item, request = api) {
   const e=environment('teleconsulta');
   await e.window.AcolheTele({$:e.$,api:request,sessaoAtual:()=>JSON.parse(store.get('acolhe_sessao')),esc:e.esc,feedback:e.feedback,caseURL:()=>'',dateText:v=>v,badge:()=>'',places:{},iaWarning:()=>'',warningsHTML:()=>'',reasonsHTML:()=>'',gapsHTML:()=>'',factsHTML:()=>'',selectCase:async(_,load)=>load(item),readAgenda:()=>({}),agendaHTML:()=>'',agendaKey:'test'});
@@ -100,6 +116,98 @@ async function patient(voice=false) {
   await e.window.AcolhePatient({$:e.$,api,esc:e.esc,feedback:e.feedback,caseURL:(screen,id)=>screen+'.html?id='+id,warningsHTML:()=>'',iaWarning:()=>''});
   return e;
 }
+async function care(episodio = '', request = api) {
+  const e = environment('cuidado');
+  e.context.location = { hash: episodio ? '#' + encodeURIComponent(episodio) : '', pathname: '/cuidado.html' };
+  e.context.history = { replaceState() { e.context.location.hash = ''; } };
+  e.window.speechSynthesis = { cancel() { e.window.lastUtterance = null; }, speak(u) { e.window.lastUtterance = u; } };
+  e.context.SpeechSynthesisUtterance = e.window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  let tokenPaciente;
+  await e.window.AcolheCare({
+    $: e.$, esc: e.esc, feedback: e.feedback,
+    lembrarEpisodio(valor) { tokenPaciente = valor; },
+    api: (url, body) => request(url, body, { 'X-Episodio': tokenPaciente }),
+  });
+  return e;
+}
+
+async function fluxoCuidado() {
+  const antes = requests.length;
+  let e = await care();
+  assert.match(e.$('cuidado-erro').textContent, /Abra o link do seu atendimento/);
+  assert(e.$('cuidado-tentar').hidden);
+  assert.equal(requests.length, antes);
+  e.close();
+
+  const caso = await entry({ relato: 'Quero renovar a receita.', pa_referida: '130x80', dias_desde_presencial: 20 });
+  const url = '/api/acolhe/' + caso.id;
+  e = await care(caso.token_paciente);
+  let $ = e.$;
+  assert.equal($('estado-titulo').textContent, 'A equipe está conferindo');
+  assert($('cuidado-orientacao').hidden);
+  await $('cuidado-atualizar').onclick();
+  assert.match($('estado-status').textContent, /Ainda não chegaram orientações novas/);
+
+  await api(url + '/sala', {});
+  const rascunho = await api(url + '/orientacoes', { participantes_concordam: false, notas_medico: 'Notas de teste.' });
+  const orient = '/api/orientacoes/' + rascunho.id;
+  const texto = 'Retorno:\n- Passe na unidade em sete dias.\n\nSe piorar muito, ligue 192.';
+  await api(orient + '/aprovar', { texto, declaracao: true });
+  await api(orient + '/enviar', { chave_idempotencia: 'cuidado' });
+  await $('cuidado-atualizar').onclick();
+  assert(!$('cuidado-video').hidden);
+  assert(!$('cuidado-orientacao').hidden);
+  assert.match($('orientacao-texto').innerHTML, /Passe na unidade em sete dias/);
+  $('ouvir-orientacao').onclick();
+  assert.equal($('ouvir-orientacao').attrs['aria-pressed'], 'true');
+  assert.equal($('ouvir-orientacao-texto').textContent, 'Parar');
+  assert.equal(e.window.lastUtterance.text, texto);
+  $('ouvir-orientacao').onclick();
+  assert.equal($('ouvir-orientacao').attrs['aria-pressed'], 'false');
+  assert.equal($('ouvir-orientacao-texto').textContent, 'Ouvir');
+  assert.equal(e.window.lastUtterance, null);
+
+  const perguntar = texto => {
+    $('duvidas-texto').value = texto;
+    return $('duvidas-form').events.submit({ preventDefault() {} });
+  };
+  assert(e.ids.has('duvidas-anuncio'));
+  await perguntar('Quando devo voltar?');
+  assert.match($('duvidas-anuncio').textContent, /Está nas suas orientações: Passe na unidade em sete dias/);
+  await perguntar('FALHA_IA');
+  assert.equal($('duvidas-texto').value, 'FALHA_IA');
+  assert.equal($('duvidas-anuncio').textContent, '');
+  assert.match($('duvidas-status').textContent, /indisponível/);
+  assert.equal(e.document.activeElement, $('duvidas-texto'));
+  await perguntar('Estou com dor no peito agora.');
+  assert.match($('cuidado-alerta').innerHTML, /Ligue 192 agora/);
+  assert.equal(e.document.activeElement, $('cuidado-192'));
+
+  await e.checkin.get('igual').events.click();
+  e.close();
+  e = await care(caso.token_paciente, (endpoint, corpo, headers) => {
+    if (endpoint === '/api/paciente/checkin' && corpo.resposta === 'melhorou') {
+      return Promise.reject(new Error('Falha de teste ao enviar'));
+    }
+    return api(endpoint, corpo, headers);
+  });
+  $ = e.$;
+  assert.equal(e.checkin.get('igual').attrs['aria-pressed'], 'true');
+  await e.checkin.get('melhorou').events.click();
+  assert.equal(e.checkin.get('igual').attrs['aria-pressed'], 'true');
+  assert.equal(e.checkin.get('melhorou').attrs['aria-pressed'], 'false');
+  assert.equal($('checkin-status').textContent, 'Falha de teste ao enviar');
+  await e.checkin.get('piorou').events.click();
+  assert.equal(e.checkin.get('piorou').attrs['aria-pressed'], 'true');
+  assert($('cuidado-video').hidden);
+  assert(!$('checkin-alerta-192').hidden);
+  assert.match($('cuidado-alerta').innerHTML, /Se piorar muito, ligue 192/);
+  const depois = await api(url);
+  assert.equal(depois.decisao.prioridade, 'prioritario');
+  assert(!depois.sala_video);
+  e.close();
+}
+
 async function main() {
   // Telas da equipe exigem sessão (login de demonstração); o perfil médico cobre fila, revisão e teleconsulta.
   const sessao = await api('/api/login', {perfil: 'medico', pin: process.env.ACOLHE_DEMO_PIN || '2026'});
@@ -133,7 +241,7 @@ async function main() {
   e.close();pass('Consentimento local, três modos e confirmação da via humana sem relato, preservando autoria familiar');
 
   e=await patient(true); $=e.$; $('consentimento').checked=true;$('consentir').onclick();
-  e.modes.get('voz').click();$('iniciar-perguntas').onclick();
+  e.modes.get('voz').click();$('iniciar-perguntas').onclick();identificar($);
   assert($('modos-persistentes').hidden);assert(!$('trocar-modo').hidden);assert.equal($('modo-status').textContent,'');
   $('trocar-modo').onclick();assert(!$('modos-persistentes').hidden);
   $('trocar-modo').onclick();assert($('modos-persistentes').hidden);
@@ -149,13 +257,20 @@ async function main() {
     e.answers[1].events.click();
   }
   assert.equal(pictures.size,10);
-  assert.equal($('progresso').dataset.step,'4');
+  assert.equal($('progresso').dataset.step,'5');
   assert.equal($('passo-relato').hidden,false);
+  // Acolhimento guiado: o assistente abre a conversa; o ditado vira a próxima resposta da pessoa.
+  await until(()=>$('conversa-log').innerHTML.includes('Agora me conte'));
   $('voz-iniciar').onclick();assert.equal(e.window.recognition.lang,'pt-BR');
   const r=[{transcript:'O remédio acabou faz 4 dias'}];r.isFinal=true;
   e.window.recognition.onresult({resultIndex:0,results:[r]});
-  $('trocar-modo').onclick();e.modes.get('texto').click(); assert.equal($('relato').value,'O remédio acabou faz 4 dias');
+  assert.equal($('conversa-texto').value,'O remédio acabou faz 4 dias');
+  $('trocar-modo').onclick();e.modes.get('texto').click();
+  await $('conversa-form').events.submit({preventDefault(){}});
+  assert($('conversa-log').innerHTML.includes('Desde quando está assim?'));assert($('conversa-sugestoes').innerHTML.includes('Desde ontem'));
+  assert.equal($('relato').value,'O remédio acabou faz 4 dias');
   e.modes.get('assistido').click();await $('form-entrada').events.submit({preventDefault(){}});
+  assert.equal(requests.at(-1).body.conversa.map(m=>m.papel).join(),'assistente,pessoa,assistente');
   assert.equal($('passo-resposta').hidden,false);assert($('fatos-lista').innerHTML.includes('Confirmar'));
   item=await api('/api/acolhe/'+$('ver-caso-demo').href.split('=')[1]);
   assert(Object.values(item.entrada.alarmes).every(v=>v==='nao'));assert.equal(item.quem_preenche,'acs');
@@ -177,10 +292,39 @@ async function main() {
   const confirmedId = item.id;
   e.close();pass('Voz pt-BR, falha TTS, troca de modo e quatro ações de confirmação com autoria ACS');
 
-  e=await patient();$=e.$;$('consentimento').checked=true;$('consentir').onclick();$('iniciar-perguntas').onclick();
+  e=await patient();$=e.$;$('consentimento').checked=true;$('consentir').onclick();$('iniciar-perguntas').onclick();identificar($);
   const previous=requests.length;e.answers[0].events.click();assert($('alarme-live').innerHTML.includes('Ligue 192 agora'));assert.equal(requests.length,previous);assert($('passo-relato').hidden);
   assert($('modos-persistentes').hidden);assert($('trocar-modo').hidden);assert.equal(e.document.activeElement.id,'emergencia-titulo');
   e.close();pass('Alarme Sim síncrono, sem rede e sem depender de TTS');
+
+  // Conversa guiada: sinal citado volta como pergunta FIXA (Sim = 192 sem IA); dose da IA é barrada; IA fora = texto livre.
+  async function relatoGuiado() {
+    const x=await patient();x.$('consentimento').checked=true;x.$('consentir').onclick();x.$('iniciar-perguntas').onclick();identificar(x.$);
+    while(x.$('passo-relato').hidden) x.answers[1].events.click();
+    await until(()=>x.$('conversa-log').innerHTML.includes('Agora me conte'));
+    return x;
+  }
+  const fala=async (x,t)=>{x.$('conversa-texto').value=t;await x.$('conversa-form').events.submit({preventDefault(){}});};
+  e=await relatoGuiado();$=e.$;
+  await fala(e,'Estou com um aperto no peito agora');
+  assert.equal($('conversa-confirmar').hidden,false);assert($('conversa-form').hidden);
+  assert.equal($('conversa-confirmar-texto').textContent,(await api('/api/acolhe/perguntas')).alarmes.dor_peito);
+  const sim=new e.Element();sim.dataset.confirmar='sim';
+  $('conversa-confirmar').events.click({target:{closest:s=>s==='[data-confirmar]'?sim:null}});
+  assert($('alarme-live').innerHTML.includes('Ligue 192 agora'));assert($('passo-relato').hidden);
+  e.close();
+  e=await relatoGuiado();$=e.$;
+  await fala(e,'DOBRA_DOSE posso tomar dois?');
+  assert($('conversa-log').innerHTML.includes('Só a equipe de saúde pode orientar'));assert(!$('conversa-log').innerHTML.includes('Pode dobrar'));
+  await fala(e,'FALHA_IA hoje');
+  assert.equal($('relato-livre').hidden,false);assert($('conversa-bloco').hidden);assert($('relato').value.includes('FALHA_IA hoje'));
+  e.close();pass('Conversa guiada: alarme citado refaz a pergunta fixa (Sim = 192), dose da IA barrada, IA fora vira texto livre');
+
+  e=await patient();$=e.$;$('consentimento').checked=true;$('consentir').onclick();$('iniciar-perguntas').onclick();identificar($);
+  await $('nao-entendi').onclick();
+  assert($('ajuda-texto').textContent.includes('aperto'));assert($('ajuda-lembrete').textContent.includes('toque em Sim'));assert.equal($('ajuda-pergunta').hidden,false);
+  e.answers[1].events.click();assert($('ajuda-pergunta').hidden);
+  e.close();pass('"Não entendi": IA explica a pergunta, lembrete fixo, some ao responder');
 
   const created=await entry();item=await api('/api/acolhe/'+created.id);e=await tele(item);$=e.$;
   assert.equal($('concordancia').checked,false);await $('carregar-transcricao').onclick();assert.equal($('simulacao-aviso').hidden,false);
@@ -200,8 +344,7 @@ async function main() {
   await $('orient-aprovar').onclick();$('confirmacao-voltar').onclick();assert($('orient-enviar').disabled);
   pass('Concordância, descarte integral, foco do modal, Tab e cancelamento por Esc/Voltar');
   await $('orient-aprovar').onclick();await $('confirmacao-aceitar').onclick();assert.equal($('orient-estado').textContent,'Aprovado');
-  await $('orient-falha').onclick();assert.equal($('orient-estado').textContent,'Falha de envio');
-  await $('orient-enviar').onclick();assert.equal($('orient-estado').textContent,'Enviado');await $('orient-enviar').onclick();
+  await $('orient-enviar').onclick();assert.equal($('orient-estado').textContent,'Publicado');await $('orient-enviar').onclick();
   let sends=requests.filter(r=>r.url.includes('/enviar')&&r.body?.chave_idempotencia);
   assert.equal(new Set(sends.map(r=>r.body.chave_idempotencia)).size,1);
   await $('copiar-pec').onclick();assert(e.window.copied.includes('SIGTAP 03.01.01.025-0'));assert(e.window.copied.includes('aprovadas por medico-demo'));
@@ -246,7 +389,7 @@ async function main() {
   e.close();pass('Bloqueio por fala do paciente, pendências e HTTP 503 com alternativa manual sem transcrição');
   e=environment('index','app');$=e.$;
   await $('carregar-demo').events.click();
-  assert($('demo-mensagem').textContent.includes('3 de 3'));assert.equal($('demo-resultados').children.length,3);
+  assert($('demo-mensagem').textContent.includes('4 de 4'));assert.equal($('demo-resultados').children.length,4);
   assert($('demo-resultados').children[0].innerHTML.includes('Lúcia'));
   assert($('demo-resultados').children[1].innerHTML.includes('José'));
   assert($('demo-resultados').children[2].innerHTML.includes('Maria'));e.close();
@@ -288,7 +431,9 @@ async function main() {
   e=environment('acompanhamento','app');$=e.$;
   for(let i=0;i<100&&!$('auditoria-registros').innerHTML;i++) await new Promise(r=>setTimeout(r,10));
   assert($('auditoria-registros').innerHTML.includes('Rascunho de orientações gerado'));e.close();
-  pass('JS compartilhado: três demos v2, lacunas, fatos com autoria, cadeia de prioridade, fila com foco estável e auditoria amigável');
+  pass('JS compartilhado: quatro demos v2, lacunas, fatos com autoria, cadeia de prioridade, fila com foco estável e auditoria amigável');
+  await fluxoCuidado();
+  pass('Link do paciente: espera, orientação e áudio simulado, dúvidas com foco no 192 e check-in com rollback');
   console.log(`\n${checks.length} grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais.`);
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

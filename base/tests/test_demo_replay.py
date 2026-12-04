@@ -24,12 +24,25 @@ def replay_limpo(monkeypatch, tmp_path):
 
 def test_casos_da_demo_e_teleconsulta_rodam_em_replay(replay_limpo):
     ids = list(main._regras_has()["alarmes"])
+    esperados = [
+        ("no_dia", "presencial_ubs", False, False),    # Lúcia
+        ("prioritario", "presencial_ubs", False, False),  # José no replay sem NER
+        ("imediato", "samu_upa", True, False),       # Maria
+        ("programado", "agendamento", False, True),  # Antônio
+    ]
     out = []
-    for c in CASOS:
-        r = replay_limpo.post("/api/acolhe/entrada", json=corpo(c, ids)).json()
-        assert not r["erro_ia"], r["erro_ia"]
+    for entrada, esperado in zip(CASOS, esperados, strict=True):
+        resposta = replay_limpo.post("/api/acolhe/entrada", json=corpo(entrada, ids))
+        assert resposta.status_code == 200
+        r = resposta.json()
+        caso = replay_limpo.get(f"/api/acolhe/{r['id']}").json()
+        assert not r["erro_ia"] and not caso["erro_ia"]
+        assert caso["extracao"]["origem_llm"] == "replay"
+        assert (r["prioridade"], r["local"], r["ligar_192"], caso["decisao"]["elegivel_teleconsulta"]) == esperado
         out.append(r)
-    assert out[2]["ligar_192"]
+
+    assert replay_limpo.post(f"/api/acolhe/{out[2]['id']}/sala").status_code == 409
+    assert replay_limpo.post(f"/api/acolhe/{out[3]['id']}/sala").status_code == 200
     t = replay_limpo.post(f"/api/acolhe/{out[0]['id']}/orientacoes",
                           json={"participantes_concordam": True, "segmentos": TELE, "medico": "medico-demo"})
     assert t.status_code == 200 and t.json()["origem_llm"] == "replay"

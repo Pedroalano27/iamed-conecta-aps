@@ -34,6 +34,8 @@ CASOS = [
      "alarmes": "nao_sei"},
     {"quem_preenche": "paciente", "relato": "Tenho 70 anos. Aperto no peito desde cedo, suando frio, não tenho falta de ar.",
      "alarmes": {"dor_peito": "sim"}},
+    {"quem_preenche": "paciente", "relato": "Tenho 58 anos. Estou bem, a pressão está controlada, medi ontem no posto e deu 130 por 80. Preciso renovar a receita da losartana.",
+     "alarmes": "nao", "pa_referida": "130x80", "dias_desde_presencial": 60},  # elegível: mostra a sala de vídeo
 ]
 TELE = json.loads((BASE / "web/acolhe/demo_teleconsulta.json").read_text(encoding="utf-8"))["segmentos"]
 
@@ -42,7 +44,7 @@ def corpo(caso: dict, alarmes_ids: list[str]) -> dict:
     a = caso["alarmes"]
     alarmes = {k: "nao" for k in alarmes_ids} | (a if isinstance(a, dict) else {k: a for k in alarmes_ids})
     return {"consentimento": True, "quem_preenche": caso["quem_preenche"], "relato": caso["relato"], "alarmes": alarmes,
-            "pa_referida": None, "dias_desde_presencial": caso.get("dias_desde_presencial")}
+            "pa_referida": caso.get("pa_referida"), "dias_desde_presencial": caso.get("dias_desde_presencial")}
 
 
 def ner_no_ar(NER_URL: str) -> bool:
