@@ -142,7 +142,6 @@ services:
       - --log-file=stdout
       - --no-cli
       - --no-tls
-      - --no-dtls
       - --no-tcp-relay
       - --no-multicast-peers
       - --fingerprint
