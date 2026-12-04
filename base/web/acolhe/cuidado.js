@@ -6,14 +6,17 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
   const CHECKIN_ROTULOS = { melhorou: "Melhorei", igual: "Estou igual", piorou: "Piorei" };
   const temVoz = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
   // O token chega no fragmento (#), que não vai ao servidor nem aos logs. Guardamos neste aparelho e limpamos o endereço.
-  const doLink = decodeURIComponent((location.hash || "").slice(1));
+  const doLink = location.hash === "#conteudo" ? "" : (location.hash || "").slice(1);
   if (doLink) {
     try { localStorage.setItem(EPISODIO_KEY, doLink); } catch { /* sem armazenamento: segue com o token da sessão da página */ }
     history.replaceState?.(null, "", location.pathname);
   }
   let token = doLink;
-  try { token = localStorage.getItem(EPISODIO_KEY) || doLink; } catch { /* idem */ }
+  try { if (!token) token = localStorage.getItem(EPISODIO_KEY); } catch { /* idem */ }
   lembrarEpisodio(token);
+  window.addEventListener("hashchange", () => {
+    if (/^#[\w-]{40,80}$/.test(location.hash)) location.reload();
+  });
 
   if (!temVoz) document.querySelectorAll("[data-tts]").forEach(b => { b.hidden = true; });
 
@@ -91,6 +94,9 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
   let consulta = { concordancia_paciente: null, transcricao_ligada: false };
   let carregando = false;
   let carregadoUmaVez = false;
+  let ultimaOrientacao = null;
+  let ultimoEstado = null;
+  let ultimoAlarme = false;
   function pararPollSala() {
     clearTimeout(salaPollTimer);
     salaPollTimer = null;
@@ -106,43 +112,33 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
   }
   function iniciarPollSala() {
     pararPollSala();
-    if (!sala || !token) return;
+    if (!token) return;
     const agendar = () => {
-      if (!sala || !token) return;
       salaPollTimer = setTimeout(async () => {
-        if (!sala || !token) return;
+        if (carregando) { agendar(); return; }
         try {
           const ep = await api("/api/paciente/episodio");
           const salaNova = ep.sala_video || null;
-          const tinhaSalaAntes = Boolean(sala);
-          sala = salaNova;
-          atualizarConsultaUI(ep.consulta);
-          if (tinhaSalaAntes && !salaNova) {
-            pararPollSala();
-            $("cuidado-video").hidden = true;
-            sairVideo({ enviarBye: false });
-            feedback("video-status", "A consulta por vídeo foi encerrada pelo médico. Quando as orientações ficarem prontas, elas aparecem aqui.");
-            if (ep.estado === "orientacao_disponivel" && ep.orientacao) {
-              await carregar(false);
-            }
+          const orientacaoNova = ep.orientacao?.quando || null;
+          if (salaNova !== sala || orientacaoNova !== ultimaOrientacao || ep.estado !== ultimoEstado || ep.ligar_192 !== ultimoAlarme) {
+            await carregar(false, ep);
             return;
           }
-          if (ep.estado === "orientacao_disponivel" && ep.orientacao && $("cuidado-orientacao").hidden) {
-            await carregar(false);
-          }
+          atualizarConsultaUI(ep.consulta);
         } catch (error) {
           if (error?.status === 401 || error?.status === 404) {
             pararPollSala();
             return;
           }
         }
-        if (sala && token) agendar();
-      }, 3500);
+        agendar();
+      }, sala ? 3500 : ultimaOrientacao ? 15000 : 8000);
     };
     agendar();
   }
-  async function carregar(manual = false) {
+  async function carregar(manual = false, atualizacao = null) {
     if (carregando) return;
+    pararPollSala();
     carregando = true;
     feedback("cuidado-erro", "");
     $("cuidado-erro-acoes").hidden = true;
@@ -160,15 +156,16 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       $("cuidado-erro-acoes").hidden = false;
       return;
     }
-    const tinhaSala = Boolean(sala);
+    const tinhaSala = sala;
     let ep;
-    try { ep = await api("/api/paciente/episodio"); }
+    try { ep = atualizacao || await api("/api/paciente/episodio"); }
     catch (error) {
       carregando = false;
       $("cuidado-carregando").hidden = true;
       $("cuidado-atualizar").disabled = false;
       if (manual && carregadoUmaVez) {
         feedback("estado-status", error.message, "error");
+        if (error.status !== 401 && error.status !== 404) iniciarPollSala();
       } else {
         feedback("cuidado-erro", error.message, "error");
         $("cuidado-tentar").hidden = false;
@@ -178,6 +175,10 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     }
     carregando = false;
     carregadoUmaVez = true;
+    const recebeuOrientacao = Boolean(ep.orientacao?.quando && ep.orientacao.quando !== ultimaOrientacao);
+    ultimaOrientacao = ep.orientacao?.quando || null;
+    ultimoEstado = ep.estado;
+    ultimoAlarme = ep.ligar_192;
     $("cuidado-carregando").hidden = true;
     $("cuidado-atualizar").disabled = false;
 
@@ -190,15 +191,13 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     sala = ep.sala_video || null;
     $("cuidado-video").hidden = !sala;
     atualizarConsultaUI(ep.consulta);
-    if (!sala) {
-      pararPollSala();
+    if (tinhaSala && tinhaSala !== sala) {
       sairVideo({ enviarBye: false });
-    } else {
-      if ($("video-alt-jitsi")) $("video-alt-jitsi").hidden = !window.AcolheJitsi;
-      iniciarPollSala();
     }
+    if ($("video-alt-jitsi")) $("video-alt-jitsi").hidden = !window.AcolheJitsi;
+    iniciarPollSala();
     const temOrientacao = ep.estado === "orientacao_disponivel" && ep.orientacao;
-    $("cuidado-estado").hidden = temOrientacao;
+    $("cuidado-estado").hidden = Boolean(temOrientacao || sala);
     $("cuidado-orientacao").hidden = !temOrientacao;
     $("cuidado-checkin").hidden = !temOrientacao;
     $("cuidado-duvidas").hidden = !temOrientacao;
@@ -230,9 +229,11 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
         feedback("checkin-status", "");
       }
     } else {
-      $("estado-titulo").textContent = ep.estado === "revisado" ? "A equipe já conferiu seu caso" : "A equipe está conferindo";
+      const consultaTerminou = ep.estado === "aguardando_orientacoes";
+      $("estado-titulo").textContent = consultaTerminou ? "Sua consulta terminou" : ep.estado === "revisado" ? "A equipe já conferiu seu caso" : "A equipe está conferindo";
       const proxData = formatarDataHora(ep.proximo_checkin, false);
-      $("estado-texto").textContent = ep.mensagem_paciente + (proxData ? ` A equipe combinou de saber como você está em ${proxData}.` : "");
+      const mensagem = consultaTerminou ? "As orientações aparecem aqui depois que o médico revisar." : ep.mensagem_paciente;
+      $("estado-texto").textContent = mensagem + (proxData ? ` A equipe combinou de saber como você está em ${proxData}.` : "");
       if (manual) {
         const agora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
         feedback("estado-status", !tinhaSala && sala
@@ -240,8 +241,14 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
           : `Conferido às ${agora}. Ainda não chegaram orientações novas.`);
       }
     }
+    const novidade = $("cuidado-novidade");
+    if (atualizacao && novidade) {
+      if (sala && sala !== tinhaSala) novidade.textContent = "O médico já pode atender você. O botão para entrar na consulta está disponível.";
+      else if (recebeuOrientacao) novidade.textContent = "As orientações da sua consulta estão disponíveis nesta página.";
+      else if (tinhaSala && !sala) novidade.textContent = "A consulta por vídeo terminou.";
+    }
     const chegouNovidade = Boolean(ep.ligar_192 || temOrientacao || (!tinhaSala && sala));
-    if (!manual || chegouNovidade) {
+    if (!atualizacao && (!manual || chegouNovidade)) {
       $(ep.ligar_192 ? "cuidado-192" : sala ? "video-titulo" : temOrientacao ? "orientacao-titulo" : "estado-titulo")?.focus();
     }
   }
@@ -330,7 +337,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       const res = await api("/api/paciente/consulta/concordancia", { concorda });
       atualizarConsultaUI(res);
       if (concorda && res?.transcricao_ligada) {
-        feedback("video-concordancia-status", "Você concordou. A transcrição está ligada. O áudio não é guardado.", "success");
+        feedback("video-concordancia-status", "Você e o médico autorizaram a transcrição. O áudio é descartado após o processamento.", "success");
       } else if (concorda) {
         feedback("video-concordancia-status", "Você concordou. A transcrição só liga se o médico também concordar. Se mudar de ideia, toque em Não concordo.", "success");
       } else {
@@ -368,7 +375,6 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       const piorou = b.dataset.checkin === "piorou";
       if (piorou || r.ligar_192) {
         sala = null;
-        pararPollSala();
         atualizarConsultaUI(null);
         $("cuidado-video").hidden = true;
         sairVideo({ enviarBye: modoVideo === "webrtc" });

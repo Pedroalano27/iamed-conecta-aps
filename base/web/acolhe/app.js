@@ -10,7 +10,7 @@
   // Sem armazenamento (aba anônima restrita, política do aparelho), o token do link fica só na memória desta página.
   let episodioMemoria = "";
   const lembrarEpisodio = token => { episodioMemoria = token || ""; };
-  const episodio = () => { try { return localStorage.getItem(EPISODIO_KEY) || episodioMemoria; } catch { return episodioMemoria; } };
+  const episodio = () => { try { return episodioMemoria || localStorage.getItem(EPISODIO_KEY); } catch { return episodioMemoria; } };
   const priorities = ["imediato", "prioritario", "no_dia", "programado"];
   const priorityLabels = { imediato: "Imediato", prioritario: "Prioritário", no_dia: "No dia", programado: "Programado" };
   const places = { samu_upa: "SAMU / UPA", presencial_ubs: "Presencial na UBS", teleconsulta: "Teleconsulta", agendamento: "Agendamento" };
@@ -641,6 +641,8 @@
     await window.AcolheCare({ $, api, esc, feedback, EPISODIO_KEY, lembrarEpisodio });
   }
 
+  const statusAtendimento = status => ({ concluido: "Atendimento concluído", revisado: "Revisado" }[status] || "Aguardando revisão");
+
   function queueRow(item) {
     const reasons = item.motivos || [];
     const reason = reasons.find(m => m.nivel === item.prioridade) || reasons[0];
@@ -664,11 +666,11 @@
     ].filter(([show]) => show).map(([, tone, label]) => `<span class="queue-marker ${tone}">${esc(label)}</span>`).join("");
     const pessoa = item.paciente || {};
     const identity = [pessoa.nome ? `${pessoa.nome} · #${item.id}` : `Caso #${item.id}`, pessoa.idade == null ? "" : `${pessoa.idade} anos`, pessoa.sexo_rotulo || ""].filter(Boolean).join(", ");
-    const reviewed = item.status === "revisado";
+    const reviewed = item.status === "revisado" || item.status === "concluido";
     return `<li class="queue-item">
       <a class="queue-row ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-queue-link="${esc(item.id)}" href="${esc(caseURL("caso", item.id))}">
         <span class="queue-priority">${badge(item.prioridade)}</span>
-        <span class="queue-identity"><strong>${esc(identity)}</strong><small class="queue-status ${reviewed ? "revisado" : "aguardando"}">${reviewed ? "Revisado" : "Aguardando revisão"}</small></span>
+        <span class="queue-identity"><strong>${esc(identity)}</strong><small class="queue-status ${reviewed ? "revisado" : "aguardando"}">${statusAtendimento(item.status)}</small></span>
         <span class="queue-reason"><strong>${esc(reason ? ruleName(reason.regra) : "Motivo não informado")}</strong><small>${esc(places[item.local] || item.local)} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</small></span>
         ${markers ? `<span class="queue-markers">${markers}</span>` : '<span class="queue-markers" aria-hidden="true"></span>'}
         <span class="queue-wait" title="${esc(dateText(item.criado))}">${esc(waitText(item.criado))}</span>
@@ -787,7 +789,7 @@
         if (!items.length) { picker.innerHTML = '<div class="empty"><h2>Nenhum caso disponível</h2><p>Crie um acolhimento ou carregue os quatro exemplos.</p><a class="button" href="index.html">Ir para o início</a></div>'; return; }
         picker.innerHTML = `<form class="case-picker panel"><div><label for="caso-selecionado">Escolha um caso sintético</label><select id="caso-selecionado">${items.map((item) => {
           const pessoa = item.paciente?.nome ? `${item.paciente.nome}${item.paciente.idade != null ? `, ${item.paciente.idade} anos` : ""} · ` : "";
-          return `<option value="${esc(item.id)}">${esc(pessoa)}#${esc(item.id)} · ${esc(priorityName(item.prioridade))} · ${esc(places[item.local] || item.local)} · ${item.status === "revisado" ? "Revisado" : "Aguardando"} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</option>`;
+          return `<option value="${esc(item.id)}">${esc(pessoa)}#${esc(item.id)} · ${esc(priorityName(item.prioridade))} · ${esc(places[item.local] || item.local)} · ${statusAtendimento(item.status)} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</option>`;
         }).join("")}</select></div><button type="submit">Abrir caso</button></form>`;
         picker.querySelector("form").addEventListener("submit", (event) => { event.preventDefault(); window.location.href = caseURL(page, $("caso-selecionado").value); });
       } catch (error) {
@@ -1154,7 +1156,7 @@
         feedback("acompanhar-mensagem", "Atualizando casos em acompanhamento…");
       }
       try {
-        const items = await api("/api/acolhe/fila");
+        const items = await api("/api/acolhe/fila?incluir_concluidos=true");
         const needDetail = items.filter((item) => typeof item.lembrete_ativo !== "boolean" && !item.lembrete);
         if (needDetail.length) {
           const settled = await Promise.allSettled(
@@ -1177,7 +1179,7 @@
           const remRes = reminderResults.get(item.id);
           const pessoa = item.paciente || {};
           const identity = [pessoa.nome ? `${pessoa.nome} · #${item.id}` : `Caso #${item.id}`, pessoa.idade == null ? "" : `${pessoa.idade} anos`, pessoa.sexo_rotulo || ""].filter(Boolean).join(", ");
-          return `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a href="${esc(caseURL("caso", item.id))}">${esc(identity)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local)} · ${esc(authors[item.quem_preenche] || item.quem_preenche)} · ${item.status === "revisado" ? "Revisado" : "Aguardando revisão"}</p>${followupMarkersHTML(item)}${agendaHTML(item)}<div class="followup-reminder"><div class="followup-reminder-status" data-reminder-info>${reminderBadgeHTML(rem)}</div><button type="button" class="secondary" data-send-reminder="true">Enviar lembrete ao celular</button></div><p class="feedback${remRes?.type ? ` ${remRes.type}` : ""}" data-reminder-result role="status" aria-live="polite">${esc(remRes?.text || "")}</p>${(item.tarefas || []).length ? `<details class="follow-tasks"><summary>Últimas tarefas (${item.tarefas.length})</summary><ul class="reasons">${item.tarefas.map(t => `<li><strong>${esc(t.tarefa)}</strong><span class="source">Para: ${esc(t.para || "equipe")}</span></li>`).join("")}</ul></details>` : ""}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do retorno (opcional)</label><input id="detalhe-${index}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Registrar retorno por telefone ou visita do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`;
+          return `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a href="${esc(caseURL("caso", item.id))}">${esc(identity)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local)} · ${esc(authors[item.quem_preenche] || item.quem_preenche)} · ${statusAtendimento(item.status)}</p>${followupMarkersHTML(item)}${agendaHTML(item)}<div class="followup-reminder"><div class="followup-reminder-status" data-reminder-info>${reminderBadgeHTML(rem)}</div><button type="button" class="secondary" data-send-reminder="true">Enviar lembrete ao celular</button></div><p class="feedback${remRes?.type ? ` ${remRes.type}` : ""}" data-reminder-result role="status" aria-live="polite">${esc(remRes?.text || "")}</p>${(item.tarefas || []).length ? `<details class="follow-tasks"><summary>Últimas tarefas (${item.tarefas.length})</summary><ul class="reasons">${item.tarefas.map(t => `<li><strong>${esc(t.tarefa)}</strong><span class="source">Para: ${esc(t.para || "equipe")}</span></li>`).join("")}</ul></details>` : ""}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do retorno (opcional)</label><input id="detalhe-${index}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Registrar retorno por telefone ou visita do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`;
         }).join("") : '<div class="empty"><h3>Nenhum caso para acompanhar</h3><p>Crie um acolhimento ou carregue os quatro exemplos na página inicial.</p><a class="button secondary" href="index.html">Ir para o início</a></div>';
         feedback("acompanhar-mensagem", `${items.length} caso(s). Atualizado às ${new Date().toLocaleTimeString("pt-BR")}. As respostas do paciente pelo link entram sozinhas; use os botões para enviar lembrete ou registrar retorno.`);
       } catch (error) {

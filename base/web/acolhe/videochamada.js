@@ -939,7 +939,8 @@
     };
 
     ui.btnHangup.onclick = () => {
-      fechar({ origem: "local", enviarBye: true, restaurarFoco: true });
+      if (opcoes.onEncerrar) opcoes.onEncerrar();
+      else fechar({ origem: "local", enviarBye: true, restaurarFoco: true });
     };
 
     ui.unmuteBtn.onclick = () => {

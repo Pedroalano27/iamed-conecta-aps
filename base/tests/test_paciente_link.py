@@ -100,6 +100,43 @@ def test_checkin_do_paciente_piorou_volta_a_fila_e_cria_tarefa():
     assert paciente(r["token_paciente"]).get("/api/paciente/episodio").json()["checkins"] == ["piorou"]
 
 
+def test_publicacao_conclui_atendimento_e_email_entrega_link_da_versao(monkeypatch):
+    from urllib.parse import urlsplit
+
+    from app import email_retorno
+
+    monkeypatch.setenv("ACOLHE_PUBLIC_URL", "https://ubs.example")
+    entregas = []
+    monkeypatch.setattr(email_retorno, "enviar_orientacoes", lambda *args: entregas.append(args))
+    caso = acolher(identificacao={"nome": "Pessoa Fictícia", "nascimento": "1978-08-10", "sexo": "nao_informado",
+                                  "email": "temporario@contato.test", "canal": "email"})
+    medico = equipe()
+    rasc = medico.post(f"/api/acolhe/{caso['id']}/orientacoes", json={"participantes_concordam": False,
+                       "notas_medico": "Retorno à unidade."}).json()
+    rota = f"/api/orientacoes/{rasc['id']}"
+    texto = "Retorne à UBS. Se tiver dor no peito, ligue 192."
+    aprovado = medico.post(f"{rota}/aprovar", json={"texto": texto, "declaracao": True}).json()
+    pedido = {"versao": aprovado["versao"]}
+    assert medico.post(f"{rota}/email", json=pedido).status_code == 409
+    assert medico.post(f"{rota}/enviar", json={"chave_idempotencia": "publicacao"}).json()["estado"] == "enviado"
+    assert not medico.get("/api/acolhe/fila").json()
+    acompanhamento = medico.get("/api/acolhe/fila?incluir_concluidos=true").json()
+    assert acompanhamento[0]["status"] == "concluido"
+    assert medico.post(f"{rota}/email", json=pedido).status_code == 200
+    assert medico.post(f"{rota}/email", json=pedido).json()["repetido"] is True
+    [(destino, link)] = entregas
+    assert destino == "temporario@contato.test"
+    url = urlsplit(link)
+    assert url.netloc == "ubs.example" and url.path.endswith("/cuidado.html")
+    assert url.fragment not in medico.get(f"/api/acolhe/{caso['id']}").text
+    novo_link = paciente(url.fragment)
+    assert novo_link.get("/api/paciente/episodio").json()["orientacao"]["texto"] == texto
+    assert novo_link.post("/api/paciente/checkin", json={"resposta": "piorou"}).status_code == 200
+    assert medico.get("/api/acolhe/fila").json()[0]["id"] == caso["id"]
+    assert medico.post(f"{rota}/enviar", json={"chave_idempotencia": "nova-tentativa"}).status_code == 200
+    assert medico.get("/api/acolhe/fila").json()[0]["id"] == caso["id"]
+
+
 def test_paciente_so_responde_melhorou_igual_ou_piorou():
     r = acolher()
     p = paciente(r["token_paciente"])

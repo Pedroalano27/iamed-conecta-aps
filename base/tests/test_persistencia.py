@@ -55,7 +55,8 @@ def test_reinicio_preserva_atendimento_link_aprovacao_e_sessao(armazenamento):
     apagar_memoria()
     eventos_antes = audit.listar(100)
     with TestClient(main.app) as api:
-        fila = api.get("/api/acolhe/fila", headers=equipe)
+        assert api.get("/api/acolhe/fila", headers=equipe).json() == []
+        fila = api.get("/api/acolhe/fila?incluir_concluidos=true", headers=equipe)
         assert fila.status_code == 200
         assert fila.json()[0]["id"] == caso["id"]
         assert api.get("/api/paciente/episodio", headers=link).json() == link_antes

@@ -31,10 +31,14 @@
           <section class="panel video-panel" aria-labelledby="video-titulo">
             <div class="vc-panel-head">
               <h2 id="video-titulo">Vídeo da teleconsulta</h2>
-              <span id="video-transcricao-badge" class="vc-transcricao-badge" role="status" aria-live="polite" hidden><span class="vc-dot" aria-hidden="true"></span><span>Transcrição ligada</span></span>
+              <span id="video-transcricao-badge" class="vc-transcricao-badge" role="status" aria-live="polite" hidden><span class="vc-dot" aria-hidden="true"></span><span>Transcrição autorizada</span></span>
             </div>
             <p class="small muted">Chamada de vídeo direta pelo navegador: o paciente entra no celular pelo link "Meu atendimento" (em HTTPS), sem conta e sem instalar aplicativo. Ao abrir, o navegador pedirá permissão para câmera e microfone. O vídeo não é gravado. Se precisar, você pode usar o Jitsi local como alternativa.</p>
-            <div class="fact-actions"><button id="video-abrir" type="button">Abrir sala de vídeo</button><button id="video-abrir-jitsi" type="button" class="secondary">Usar Jitsi</button><button id="video-encerrar" type="button" class="secondary" hidden>Encerrar sala</button></div>
+            <div class="fact-actions"><button id="video-abrir" type="button">Abrir sala de vídeo</button><button id="video-abrir-jitsi" type="button" class="secondary">Usar Jitsi</button><button id="video-encerrar" type="button" class="secondary" hidden>Encerrar sala</button><button id="video-compartilhar" type="button" class="secondary" hidden>Gerar links da consulta</button></div>
+            <div id="video-links" class="vc-consent-box" hidden>
+              <label for="video-link-paciente">Link pessoal do paciente</label><input id="video-link-paciente" type="url" readonly>
+              <label for="video-link-medico">Link para o médico (requer sessão)</label><input id="video-link-medico" type="url" readonly>
+            </div>
             <p id="video-status" class="feedback" role="status" aria-live="polite"></p>
             <div id="consulta-concordancia-box" class="vc-consent-box" hidden>
               <h3 id="consulta-concordancia-titulo">Concordância para transcrição</h3>
@@ -56,8 +60,8 @@
             <h2 id="transcricao-titulo">Transcrição temporária</h2><p>Se você e o paciente concordarem, o áudio da consulta é transcrito neste computador e descartado logo depois. A IA só organiza o que o profissional disse em orientações; você revisa e decide. Sem concordância, siga com notas manuais. Não use dados reais.</p>
             <p id="tele-perfil" class="small muted"></p>
             <div id="transcricao-conteudo">
-              <label class="check-row"><input id="concordancia" type="checkbox"><span>Perguntei ao paciente e ele concordou com a transcrição</span></label>
-              <div class="record-box">
+              <label id="transcricao-concordancia-manual" class="check-row"><input id="concordancia" type="checkbox"><span>Perguntei ao paciente e ele concordou com a transcrição</span></label>
+              <div id="gravar-manual" class="record-box">
                 <p class="small">Grava em trilhas separadas o seu microfone e o som da chamada (a fala do paciente). A transcrição roda neste computador e o áudio é descartado logo depois. Use fone de ouvido para a sua voz não vazar para a trilha do paciente.</p>
                 <div class="fact-actions"><button id="gravar-iniciar" type="button">Gravar a consulta para transcrever</button><button id="gravar-parar" type="button" class="secondary" hidden>Parar e transcrever</button></div>
                 <p id="gravar-status" class="feedback" role="status" aria-live="polite"></p>
@@ -73,12 +77,21 @@
               <label for="notas-medico">Notas do profissional (podem substituir a transcrição)</label><textarea id="notas-medico" rows="5" placeholder="Registre apenas decisões e informações fictícias. Não complete doses ou prazos ausentes."></textarea>
               <button id="gerar-orientacoes" type="button">Gerar rascunho de orientações</button>
             </div>
+            <p id="consulta-processamento" class="feedback" role="status" aria-live="polite"></p>
             <p id="transcricao-status" role="status" aria-live="polite"></p><button id="nova-entrada" type="button" class="text-button">Nova entrada / usar apenas notas manuais</button>
           </section>
           <p id="orient-mensagem" class="feedback" role="status" aria-live="polite"></p>
         </div>
         <aside class="tele-sidebar" aria-labelledby="tele-resumo-titulo"><section class="panel"><h2 id="tele-resumo-titulo">Detalhes do caso</h2><div id="tele-resumo"></div><a id="tele-revisar" href="caso.html">Abrir revisão do caso</a></section></aside>
       </div>
+      <section id="resumo-medico-painel" class="panel" hidden aria-labelledby="resumo-medico-titulo">
+        <h2 id="resumo-medico-titulo" tabindex="-1">Resumo da consulta para o médico</h2>
+        <p class="small muted">Uso da equipe. Revise as falas de origem e corrija o texto antes de registrar no prontuário.</p>
+        <div id="resumo-medico-fontes"></div>
+        <label for="resumo-medico-texto">Resumo editável</label><textarea id="resumo-medico-texto" rows="8"></textarea>
+        <button id="resumo-medico-salvar" type="button" class="secondary">Salvar resumo</button>
+        <p id="resumo-medico-status" class="feedback" role="status" aria-live="polite"></p>
+      </section>
       <section id="manual-painel" class="panel" hidden aria-labelledby="manual-titulo"><h2 id="manual-titulo">Escrever orientações manualmente</h2><p>A IA está indisponível. Você pode redigir aqui e seguir o registro manual no PEC conforme o fluxo do serviço. Este texto não tem aprovação nem envio pelo protótipo. Ele fica apenas nesta página até você sair.</p><label for="manual-texto">Texto manual do profissional</label><textarea id="manual-texto" rows="8"></textarea><button id="manual-usar-notas" type="button" class="secondary">Usar como notas para uma nova tentativa</button></section>
       <section id="rascunho-painel" class="panel draft-panel" hidden aria-labelledby="rascunho-titulo">
         <h2 id="rascunho-titulo" tabindex="-1">Rascunho gerado por IA — ainda não enviado</h2><p><strong>Revisão integral obrigatória</strong></p><p id="rascunho-id" class="small"></p>
@@ -94,7 +107,15 @@
         <p id="orient-aprovar-mensagem" class="feedback" data-inline-feedback aria-live="polite" aria-atomic="true" tabindex="-1"></p>
         <p id="trechos-status" class="small"></p><button id="descartar-trechos" type="button" class="text-button">Descartar trechos de origem</button>
       </section>
-      <section id="aprovadas-painel" class="panel approved-panel" hidden aria-labelledby="aprovadas-titulo"><h2 id="aprovadas-titulo">Orientações aprovadas</h2><p id="aprovadas-carimbo" class="small"></p><pre id="aprovadas-texto" class="approved-text"></pre><div class="fact-actions"><button id="orient-enviar" type="button" disabled>Publicar no Meu atendimento</button><button id="copiar-pec" type="button" class="secondary" disabled>Copiar texto para registro manual no PEC</button></div><p id="aprovadas-mensagem" class="feedback" role="status" aria-live="polite"></p><p class="small muted">Publicar deixa esta versão aprovada no link "Meu atendimento" do paciente. O AcolheAPS não escreve no prontuário: o registro no PEC é feito por você.</p><div id="copia-manual" hidden><label for="texto-pec">Versão aprovada para cópia manual</label><textarea id="texto-pec" rows="10" readonly></textarea></div></section>
+      <section id="aprovadas-painel" class="panel approved-panel" hidden aria-labelledby="aprovadas-titulo">
+        <h2 id="aprovadas-titulo">Orientações aprovadas</h2><p id="aprovadas-carimbo" class="small"></p>
+        <pre id="aprovadas-texto" class="approved-text"></pre>
+        <div class="fact-actions"><button id="orient-enviar" type="button" disabled>Publicar no Meu atendimento</button><button id="orient-email" type="button" class="secondary" aria-describedby="orient-email-dica" disabled>Publicar e enviar link por e-mail</button><button id="copiar-pec" type="button" class="secondary" disabled>Copiar texto para registro manual no PEC</button></div>
+        <p id="orient-email-dica" class="small muted"></p>
+        <p id="aprovadas-mensagem" class="feedback" role="status" aria-live="polite"></p>
+        <p class="small muted">Ao publicar, o caso sai da fila ativa do médico e permanece no acompanhamento. Registre o texto no PEC quando necessário.</p>
+        <div id="copia-manual" hidden><label for="texto-pec">Versão aprovada para cópia manual</label><textarea id="texto-pec" rows="10" readonly></textarea></div>
+      </section>
       <section class="panel" aria-labelledby="agendar-titulo"><h2 id="agendar-titulo">Combinar o próximo check-in</h2><p class="small muted">A data aparece no link do paciente. Se ele não responder até lá, o caso ganha uma pendência de busca ativa para o ACS.</p><form id="form-agendar"><label for="checkin-data">Data e horário</label><input id="checkin-data" type="datetime-local" required><label for="checkin-nota">Nota para a equipe (opcional)</label><input id="checkin-nota" maxlength="200"><button id="agendar-enviar" type="submit" class="secondary">Combinar check-in</button><p id="agenda-mensagem" class="feedback" role="status" aria-live="polite"></p></form></section>
     </div>
   </main>

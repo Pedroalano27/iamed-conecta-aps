@@ -288,6 +288,50 @@ def test_concordancia_dupla_revogacao_e_nova_sala(api):
     assert audit.verificar_integridade() is True
 
 
+def test_encerrar_chamada_transcreve_duas_trilhas_e_cria_rascunhos(api, monkeypatch):
+    from app import resumo_consulta
+
+    caso = criar_caso_elegivel(api)
+    cid = caso["id"]
+    med = entrar_equipe(api, "medico")
+    pac = {"X-Episodio": caso["token_paciente"]}
+    consulta = f"/api/acolhe/{cid}/consulta"
+    assert api.post(f"/api/acolhe/{cid}/sala", headers=med).json()["modo"] == "webrtc"
+    links = api.post(f"/api/acolhe/{cid}/sala/link", headers=med).json()
+    convidado = {"X-Episodio": links["paciente"].split("#")[1]}
+    assert api.get("/api/paciente/episodio", headers=convidado).json()["sala_video"]
+    assert api.post(f"{consulta}/gravar", headers=med).status_code == 409
+    api.post(f"{consulta}/concordancia", headers=med, json={"concorda": True})
+    api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": True})
+    gravacao = api.post(f"{consulta}/gravar", headers=med).json()["gravacao"]
+    falas = {b"MP4-M": "Retorne à unidade. Se tiver dor no peito, ligue 192.", b"MP4-P": "Vim para o retorno."}
+    chamadas = []
+
+    def asr(audio, tipo):
+        chamadas.append(audio)
+        assert tipo == "audio/mp4"
+        return {"segmentos": [{"inicio": 1.0 if audio == b"MP4-P" else 2.0, "fim": 3.0, "texto": falas[audio]}]}
+
+    def resumo(_sistema, transcricao, _schema, *, gravar):
+        assert gravar is False and "(paciente) Vim para o retorno." in transcricao
+        return {"motivo": [{"texto": "Retorno", "segmento": "s1", "evidencia": "Vim para o retorno."}]}, "teste"
+
+    monkeypatch.setattr(main, "_asr", asr)
+    monkeypatch.setattr(resumo_consulta, "complete_json", resumo)
+    headers_audio = {**med, "Content-Type": "audio/mp4"}
+    for falante, dados in (("medico", b"MP4-M"), ("paciente", b"MP4-P")):
+        assert api.post(f"{consulta}/audio?falante={falante}&gravacao={gravacao}", headers=headers_audio, content=dados).status_code == 200
+    assert api.post(f"{consulta}/encerrar", headers=med, json={"gravacao": gravacao}).status_code == 202
+    assert api.post(f"{consulta}/encerrar", headers=med, json={"gravacao": gravacao}).status_code == 202
+    estado = api.get(consulta, headers=med).json()
+    assert estado["estado"] == "pronto" and estado["resumo_medico"]["texto_final"] == "Motivo do contato:\n- Retorno"
+    assert estado["segmentos"] == [] and estado["orientacoes_id"]
+    assert len(chamadas) == 2 and cid not in videochamada._AUDIOS
+    salvo = api.post(f"/api/acolhe/{cid}/resumo-consulta/salvar", headers=med, json={"texto_final": "Texto revisado"})
+    assert salvo.json()["texto_final"] == "Texto revisado"
+    ep = api.get("/api/paciente/episodio", headers=convidado).json()
+    assert not ep["sala_video"] and not ep["orientacao"] and "resumo_medico" not in ep["consulta"]
+
 def test_recusas_perfil_ubs_token_errado_e_isolamento_do_paciente(api):
     caso = criar_caso_elegivel(api, ubs=CENTRO)
     outro = criar_caso_elegivel(api, ubs=CENTRO)

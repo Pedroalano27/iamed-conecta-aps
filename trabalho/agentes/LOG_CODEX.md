@@ -127,3 +127,12 @@
 - Testes: três regressões falharam antes da correção. Resultado final com pytest 240 passed · contratos 5/5 OK · fluxos 11 grupos OK. O pytest passou com auditoria isolada, Web Push automático desligado e permissões herdadas no diretório temporário de teste, removido ao fim. O Windows negou acesso à pasta `base/.rodada13-45tu9vuy` da tentativa inicial, que ficou no disco. O servidor de teste foi encerrado e a porta 8780 ficou livre. IA simulada nos testes. Maritaca ao vivo, conferência visual, áudio e vídeo reais ficaram pendentes.
 - Pedidos feitos ao outro / perguntas ao Godoy: nenhum novo. O pedido de foco em prompts foi atendido com a preparação da linha de base.
 - Próximo na fila: medir a v1 em dev e teste com a credencial herdada pelo processo. Usar só os resultados de dev para ajustar o prompt e reservar o teste para a comparação final.
+
+## Pós-teleatendimento na branch correcoes-dud — 2026-12-04 03:28
+
+- A publicação da versão aprovada conclui o atendimento na fila médica. O histórico segue no acompanhamento e o check-in “Piorei” reabre o caso.
+- A opção de e-mail envia por SMTP ao contato do acolhimento. A mensagem contém um link pessoal com validade de sete dias. O conteúdo clínico permanece no aplicativo.
+- O médico pode gerar os links da sala. No WebRTC, concordância de ambos libera a captura das duas trilhas e encerrar a sala dispara o ASR local e a geração do resumo e das orientações.
+- O link do paciente acompanha a abertura da sala e a publicação das orientações. O botão de entrada ficou no topo e a página passou a acomodar texto longo sem rolagem lateral.
+- Validação com 247 testes Python, 5 contratos e 11 grupos JS. Em dois navegadores isolados, o teste com falas sintéticas percorreu WebRTC, ASR local, rascunhos com LLM de teste, aprovação, entrega por SMTP local, abertura do link do e-mail e saída da fila. Conferência de responsividade entre 320 e 768 px, incluindo paisagem.
+- Entrega em caixa externa e vídeo em redes diferentes dependem da infraestrutura do ambiente. Para avisar quem fechou a página, a proposta é usar uma notificação Web Push genérica, acionada quando o médico estiver disponível.

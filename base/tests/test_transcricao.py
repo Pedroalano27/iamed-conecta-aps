@@ -164,6 +164,8 @@ def test_da_teleconsulta_publicada_ao_checkin_do_paciente(monkeypatch, isolar):
     sala = med.post(f"{url_caso}/sala")
     assert sala.status_code == 200
     assert pac.get(url_link).json()["sala_video"] == sala.json()["sala"]
+    assert med.post(f"{url_caso}/consulta/concordancia", json={"concorda": True}).status_code == 200
+    assert pac.post("/api/paciente/consulta/concordancia", json={"concorda": True}).status_code == 200
 
     segmentos = []
     for falante in ("medico", "paciente"):

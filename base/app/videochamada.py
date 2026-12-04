@@ -83,6 +83,19 @@ def limpar_memoria(item_id: str | None = None) -> None:
     limpar_audios(item_id)
 
 
+def guardar_audio(item_id: str, falante: str, tipo: str, audio: bytes) -> None:
+    with _TRAVA:
+        _AUDIOS.setdefault(item_id, {})[falante] = (tipo, audio)
+
+
+def retirar_audios(item_id: str) -> dict:
+    with _TRAVA:
+        audios = _AUDIOS.get(item_id, {})
+        if set(audios) != {"medico", "paciente"}:
+            raise HTTPException(409, "Envie as duas trilhas da chamada antes de transcrever.")
+        return _AUDIOS.pop(item_id)
+
+
 def _nome_sala(item: dict) -> str | None:
     sala = item.get("sala_video")
     if isinstance(sala, dict):
@@ -186,8 +199,11 @@ def estado_medico(item: dict) -> dict[str, Any]:
 def _revogar_gravacao(item_id: str, consulta: dict[str, Any]) -> None:
     """Ao retirar concordância, descarta áudio temporário e interrompe o estado de gravação."""
     limpar_audios(item_id)
+    consulta.pop("gravacao", None)
     if consulta.get("estado") == "gravando":
         consulta["estado"] = "aguardando"
+    elif consulta.get("estado") in {"transcrevendo", "gerando"}:
+        consulta.update(estado="erro", erro="A concordância foi retirada. Escreva a partir das notas, se precisar.")
 
 
 def _purgar_salas_inativas(casos: dict[str, dict]) -> None:

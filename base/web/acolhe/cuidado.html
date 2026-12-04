@@ -21,6 +21,7 @@
     <div id="cuidado-alerta" role="alert" aria-live="assertive" aria-atomic="true"></div>
     <p id="cuidado-carregando" class="feedback" role="status" aria-live="polite">Carregando seu atendimento…</p>
     <p id="cuidado-erro" class="feedback" role="alert"></p>
+    <p id="cuidado-novidade" class="sr-only" role="status" aria-atomic="true"></p>
     <div id="cuidado-erro-acoes" class="choice-stack" hidden>
       <button id="cuidado-tentar" type="button" class="secondary">Tentar de novo</button>
       <a class="button secondary" href="paciente.html">Começar um novo acolhimento</a>
@@ -29,10 +30,16 @@
     <section id="cuidado-video" class="panel patient-step" aria-labelledby="video-titulo" hidden>
       <div class="vc-panel-head">
         <h2 id="video-titulo" tabindex="-1">Consulta por vídeo</h2>
-        <span id="video-transcricao-badge" class="vc-transcricao-badge" role="status" aria-live="polite" hidden><span class="vc-dot" aria-hidden="true"></span><span>Transcrição ligada</span></span>
+        <span id="video-transcricao-badge" class="vc-transcricao-badge" role="status" aria-live="polite" hidden><span class="vc-dot" aria-hidden="true"></span><span>Transcrição autorizada</span></span>
       </div>
-      <p class="lead">O médico abriu a sala. Toque no botão abaixo para entrar.</p>
-      <p>O celular vai pedir para usar a câmera e o microfone. Toque em <strong>Permitir</strong>. O vídeo não é gravado.</p>
+      <p class="lead">O médico já pode atender você.</p>
+      <button id="video-entrar" type="button" class="full">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h12v10H3zm12 4 6-4v10l-6-4"/></svg>Entrar na consulta por vídeo
+      </button>
+      <button id="video-sair" type="button" class="secondary full" hidden>Sair da consulta</button>
+      <p id="video-status" class="feedback" role="status" aria-live="polite"></p>
+      <div id="video-palco"></div>
+      <p>Ao entrar, permita o uso da câmera e do microfone quando o navegador pedir.</p>
       <details class="vc-perm-help">
         <summary>E se eu negar a câmera ou o microfone sem querer?</summary>
         <p class="small">Toque no ícone de cadeado ou configurações perto do endereço lá em cima da tela, libere a Câmera e o Microfone e toque de novo em Entrar. Se não conseguir, a equipe da UBS fala com você por telefone.</p>
@@ -47,12 +54,6 @@
         <p id="video-concordancia-status" class="feedback" role="status" aria-live="polite"></p>
         <p class="small muted">Se você não concordar, a consulta por vídeo acontece normalmente, só sem gravar o áudio.</p>
       </div>
-      <button id="video-entrar" type="button" class="full">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h12v10H3zm12 4 6-4v10l-6-4"/></svg>Entrar na consulta por vídeo
-      </button>
-      <button id="video-sair" type="button" class="secondary full" hidden>Sair da consulta</button>
-      <p id="video-status" class="feedback" role="status" aria-live="polite"></p>
-      <div id="video-palco"></div>
       <details id="video-alt-jitsi" class="vc-alt-jitsi">
         <summary>Não conseguiu abrir o vídeo? Outras opções</summary>
         <p class="small muted">Se o vídeo principal não conectar neste aparelho, você pode tentar a sala alternativa (Jitsi). Se ainda não funcionar, a equipe da UBS fala com você por telefone.</p>
@@ -63,7 +64,7 @@
     <section id="cuidado-estado" class="panel patient-step" aria-labelledby="estado-titulo" hidden>
       <h2 id="estado-titulo" tabindex="-1">A equipe está conferindo</h2>
       <p id="estado-texto" class="lead"></p>
-      <p class="muted">Quando houver consulta por vídeo ou orientações novas, elas aparecem nesta página. Toque no botão abaixo para conferir.</p>
+      <p class="muted">A página avisa quando a consulta estiver disponível ou quando chegarem novas orientações. Você também pode conferir agora.</p>
       <button id="cuidado-atualizar" type="button" class="secondary full">Ver se já chegou</button>
       <p id="estado-status" class="feedback" role="status" aria-live="polite"></p>
     </section>

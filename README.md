@@ -27,6 +27,13 @@ No modo replay funcionam os 3 casos do botão "Carregar demo" e a transcrição 
 Com chave Gemini: crie `base/.env` (veja `base/.env.example`) e rode sem `-Replay`. **Nunca commite o `.env`.**
 `-Rede` libera o acesso para colegas na mesma rede Wi-Fi.
 
+## Pós-teleconsulta
+
+- Para testar o e-mail de verdade, registre um endereço temporário no acolhimento, configure `ACOLHE_PUBLIC_URL` com o endereço HTTPS acessível ao paciente e preencha `ACOLHE_SMTP_HOST`, `ACOLHE_SMTP_PORT`, `ACOLHE_SMTP_FROM` e as credenciais do seu servidor SMTP, se exigidas. Use `ACOLHE_SMTP_SECURITY=starttls` na porta indicada pelo provedor ou `ssl` para TLS desde a conexão. Para uma caixa de entrada de teste local, `ACOLHE_SMTP_SECURITY=local` permite SMTP sem TLS em `127.0.0.1`. Um endereço local no link só é útil no mesmo dispositivo.
+- Em **Teleconsulta**, abra a sala para um caso elegível e use **Gerar links da consulta**. Em uma chamada direta com áudio nos dois lados, a gravação começa depois que médico e paciente concordam. Ao encerrar a sala, o serviço de transcrição processa as duas trilhas. O médico pode revisar o resumo e as orientações separadamente.
+- Instale as dependências de voz com `python -m pip install -r ml/asr/requirements.txt` no ambiente do serviço de voz. A partir da raiz do repositório, inicie `python ml/asr/servico.py --porta 8767`. `ASR_URL` permite usar outra porta local.
+- Depois de revisar e aprovar, escolha **Publicar no Meu atendimento** ou **Publicar e enviar link por e-mail**. O e-mail leva um link pessoal de sete dias. A publicação conclui o atendimento na fila médica, e o caso continua acessível no **Acompanhamento**.
+
 ## Testes
 
 ```powershell
