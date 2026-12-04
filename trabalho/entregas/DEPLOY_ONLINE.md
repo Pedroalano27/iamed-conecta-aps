@@ -1,6 +1,6 @@
 # AcolheAPS online · checklist F10
 
-Atualizado na rodada 15, em 04/12/2026. A VM de destino aguarda escolha. O [guia da pilha](../../base/infra/online/README.md) cobre ensaio local, VM Linux, medição de TURN, monitoramento, backup, restauração, atualização e reversão.
+Atualizado na rodada 16, em 04/12/2026. A VM de destino aguarda escolha. O [guia da pilha](../../base/infra/online/README.md) cobre ensaio local, VM Linux, medição de TURN, monitoramento, backup, restauração, atualização e reversão.
 
 O Compose CLI resolveu as configurações de ensaio e VM. O Caddy 2.11.9 adaptou o Caddyfile nos dois modos. O sandbox devolveu `permission denied` ao acessar o Docker Engine do Desktop. Nenhum contêiner desta pilha subiu. O ensaio isolado na máquina usou Caddy nativo e o servidor de testes com IA simulada.
 
@@ -66,4 +66,5 @@ Benchmark ASR de 04/12 executado diretamente no Windows, Intel Core i7-12650HX, 
 - A sonda de monitoramento passou com o servidor de teste da API, o NER local e o ASR `small` em CPU, rodado numa porta da F10. Com endereços de teste indisponíveis para NER e ASR, reportou as duas falhas e retornou código 1. A API em `replay` também informou a versão ativa e a integridade do banco e da auditoria em `/api/saude/detalhe`.
 - O ensaio de arquivos usou `tar` nativo do Windows. A restauração preservou uma amostra sintética dos três arquivos de estado. O [validador do backup](../../base/infra/online/validar_backup.py) passou com um SQLite sintético em modo WAL e rejeitou gzip truncado, banco corrompido, ausente ou vazio. O Compose resolveu as imagens de app, NER e ASR para duas tags. A troca de imagens, a restauração em volume Docker e a verificação HTTPS no celular seguem pendentes.
 - Rodada 15. O roteiro fecha a entrada pública durante a cópia, extrai em volume vazio e confere a cadeia de auditoria antes de ativar o volume restaurado. Em ensaio nativo, o validador rejeitou entradas duplicadas, links e caminhos fora da raiz. O SQLite com WAL, a auditoria e a medição de IA sintéticos foram restaurados, e a verificação da aplicação detectou a alteração de um registro da auditoria. O bloqueio de volume ocupado e a execução completa do roteiro aguardam o Docker Engine.
+- Rodada 16. O roteiro de manutenção aguarda API, NER e ASR e executa a sonda interna antes de reabrir o Caddy após backup, restauração, atualização ou reversão. A sonda do NER exige que os intervalos retornados cubram o nome e o endereço sintéticos por inteiro. A sequência de manutenção ainda precisa ser executada com o Docker Engine.
 - Para concluir o aceite, escolher o alvo, publicar a URL HTTPS fixa, executar a jornada e a chamada em 4G, reiniciar sem perder dados e obter três rodadas consecutivas da F11 contra a URL.
