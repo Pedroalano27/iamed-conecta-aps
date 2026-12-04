@@ -263,13 +263,14 @@ def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks):
         _tarefa_humano(a, dec)
     else:
         extr, erro_ia, relato_mascarado, dec = _ler_relato(a, regras)
+    conversa_mascarada = [{**m, "texto": mascarar(m["texto"], uso_local=True)[0]} for m in a.conversa]
     item = {
         "id": uuid4().hex[:8], "criado": datetime.now(timezone.utc).isoformat(), "quem_preenche": a.quem_preenche,
-        "entrada": a.model_dump(exclude={"relato"}), "relato_mascarado": relato_mascarado,
+        "entrada": {**a.model_dump(exclude={"relato", "conversa"}), "conversa": conversa_mascarada},
+        "relato_mascarado": relato_mascarado,
         "extracao": extr, "decisao": dec, "decisao_so_formulario": pre["prioridade"],
         "status": "aguardando_revisao", "historico": [], "erro_ia": erro_ia, "ia_em_andamento": bool(agora_192),
-        # Conversa guiada (se houve), mascarada, para a enfermagem ler as perguntas e respostas na ordem.
-        "conversa": [{**m, "texto": mascarar(m["texto"], uso_local=True)[0]} for m in a.conversa],
+        "conversa": conversa_mascarada,
     }
     FILA[item["id"]] = item
     audit.registrar("acolhimento", a.quem_preenche, {"id": item["id"], "prioridade": dec["prioridade"],
@@ -350,11 +351,13 @@ def acolhe_reclassificar(item_id: str, r: Reclassificacao, s: dict = Depends(ses
     item = FILA.get(item_id) or {}
     if not item:
         raise HTTPException(404, "não encontrado")
+    justificativa = mascarar(r.justificativa, uso_local=True)[0] if r.justificativa else r.justificativa
     try:
         # papel e usuário vêm da SESSÃO; o que vier no JSON é ignorado
         mud = triagem.reclassificar(item["decisao"]["prioridade"], r.nova_prioridade, r.justificativa, s["perfil"])
     except (ValueError, PermissionError) as e:
         raise HTTPException(400, str(e))
+    mud["justificativa"] = justificativa
     regras = _regras_has()
     item["decisao"]["prioridade"] = r.nova_prioridade
     _ajustar_destino(regras, item)  # local, 192 e teleconsulta acompanham a nova prioridade
