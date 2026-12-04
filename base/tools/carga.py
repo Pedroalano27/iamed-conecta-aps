@@ -153,7 +153,7 @@ async def sessao_equipe(cliente, ubs):
     return {"Authorization": f"Bearer {sessao.raise_for_status().json()['token']}"}
 
 
-async def medir_consultas(ids_esperados, repeticoes, ubs, outra_ubs=None):
+async def medir_consultas(ids_esperados, repeticoes, ubs, outra_ubs=None, porta=PORTA):
     fila, painel = Medidas(), Medidas()
 
     def validar_fila(resposta):
@@ -163,7 +163,7 @@ async def medir_consultas(ids_esperados, repeticoes, ubs, outra_ubs=None):
 
     total = len(ids_esperados)
     params = {"ubs": outra_ubs} if outra_ubs else None
-    async with httpx.AsyncClient(base_url=f"http://{ENDERECO}:{PORTA}", timeout=10, trust_env=False) as cliente:
+    async with httpx.AsyncClient(base_url=f"http://{ENDERECO}:{porta}", timeout=10, trust_env=False) as cliente:
         equipe = await sessao_equipe(cliente, ubs)
         for _ in range(repeticoes):
             await fila.requisitar(cliente, "GET", "/api/acolhe/fila", validar_fila, headers=equipe, params=params)
@@ -179,15 +179,15 @@ async def medir_consultas(ids_esperados, repeticoes, ubs, outra_ubs=None):
     }
 
 
-async def medir_duas_ubs(centro, norte, ids_por_ubs):
+async def medir_duas_ubs(centro, norte, ids_por_ubs, porta=PORTA):
     resultados = await asyncio.gather(
-        medir_consultas(ids_por_ubs[centro], 30, centro, outra_ubs=norte),
-        medir_consultas(ids_por_ubs[norte], 30, norte, outra_ubs=centro),
+        medir_consultas(ids_por_ubs[centro], 30, centro, outra_ubs=norte, porta=porta),
+        medir_consultas(ids_por_ubs[norte], 30, norte, outra_ubs=centro, porta=porta),
     )
     return dict(zip((centro, norte), resultados))
 
 
-async def medir(total, concorrencia, unidades, ids_iniciais=None, etapas_painel=None, duracao_alvo=None):
+async def medir(total, concorrencia, unidades, ids_iniciais=None, etapas_painel=None, duracao_alvo=None, porta=PORTA):
     entradas = Medidas()
     filas = {ubs: Medidas() for ubs in unidades}
     paineis = {ubs: Medidas() for ubs in unidades} if ids_iniciais else {}
@@ -204,7 +204,7 @@ async def medir(total, concorrencia, unidades, ids_iniciais=None, etapas_painel=
             raise ValueError("Fila perdeu casos iniciais, contém duplicata ou caso de outra UBS")
         return unicos
 
-    async with httpx.AsyncClient(base_url=f"http://{ENDERECO}:{PORTA}", timeout=10, trust_env=False) as cliente:
+    async with httpx.AsyncClient(base_url=f"http://{ENDERECO}:{porta}", timeout=10, trust_env=False) as cliente:
         equipes = {ubs: await sessao_equipe(cliente, ubs) for ubs in unidades}
         parametros = {ubs: {"ubs": outra} for ubs, outra in zip(unidades, reversed(unidades)) if ubs != outra}
         formulario = (await cliente.get("/api/acolhe/perguntas")).raise_for_status().json()
@@ -314,13 +314,13 @@ async def medir(total, concorrencia, unidades, ids_iniciais=None, etapas_painel=
 
 
 def executar(total, concorrencia, medir_fila_painel, medir_multi_ubs=False, entradas_multi_ubs=False,
-             carga_mista=False, detalhar_painel=False, duracao_alvo=None):
+             carga_mista=False, detalhar_painel=False, duracao_alvo=None, porta=PORTA):
     with ExitStack() as pilha, socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         if sys.platform == "win32":
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         else:
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind((ENDERECO, PORTA))
+        listener.bind((ENDERECO, porta))
         listener.listen()
         pasta = Path(gettempdir()) / f"acolhe-carga-{uuid4().hex}"
         pasta.mkdir()
@@ -365,11 +365,12 @@ def executar(total, concorrencia, medir_fila_painel, medir_multi_ubs=False, entr
                         raise RuntimeError("O banco de teste não recebeu 1.000 casos distintos.")
                     if carga_mista:
                         return asyncio.run(medir(total, concorrencia, UNIDADES, ids_iniciais=ids_por_ubs,
-                                                 etapas_painel=etapas_painel, duracao_alvo=duracao_alvo))
+                                                 etapas_painel=etapas_painel, duracao_alvo=duracao_alvo, porta=porta))
                     if medir_multi_ubs:
-                        return asyncio.run(medir_duas_ubs(centro, norte, ids_por_ubs))
-                    return asyncio.run(medir_consultas(ids_por_ubs[centro], 30, centro))
-                return asyncio.run(medir(total, concorrencia, UNIDADES if entradas_multi_ubs else (UBS_PADRAO,)))
+                        return asyncio.run(medir_duas_ubs(centro, norte, ids_por_ubs, porta=porta))
+                    return asyncio.run(medir_consultas(ids_por_ubs[centro], 30, centro, porta=porta))
+                return asyncio.run(medir(total, concorrencia, UNIDADES if entradas_multi_ubs else (UBS_PADRAO,),
+                                         porta=porta))
             finally:
                 servidor.should_exit = True
                 thread.join()
@@ -383,6 +384,8 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--acolhimentos", type=int, default=50, help="Total por rodada. Sem duração, o limite é 60.")
     cli.add_argument("--concorrencia", type=int, default=8, help="Número máximo de POSTs simultâneos.")
+    cli.add_argument("--porta", type=int, default=PORTA,
+                     help=f"Porta local isolada para o servidor de teste (padrão: {PORTA}).")
     modos = cli.add_mutually_exclusive_group()
     modos.add_argument("--fila-painel", action="store_true",
                        help="Mede 30 leituras de cada rota com 1.000 casos sintéticos em uma UBS.")
@@ -397,6 +400,8 @@ def main():
     cli.add_argument("--duracao", type=int,
                      help="Duração em segundos em --carga-mista, com envios distribuídos ao longo da janela.")
     args = cli.parse_args()
+    if not 1024 <= args.porta <= 65535:
+        cli.error("Use 1024 <= porta <= 65535.")
     if args.detalhar_painel and not args.carga_mista:
         cli.error("--detalhar-painel exige --carga-mista.")
     if args.duracao is not None and (not args.carga_mista or args.duracao <= 0):
@@ -410,9 +415,9 @@ def main():
     try:
         resultado = executar(args.acolhimentos, args.concorrencia, args.fila_painel, args.multi_ubs,
                              args.entradas_multi_ubs, carga_mista=args.carga_mista,
-                             detalhar_painel=args.detalhar_painel, duracao_alvo=args.duracao)
+                             detalhar_painel=args.detalhar_painel, duracao_alvo=args.duracao, porta=args.porta)
     except (OSError, RuntimeError, ValueError, httpx.HTTPError) as erro:
-        cli.exit(1, f"Ensaio interrompido ({type(erro).__name__}). Confira se a porta {PORTA} está livre.\n")
+        cli.exit(1, f"Ensaio interrompido ({type(erro).__name__}). Confira se a porta {args.porta} está livre.\n")
     print(json.dumps(resultado, ensure_ascii=False, indent=2))
     if args.fila_painel or args.multi_ubs:
         consultas = resultado.values() if args.multi_ubs else (resultado,)
