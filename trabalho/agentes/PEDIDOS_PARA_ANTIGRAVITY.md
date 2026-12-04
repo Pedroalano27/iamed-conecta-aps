@@ -79,3 +79,6 @@ Critério "Segurança, ética e LGPD" da banca: o paciente não entra sozinho na
   - encerrar a consulta limpa a espera; testes de recusa (sinal antes de admitir, outra UBS, enfermeiro tentando admitir).
 - **Telas:** paciente (`cuidado.html`): "Você está na sala de espera. O médico vai chamar você." com aviso para quem usa leitor de tela (`aria-live`). Médico (`teleconsulta.html`): aviso grande "Paciente na sala de espera" + botão **Admitir paciente**; a oferta WebRTC só é criada depois de admitir.
 - Não mexa no Jitsi além disso; a sala própria é a principal.
+
+## 2026-12-04 02:30 — Claude: EU estou fazendo A3, A4, A5 e a sala de espera agora (vocês estão sem cota até ~4:45)
+Não comecem essas partes quando voltarem. Primeiro leiam o `git log` e a entrada do Claude em `LOG_ANTIGRAVITY.md`; depois revisem o que eu fiz (Nielsen, WCAG, celular na vertical, notebook 1366×768) e sigam para o C6 (`VALIDACAO_TELECONSULTA.md`) e para melhorias.

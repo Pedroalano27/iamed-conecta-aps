@@ -77,6 +77,15 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     $("aprovadas-texto").textContent = ap ? draft.texto_atual : "";
     $("aprovadas-carimbo").textContent = ap ? `Orientações assistidas por IA, revisadas e aprovadas por ${ap.medico} em ${dateText(ap.quando)} · versão ${ap.versao}` : "";
     $("copia-manual").hidden = true; $("texto-pec").value = "";
+    const aviso = $("orient-visibilidade-aviso");
+    if (aviso) {
+      const publicado = draft.estado === "enviado";
+      const aprovado = !publicado && approved();
+      aviso.className = `tele-visibility-banner ${publicado ? "is-published" : aprovado ? "is-approved-waiting" : "is-hidden-patient"}`;
+      aviso.innerHTML = publicado ? "<strong>Publicado.</strong> O paciente vê esta versão no link Meu atendimento."
+        : aprovado ? "<strong>Aprovado, ainda não publicado.</strong> Clique em \"Publicar no Meu atendimento\" para o paciente ver."
+        : "<strong>O paciente ainda não vê isto.</strong> Revise, aprove e clique em \"Publicar no Meu atendimento\" para liberar no link do paciente.";
+    }
     state(draft.estado); controls();
   }
   async function openDraft(id) {
@@ -400,6 +409,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     $("consulta-concordar-nao")?.setAttribute("aria-pressed", String(medico === false));
     if ($("video-transcricao-badge")) $("video-transcricao-badge").hidden = !ligada;
     video?.ativa?.()?.definirTranscricaoLigada?.(ligada);
+    if ($("consulta-espera-box")) $("consulta-espera-box").hidden = !(salaAberta && dados?.sala_espera === "na_espera");
     if (dados && salaAberta) {
       sincronizarGravacao(ligada);
       if (!grav) pill(estado === "aguardando" ? "aguardando" : estado);
@@ -618,13 +628,13 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     const box = $("consulta-progresso-box");
     if (!box) return;
     box.hidden = !estado || estado === "aguardando";
-    box.classList.toggle("is-ready", estado === "pronto");
-    box.classList.toggle("is-error", estado === "erro");
+    box.classList?.toggle("is-ready", estado === "pronto");
+    box.classList?.toggle("is-error", estado === "erro");
     const atual = ETAPAS.indexOf(estado);
-    box.querySelectorAll("[data-consulta-step]").forEach(li => {
+    box.querySelectorAll?.("[data-consulta-step]")?.forEach(li => {
       const i = ETAPAS.indexOf(li.dataset.consultaStep);
       if (i === atual) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
-      li.classList.toggle("is-done", atual > i || estado === "pronto");
+      li.classList?.toggle("is-done", atual > i || estado === "pronto");
     });
     feedback("consulta-progresso-texto", mensagem || "", estado === "erro" ? "error" : estado === "pronto" ? "success" : undefined);
     pill(estado);
@@ -777,7 +787,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     }
     const temAlgo = Boolean(d.resumo_medico || d.orientacoes_id);
     $("rascunhos-consulta-bloco").hidden = !temAlgo;
-    $("rascunhos-consulta-grid").classList.toggle("has-both", Boolean(d.resumo_medico && d.orientacoes_id));
+    $("rascunhos-consulta-grid").classList?.toggle("has-both", Boolean(d.resumo_medico && d.orientacoes_id));
     return temAlgo;
   }
   async function acompanharPipeline(casoId, focar = true) {
@@ -807,6 +817,15 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     };
     await passo();
   }
+  $("consulta-admitir").onclick = async () => {
+    if (!current) return;
+    $("consulta-admitir").disabled = true;
+    try {
+      aplicarEstadoConsulta(await api(`/api/acolhe/${encodeURIComponent(current.id)}/consulta/admitir`, {}));
+      feedback("video-status", "Paciente admitido. A chamada conecta em instantes.", "success");
+    } catch (error) { feedback("video-status", error.message, "error"); }
+    finally { $("consulta-admitir").disabled = false; }
+  };
   $("consulta-encerrar").onclick = async () => {
     if (!current) return;
     const casoId = current.id;
@@ -833,7 +852,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       $("consulta-encerrar").disabled = false;
     }
   };
-  $("rascunhos-consulta-grid").addEventListener("click", event => {
+  $("rascunhos-consulta-grid").addEventListener?.("click", event => {
     const alvo = event.target.closest?.("[data-ir-trecho]");
     if (alvo) focarTrecho(alvo.dataset.irTrecho);
   });

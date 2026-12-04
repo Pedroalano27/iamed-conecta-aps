@@ -57,6 +57,12 @@ def criar_caso_elegivel(api: TestClient, ubs: str = CENTRO, *, com_identificacao
     return resp.json()
 
 
+
+def admitir(cli, cid, med, pac):
+    """Sala de espera: o paciente entra e o médico admite antes de trocar sinais de vídeo."""
+    assert cli.post("/api/paciente/consulta/entrar", headers=pac).json()["sala_espera"] == "na_espera"
+    assert cli.post(f"/api/acolhe/{cid}/consulta/admitir", headers=med).json()["sala_espera"] == "admitido"
+
 def test_fluxo_teleconsulta_e2e_audio_encerrar_dois_rascunhos_e_publicacao(api, monkeypatch):
     caso = criar_caso_elegivel(api, com_identificacao=True)
     cid = caso["id"]
@@ -65,6 +71,7 @@ def test_fluxo_teleconsulta_e2e_audio_encerrar_dois_rascunhos_e_publicacao(api, 
 
     # 1) Abre sala e registra concordância dos dois lados.
     assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+    admitir(api, cid, med, pac)
     assert api.post(f"/api/acolhe/{cid}/sinal", headers=med, json={"tipo": "offer", "dados": {"sdp": "SDP_PRIVADO"}}).status_code == 200
     assert api.post(f"/api/acolhe/{cid}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
     assert api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": True}).status_code == 200
@@ -223,7 +230,7 @@ def test_fluxo_teleconsulta_e2e_audio_encerrar_dois_rascunhos_e_publicacao(api, 
     dados_ep_antes = ep_antes.json()
     assert dados_ep_antes["orientacao"] is None
     assert dados_ep_antes["sala_video"] is None
-    assert dados_ep_antes["consulta"] == {"concordancia_paciente": True, "transcricao_ligada": False}
+    assert dados_ep_antes["consulta"] == {"concordancia_paciente": True, "transcricao_ligada": False, "sala_espera": "vazia"}
     for segredo in ("trazer caderneta", "tomando certinho", "Volte à UBS em 30 dias", rid):
         assert segredo not in ep_antes.text
 
@@ -280,6 +287,7 @@ def test_recusas_audio_encerrar_e_resumo_sem_concordancia_sala_fechada_perfil_ub
 
     # Abre sala, mas sem concordância dos dois -> áudio recusado (409).
     assert api.post(f"/api/acolhe/{cid}/sala", headers=med_centro).status_code == 200
+    admitir(api, cid, med_centro, pac)
     assert api.post(f"/api/acolhe/{cid}/consulta/audio?falante=medico&seq=0", headers=med_centro, content=b"webm").status_code == 409
     assert api.post(f"/api/acolhe/{cid}/consulta/concordancia", headers=med_centro, json={"concorda": True}).status_code == 200
     # Só o médico concordou -> ainda 409.
@@ -301,6 +309,7 @@ def test_recusas_audio_encerrar_e_resumo_sem_concordancia_sala_fechada_perfil_ub
 
     # Reabre sala e registra dupla concordância para testar limites e autorizações.
     assert api.post(f"/api/acolhe/{cid}/sala", headers=med_centro).status_code == 200
+    admitir(api, cid, med_centro, pac)
     assert api.post(f"/api/acolhe/{cid}/consulta/concordancia", headers=med_centro, json={"concorda": True}).status_code == 200
     assert api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": True}).status_code == 200
 
@@ -483,6 +492,7 @@ def test_persistencia_sqlite_nao_grava_audio_e_preserva_resumo_e_orientacoes(mon
         med = entrar_equipe(c1, "medico")
         pac = {"X-Episodio": caso["token_paciente"]}
         assert c1.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+        admitir(c1, cid, med, pac)
         assert c1.post(f"/api/acolhe/{cid}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
         assert c1.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": True}).status_code == 200
         assert c1.post(f"/api/acolhe/{cid}/consulta/audio?falante=medico&seq=0", headers=med, content=marcador_audio).status_code == 200

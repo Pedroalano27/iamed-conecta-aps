@@ -170,6 +170,7 @@ def _consulta_padrao(sala: str | None = None) -> dict[str, Any]:
         "resumo_medico": None,
         "orientacoes_id": None,
         "erro": None,
+        "espera": "vazia",
     }
 
 
@@ -193,6 +194,7 @@ def _consulta_efetiva(item: dict) -> dict[str, Any]:
         "resumo_medico": atual.get("resumo_medico"),
         "orientacoes_id": atual.get("orientacoes_id"),
         "erro": atual.get("erro"),
+        "espera": (atual.get("espera") or "vazia") if sala_atual else "vazia",
     }
 
 
@@ -214,6 +216,7 @@ def _garantir_consulta(item: dict) -> dict[str, Any]:
     atual.setdefault("resumo_medico", None)
     atual.setdefault("orientacoes_id", None)
     atual.setdefault("erro", None)
+    atual.setdefault("espera", "vazia")
     return atual
 
 
@@ -236,7 +239,14 @@ def estado_paciente(item: dict) -> dict[str, Any]:
     return {
         "concordancia_paciente": c["concordancia"]["paciente"],
         "transcricao_ligada": _transcricao_ligada(item, c),
+        "sala_espera": c["espera"],
     }
+
+
+def _exigir_admissao(item: dict) -> None:
+    """Sala de espera: o paciente só troca sinais de vídeo depois que o médico o admite."""
+    if _nome_sala(item) and _consulta_efetiva(item)["espera"] != "admitido":
+        raise HTTPException(409, "Aguardando o médico admitir você na consulta.")
 
 
 def estado_medico(item: dict) -> dict[str, Any]:
@@ -249,6 +259,7 @@ def estado_medico(item: dict) -> dict[str, Any]:
         "resumo_medico": deepcopy(c["resumo_medico"]),
         "orientacoes_id": c["orientacoes_id"],
         "erro": c["erro"],
+        "sala_espera": c["espera"],
     }
 
 
@@ -688,6 +699,7 @@ def rotas(
         atual = fila().get(item["id"])
         if atual is None:
             raise HTTPException(401, "Link inválido ou vencido. Procure a sua UBS ou o seu ACS. Em caso de urgência ligue 192.")
+        _exigir_admissao(atual)
         return await _publicar_sinal(atual, "paciente", "paciente", request)
 
     @r.get("/api/paciente/sinal")
@@ -695,7 +707,36 @@ def rotas(
         atual = fila().get(item["id"])
         if atual is None:
             raise HTTPException(401, "Link inválido ou vencido. Procure a sua UBS ou o seu ACS. Em caso de urgência ligue 192.")
+        _exigir_admissao(atual)
         return _listar_sinais(atual, "medico", desde)
+
+    @r.post("/api/paciente/consulta/entrar")
+    def sala_espera_entrar(item: dict = Depends(episodio)):
+        with alterar():
+            atual = fila().get(item["id"])
+            if atual is None:
+                raise HTTPException(401, "Link inválido ou vencido. Procure a sua UBS ou o seu ACS. Em caso de urgência ligue 192.")
+            if not _nome_sala(atual):
+                raise HTTPException(409, "A consulta por vídeo ainda não foi aberta pela equipe.")
+            c = _garantir_consulta(atual)
+            if c["espera"] != "admitido":
+                c["espera"] = "na_espera"
+                audit.registrar("sala_espera_entrou", "paciente", {"id": atual["id"]})
+            return estado_paciente(atual)
+
+    @r.post("/api/acolhe/{item_id}/consulta/admitir")
+    def sala_espera_admitir(item_id: str, s: dict = Depends(sessao.medico)):
+        with alterar():
+            item = _caso_medico(item_id, s)
+            if not _nome_sala(item):
+                raise HTTPException(409, "A sala de vídeo está fechada.")
+            c = _garantir_consulta(item)
+            if c["espera"] == "vazia":
+                raise HTTPException(409, "O paciente ainda não entrou na sala de espera.")
+            if c["espera"] != "admitido":
+                c["espera"] = "admitido"
+                audit.registrar("paciente_admitido", s["usuario"], {"id": item["id"]})
+            return estado_medico(item)
 
     @r.post("/api/acolhe/{item_id}/consulta/concordancia")
     def concordancia_medico(item_id: str, body: Concordancia, s: dict = Depends(sessao.medico)):

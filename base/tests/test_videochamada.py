@@ -43,6 +43,12 @@ def criar_caso_elegivel(api: TestClient, ubs: str = CENTRO) -> dict:
     return resp.json()
 
 
+
+def admitir(cli, cid, med, pac):
+    """Sala de espera: o paciente entra e o médico admite antes de trocar sinais de vídeo."""
+    assert cli.post("/api/paciente/consulta/entrar", headers=pac).json()["sala_espera"] == "na_espera"
+    assert cli.post(f"/api/acolhe/{cid}/consulta/admitir", headers=med).json()["sala_espera"] == "admitido"
+
 def test_config_ice_stun_padrao_e_turn_opcional(api, monkeypatch):
     monkeypatch.delenv("STUN_URL", raising=False)
     monkeypatch.delenv("TURN_URL", raising=False)
@@ -92,6 +98,7 @@ def test_sinalizacao_bidirecional_com_desde_e_auditoria_sem_conteudo(api):
     med = entrar_equipe(api, "medico")
     pac = {"X-Episodio": caso["token_paciente"]}
     assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+    admitir(api, cid, med, pac)
 
     sdp_secreto_oferta = "v=0\r\no=- 123456 2 IN IP4 127.0.0.1\r\na=fingerprint:sha-256 OFERTA_SECRETA"
     sdp_secreto_resposta = "v=0\r\no=- 654321 2 IN IP4 127.0.0.1\r\na=fingerprint:sha-256 RESPOSTA_SECRETA"
@@ -151,6 +158,7 @@ def test_sinalizacao_limites_tamanho_quantidade_e_validacao(api, monkeypatch):
     med = entrar_equipe(api, "medico")
     pac = {"X-Episodio": caso["token_paciente"]}
     assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+    admitir(api, cid, med, pac)
 
     # Exatamente 32 KB em `dados` ({"sdp":"..."} = 10 bytes + 32758 = 32768) é aceito.
     assert api.post(f"/api/acolhe/{cid}/sinal", headers=med,
@@ -194,6 +202,7 @@ def test_sala_fechada_recusa_sinais_e_apaga_fila_ao_encerrar_ou_piorar(api):
 
     # Abre sala, envia sinal e encerra.
     assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+    admitir(api, cid, med, pac)
     assert api.post(f"/api/acolhe/{cid}/sinal", headers=med, json={"tipo": "offer", "dados": {"sdp": "sala-1"}}).status_code == 200
     assert api.post(f"/api/acolhe/{cid}/sala/encerrar", headers=med).status_code == 200
 
@@ -204,6 +213,7 @@ def test_sala_fechada_recusa_sinais_e_apaga_fila_ao_encerrar_ou_piorar(api):
 
     # Nova sala começa limpa (nenhum sinal antigo da sala-1 vaza).
     assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+    admitir(api, cid, med, pac)
     assert api.get("/api/paciente/sinal?desde=0", headers=pac).json() == {"sinais": [], "ultimo": 0}
     assert api.post(f"/api/acolhe/{cid}/sinal", headers=med, json={"tipo": "offer", "dados": {"sdp": "sala-2"}}).json() == {"n": 1}
 
@@ -228,25 +238,27 @@ def test_concordancia_dupla_revogacao_e_nova_sala(api):
         "resumo_medico": None,
         "orientacoes_id": None,
         "erro": None,
+        "sala_espera": "vazia",
     }
     ep_ini = api.get("/api/paciente/episodio", headers=pac).json()
-    assert ep_ini["consulta"] == {"concordancia_paciente": None, "transcricao_ligada": False}
+    assert ep_ini["consulta"] == {"concordancia_paciente": None, "transcricao_ligada": False, "sala_espera": "vazia"}
 
     # Abre sala e médico concorda sozinho: transcrição ainda desligada.
     assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+    admitir(api, cid, med, pac)
     r_med = api.post(f"/api/acolhe/{cid}/consulta/concordancia", headers=med, json={"concorda": True})
     assert r_med.status_code == 200
     assert r_med.json()["concordancia"] == {"medico": True, "paciente": None}
     assert api.get("/api/paciente/episodio", headers=pac).json()["consulta"] == {
-        "concordancia_paciente": None, "transcricao_ligada": False,
+        "concordancia_paciente": None, "transcricao_ligada": False, "sala_espera": "admitido",
     }
 
     # Paciente concorda: transcrição fica ligada para os dois.
     r_pac = api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": True})
     assert r_pac.status_code == 200
-    assert r_pac.json() == {"concordancia_paciente": True, "transcricao_ligada": True}
+    assert r_pac.json() == {"concordancia_paciente": True, "transcricao_ligada": True, "sala_espera": "admitido"}
     assert api.get("/api/paciente/episodio", headers=pac).json()["consulta"] == {
-        "concordancia_paciente": True, "transcricao_ligada": True,
+        "concordancia_paciente": True, "transcricao_ligada": True, "sala_espera": "admitido",
     }
     assert api.get(f"/api/acolhe/{cid}/consulta", headers=med).json()["concordancia"] == {
         "medico": True, "paciente": True,
@@ -258,7 +270,7 @@ def test_concordancia_dupla_revogacao_e_nova_sala(api):
     main.FILA[cid]["consulta"]["estado"] = "gravando"
     r_rev = api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": False})
     assert r_rev.status_code == 200
-    assert r_rev.json() == {"concordancia_paciente": False, "transcricao_ligada": False}
+    assert r_rev.json() == {"concordancia_paciente": False, "transcricao_ligada": False, "sala_espera": "admitido"}
     assert cid not in videochamada._AUDIOS
     assert api.get(f"/api/acolhe/{cid}/consulta", headers=med).json()["estado"] == "aguardando"
     assert api.post(f"/api/acolhe/{cid}/sinal", headers=med, json={"tipo": "offer", "dados": {"sdp": "sem-gravacao"}}).status_code == 200
@@ -273,8 +285,9 @@ def test_concordancia_dupla_revogacao_e_nova_sala(api):
     assert api.post(f"/api/acolhe/{cid}/sala/encerrar", headers=med).status_code == 200
     assert api.get("/api/paciente/episodio", headers=pac).json()["consulta"]["transcricao_ligada"] is False
     assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+    admitir(api, cid, med, pac)
     assert api.get("/api/paciente/episodio", headers=pac).json()["consulta"] == {
-        "concordancia_paciente": None, "transcricao_ligada": False,
+        "concordancia_paciente": None, "transcricao_ligada": False, "sala_espera": "admitido",
     }
     assert api.get(f"/api/acolhe/{cid}/consulta", headers=med).json()["concordancia"] == {
         "medico": None, "paciente": None,
@@ -300,6 +313,8 @@ def test_recusas_perfil_ubs_token_errado_e_isolamento_do_paciente(api):
     pac_outro = {"X-Episodio": outro["token_paciente"]}
 
     assert api.post(f"/api/acolhe/{cid}/sala", headers=med_centro).status_code == 200
+
+    admitir(api, cid, med_centro, pac)
     assert api.post(f"/api/acolhe/{cid}/sinal", headers=med_centro, json={"tipo": "offer", "dados": {"sdp": "privado"}}).status_code == 200
 
     # Sem autenticação -> 401.
@@ -353,7 +368,7 @@ def test_recusas_perfil_ubs_token_errado_e_isolamento_do_paciente(api):
     }
     ep = api.get("/api/paciente/episodio", headers=pac)
     assert ep.status_code == 200
-    assert ep.json()["consulta"] == {"concordancia_paciente": True, "transcricao_ligada": False}
+    assert ep.json()["consulta"] == {"concordancia_paciente": True, "transcricao_ligada": False, "sala_espera": "vazia"}
     assert "FALA_RESTRITA" not in ep.text
     assert "RESUMO_RESTRITO" not in ep.text
     assert "rasc1234" not in ep.text
@@ -378,6 +393,7 @@ def test_persistencia_sqlite_preserva_concordancia_e_nao_grava_sdp(monkeypatch, 
         med = entrar_equipe(c1, "medico")
         pac = {"X-Episodio": caso["token_paciente"]}
         assert c1.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+        admitir(c1, cid, med, pac)
         assert c1.post(f"/api/acolhe/{cid}/sinal", headers=med, json={"tipo": "offer", "dados": {"sdp": sdp_efemero}}).status_code == 200
         assert c1.post(f"/api/acolhe/{cid}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
         assert c1.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": True}).status_code == 200
@@ -394,3 +410,37 @@ def test_persistencia_sqlite_preserva_concordancia_e_nao_grava_sdp(monkeypatch, 
         }
         # Sinais não sobreviveram ao reinício (ficaram só em memória).
         assert c2.get("/api/paciente/sinal?desde=0", headers=pac).json() == {"sinais": [], "ultimo": 0}
+
+
+def test_sala_de_espera_paciente_so_entra_depois_de_admitido(api):
+    caso = criar_caso_elegivel(api)
+    cid = caso["id"]
+    med = entrar_equipe(api, "medico")
+    enf = entrar_equipe(api, "enfermeiro")
+    pac = {"X-Episodio": caso["token_paciente"]}
+
+    # Sem sala aberta, não há sala de espera.
+    assert api.post("/api/paciente/consulta/entrar", headers=pac).status_code == 409
+    assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+    # Médico não admite quem ainda não chegou; paciente não troca sinais antes de ser admitido.
+    assert api.post(f"/api/acolhe/{cid}/consulta/admitir", headers=med).status_code == 409
+    assert api.post("/api/paciente/consulta/entrar", headers=pac).json()["sala_espera"] == "na_espera"
+    assert api.get(f"/api/acolhe/{cid}/consulta", headers=med).json()["sala_espera"] == "na_espera"
+    assert api.get("/api/paciente/sinal", headers=pac).status_code == 409
+    assert api.post("/api/paciente/sinal", headers=pac, json={"tipo": "answer", "dados": {}}).status_code == 409
+    # Só o médico da mesma UBS admite.
+    assert api.post(f"/api/acolhe/{cid}/consulta/admitir", headers=enf).status_code == 403
+    assert api.post(f"/api/acolhe/{cid}/consulta/admitir", headers=entrar_equipe(api, "medico", NORTE)).status_code == 404
+    assert api.post(f"/api/acolhe/{cid}/consulta/admitir", headers=med).json()["sala_espera"] == "admitido"
+    assert api.get("/api/paciente/sinal", headers=pac).status_code == 200
+    assert api.get("/api/paciente/episodio", headers=pac).json()["consulta"]["sala_espera"] == "admitido"
+    # Entrar de novo não tira a admissão; auditoria sem conteúdo.
+    assert api.post("/api/paciente/consulta/entrar", headers=pac).json()["sala_espera"] == "admitido"
+    eventos = [e for e in audit.listar(500) if e["evento"] in ("sala_espera_entrou", "paciente_admitido")]
+    assert [e["evento"] for e in eventos] == ["sala_espera_entrou", "paciente_admitido"]
+    assert all(set(e["dados"]) == {"id"} for e in eventos)
+    # Sala nova começa com a espera vazia.
+    assert api.post(f"/api/acolhe/{cid}/sala/encerrar", headers=med).status_code == 200
+    assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+    assert api.get(f"/api/acolhe/{cid}/consulta", headers=med).json()["sala_espera"] == "vazia"
+    assert api.get("/api/paciente/sinal", headers=pac).status_code == 409
