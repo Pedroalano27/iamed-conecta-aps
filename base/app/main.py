@@ -567,11 +567,12 @@ def _verificar_silencio() -> None:
 
 @app.post("/api/acolhe/{item_id}/checkin/agendar")
 def checkin_agendar(item_id: str, a: AgendaCheckin, s: dict = Depends(sessao.equipe)):
-    _caso_da_ubs(item_id, s)
+    item = _caso_da_ubs(item_id, s)
     quando = a.quando if a.quando.tzinfo else a.quando.replace(tzinfo=timezone.utc)
     if quando <= datetime.now(timezone.utc):
         raise HTTPException(400, "Escolha data e horário futuros.")
-    nota, _ = mascarar(a.nota.strip(), uso_local=True) if a.nota.strip() else ("", [])  # fica no servidor da UBS
+    nota_limpa = _ident.ocultar(a.nota.strip(), _ident.termos(item.get("identificacao"))) if a.nota.strip() else ""
+    nota, _ = mascarar(nota_limpa, uso_local=True) if nota_limpa else ("", [])  # fica no servidor da UBS
     return _registrar_agenda(item_id, quando, nota, s)
 
 
@@ -653,8 +654,12 @@ def acolhe_exportar_fhir(item_id: str, s: dict = Depends(sessao.clinico)):
 
 @app.post("/api/acolhe/{item_id}/reclassificar")
 def acolhe_reclassificar(item_id: str, r: Reclassificacao, s: dict = Depends(sessao.equipe)):
-    _caso_da_ubs(item_id, s)
-    justificativa = mascarar(r.justificativa, uso_local=True)[0] if r.justificativa else r.justificativa
+    item = _caso_da_ubs(item_id, s)
+    if r.justificativa:
+        just_sem_id = _ident.ocultar(r.justificativa, _ident.termos(item.get("identificacao")))
+        justificativa = mascarar(just_sem_id, uso_local=True)[0]
+    else:
+        justificativa = r.justificativa
     return _registrar_reclassificacao(item_id, r, s, justificativa)
 
 
@@ -1169,7 +1174,16 @@ def paciente_checkin(c: CheckInPaciente, item: dict = Depends(episodio)):
 @app.post("/api/orientacoes/{rid}/descartar-trechos")
 @_gravavel
 def orient_descartar(rid: str, s: dict = Depends(sessao.medico)):
-    _caso_do_rascunho(rid, s)
+    item = _caso_do_rascunho(rid, s)
+    consulta = item.get("consulta")
+    if isinstance(consulta, dict) and consulta.get("orientacoes_id") == rid:
+        consulta["segmentos"] = []
+        resumo = consulta.get("resumo_medico")
+        if isinstance(resumo, dict):
+            for secao in ("motivo", "pontos", "decisoes", "pendencias"):
+                for entrada in resumo.get(secao) or []:
+                    if isinstance(entrada, dict) and "evidencia" in entrada:
+                        entrada["evidencia"] = None
     return RASC.descartar_trechos(rid, s["usuario"])
 
 

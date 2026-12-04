@@ -193,3 +193,118 @@ def test_todos_fluxos_llm_bloqueiam_pii_sintetico_completo(monkeypatch):
             assert segredo not in prompt, f"{segredo!r} vazou na etapa {etapa_nome}"
 
 
+def test_reclassificacao_oculta_nome_declarado_na_auditoria(monkeypatch, tmp_path):
+    """Achado 2.1 (Classe A): justificativa de reclassificação não pode vazar nome declarado para audit.jsonl."""
+    from app import audit
+
+    log_tmp = tmp_path / "audit.jsonl"
+    monkeypatch.setattr(audit, "LOG", log_tmp)
+    client = TestClient(main.app)
+    r_login = client.post("/api/login", json={"perfil": "enfermeiro", "pin": "2026", "ubs": "UBS Demo Centro"})
+    h = {"Authorization": f"Bearer {r_login.json()['token']}"}
+
+    entrada = client.post("/api/acolhe/entrada", json={
+        "consentimento": True,
+        "ubs": "UBS Demo Centro",
+        "alarmes": {"dor_peito": "sim", "falta_ar": "nao", "deficit_neurologico": "nao",
+                    "alteracao_visual": "nao", "desmaio_confusao": "nao"},
+        "relato": "",
+        "identificacao": {
+            "nome": "Bartolomeu Figueredo Sintetico",
+            "nascimento": "1955-08-10",
+            "sexo": "masculino",
+            "celular": "(62) 99222-3333",
+            "canal": "whatsapp",
+            "quem_preenche": "paciente",
+        },
+    })
+    assert entrada.status_code == 200
+    item_id = entrada.json()["id"]
+
+    reclass = client.post(
+        f"/api/acolhe/{item_id}/reclassificar",
+        headers=h,
+        json={
+            "nova_prioridade": "prioritario",
+            "justificativa": "Paciente Bartolomeu Figueredo Sintetico (nascido em 10/08/1955) marcou errado ao telefone.",
+        },
+    )
+    assert reclass.status_code == 200
+    conteudo_audit = log_tmp.read_text(encoding="utf-8")
+    assert "Bartolomeu" not in conteudo_audit
+    assert "Figueredo" not in conteudo_audit
+    assert "10/08/1955" not in conteudo_audit
+    assert audit.verificar_integridade() is True
+
+
+def test_resumo_consulta_registra_etapa_no_uso_ia(monkeypatch):
+    """Achado 2.3 (Classe B): resumo_consulta.gerar deve marcar etapa('resumo_consulta') para uso_ia."""
+    from app import resumo_consulta, uso_ia
+
+    etapas_vistas: list[str] = []
+
+    def fake_complete(system: str, user: str, schema: dict, gravar: bool = True):
+        etapas_vistas.append(uso_ia.etapa_atual())
+        return {"motivo": [], "pontos": [], "decisoes": [], "pendencias": []}, "mock"
+
+    monkeypatch.setattr(resumo_consulta, "complete_json", fake_complete)
+    resumo_consulta.gerar([{"id": "s1", "falante": "medico", "texto": "Manter losartana 50 mg."}])
+    assert etapas_vistas == ["resumo_consulta"]
+
+
+def test_descartar_trechos_tambem_descarta_segmentos_da_consulta_webrtc(monkeypatch):
+    """Achado 3.1 (Classe A): POST /api/orientacoes/{rid}/descartar-trechos deve limpar
+    também item['consulta']['segmentos'] e evidências do resumo médico."""
+    client = TestClient(main.app)
+    h = _headers_medico(client)
+
+    entrada = client.post("/api/acolhe/entrada", json={
+        "consentimento": True,
+        "ubs": "UBS Demo Centro",
+        "alarmes": {"dor_peito": "nao", "falta_ar": "nao", "deficit_neurologico": "nao",
+                    "alteracao_visual": "nao", "desmaio_confusao": "nao"},
+        "pa_referida": "130x80",
+        "dias_desde_presencial": 30,
+        "relato": "Renovar receita.",
+    })
+    item_id = entrada.json()["id"]
+
+    monkeypatch.setattr(
+        orientacoes,
+        "complete_json",
+        lambda *a, **k: ({"itens": [{"tipo": "orientacao", "texto_paciente": "Manter losartana 50 mg.",
+                                     "segmento": "s1", "evidencia": "manter losartana 50 mg"}],
+                          "pendencias": []}, "mock"),
+    )
+    r_orient = client.post(
+        f"/api/acolhe/{item_id}/orientacoes",
+        headers=h,
+        json={
+            "participantes_concordam": True,
+            "segmentos": [{"id": "s1", "falante": "medico", "texto": "Vamos manter losartana 50 mg."}],
+        },
+    )
+    assert r_orient.status_code == 200
+    rid = r_orient.json()["id"]
+
+    # Simula a estrutura criada pelo pipeline WebRTC (videochamada.py:593)
+    main.FILA[item_id]["consulta"] = {
+        "orientacoes_id": rid,
+        "segmentos": [{"id": "s1", "falante": "medico", "texto": "Fala integral temporária da consulta."}],
+        "resumo_medico": {
+            "motivo": [{"id": "m1", "texto": "Renovação", "evidencia": "Fala integral"}],
+            "pontos": [],
+            "decisoes": [],
+            "pendencias": [{"id": "pd1", "texto": "Checar", "evidencia": "Fala integral"}],
+        },
+    }
+
+    r_desc = client.post(f"/api/orientacoes/{rid}/descartar-trechos", headers=h)
+    assert r_desc.status_code == 200
+    consulta = main.FILA[item_id]["consulta"]
+    assert consulta["segmentos"] == []
+    assert consulta["resumo_medico"]["motivo"][0]["evidencia"] is None
+    assert consulta["resumo_medico"]["pendencias"][0]["evidencia"] is None
+
+
+
