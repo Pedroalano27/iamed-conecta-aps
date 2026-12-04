@@ -15,13 +15,20 @@ case "$AG" in
                DONO="base/app base/tests base/web/acolhe/tests base/tools base/infra base/docs base/Dockerfile base/docker-compose.yml base/.env.example trabalho/entregas/ESCALABILIDADE.md" ;;
   usabilidade) NOME="Antigravity (usabilidade)"; LOG=$DIR/LOG_USABILIDADE.md
                DONO=$(ls base/web/acolhe/*.html base/web/acolhe/*.js base/web/acolhe/styles.css 2>/dev/null || true) ;;
+  online)      NOME="Codex (online)"; LOG=$DIR/LOG_ONLINE.md
+               DONO="base/Dockerfile base/Dockerfile.dockerignore base/infra trabalho/entregas/DEPLOY_ONLINE.md" ;;
+  e2e)         NOME="Codex (e2e)"; LOG=$DIR/LOG_E2E.md
+               DONO="base/web/acolhe/tests/e2e trabalho/E2E_RESULTADOS.md" ;;
   *) echo "agente inválido"; exit 1 ;;
 esac
 DONO=$(for p in $DONO; do if [ -e "$p" ]; then echo "$p"; fi; done)  # pathspec inexistente derrubaria o git add
 # Arquivos do agente que mudaram (protegidos nunca entram, mesmo se aparecerem).
 git add -A -- $DONO
 git reset -q -- base/configs base/.env 2>/dev/null || true
-git add -- "$LOG" $DIR/PEDIDOS_PARA_*.md $DIR/PERGUNTAS_GODOY.md $DIR/ALERTAS.md $DIR/VALIDACAO_TELECONSULTA.md $DIR/PROMPTS_RESULTADOS.md \
+# Arquivos das frentes F10 (online) e F11 (e2e) só entram no commit do próprio agente.
+[ "$AG" != online ] && git reset -q -- base/Dockerfile base/Dockerfile.dockerignore base/infra 2>/dev/null || true
+[ "$AG" != e2e ] && git reset -q -- base/web/acolhe/tests/e2e 2>/dev/null || true
+git add -- "$LOG" $DIR/PEDIDOS_PARA_*.md $DIR/PERGUNTAS_GODOY.md $DIR/ALERTAS.md $DIR/VALIDACAO_TELECONSULTA.md $DIR/PROMPTS_RESULTADOS.md trabalho/BUGS_04-12.md \
   "$DIR/rodadas/RESUMO_$AG.txt" "$DIR/rodadas/${AG}_${N}_saida.md" 2>/dev/null || true
 git diff --cached --quiet && { echo "nada para commitar na rodada $N do $NOME"; exit 0; }
 ENTRADA=$(awk -v n="$N" '$0 ~ "^## Rodada "n"([^0-9]|$)" {f=1} f && /^## Rodada / && $0 !~ "^## Rodada "n"([^0-9]|$)" {f=0} f' "$LOG")
