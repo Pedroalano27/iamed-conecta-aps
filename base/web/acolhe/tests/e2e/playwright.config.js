@@ -7,6 +7,10 @@ const defaultUrl = 'http://127.0.0.1:8830';
 const externalUrl = process.env.E2E_BASE_URL;
 const baseURL = new URL(externalUrl || defaultUrl).origin;
 const port = new URL(baseURL).port;
+const resilience = process.env.E2E_RESILIENCIA;
+if (resilience && (!['queda', 'teto'].includes(resilience) || baseURL !== defaultUrl)) {
+  throw new Error('Use E2E_RESILIENCIA=queda ou teto com o servidor F11 na porta 8830.');
+}
 if (['8765', '8766', '8767', '8769', '8001'].includes(port)) {
   throw new Error('Use um servidor de teste da F11 ou a URL de ensaio indicada pela F10.');
 }
@@ -45,9 +49,13 @@ function syntheticAudio() {
 
 const base = path.resolve(__dirname, '../../../..');
 const python = process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python';
+const server = resilience
+  ? 'web/acolhe/tests/e2e/servidor_resiliencia.py'
+  : 'web/acolhe/tests/servidor.py 8830';
 
 module.exports = defineConfig({
   testDir: './specs',
+  testMatch: resilience ? '**/resiliencia.spec.js' : undefined,
   workers: 1,
   timeout: 90000,
   expect: { timeout: 10000 },
@@ -65,7 +73,7 @@ module.exports = defineConfig({
     },
   },
   webServer: externalUrl ? undefined : {
-    command: `"${path.join(base, python)}" -B web/acolhe/tests/servidor.py 8830`,
+    command: `"${path.join(base, python)}" -B ${server}`,
     cwd: base,
     url: `${defaultUrl}/api/saude`,
     reuseExistingServer: false,

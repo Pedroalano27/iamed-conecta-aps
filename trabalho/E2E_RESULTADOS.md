@@ -4,6 +4,12 @@
 |---|---|---|---|---|---|---|
 | 04/12 ~09:58 | Teste local 8830, IA e ASR falsos | Não capturado nesta tentativa | 0/3 executados | `spawn EPERM` ao iniciar o worker Playwright, antes dos cenários | 1,2 s | R$ 0 |
 | 04/12 10:01 | Teste local 8830, IA e ASR falsos | `a08bd75` + alterações locais | 0/3 executados | Bloqueio reproduzido no worker Playwright. Nenhum bug do produto confirmado. | 0,9 s | R$ 0 |
+| 04/12 ~10:06 | 8830, Playwright, teleconsulta e V4 | `713c212` + alterações locais | 0/3 iniciados | `spawn EPERM` antes dos cenários | 0,53 s | R$ 0 |
+| 04/12 ~10:10 | 8830, Playwright, alarme, teleconsulta e V4 | `bdca9c3` + alterações locais | 0/5 iniciados | `spawn EPERM` antes dos cenários | 0,56 s | R$ 0 |
+| 04/12 ~10:10 | 8830, Playwright, M4 queda | `bdca9c3` + alterações locais | 0/1 iniciado | `spawn EPERM` antes do cenário | 0,49 s | R$ 0 |
+| 04/12 ~10:10 | 8830, Playwright, M4 teto | `bdca9c3` + alterações locais | 0/1 iniciado | `spawn EPERM` antes do cenário | 0,49 s | R$ 0 |
+| 04/12 ~10:10 | 8830, HTTP, M4 queda | `bdca9c3` + alterações locais | 1/1 checagem de API OK | — | 3,67 s | R$ 0 |
+| 04/12 ~10:11 | 8830, HTTP, M4 teto | `bdca9c3` + alterações locais | 1/1 checagem de API OK | — | 1,16 s | R$ 0 |
 
 `npm test -- --list` descobriu a teleconsulta completa e as duas medições V4. Em uma checagem separada por HTTP contra a 8830, a fixture criou um caso elegível, o login médico abriu a sala, o link pessoal abriu o atendimento e a orientação veio nula antes da publicação. O ensaio por HTTP não cobre mídia nem renderização. A abertura direta do Chromium chegou ao DevTools, mas a criação de outro contexto ou a navegação local não completaram sob as restrições do Windows.
 
@@ -15,3 +21,9 @@
 | Só áudio nas duas pontas | — | — | — | Aguardando execução no Chromium |
 
 Cada coleta V4 usa 60 segundos de contadores RTP via `RTCPeerConnection.getStats()` no paciente. Os valores para o slide dependem de uma execução concluída. A URL de ensaio da F10 ainda não foi informada e a instância real da porta 8835 ficou sem execução nesta rodada.
+
+## Verificação da Rodada 2
+
+Em ambos os perfis, a abertura do assistente respondeu 200, a primeira fala do paciente recebeu o 503 esperado e o relato pôde ser enviado com retorno 200. A API manteve o alarme como imediato, devolveu o link do novo atendimento e colocou o relato na fila para revisão prioritária, com a tarefa “Ler o relato hoje”. No perfil de teto zerado, a resposta identificou o teto mensal como motivo da recusa.
+
+A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na checagem isolada de subprocessos Node com pipes ou IPC. A Rodada 2 ficou sem validação de interface no Chromium, screenshots ou medições V4. A instância 8835 e o alvo online ficaram sem execução. Nenhum bug do produto foi confirmado pelas checagens desta rodada.
