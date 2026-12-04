@@ -176,10 +176,12 @@ networks:
     ipam:
       config:
         - subnet: 172.30.94.0/29
+          ip_range: 172.30.94.4/30  # IPs automáticos em .4-.7: o .2 fica sempre livre para o Caddy
   relay:
     ipam:
       config:
         - subnet: 172.30.95.0/29
+          ip_range: 172.30.95.4/30  # o .2 fica para o TURN
 
 volumes:
   estado:
