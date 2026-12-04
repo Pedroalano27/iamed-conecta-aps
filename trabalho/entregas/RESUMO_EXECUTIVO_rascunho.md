@@ -37,18 +37,23 @@ O MVP funciona de ponta a ponta com dados sintéticos e segue 5 passos.
 
 ### 03 IA: papel, tecnologias e fontes
 - **A IA não decide.** Ela faz quatro coisas:
-  - **extrai** (LLM Gemini 3.5 Flash-Lite, saída JSON validada, com estados presente / negado / não informado / contraditório);
+  - **extrai** (LLM brasileiro Maritaca Sabiá S5, processado no Brasil; também testado com Gemini 3.5 Flash-Lite. Saída JSON validada, com estados presente / negado / não informado / contraditório);
   - **comprova:** um verificador de evidência literal bloqueia o que não está no texto;
   - **protege:** NER BERTimbau treinado por nós em dados sintéticos AnonyMED-BR, mais regex, mascara dados pessoais antes do LLM;
-  - **redige** o rascunho pós-consulta com bloqueio de número inventado.
+  - **transcreve** a teleconsulta com faster-whisper **local** (o áudio não sai do servidor) e **redige** dois rascunhos, o resumo para o médico e as orientações para o paciente, com bloqueio de número inventado.
 - **Fontes:** CAB 37 (Hipertensão), CAB 28 (Acolhimento), CFM 2.314/2022, Cofen 696/2022, Lei 14.510/2022 e LGPD.
 - **Alternativa local:** Qwen 7B via Ollama, para municípios que não podem usar API externa.
 
 ### 04 Impacto e evidências (testes sintéticos; **evidência de protótipo, não de campo**)
-| Métrica (prioridade + local corretos) | Só formulário | Palavras-chave sem IA | **AcolheAPS** |
+| Holdout 2 (40 casos nunca vistos; gabarito revisado pelo integrante de Medicina) | Só formulário | Palavras-chave sem IA | **AcolheAPS (Maritaca S5)** |
 |---|---|---|---|
-| Concordância com o gabarito, holdout de 40 casos nunca vistos | 57,5% | 60% | **90%** |
+| Prioridade e local corretos | 62,5% | 62,5% | **97,5%** |
 | Emergências perdidas | 7 | 6 | **0** |
+| Subtriagem (prioridade abaixo da correta) | 14 | 11 | **0** |
+
+- **Holdout 1** (outros 40 casos): o AcolheAPS acertou 92,5%, sem subtriagem e sem emergência perdida. O formulário sozinho acertou 65% e perdeu 8 emergências.
+- **Com Gemini 3.5 Flash-Lite**, nos mesmos conjuntos: 95% e 90%, também com 0 emergências perdidas.
+- **Os erros que restam são todos supertriagem**, a direção segura. Em geral é um alarme marcado no formulário e negado no relato: o caso vai ao 192 por decisão clínica, e a fila avisa a enfermagem.
 
 - **Dados pessoais:** o NER encontra 98,4% dos nomes; a regex encontra 0%.
 - **Rascunho pós-consulta:** recall de 94,7% dos itens do gabarito; **0** itens com número inventado aprovados; 0 itens vindos da fala do paciente.

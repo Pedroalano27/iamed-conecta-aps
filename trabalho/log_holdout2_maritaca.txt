@@ -1,0 +1,20 @@
+{
+ "provider": "maritaca",
+ "modelo": "gemini-3.5-flash-lite",
+ "n_casos": 40,
+ "segundos": 366.8,
+ "falhas_llm": 0,
+ "concordancia_prioridade_%": 97.5,
+ "concordancia_local_estrita_%": 85.0,
+ "concordancia_local_agrupada_%": 97.5,
+ "concordancia_prioridade_e_local_agrupada_%": 97.5,
+ "subtriagem_n": 0,
+ "supertriagem_n": 1,
+ "imediatos_perdidos": 0,
+ "erros_por_categoria": {
+  "contradicao": 1
+ },
+ "VALIDA": true,
+ "aviso": "Gabarito PROPOSTO por modelo (Codex); precisa de revisão do estudante de Medicina antes de ir para o slide."
+}
+  SUPER k015 contradicao      gab=programado/agendamento       sis=imediato/samu_upa            ['alarme_visao_alterada']
