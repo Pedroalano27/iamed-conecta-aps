@@ -56,7 +56,7 @@ for (const audioOnly of [false, true]) {
     try {
       await page.addInitScript(instrumentPeer, { audioOnly });
       await patient.addInitScript(instrumentPeer, { audioOnly });
-      const caseId = await createCase(page.request);
+      const { id: caseId } = await createCase(page.request);
       await loginDoctor(page, caseId);
       await openCall(page, patient, baseURL, (screen, name) =>
         screen.screenshot({ path: info.outputPath(`${name}.png`) }));

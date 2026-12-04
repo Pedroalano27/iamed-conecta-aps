@@ -95,7 +95,7 @@ async function createCase(request, { daysSinceVisit = 30 } = {}) {
   await expect(response).toBeOK();
   const episode = await response.json();
   expect(episode.prioridade).toBe('programado');
-  return episode.id;
+  return episode;
 }
 
 async function loginStaff(page, profile, ubs = UBS) {
@@ -195,7 +195,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
 
   let caseId;
   await step('Abrir a sala, gerar link pessoal, esperar e admitir', async () => {
-    caseId = await createCase(doctor.request, { daysSinceVisit: 180 });
+    ({ id: caseId } = await createCase(doctor.request, { daysSinceVisit: 180 }));
     await loginDoctor(doctor, caseId);
     await expect(doctor.locator('#tele-resumo')).toContainText(/orientar acompanhamento presencial posterior/i);
     await openCall(doctor, patient, baseURL, capture);

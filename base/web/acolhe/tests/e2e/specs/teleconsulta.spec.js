@@ -34,7 +34,7 @@ test('1. Teleconsulta da sala de espera até a orientação publicada', async ({
 test('Sem SMTP, a enfermagem pode abrir um e-mail de aviso sem informação clínica ou link pessoal', async ({ page, baseURL }, info) => {
   test.skip(!isLocalTestServer(baseURL), 'Requer o servidor de teste F11 com SMTP desativado.');
   const log = monitor(page);
-  const caseId = await createCase(page.request);
+  const { id: caseId } = await createCase(page.request);
   await loginStaff(page, 'enfermeiro');
   await page.locator(`[data-queue-link="${caseId}"]`).click();
   await expect(page).toHaveURL(new RegExp(`${app}/caso\\.html\\?id=${caseId}$`));

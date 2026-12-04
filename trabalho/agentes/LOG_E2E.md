@@ -49,3 +49,10 @@
 - Bugs registrados: nenhum novo.
 - Testes do laço: pytest 379 aprovados em 36,93 s · 5 contratos OK · 12 grupos de fluxos OK na 8832. Servidor de teste encerrado e porta 8832 conferida.
 - Próximo na fila: conferir a próxima execução da 8838, incluindo pós-teleconsulta, e-mail e território. Iniciar as verificações automatizadas de acessibilidade. “Foi fácil?” e o bloco de custo de IA aguardam as telas correspondentes. V4 e TURN seguem pendentes de ensaio externo.
+
+## Rodada 22 — 2026-12-04 17:38
+- Feito: incluí auditorias axe de WCAG A e AA a 360×740 no início, guia, pergunta do acolhimento, Meu atendimento, fila, revisão do caso, teleconsulta e painel. Os testes capturam cada estado e falham se encontrarem violações sérias ou críticas, incluindo contraste e nome acessível → base/web/acolhe/tests/e2e/specs/acessibilidade.spec.js:8. A auditoria do guia usa as fontes de fallback para rodar sem depender do CDN. Incluí um cenário que usa Tab e Enter para passar pelo atalho de conteúdo e pelo link do SAMU, conferir foco visível e abrir o acolhimento → base/web/acolhe/tests/e2e/specs/acessibilidade.spec.js:71.
+- Execuções: laço externo na 8838 às 17h36, antes da rodada → 11 aprovados, 0 falhas, 4 pulados (51 s, R$ 0). Listagem Playwright → 19 testes listados (2,18 s). HTTP direto na 8832 → oito páginas e o episódio sintético acessíveis (0,15 s, R$ 0). Na primeira sondagem, usei um estado de fila como expectativa da API do paciente. A repetição confirmou o estado `em_revisao` consumido pela tela. As auditorias, a navegação por teclado e as capturas novas aguardam o laço externo. Sem ensaio na 8835, online, V4 ou TURN.
+- Bugs registrados: nenhum novo.
+- Testes do laço: pytest 379 aprovados em 35,42 s · 5 contratos OK · 12 grupos de fluxos OK na 8832. Temporários do pytest isolados na pasta ignorada do E2E. Servidor próprio encerrado e porta 8832 conferida.
+- Próximo na fila: conferir as auditorias no próximo resultado da 8838 e reproduzir eventuais violações antes de encaminhá-las. Estender a verificação por teclado ao alarme. “Foi fácil?” e o bloco de custo de IA aguardam as telas correspondentes.

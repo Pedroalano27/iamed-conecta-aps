@@ -58,3 +58,7 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 17:30 (R21) | Playwright, listagem local | 242b87a + alterações locais | 15 listados, 0 executados | 2,15 s | R$ 0 | interface aguarda a 8838 |
 | 04/12 17:30 (R21) | Playwright, cenário só de API | 242b87a + alterações locais | 1 selecionado, 0 executados | 1,88 s | R$ 0 | worker local bloqueado por spawn EPERM |
 | 04/12 17:30 (R21) | API direta na 8832, IA falsa | 242b87a + alterações locais | 2/2: isolamento do link e dados agregados do território | 0,10 s | R$ 0 | nenhum bug |
+| 04/12 17:36 | contínuo :8838 | 242b87a | 11 ok, 0 falhas, 4 pulados | 51 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 17:41 (R22) | Playwright, listagem local | 1052644 + alterações locais | 19 listados, 0 executados | 2,18 s | R$ 0 | auditorias e teclado aguardam a 8838 |
+| 04/12 17:41 (R22) | HTTP direto :8832, IA falsa | 1052644 + alterações locais | 8 páginas OK, primeira checagem do episódio falhou | — | R$ 0 | expectativa da sondagem corrigida, sem bug do produto |
+| 04/12 17:41 (R22) | HTTP direto :8832, IA falsa | 1052644 + alterações locais | 8 páginas e episódio sintético OK | 0,15 s | R$ 0 | nenhum bug |
