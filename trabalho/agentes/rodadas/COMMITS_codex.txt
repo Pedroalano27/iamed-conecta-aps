@@ -55,3 +55,10 @@ warning: in the working copy of 'base/tools/carga.py', LF will be replaced by CR
  base/tests/test_videochamada.py                    | 396 +++++++++++++++++++++
  base/tools/carga.py                                | 195 ++++++++++
  11 files changed, 953 insertions(+), 60 deletions(-)
+warning: in the working copy of 'base/app/resumo_consulta.py', LF will be replaced by CRLF the next time Git touches it
+7320610 Codex · rodada 15: melhorias
+ base/app/resumo_consulta.py | 289 ++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 289 insertions(+)
+4b3e0f6 Codex · rodada 16: melhorias
+ base/app/main.py | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)

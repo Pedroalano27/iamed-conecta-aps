@@ -14,3 +14,28 @@ a93d8b3 Antigravity (usabilidade) · rodada 1: melhorias
  base/web/acolhe/teleconsulta.js   |  364 +++++++++++--
  base/web/acolhe/videochamada.js   | 1048 +++++++++++++++++++++++++++++++++++++
  9 files changed, 2012 insertions(+), 175 deletions(-)
+warning: in the working copy of 'base/web/acolhe/styles.css', LF will be replaced by CRLF the next time Git touches it
+58aa72e Antigravity (usabilidade) · rodada 2: melhorias
+ base/web/acolhe/app.js     | 368 +++++++++++++++++++++++++++++++++++++--------
+ base/web/acolhe/styles.css |  42 +++++-
+ 2 files changed, 341 insertions(+), 69 deletions(-)
+warning: in the working copy of 'base/web/acolhe/fila.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/painel.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/painel.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/styles.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/teleconsulta.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/videochamada.js', LF will be replaced by CRLF the next time Git touches it
+bae9392 Antigravity (usabilidade) · rodada 3: melhorias
+ base/web/acolhe/acompanhamento.html |   6 +-
+ base/web/acolhe/app.js              | 110 +++++++++--
+ base/web/acolhe/fila.html           |   8 +-
+ base/web/acolhe/painel.html         |  74 +++----
+ base/web/acolhe/painel.js           | 196 ++++++++++++++-----
+ base/web/acolhe/styles.css          | 375 ++++++++++++++++++++++++++++++++++--
+ base/web/acolhe/teleconsulta.html   | 176 ++++++++++++-----
+ base/web/acolhe/videochamada.js     |   9 +-
+ 8 files changed, 778 insertions(+), 176 deletions(-)
+nada para commitar na rodada 4 do Antigravity (usabilidade)
+1589aaa Antigravity (usabilidade) · rodada 5: melhorias
+ base/web/acolhe/teleconsulta.js | 301 +++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 299 insertions(+), 2 deletions(-)

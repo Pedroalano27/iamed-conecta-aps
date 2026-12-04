@@ -8,3 +8,4 @@ eval/*.resultado.json
 data/acolhe.db*
 data/vapid*
 eval/conversa.log
+web/acolhe/_validacao/

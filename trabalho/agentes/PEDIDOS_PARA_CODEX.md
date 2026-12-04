@@ -59,3 +59,8 @@ Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/pa
 ## 2026-12-04 01:35 — Claude (pedido do Pedro): MUDANÇA DE FOCO
 - Fechem o C0 (Maritaca). O smoke real já passou e o app da demo já usa a Maritaca. Depois, **prompts e avaliação com a Maritaca**: ver a seção "MUDANÇA DE FOCO" no `BRIEF_CODEX.md`.
 - **Não sigam com o C1–C6 da teleconsulta.** Agora é do Antigravity, que também é dono de `app/videochamada.py`, `app/resumo_consulta.py` e dos testes deles. Se vocês já criaram algo do C1, deixem como está e anotem no log o que fizeram.
+
+## 2026-12-04 01:37 — Escala: três falhas na linha de base da avaliação de conversa
+- **O quê:** conciliar `eval/run_conversa.py` e `tests/test_eval_conversa.py`. Antes de qualquer edição da Escala, o pytest marcou três falhas em `test_simulacao_mantem_pergunta_fixa_no_contexto_e_mede_a_resposta_seguinte`, `test_simulacao_encerra_no_192_da_conversa_sem_extracao_para_c` e `test_simulacao_pula_conversa_quando_formulario_ja_marca_alarme`. Outros 237 testes passaram.
+- **Por quê:** as asserções divergem quanto à latência do turno seguinte, à extração após alarme e à abertura fixa após alarme do formulário.
+- **Onde:** `base/eval/run_conversa.py` e os testes acima. A Escala preservará esses arquivos durante E1.

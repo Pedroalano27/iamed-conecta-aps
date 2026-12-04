@@ -16,9 +16,21 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
   }
   function state(value) {
     $("orient-estado").textContent = labels[value] || value;
+    avisoVisibilidade(value);
     $("orient-etapas").querySelectorAll("[data-state]").forEach(node => {
       if (node.dataset.state === value) node.setAttribute("aria-current", "step"); else node.removeAttribute("aria-current");
     });
+  }
+  function avisoVisibilidade(value = draft?.estado) {  // o médico sempre sabe se o paciente já vê o texto
+    const aviso = $("orient-visibilidade-aviso");
+    if (aviso && draft) {
+      const publicado = value === "enviado";
+      const aprovado = !publicado && approved();
+      aviso.className = `tele-visibility-banner ${publicado ? "is-published" : aprovado ? "is-approved-waiting" : "is-hidden-patient"}`;
+      aviso.innerHTML = publicado ? "<strong>Publicado.</strong> O paciente vê esta versão no link Meu atendimento."
+        : aprovado ? "<strong>Aprovado, ainda não publicado.</strong> Clique em \"Publicar no Meu atendimento\" para o paciente ver."
+        : "<strong>O paciente ainda não vê isto.</strong> Revise, aprove e clique em \"Publicar no Meu atendimento\" para liberar no link do paciente.";
+    }
   }
   function setButtonBusy(id, isBusy, busyLabel, idleLabel) {
     const node = $(id);
@@ -32,6 +44,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     }
   }
   function controls() {
+    if (draft && draft.estado !== "enviado") avisoVisibilidade();
     const hasApproval = approved();
     const pendingMarkers = hasPending();
     const hasText = Boolean($("orient-texto").value.trim());
@@ -77,15 +90,6 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     $("aprovadas-texto").textContent = ap ? draft.texto_atual : "";
     $("aprovadas-carimbo").textContent = ap ? `Orientações assistidas por IA, revisadas e aprovadas por ${ap.medico} em ${dateText(ap.quando)} · versão ${ap.versao}` : "";
     $("copia-manual").hidden = true; $("texto-pec").value = "";
-    const aviso = $("orient-visibilidade-aviso");
-    if (aviso) {
-      const publicado = draft.estado === "enviado";
-      const aprovado = !publicado && approved();
-      aviso.className = `tele-visibility-banner ${publicado ? "is-published" : aprovado ? "is-approved-waiting" : "is-hidden-patient"}`;
-      aviso.innerHTML = publicado ? "<strong>Publicado.</strong> O paciente vê esta versão no link Meu atendimento."
-        : aprovado ? "<strong>Aprovado, ainda não publicado.</strong> Clique em \"Publicar no Meu atendimento\" para o paciente ver."
-        : "<strong>O paciente ainda não vê isto.</strong> Revise, aprove e clique em \"Publicar no Meu atendimento\" para liberar no link do paciente.";
-    }
     state(draft.estado); controls();
   }
   async function openDraft(id) {
