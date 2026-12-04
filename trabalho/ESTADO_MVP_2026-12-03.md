@@ -449,3 +449,16 @@ IA MED/
    ├─ numeros/, protocolos/
    └─ casos_*.json        conjuntos sintéticos e resultados de avaliação
 ```
+
+---
+
+## 10. Atualização 04/12/2026 (madrugada)
+
+Entraram desde a versão acima (todas com testes; `pytest` 188 passando, `contratos.py` e `fluxos.cjs` ok):
+
+- **Identificação mínima do paciente** (`app/identificacao.py`, passo 3 de 6 em `paciente.html`): nome, nascimento, sexo, celular e/ou e-mail, canal preferido (WhatsApp/e-mail) e quem preenche. Não coleta CPF, CNS, endereço nem senha; não cria conta. A equipe vê tudo no resumo pré-consulta e o nome/idade/sexo na fila. A IA **não** recebe nome, nascimento, idade nem contato: além do NER/regex, os valores declarados são apagados do relato, do contexto e do chat antes do LLM (`ocultar`). Nada disso vai para a auditoria. Menor de 18 anos gera aviso para a equipe (não bloqueia). Em produção: buscar a identidade no e-SUS APS e só confirmar.
+- **Painel da UBS** (`painel.html`, `GET /api/painel`, enfermagem/médico): só contagens (acesso, segurança, IA, equipe, teleconsulta, continuidade).
+- **Lembretes do check-in** (`app/lembretes.py`, `lembretes.js`, `sw.js`): Web Push **sem conteúdo** (texto fixo no aparelho) e arquivo `.ics` para a agenda. Envio automático 2 h antes do check-in e botão manual na tela de Acompanhamento. Push real em celular ainda não testado (o navegador embutido nega notificações).
+- **SQLite** (`ACOLHE_DB`), **multi-UBS** ("UBS Demo Centro"/"UBS Demo Norte"), **exportação para o PEC** (SOAP para copiar; registro manual) e **resumo pré-consulta**: ver commits do Codex (rodadas 4–7) e do Antigravity (rodadas 4–5).
+- **Avaliação da conversa guiada** (`eval/run_conversa.py`, 30 personas sintéticas, 25 avaliadas): concordância com o oráculo 10/25 só com formulário, 23/25 com formulário + primeira fala, 23/25 com a conversa inteira. Subtriagem: 15 → 2 → **0**. Imediatos perdidos: 8/8 → 1 → **0**. A conversa gerou 2 supertriagens. Limites: pacientes simulados por LLM e gabarito = regras aplicadas aos fatos da persona; mede a coleta, não a validade clínica.
+- **Atenção:** a cota diária gratuita do Gemini (500/dia) foi esgotada pela avaliação na madrugada de 04/12; a demo ao vivo fica sem IA até a cota renovar ou até uma chave nova ser posta no `.env` (o app cai no texto livre/regex sem travar).

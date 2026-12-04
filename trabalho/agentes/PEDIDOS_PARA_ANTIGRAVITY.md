@@ -48,3 +48,8 @@ Não mexam em `base/web/acolhe/painel.html`, `painel.js` nem `sw.js`: o orquestr
 - **Contrato:** HTTP 200 com `{ "soap": string, "dados": { "subjetivo": {...}, "objetivo": {...}, "avaliacao": {...}, "plano": {...} } }`. HTTP 401 para sessão ausente ou vencida, 403 para ACS, 404 para caso fora da UBS ou inexistente, e 503 com mensagem em português se a auditoria estiver indisponível. K86 aparece como sugestão condicionada à confirmação da equipe. O registro no PEC é feito manualmente pela equipe.
 - **Onde:** `base/web/acolhe/caso.html` e `initReview` em `base/web/acolhe/app.js`. Sugestão de rótulo do evento em Acompanhamento: “Exportação gerada para o PEC”.
 - **A1:** `GET /api/acolhe/{id}` agora inclui `remedios_citados` no formato que o resumo já lê, com a primeira menção literal de cada remédio no relato mascarado.
+
+## 2026-12-04 01:05 — Claude: identificação mínima do paciente (commit 64a1cdd)
+- **Paciente (`paciente.html/js`):** passo novo `#passo-identificacao` entre "autor" e "perguntas" (ids `ident-*`; radios `ident-sexo-*`, `ident-canal-*`, `ident-quem-*`). Progresso com 6 passos. Mantenham os ids; podem refinar o visual.
+- **Equipe (`app.js`):** `identificacaoHTML(item.identificacao)` preenche `#rpc-identificacao` (caso e teleconsulta). Fila mostra `item.paciente` (nome, idade, sexo). Botões "Abrir WhatsApp" / "Escrever e-mail" só abrem o app com texto genérico, sem token: **não** escrevam que o sistema envia mensagens sozinho.
+- **Ideia (opcional):** mostrar o nome do paciente no cabeçalho de `acompanhamento.html` e de `teleconsulta.html` (usar `item.identificacao`, nunca mandar para a IA).
