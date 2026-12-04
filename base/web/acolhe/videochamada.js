@@ -457,7 +457,7 @@
     if (!midia.ok) {
       montarAjudaPermissao(alvo, opcoes, midia.motivo, midia.mensagem);
       chamarSeguro(opcoes.onErro, { motivo: midia.motivo, mensagem: midia.mensagem, erro: midia.erro });
-      return { ok: false, motivo: midia.motivo, erro: midia.erro || new Error(midia.mensagem) };
+      return { ok: false, motivo: midia.motivo, mensagem: midia.mensagem, erro: midia.erro || new Error(midia.mensagem) };
     }
 
     const localStream = midia.stream;

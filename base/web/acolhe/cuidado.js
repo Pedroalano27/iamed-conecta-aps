@@ -90,6 +90,8 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
   let salvandoConcordancia = false;
   let consulta = { concordancia_paciente: null, transcricao_ligada: false, sala_espera: "vazia" };
   let naEspera = false;  // sala de espera: o paciente só conecta o vídeo depois que o médico admite
+  let semSalaDeEspera = false;  // servidor antigo (404): entra direto, como antes
+  const liberadoParaVideo = () => semSalaDeEspera || consulta.sala_espera === "admitido";
   let carregando = false;
   let carregadoUmaVez = false;
   function pararPollSala() {
@@ -111,6 +113,8 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     $("video-concordar-sim")?.setAttribute("aria-pressed", String(conc === true));
     $("video-concordar-nao")?.setAttribute("aria-pressed", String(conc === false));
     if ($("video-transcricao-badge")) $("video-transcricao-badge").hidden = !ligada;
+    // A opção alternativa (Jitsi) também respeita a sala de espera: só aparece depois que o médico admite.
+    if ($("video-alt-jitsi")) $("video-alt-jitsi").hidden = !window.AcolheJitsi || !sala || !liberadoParaVideo();
     window.AcolheVideo?.ativa?.()?.definirTranscricaoLigada?.(ligada);
   }
   function iniciarPollSala() {
@@ -227,7 +231,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       pararPollSala();
       sairVideo({ enviarBye: false });
     } else {
-      if ($("video-alt-jitsi")) $("video-alt-jitsi").hidden = !window.AcolheJitsi;
+      if ($("video-alt-jitsi")) $("video-alt-jitsi").hidden = !window.AcolheJitsi || !liberadoParaVideo();
       iniciarPollSala();
     }
     const temOrientacao = ep.estado === "orientacao_disponivel" && ep.orientacao;
@@ -289,6 +293,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
   }
   async function entrarJitsi() {
     if (!sala) return;
+    if (!liberadoParaVideo()) { feedback("video-status", "Aguarde: o médico vai admitir você na consulta. Toque em Entrar na consulta por vídeo para ir à sala de espera."); return; }
     if (!window.AcolheJitsi) { feedback("video-status", "A sala alternativa não abriu neste aparelho. Tente recarregar a página ou fale com a UBS.", "error"); return; }
     window.AcolheVideo?.fechar?.({ silencioso: true, restaurarFoco: false, enviarBye: false });
     $("video-entrar").disabled = true;
@@ -342,8 +347,9 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       $("video-entrar").hidden = true;
       $("video-sair").hidden = false;
       r.sessao?.definirTranscricaoLigada?.(consulta.transcricao_ligada);
-    } else if (r.erro?.message) {
-      feedback("video-status", r.erro.message, "error");
+    } else if (r.mensagem || r.erro?.message) {
+      // Mensagem amigável (ex.: microfone bloqueado) em vez do texto técnico do navegador ("Permission denied").
+      feedback("video-status", r.mensagem || r.erro.message, "error");
     }
   }
   $("video-entrar").onclick = async () => {
@@ -358,7 +364,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       feedback("video-status", "Você está na sala de espera. O médico vai chamar você em instantes. Deixe esta tela aberta.");
     } catch (error) {
       // Servidor antigo sem sala de espera: entra direto, como antes.
-      if (error?.status === 404) { await abrirVideoPaciente(); return; }
+      if (error?.status === 404) { semSalaDeEspera = true; await abrirVideoPaciente(); return; }
       feedback("video-status", error.message, "error");
     } finally {
       $("video-entrar").disabled = false;
