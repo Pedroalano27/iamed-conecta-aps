@@ -31,30 +31,48 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   // Voz neural pré-gerada para as frases FIXAS (perguntas e mensagens das regras): sem custo por uso,
   // funciona offline e nenhum dado do paciente vai para serviço de voz. Texto sem áudio usa a voz do navegador.
-  let audioMap = {}, player = null;
+  let audioMap = {}, player = null, speakingButton = null;
   const norm = t => String(t || "").replace(/\s+/g, " ").trim();
   fetch("audio/manifest.json").then(r => r.ok ? r.json() : {}).then(m => { audioMap = m || {}; }).catch(() => {});
+  function clearSpeakingButton(btn = speakingButton) {
+    if (!btn) return;
+    btn.setAttribute?.("aria-pressed", "false");
+    if (btn.dataset?.playLabel && btn.id !== "ouvir-pergunta") btn.textContent = btn.dataset.playLabel;
+    if (speakingButton === btn) speakingButton = null;
+  }
   function stopSpeech() {
+    clearSpeakingButton();
     if (player) { player.pause(); player = null; }
     window.speechSynthesis?.cancel();
   }
-  function speakBrowser(text) {
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+  function speakBrowser(text, btn = null) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { clearSpeakingButton(btn); return; }
     try {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "pt-BR";
-      utterance.onerror = (e) => { if (e?.error === "interrupted" || e?.error === "canceled") return; feedback("voz-status", "Não foi possível ler em voz alta. O texto continua disponível."); };
+      utterance.onend = () => clearSpeakingButton(btn);
+      utterance.onerror = (e) => { clearSpeakingButton(btn); if (e?.error === "interrupted" || e?.error === "canceled") return; feedback("voz-status", "Não foi possível ler em voz alta. O texto continua disponível."); };
       window.speechSynthesis.speak(utterance);
-    } catch { feedback("voz-status", "Áudio indisponível. Continue pelo texto."); }
+    } catch { clearSpeakingButton(btn); feedback("voz-status", "Áudio indisponível. Continue pelo texto."); }
   }
-  function speak(text, forcar = false) {
+  function speak(text, forcar = false, btn = null, stopLabel = "Parar áudio", playLabel = "") {
     if (!forcar && mode !== "voz") return;  // leitura automática só no modo voz; "Ouvir de novo" sempre lê
+    if (btn && speakingButton === btn) { stopSpeech(); return; }
     stopSpeech();
+    if (btn) {
+      speakingButton = btn;
+      btn.setAttribute?.("aria-pressed", "true");
+      if (btn.id !== "ouvir-pergunta") {
+        if (btn.dataset && !btn.dataset.playLabel) btn.dataset.playLabel = playLabel || btn.textContent || "Ouvir";
+        btn.textContent = stopLabel;
+      }
+    }
     const file = audioMap[norm(text)];
-    if (!file) { speakBrowser(text); return; }
+    if (!file) { speakBrowser(text, btn); return; }
     const audio = new Audio(`audio/${file}`);
     player = audio;
-    audio.play().catch(() => { if (player === audio) { player = null; speakBrowser(text); } });
+    audio.onended = () => { if (player === audio) player = null; clearSpeakingButton(btn); };
+    audio.play().catch(() => { if (player === audio) { player = null; speakBrowser(text, btn); } });
   }
   function stopVoice() {
     if (recording) { try { recognition.stop(); } catch { /* O serviço pode ter encerrado antes. */ } }
@@ -127,9 +145,24 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     speak(alarmMessage, true);
   }
   function who() { return data.quem_preenche === "familiar" ? "acompanhante" : data.quem_preenche; }
-  const valueText = value => ({ presente: "Sim, está acontecendo", negado: "Não está acontecendo", contraditorio: "Há informações diferentes; precisamos conferir", nao_informado: "Não informado" }[value] || value);
+  const valueText = value => ({
+    presente: "Sim, está acontecendo",
+    negado: "Não está acontecendo",
+    contraditorio: "Há informações diferentes; precisamos conferir",
+    nao_informado: "Não informado",
+    sim: "Sim",
+    nao: "Não",
+    nao_sei: "Não sei",
+    sem_evidencia: "Não confirmado no relato"
+  }[value] || value);
   function renderFacts() {
-    $("fatos-lista").innerHTML = (result.fatos_para_confirmar || []).map((fact, i) => `<article class="fact-card" data-fact="${i}"><h3>${esc(fact.rotulo)}</h3><p>${esc(valueText(fact.valor))}</p>${fact.status === "incerto" ? '<p class="warning">A informação ficou incerta. Confira com atenção.</p>' : ""}<div class="fact-actions"><button type="button" data-action="confirmar">Confirmar</button><button type="button" class="secondary" data-action="corrigir">Corrigir</button><button type="button" class="secondary" data-action="nao_sei">Não sei</button><button type="button" class="secondary" data-action="pendente">Deixar pendente</button></div><form data-correction hidden novalidate><label for="correcao-${i}">Como deve ficar esta informação?</label><input id="correcao-${i}" required maxlength="500"><button type="submit">Salvar correção</button><button type="button" data-cancel class="text-button">Cancelar correção</button></form><p data-fact-status class="feedback" role="status" aria-live="polite"></p></article>`).join("") || '<p>Não há outros pontos para confirmar agora. A equipe vai conferir suas respostas com você.</p>';
+    const facts = result.fatos_para_confirmar || [];
+    $("resposta-titulo").textContent = facts.length ? "Foi isso que você quis dizer?" : "Seu acolhimento foi enviado";
+    $("fatos-lista").innerHTML = facts.map((fact, i) => {
+      const isAlarm = questions.some(([id]) => id === fact.campo);
+      const hint = isAlarm ? ' placeholder="Ex.: Sim, Não ou Não sei"' : "";
+      return `<article class="fact-card" data-fact="${i}"><h3>${esc(fact.rotulo)}</h3><p>${esc(valueText(fact.valor))}</p>${fact.status === "incerto" ? '<p class="warning">A informação ficou incerta. Confira com atenção.</p>' : ""}<div class="fact-actions"><button type="button" data-action="confirmar" aria-pressed="false">Confirmar</button><button type="button" class="secondary" data-action="corrigir" aria-pressed="false">Corrigir</button><button type="button" class="secondary" data-action="nao_sei" aria-pressed="false">Não sei</button><button type="button" class="secondary" data-action="pendente" aria-pressed="false">Deixar pendente</button></div><form data-correction hidden novalidate><label for="correcao-${i}">Como deve ficar esta informação?</label>${isAlarm ? '<p class="small muted">Escreva Sim, Não ou Não sei.</p>' : ""}<input id="correcao-${i}" required maxlength="500"${hint} aria-describedby="fato-status-${i}"><button type="submit">Salvar correção</button><button type="button" data-cancel class="text-button">Cancelar correção</button></form><p id="fato-status-${i}" data-fact-status class="feedback" role="status" aria-live="polite"></p></article>`;
+    }).join("") || '<p>Não há outros pontos para confirmar agora. A equipe vai conferir suas respostas com você.</p>';
     const gaps = result.lacunas || [];
     const list = $("lacunas-paciente");
     list.hidden = !gaps.length;
@@ -162,7 +195,12 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       const response = await api(`/api/acolhe/${encodeURIComponent(result.id)}/fatos`, { campo: fact.campo, acao: action, valor: value, quem: who() });
       status.className = "feedback success";
       status.textContent = `${({ confirmar: "Fato confirmado", corrigir: "Correção registrada", nao_sei: "Registrado: não sei", pendente: "Deixado pendente" })[action]}. ${response.aviso}`;
-      if (action === "corrigir") { fact.valor = value; card.querySelector("h3 + p").textContent = valueText(value); }
+      (card.querySelectorAll?.("[data-action]") || []).forEach(b => b.setAttribute?.("aria-pressed", String(b.dataset?.action === action)));
+      if (action === "corrigir" || action === "nao_sei") {
+        fact.valor = value;
+        const valEl = card.querySelector("h3 + p");
+        if (valEl) valEl.textContent = valueText(value);
+      }
       card.querySelector("[data-correction]").hidden = true;
       if (response.subiu_prioridade) {
         feedback("paciente-erro", "A equipe recebeu a mudança e vai olhar o seu caso mais rápido.", "caution");
@@ -174,6 +212,13 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     } catch (error) { status.className = "feedback error"; status.textContent = error.message; }
     finally { delete card.dataset.pending; card.querySelectorAll("button").forEach(b => { b.disabled = false; }); }
   }
+  $("fatos-lista").addEventListener("input", event => {
+    const card = event.target.closest?.("[data-fact]");
+    if (!card) return;
+    card.querySelector("input")?.removeAttribute("aria-invalid");
+    const status = card.querySelector("[data-fact-status]");
+    if (status && status.className === "feedback error") { status.className = "feedback"; status.textContent = ""; }
+  });
   $("fatos-lista").addEventListener("click", event => {
     const card = event.target.closest("[data-fact]");
     if (!card) return;
@@ -271,16 +316,32 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     stopVoice();
     pending = true;
     const sendBtn = $("enviar-entrada");
+    const alarmBtn = $("enviar-alarme");
+    const relatoOculto = $("passo-relato").hidden;
     document.querySelectorAll("#enviar-entrada, #humano, #enviar-alarme, #continuar-alarme").forEach(b => { b.disabled = true; });
     sendBtn.setAttribute("aria-busy", "true");
     sendBtn.textContent = "Enviando…";
+    if (onlyAlarm && alarmBtn) {
+      alarmBtn.setAttribute("aria-busy", "true");
+      alarmBtn.textContent = "Enviando…";
+    }
     feedback("paciente-erro", "");
-    feedback("envio-status", "Enviando suas respostas… Se precisar de socorro, ligue 192 sem esperar.");
+    const sendingMsg = human
+      ? "Enviando seu pedido de atendimento humano… Se precisar de socorro, ligue 192 sem esperar."
+      : "Enviando suas respostas… Se precisar de socorro, ligue 192 sem esperar.";
+    if (relatoOculto) {
+      feedback("paciente-status", sendingMsg);
+      feedback("envio-status", "");
+    } else {
+      feedback("paciente-status", "");
+      feedback("envio-status", sendingMsg);
+    }
     try {
       result = await api("/api/acolhe/entrada", body);
       idempotencyAttempt = null;
       submitted = true;
       feedback("paciente-erro", "");
+      feedback("paciente-status", "");
       feedback("envio-status", "");
       $("conversa-form").hidden = true; $("conversa-sugestoes").innerHTML = ""; $("conversa-confirmar").hidden = true;
       const finalText = human ? "Seu pedido de atendimento humano foi registrado. A equipe fará contato para ouvir você e confirmar as informações." : result.mensagem_paciente;
@@ -296,36 +357,93 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
           if (data.quem_preenche === "paciente") localStorage.setItem(EPISODIO_KEY, result.token_paciente);
           else localStorage.removeItem(EPISODIO_KEY);
         } catch { /* navegador sem armazenamento: o token fica só na memória desta página */ }
-        $("meu-cuidado").href = `cuidado.html#${encodeURIComponent(result.token_paciente)}`;
+        const careHref = `cuidado.html#${encodeURIComponent(result.token_paciente)}`;
+        const fullCareUrl = (() => {
+          try { return window.location?.href ? new URL(careHref, window.location.href).href : careHref; }
+          catch { return careHref; }
+        })();
+        $("meu-cuidado").href = careHref;
         $("meu-cuidado-bloco").hidden = false;
+        if ($("meu-cuidado-privacidade")) {
+          const assistido = data.quem_preenche !== "paciente";
+          $("meu-cuidado-privacidade").hidden = !assistido;
+          $("meu-cuidado-privacidade").textContent = assistido
+            ? "Como outra pessoa ajudou neste aparelho, o link não fica salvo aqui por privacidade. Copie o link abaixo para entregar à pessoa atendida."
+            : "";
+        }
+        if ($("link-cuidado-manual")) $("link-cuidado-manual").hidden = true;
+        if ($("link-cuidado-campo")) $("link-cuidado-campo").value = "";
+        feedback("copiar-link-status", "");
+        if ($("copiar-link-cuidado")) {
+          $("copiar-link-cuidado").onclick = async () => {
+            let copied = false;
+            if (navigator.clipboard?.writeText) {
+              try { await navigator.clipboard.writeText(fullCareUrl); copied = true; }
+              catch { copied = false; }
+            }
+            if (copied) {
+              if ($("link-cuidado-manual")) $("link-cuidado-manual").hidden = true;
+              feedback("copiar-link-status", "Link copiado. Guarde em um lugar seguro ou entregue à pessoa atendida.", "success");
+            } else {
+              if ($("link-cuidado-campo")) $("link-cuidado-campo").value = fullCareUrl;
+              if ($("link-cuidado-manual")) $("link-cuidado-manual").hidden = false;
+              $("link-cuidado-campo")?.focus();
+              $("link-cuidado-campo")?.select();
+              feedback("copiar-link-status", "Toque no campo abaixo para copiar o link manualmente.");
+            }
+          };
+        }
       }
       renderFacts();
       let spoken = finalText;
-      $("ouvir-final").onclick = () => speak(spoken, true);
+      $("ouvir-final").setAttribute?.("aria-pressed", "false");
+      $("ouvir-final").onclick = () => speak(spoken, true, $("ouvir-final"), "Parar áudio", "Ouvir de novo");
       if (!emergencyShown) speak(finalText);
       // "Não consigo ir à UBS": só quando o próximo passo depende de ir à unidade (nunca no 192).
       const lead = $("resposta-conteudo").querySelector(".lead");
       $("barreira").hidden = human || result.ligar_192 || emergencyShown || !["presencial_ubs", "agendamento"].includes(result.local);
-      $("barreira-abrir").onclick = async () => {
-        $("barreira-abrir").disabled = true;
+      if ($("barreira-alterar")) $("barreira-alterar").hidden = true;
+      async function abrirBarreira() {
+        const trigger = $("barreira-abrir");
+        trigger.disabled = true;
+        trigger.setAttribute("aria-busy", "true");
+        trigger.textContent = "Carregando opções…";
+        if ($("barreira-alterar")) $("barreira-alterar").hidden = true;
         feedback("barreira-status", "");
         try {
           const motivos = await api("/api/acolhe/barreira/motivos");
           $("barreira-opcoes").innerHTML = Object.entries(motivos).map(([k, v]) => `<button type="button" data-barreira="${esc(k)}" class="secondary">${esc(v)}</button>`).join("");
-          $("barreira-motivos").hidden = false; $("barreira-abrir").hidden = true;
+          $("barreira-motivos").hidden = false; trigger.hidden = true;
           $("barreira-opcoes").querySelector("button")?.focus();
-        } catch (error) { feedback("barreira-status", error.message, "error"); $("barreira-abrir").disabled = false; }
+        } catch (error) { feedback("barreira-status", error.message, "error"); trigger.disabled = false; }
+        finally {
+          trigger.removeAttribute("aria-busy");
+          trigger.textContent = "Não consigo ir à UBS";
+        }
+      }
+      $("barreira-abrir").onclick = abrirBarreira;
+      if ($("barreira-alterar")) $("barreira-alterar").onclick = () => {
+        if ($("barreira-opcoes").innerHTML) {
+          $("barreira-motivos").hidden = false;
+          $("barreira-alterar").hidden = true;
+          $("barreira-opcoes").querySelectorAll("button").forEach(x => { x.disabled = false; });
+          $("barreira-opcoes").querySelector("button")?.focus();
+        } else {
+          abrirBarreira();
+        }
       };
       $("barreira-cancelar").onclick = () => {
         $("barreira-motivos").hidden = true;
         $("barreira-abrir").hidden = false;
         $("barreira-abrir").disabled = false;
+        if ($("barreira-alterar")) $("barreira-alterar").hidden = true;
         feedback("barreira-status", "");
         $("barreira-abrir").focus();
       };
       $("barreira-opcoes").onclick = async event => {
         const b = event.target.closest("[data-barreira]");
         if (!b) return;
+        const motivoLabel = (b.textContent || "").trim();
         $("barreira-opcoes").querySelectorAll("button").forEach(x => { x.disabled = true; });
         feedback("barreira-status", "Registrando…");
         try {
@@ -333,7 +451,8 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
           spoken = r.mensagem_paciente;
           lead.textContent = r.mensagem_paciente;
           $("barreira-motivos").hidden = true;
-          feedback("barreira-status", "Registrado. A equipe já vê isso na fila.", "success");
+          feedback("barreira-status", `Registrado${motivoLabel ? ` (${motivoLabel})` : ""}. A equipe já vê isso na fila.`, "success");
+          if ($("barreira-alterar")) $("barreira-alterar").hidden = !!r.ligar_192;
           if (r.ligar_192) emergency(false);
           else {
             lead.setAttribute("tabindex", "-1"); lead.focus();
@@ -343,6 +462,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       };
     } catch (error) {
       if (error?.status === 409 || error?.status === 410) idempotencyAttempt = null;
+      feedback("paciente-status", "");
       feedback("envio-status", "");
       feedback("paciente-erro", error.message, "error");
       $("paciente-erro").focus();
@@ -352,6 +472,10 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       pending = false;
       sendBtn.removeAttribute("aria-busy");
       sendBtn.textContent = "Enviar para a equipe";
+      if (alarmBtn) {
+        alarmBtn.removeAttribute("aria-busy");
+        alarmBtn.textContent = "Enviar estas respostas agora";
+      }
       document.querySelectorAll("#enviar-entrada, #humano, #enviar-alarme, #continuar-alarme").forEach(b => { b.disabled = submitted; });
     }
   }
@@ -393,7 +517,11 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   }
   modeButtons.forEach(button => button.onclick = () => changeMode(button.dataset.modo));
   $("autor-ajuda").addEventListener("change", updateAuthor);
-  $("trocar-modo").onclick = () => showModes($("modos-persistentes").hidden);
+  $("trocar-modo").onclick = () => {
+    const opening = $("modos-persistentes").hidden;
+    showModes(opening);
+    if (opening && currentStep !== "autor") $("autor-titulo")?.focus();
+  };
   $("fechar-modos").onclick = () => { showModes(false); $("trocar-modo").focus(); };
   const voiceMode = modeButtons.find(button => button.dataset.modo === "voz");
   if (!Speech) {
@@ -423,7 +551,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     }
   }
   if (!window.speechSynthesis && !window.Audio) document.querySelectorAll("[data-tts]").forEach(b => { b.hidden = true; });
-  $("ouvir-pergunta").onclick = () => speak(questions[index]?.[1] || "", true);
+  $("ouvir-pergunta").onclick = () => speak(questions[index]?.[1] || "", true, $("ouvir-pergunta"));
   function consentError(message) {
     feedback("consentimento-erro", message, "error");
     $("consentimento").setAttribute("aria-invalid", "true");
@@ -539,6 +667,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     $("ident-contato-legenda").textContent = sobreOutro ? "Como a equipe fala com a pessoa ou com quem ajuda" : "Como a equipe fala com você";
     $("conversa-texto-rotulo").textContent = sobreOutro ? "Resposta sobre a pessoa" : "Sua resposta";
     $("relato-rotulo").textContent = sobreOutro ? "Como a pessoa está?" : "Como você está?";
+    $("relato").placeholder = sobreOutro ? "Hoje a pessoa está…" : "Hoje eu…";
     $("pa-rotulo").textContent = sobreOutro ? "Quanto deu a pressão da pessoa? (opcional)" : "Quanto deu a sua pressão? (opcional)";
     $("dias-rotulo").textContent = sobreOutro ? "Faz quantos dias que a pessoa foi a uma consulta presencial no posto? (opcional)" : "Faz quantos dias que você foi a uma consulta presencial no posto? (opcional)";
   }
@@ -607,10 +736,16 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   $("humano").onclick = () => {
     if (!pending && !submitted) humanDialog.showModal();
   };
+  function restoreHumanFocus() {
+    ($("modos-persistentes").hidden ? $("trocar-modo") : $("humano")).focus();
+  }
   $("humano-cancelar").onclick = () => {
     humanDialog.close();
-    ($("modos-persistentes").hidden ? $("trocar-modo") : $("humano")).focus();
+    restoreHumanFocus();
   };
+  humanDialog.addEventListener("cancel", () => {
+    setTimeout(restoreHumanFocus, 0);
+  });
   $("humano-confirmar").onclick = () => {
     if (!humanDialog.open) return;
     humanDialog.close();
@@ -662,6 +797,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       if (seq !== ajudaSeq) return;  // a pessoa já respondeu e seguiu: não mostra explicação de outra pergunta
       $("ajuda-texto").textContent = r.explicacao; $("ajuda-lembrete").textContent = r.lembrete;
       ultimaAjudaFalada = `${r.explicacao} ${r.lembrete}`.trim();
+      $("ajuda-ouvir").setAttribute?.("aria-pressed", "false");
       $("ajuda-ouvir").hidden = !ultimaAjudaFalada || (!window.speechSynthesis && !window.Audio);
       speak(ultimaAjudaFalada);
     } catch {
@@ -682,7 +818,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (!$("ajuda-pergunta").hidden && !ajudaCarregando && !ajudaFalhou) { fecharAjuda(false); return; }
     return ajuda();
   };
-  $("ajuda-ouvir").onclick = () => { if (ultimaAjudaFalada) speak(ultimaAjudaFalada, true); };
+  $("ajuda-ouvir").onclick = () => { if (ultimaAjudaFalada) speak(ultimaAjudaFalada, true, $("ajuda-ouvir"), "Parar áudio", "Ouvir explicação"); };
   $("ajuda-fechar").onclick = () => fecharAjuda(true);
   $("ajuda-duvida").addEventListener("input", clearAjudaErro);
   $("ajuda-form").addEventListener("submit", event => {
@@ -711,7 +847,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   }
   function renderChat() {
     const podeOuvir = Boolean(window.speechSynthesis || window.Audio);
-    $("conversa-log").innerHTML = chat.msgs.map((m, i) => `<div class="chat-msg ${m.papel === "pessoa" ? "chat-pessoa" : "chat-assistente"}"><p class="chat-quem">${m.papel === "pessoa" ? "Você" : "Assistente da UBS"}</p><p>${esc(m.texto)}</p>${m.papel === "assistente" && podeOuvir ? `<button type="button" class="text-button chat-ouvir" data-ouvir="${i}" aria-label="Ouvir fala do assistente">Ouvir</button>` : ""}</div>`).join("")
+    $("conversa-log").innerHTML = chat.msgs.map((m, i) => `<div class="chat-msg ${m.papel === "pessoa" ? "chat-pessoa" : "chat-assistente"}"><p class="chat-quem">${m.papel === "pessoa" ? "Você" : "Assistente da UBS"}</p><p>${esc(m.texto)}</p>${m.papel === "assistente" && podeOuvir ? `<button type="button" class="text-button chat-ouvir" data-ouvir="${i}" aria-pressed="false" aria-label="Ouvir fala do assistente">Ouvir</button>` : ""}</div>`).join("")
       + (chat.pendente ? '<p class="chat-digitando">O assistente está escrevendo…</p>' : "");
     $("conversa-log").scrollTop = $("conversa-log").scrollHeight || 0;
   }
@@ -825,7 +961,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   });
   $("conversa-log").addEventListener("click", event => {
     const b = event.target.closest("[data-ouvir]");
-    if (b) speak(chat.msgs[Number(b.dataset.ouvir)]?.texto || "", true);
+    if (b) speak(chat.msgs[Number(b.dataset.ouvir)]?.texto || "", true, b, "Parar", "Ouvir");
   });
   $("conversa-escrever").onclick = () => modoLivre("Escreva do seu jeito. O que você já contou na conversa está aqui.", true);
   $("voltar-conversa").onclick = () => {

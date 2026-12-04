@@ -735,6 +735,7 @@ blockquote { white-space: pre-wrap; margin: .65rem 0; padding: .4rem .7rem; bord
 .queue-card { border-top: 1px solid var(--line); border-left: 4px solid var(--priority, var(--control-line)); padding: .65rem .75rem; }
 .queue-card-top a, #tele-revisar { display: inline-flex; align-items: center; min-height: 48px; }
 .queue-card-top h3 { margin: 0; }
+.followup-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem 1rem; margin: .45rem 0 .65rem; }
 .followup-markers { display: flex; flex-wrap: wrap; gap: .3rem .4rem; margin: .35rem 0 .55rem; }
 .followup-reminder {
   display: flex;
@@ -749,6 +750,7 @@ blockquote { white-space: pre-wrap; margin: .65rem 0; padding: .4rem .7rem; bord
   background: var(--paper);
 }
 .followup-reminder-status { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .45rem; }
+.followup-reminder-hint { flex: 1 0 100%; }
 .followup-reminder button { font-size: var(--size-small); }
 .checkin-actions, .follow-detail { margin-top: .55rem; }
 .checkin-actions button { font-size: var(--size-small); }
@@ -805,8 +807,9 @@ dialog::backdrop { background: #202827aa; }
 }
 
 @media (max-width: 480px) {
+  .session-chip { margin-left: 0; }
   .chat-form { grid-template-columns: minmax(0, 1fr); }
-  .chat-form button, .followup-reminder button { width: 100%; }
+  .chat-form button, .followup-reminder button, .rpc-ident-acoes .button { width: 100%; }
   .data-list > div { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
 }
 
@@ -831,6 +834,8 @@ dialog::backdrop { background: #202827aa; }
 /* Link do paciente: orientação aprovada e acompanhamento */
 .care-link { margin: 1.5rem 0; padding: 1rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .care-link p { margin-top: 0; }
+.care-link-actions { display: grid; gap: .5rem; margin-top: .5rem; }
+.demo-case-note { margin: .5rem 0 .75rem; }
 .care-text { margin: 1rem 0; padding-left: 1rem; border-left: 4px solid var(--brand); border-radius: 0; }
 .care-text p { margin: 0 0 .75rem; font-size: var(--size-base); line-height: 1.55; }
 #cuidado-alerta:empty { display: none; }
@@ -1008,8 +1013,11 @@ dialog::backdrop { background: #202827aa; }
 .rpc-ident { border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: var(--radius-panel); padding: .6rem .8rem; margin: .5rem 0 .8rem; background: var(--soft); }
 .rpc-ident.is-empty { background: var(--paper); border-left-color: var(--control-line); padding: .45rem .75rem; }
 .rpc-ident-linha { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; margin: .2rem 0; }
+.rpc-ident-acoes { display: flex; flex-wrap: wrap; gap: .5rem; margin: .45rem 0 .35rem; }
 .rpc-ident-nome { font-size: 1.1rem; }
 .rpc-ident .button { min-height: 44px; padding: .4rem .85rem; }
+.rpc-ident .rpc-ident-preferred { background: var(--brand); color: var(--white); border-color: var(--brand); }
+.rpc-ident .rpc-ident-preferred:hover { background: var(--ink); border-color: var(--ink); }
 
 /* === teleconsulta e videochamada === */
 .vc-panel-head {
@@ -1074,6 +1082,7 @@ dialog::backdrop { background: #202827aa; }
 }
 .vc-rec-timer[hidden] { display: none; }
 .vc-intro-hint { margin-bottom: .45rem; }
+.video-panel[data-sala-aberta="true"] .vc-intro-hint { display: none; }
 .vc-main-actions { margin-top: .35rem; margin-bottom: .45rem; }
 .vc-btn-end {
   background: var(--emergency);
@@ -1125,6 +1134,22 @@ dialog::backdrop { background: #202827aa; }
   gap: .35rem .6rem;
   margin-bottom: .3rem;
 }
+.vc-consent-head:last-child,
+.vc-consent-box:has(#consulta-concordancia-corpo[hidden]) .vc-consent-head {
+  margin-bottom: 0;
+}
+.vc-consent-head-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .45rem;
+}
+.vc-consent-toggle {
+  min-height: 44px;
+  padding: .2rem .45rem;
+  font-size: var(--size-small);
+}
+.vc-consent-toggle[hidden], #consulta-concordancia-corpo[hidden] { display: none; }
 .vc-consent-box h3 { margin: 0; font-size: var(--size-base); }
 .vc-consent-question { margin: 0 0 .45rem; }
 .vc-consent-footnote { margin: .35rem 0 0; }
@@ -1189,6 +1214,8 @@ dialog::backdrop { background: #202827aa; }
 .vc-progress-box h3 { margin: 0 0 .35rem; font-size: var(--size-base); }
 .vc-progress-steps { margin: .35rem 0 .45rem; }
 .vc-progress-box .feedback { margin: 0; }
+.vc-progress-actions { margin-top: .5rem; }
+.vc-progress-actions:has(button[hidden]) { margin-top: 0; }
 
 /* Cockpit do médico na teleconsulta (1366×768): vídeo + transcrição + resumo pré-consulta visíveis juntos. */
 .tele-cockpit {
@@ -1226,8 +1253,8 @@ dialog::backdrop { background: #202827aa; }
   }
   body[data-page="teleconsulta"] .vc-stage {
     aspect-ratio: auto;
-    height: clamp(200px, 31dvh, 290px);
-    min-height: 195px;
+    height: clamp(195px, 31dvh, 275px);
+    min-height: 190px;
   }
   body[data-page="teleconsulta"] .vc-btn {
     min-height: 44px;
@@ -1238,9 +1265,13 @@ dialog::backdrop { background: #202827aa; }
     padding: .35rem .6rem;
     font-size: var(--size-small);
   }
+  body[data-page="teleconsulta"] .vc-consent-box {
+    margin: .45rem 0 0;
+    padding: .55rem .75rem;
+  }
   body[data-page="teleconsulta"] .tele-cockpit-rpc .rpc-panel {
-    padding: .7rem .85rem;
-    max-height: calc(100dvh - 8.2rem);
+    padding: .65rem .8rem;
+    max-height: calc(100dvh - 9.2rem);
     overflow-y: auto;
   }
   body[data-page="teleconsulta"] .tele-cockpit-rpc .rpc-head {
@@ -1395,22 +1426,42 @@ dialog::backdrop { background: #202827aa; }
 }
 .rc-turn.is-medico { border-left-color: var(--brand); background: var(--soft); }
 .rc-turn.is-paciente { border-left-color: var(--blue); background: var(--white); }
-.vc-wait-box { margin: .6rem 0; padding: .75rem .9rem; border: 2px solid var(--amber); border-radius: 10px; background: var(--amber-paper); color: var(--amber-ink); }
+.vc-wait-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem .85rem;
+  margin: .5rem 0;
+  padding: .65rem .85rem;
+  border: 2px solid var(--amber);
+  border-left-width: 5px;
+  border-radius: var(--radius-panel);
+  background: var(--amber-paper);
+  color: var(--amber-ink);
+}
 .vc-wait-box[hidden] { display: none; }
-.vc-wait-box p { margin: 0 0 .5rem; }
+.vc-wait-box p { margin: 0; flex: 1 1 14rem; }
+.vc-wait-box button { flex: 0 0 auto; min-height: 46px; }
+.vc-wait-patient { display: block; margin: .75rem 0; }
 .rc-turn.is-focus { outline: 3px solid var(--amber-ink); outline-offset: 2px; }
 .vc-progress-steps li.is-done::before { content: "✓ "; font-weight: 700; }
 .rc-turn-meta { display: block; font-size: var(--size-small); color: var(--muted); margin-bottom: .15rem; }
 
 /* Aviso pós-consulta no celular do paciente (A5) */
 .vc-pos-consulta {
-  margin: .65rem 0;
-  padding: .75rem .85rem;
-  border: 1px solid var(--brand);
-  border-left: 4px solid var(--brand);
-  border-radius: var(--radius);
+  margin: .75rem 0 1rem;
+  padding: .85rem 1rem;
+  border: 2px solid var(--brand);
+  border-left-width: 5px;
+  border-radius: var(--radius-panel);
   background: var(--soft);
   color: var(--ink);
+  font-weight: 700;
+}
+.vc-pos-consulta.is-arrived {
+  background: var(--white);
+  color: var(--brand);
 }
 .vc-pos-consulta[hidden] { display: none; }
 .vc-pos-consulta p { margin: 0; }
@@ -1509,10 +1560,11 @@ dialog::backdrop { background: #202827aa; }
   left: 0;
   right: 0;
   bottom: 0;
-  padding: .15rem .35rem;
+  padding: .18rem .35rem;
   background: #162020dd;
   color: var(--white);
-  font-size: .75rem;
+  font-size: .8125rem;
+  line-height: 1.2;
   font-weight: 700;
   text-align: center;
 }

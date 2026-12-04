@@ -29,14 +29,20 @@
     <section id="cuidado-video" class="panel patient-step" aria-labelledby="video-titulo" hidden>
       <div class="vc-panel-head">
         <h2 id="video-titulo" tabindex="-1">Consulta por vídeo</h2>
-        <span id="video-transcricao-badge" class="vc-transcricao-badge" role="status" aria-live="polite" hidden><span class="vc-dot" aria-hidden="true"></span><span>Transcrição ligada</span></span>
+        <span id="video-transcricao-badge" class="vc-transcricao-badge" hidden><span class="vc-dot" aria-hidden="true"></span><span>Transcrição ligada</span></span>
       </div>
-      <p class="lead">O médico abriu a sala. Toque no botão abaixo: você entra na sala de espera e o médico chama você.</p>
+      <p id="video-transcricao-anuncio" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+      <p class="lead">O médico abriu a sala. Toque no botão abaixo para entrar na sala de espera e aguardar o médico chamar você.</p>
       <p>O celular vai pedir para usar a câmera e o microfone. Toque em <strong>Permitir</strong>. O vídeo não é gravado.</p>
-      <details class="vc-perm-help">
-        <summary>E se eu negar a câmera ou o microfone sem querer?</summary>
-        <p class="small">Toque no ícone de cadeado ou configurações perto do endereço lá em cima da tela, libere a Câmera e o Microfone e toque de novo em Entrar. Se não conseguir, a equipe da UBS fala com você por telefone.</p>
-      </details>
+      <button id="video-entrar" type="button" class="full">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h12v10H3zm12 4 6-4v10l-6-4"/></svg><span id="video-entrar-texto">Entrar na consulta por vídeo</span>
+      </button>
+      <div id="video-espera-box" class="vc-wait-box vc-wait-patient" role="status" aria-live="polite" hidden>
+        <p><strong>Você está na sala de espera.</strong> O médico vai chamar você em instantes. Deixe esta tela aberta.</p>
+      </div>
+      <button id="video-sair" type="button" class="secondary full" hidden>Sair da consulta</button>
+      <p id="video-status" class="feedback" role="status" aria-live="polite"></p>
+      <div id="video-palco"></div>
       <div id="video-concordancia" class="vc-consent-box">
         <h3 id="video-concordancia-titulo">Passar a fala para texto</h3>
         <p>O áudio desta consulta será transformado em texto para o médico. O áudio não é guardado. Você concorda?</p>
@@ -47,18 +53,20 @@
         <p id="video-concordancia-status" class="feedback" role="status" aria-live="polite"></p>
         <p class="small muted">Se você não concordar, a consulta por vídeo acontece normalmente, só sem gravar o áudio.</p>
       </div>
-      <button id="video-entrar" type="button" class="full">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h12v10H3zm12 4 6-4v10l-6-4"/></svg>Entrar na consulta por vídeo
-      </button>
-      <button id="video-sair" type="button" class="secondary full" hidden>Sair da consulta</button>
-      <p id="video-status" class="feedback" role="status" aria-live="polite"></p>
-      <div id="video-palco"></div>
+      <details class="vc-perm-help">
+        <summary>E se eu negar a câmera ou o microfone sem querer?</summary>
+        <p class="small">Toque no ícone de cadeado ou configurações perto do endereço lá em cima da tela, libere a Câmera e o Microfone e toque de novo em Entrar. Se não conseguir, fale com a UBS para combinar por telefone.</p>
+      </details>
       <details id="video-alt-jitsi" class="vc-alt-jitsi">
         <summary>Não conseguiu abrir o vídeo? Outras opções</summary>
-        <p class="small muted">Se o vídeo principal não conectar neste aparelho, você pode tentar a sala alternativa (Jitsi). Se ainda não funcionar, a equipe da UBS fala com você por telefone.</p>
+        <p class="small muted">Se o vídeo principal não conectar neste aparelho, você pode tentar a sala alternativa (Jitsi). Se ainda não funcionar, fale com a UBS para combinar o atendimento por telefone.</p>
         <button id="video-usar-jitsi" type="button" class="secondary full">Usar Jitsi</button>
       </details>
     </section>
+
+    <div id="cuidado-pos-consulta" class="vc-pos-consulta" role="status" aria-live="polite" hidden>
+      <p id="cuidado-pos-consulta-texto"></p>
+    </div>
 
     <section id="cuidado-estado" class="panel patient-step" aria-labelledby="estado-titulo" hidden>
       <h2 id="estado-titulo" tabindex="-1">A equipe está conferindo</h2>

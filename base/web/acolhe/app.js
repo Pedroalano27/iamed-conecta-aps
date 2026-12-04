@@ -409,13 +409,22 @@
     const nascDate = id.nascimento ? new Date(`${id.nascimento}T12:00:00`) : null;
     const nasc = nascDate && !Number.isNaN(nascDate.getTime()) ? nascDate.toLocaleDateString("pt-BR") : "";
     const texto = "Olá! Aqui é a equipe da sua UBS. Recebemos o seu acolhimento pelo AcolheAPS e queremos falar com você sobre o atendimento.";
-    const zap = id.celular ? `<a class="button secondary" target="_blank" rel="noopener noreferrer" href="https://wa.me/55${encodeURIComponent(id.celular)}?text=${encodeURIComponent(texto)}">Abrir WhatsApp<span class="sr-only"> (abre em nova aba)</span></a>` : "";
-    const mail = id.email ? `<a class="button secondary" href="mailto:${encodeURIComponent(id.email)}?subject=${encodeURIComponent("Sua UBS · atendimento")}&body=${encodeURIComponent(texto)}">Escrever e-mail</a>` : "";
+    const celularDigitos = String(id.celular || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+    const prefZap = id.canal === "whatsapp";
+    const prefMail = id.canal === "email";
+    const nomeAria = id.nome ? ` para ${id.nome}` : "";
+    const zap = celularDigitos
+      ? `<a class="button ${prefZap ? "rpc-ident-preferred" : "secondary"}" target="_blank" rel="noopener noreferrer" aria-label="${esc(`Abrir WhatsApp${nomeAria}${prefZap ? " (canal preferido)" : ""} (abre em nova aba)`)}" href="https://wa.me/55${encodeURIComponent(celularDigitos)}?text=${encodeURIComponent(texto)}">${prefZap ? "Abrir WhatsApp (preferido)" : "Abrir WhatsApp"}<span class="sr-only"> (abre em nova aba)</span></a>`
+      : "";
+    const mail = id.email
+      ? `<a class="button ${prefMail ? "rpc-ident-preferred" : "secondary"}" aria-label="${esc(`Escrever e-mail${nomeAria}${prefMail ? " (canal preferido)" : ""}`)}" href="mailto:${encodeURIComponent(id.email)}?subject=${encodeURIComponent("Sua UBS · atendimento")}&body=${encodeURIComponent(texto)}">${prefMail ? "Escrever e-mail (preferido)" : "Escrever e-mail"}</a>`
+      : "";
     const contato = [id.celular_formatado, id.email].filter(Boolean).join(" · ");
     const idadeText = id.idade != null ? `${id.idade} anos${nasc ? ` (nasc. ${nasc})` : ""}` : (nasc ? `Nasc. ${nasc}` : "");
     return `<div class="rpc-ident-linha"><strong class="rpc-ident-nome">${esc(id.nome || "Nome não informado")}</strong>${idadeText ? `<span>${esc(idadeText)}</span>` : ""}${id.sexo_rotulo ? `<span>${esc(id.sexo_rotulo)}</span>` : ""}${id.quem_rotulo ? `<span>Preenchido por: ${esc(id.quem_rotulo)}</span>` : ""}</div>`
       + (id.menor_de_idade ? '<p class="warning small"><strong>Menor de 18 anos.</strong> O fluxo foi pensado para adultos: a equipe confere a conduta.</p>' : "")
-      + `<div class="rpc-ident-linha">${contato ? `<span>Contato: ${esc(contato)}</span>` : ""}${id.canal_rotulo ? `<span>Prefere: <strong>${esc(id.canal_rotulo)}</strong></span>` : ""}${zap}${mail}</div>`
+      + `<div class="rpc-ident-linha">${contato ? `<span>Contato: ${esc(contato)}</span>` : ""}${id.canal_rotulo ? `<span>Prefere: <strong>${esc(id.canal_rotulo)}</strong></span>` : ""}</div>`
+      + (zap || mail ? `<div class="rpc-ident-acoes">${zap}${mail}</div>` : "")
       + '<p class="small muted">Visível só para a equipe. Os botões abrem o seu aplicativo com um texto pronto; nada é enviado automaticamente.</p>';
   }
 
@@ -649,7 +658,12 @@
     return (item.fatos || []).length ? `<ol class="history-list">${item.fatos.map(f => `<li><strong>${esc(item.extracao?.campos?.find(c => c.id === f.campo)?.rotulo || ({ pa: "Pressão arterial", ultima_consulta_presencial: "Última consulta presencial" })[f.campo] || f.campo.replaceAll("_", " "))}</strong><p>${esc(actions[f.acao] || f.acao)}${f.valor == null ? "" : `: ${esc(states[f.valor] || f.valor)}`}</p><p class="small">${esc(f.rotulo || "Autoria não informada")} · ${esc(dateText(f.quando))}</p></li>`).join("")}</ol>` : '<p class="small muted">Nenhuma confirmação factual registrada.</p>';
   }
   function warningsHTML(warnings = []) {
-    return warnings.map((w) => `<div class="warning"><strong>${w.tipo === "pedido_dose_recusado" ? "Pedido de dose recusado" : "Atenção"}</strong><p>${esc(w.mensagem)}</p></div>`).join("");
+    const titles = {
+      pedido_dose_recusado: "Pedido de dose recusado",
+      alarme_contradito: "Alarme contradito entre formulário e relato",
+      fora_escopo: "Pedido fora do escopo do acolhimento"
+    };
+    return warnings.map((w) => `<div class="warning"><strong>${esc(titles[w.tipo] || "Atenção")}</strong><p>${esc(w.mensagem)}</p></div>`).join("");
   }
   function iaWarning(item) {
     if (item.ia_em_andamento) return `<div class="warning"><strong>A IA ainda está lendo o relato</strong><p>O "Ligue 192" já foi mostrado ao paciente. Atualize em instantes para ver os fatos extraídos.</p></div>`;
@@ -684,6 +698,7 @@
   function entrar(mensagem) {
     if (loginPromise) return loginPromise;
     loginPromise = (async () => {
+      const hasActiveSession = Boolean(sessaoAtual()?.token);
       const { ubs: ubsList, padrao: ubsPadrao } = await loadUbsOptions();
       return new Promise((resolve) => {
         const d = document.createElement("dialog");
@@ -692,47 +707,77 @@
         d.setAttribute("aria-labelledby", "login-titulo");
         d.setAttribute("aria-describedby", "login-descricao");
         const padrao = page === "teleconsulta" ? "medico" : "enfermeiro";
-        d.innerHTML = `<form class="login-form"><h2 id="login-titulo">Entrar como equipe</h2><p id="login-descricao" class="small">${esc(mensagem || "Esta tela é só para a equipe da UBS. Se você é paciente, volte para o início.")}</p><p class="small muted">Demonstração: unidades e perfis fictícios com PIN de teste. Num piloto, o login é o do município.</p><label for="login-ubs">UBS</label><select id="login-ubs">${ubsList.map((u) => `<option value="${esc(u)}"${u === ubsPadrao ? " selected" : ""}>${esc(u)}</option>`).join("")}</select><label for="login-perfil">Perfil</label><select id="login-perfil">${[["enfermeiro", "Enfermagem"], ["medico", "Médico(a)"], ["acs", "ACS"]].map(([v, l]) => `<option value="${v}"${v === padrao ? " selected" : ""}>${l}</option>`).join("")}</select><label for="login-pin">PIN</label><input id="login-pin" type="password" inputmode="numeric" autocomplete="off" required><p class="small login-erro" role="alert"></p><div class="modal-actions"><button type="submit" id="login-entrar" class="button">Entrar</button><a class="button secondary" href="index.html">Voltar para o início</a></div></form>`;
+        const exitAction = hasActiveSession
+          ? '<button type="button" id="login-cancelar" class="secondary">Cancelar</button>'
+          : '<a class="button secondary" href="index.html">Voltar para o início</a>';
+        d.innerHTML = `<form class="login-form" novalidate><h2 id="login-titulo">Entrar como equipe</h2><p id="login-descricao" class="small">${esc(mensagem || "Esta tela é só para a equipe da UBS. Se você é paciente, volte para o início.")}</p><p class="small muted">Demonstração: unidades e perfis fictícios com PIN de teste. Num piloto, o login é o do município.</p><label for="login-ubs">UBS</label><select id="login-ubs">${ubsList.map((u) => `<option value="${esc(u)}"${u === ubsPadrao ? " selected" : ""}>${esc(u)}</option>`).join("")}</select><label for="login-perfil">Perfil</label><select id="login-perfil">${[["enfermeiro", "Enfermagem"], ["medico", "Médico(a)"], ["acs", "ACS"]].map(([v, l]) => `<option value="${v}"${v === padrao ? " selected" : ""}>${l}</option>`).join("")}</select><label for="login-pin">PIN</label><input id="login-pin" type="password" inputmode="numeric" autocomplete="off" aria-describedby="login-erro" required><p id="login-erro" class="small login-erro" role="alert"></p><div class="modal-actions"><button type="submit" id="login-entrar" class="button">Entrar</button>${exitAction}</div></form>`;
         document.body.append(d);
-        d.addEventListener("cancel", (ev) => ev.preventDefault());
+        let settled = false;
+        const finish = (value) => {
+          if (settled) return;
+          settled = true;
+          d.close();
+          d.remove();
+          resolve(value);
+        };
+        d.addEventListener("cancel", (ev) => {
+          ev.preventDefault();
+          if (hasActiveSession) finish(null);
+        });
+        d.querySelector("#login-cancelar")?.addEventListener("click", () => finish(null));
+        const pinInput = d.querySelector("#login-pin");
+        const errNode = d.querySelector("#login-erro");
+        pinInput.addEventListener("input", () => {
+          pinInput.removeAttribute("aria-invalid");
+          if (errNode.textContent) errNode.textContent = "";
+        });
         let sending = false;
         d.querySelector("form").addEventListener("submit", async (ev) => {
           ev.preventDefault();
           if (sending) return;
           const ubs = d.querySelector("#login-ubs");
           const perfil = d.querySelector("#login-perfil");
-          const pin = d.querySelector("#login-pin");
+          const pin = pinInput;
           const submit = d.querySelector("#login-entrar");
-          const err = d.querySelector(".login-erro");
+          const cancelBtn = d.querySelector("#login-cancelar");
+          const err = errNode;
           if (!pin.value.trim()) {
             err.textContent = "Digite o PIN para entrar.";
+            pin.setAttribute("aria-invalid", "true");
             pin.focus();
             return;
           }
           sending = true;
           err.textContent = "";
+          pin.removeAttribute("aria-invalid");
           ubs.disabled = true;
           perfil.disabled = true;
           pin.disabled = true;
           submit.disabled = true;
+          if (cancelBtn) cancelBtn.disabled = true;
+          submit.setAttribute("aria-busy", "true");
           submit.textContent = "Entrando…";
           try {
             const s = await apiOnce("/api/login", { perfil: perfil.value, pin: pin.value, ubs: ubs.value });
             sessionStorage.setItem(SESSAO_KEY, JSON.stringify(s));
-            d.close(); d.remove(); header(); resolve(s);
+            header();
+            finish(s);
           } catch (error) {
             err.textContent = error.message;
+            pin.setAttribute("aria-invalid", "true");
             ubs.disabled = false;
             perfil.disabled = false;
             pin.disabled = false;
             submit.disabled = false;
+            if (cancelBtn) cancelBtn.disabled = false;
+            submit.removeAttribute("aria-busy");
             submit.textContent = "Entrar";
             pin.value = "";
             pin.focus();
           } finally { sending = false; }
         });
         d.showModal();
-        d.querySelector("#login-pin").focus();
+        pinInput.focus();
       });
     })().finally(() => { loginPromise = null; });
     return loginPromise;
@@ -1092,7 +1137,7 @@
     if (!id) { await choose(); return; }
     feedback(messageId, "Carregando caso…");
     try { await load(await api(`/api/acolhe/${encodeURIComponent(id)}`)); feedback(messageId, ""); }
-    catch (error) { feedback(messageId, error.message, "error"); await choose(); }
+    catch (error) { feedback(messageId, error.message, "error"); $(messageId)?.focus?.(); await choose(); }
   }
 
   // Índices Python contam pontos Unicode; Array.from preserva posições mesmo com emoji.
@@ -1181,6 +1226,7 @@
       const extractedView = buildExtractedFieldsView(item);
       $("campos-extraidos").innerHTML = extractedView.html;
       if ($("detalhes-evidencias-resumo")) $("detalhes-evidencias-resumo").innerHTML = extractedView.summaryHTML;
+      feedback("relato-destaque-status", "");
       document.querySelectorAll("[data-evidence-index]").forEach((button) => button.addEventListener("click", () => {
         const field = fields[Number(button.dataset.evidenceIndex)];
         if (!field) return;
@@ -1190,9 +1236,14 @@
         if (first) {
           first.scrollIntoView({ block: "center", behavior: "auto" });
           $("relato-mascarado").focus({ preventScroll: true });
-          feedback("caso-mensagem", `Trecho de “${field.rotulo || field.id}” destacado no relato mascarado.`);
+          const msg = `Trecho de “${field.rotulo || field.id}” destacado no relato mascarado.`;
+          feedback("relato-destaque-status", msg, "success");
+          feedback("caso-mensagem", msg);
         } else {
-          feedback("caso-mensagem", "Este campo não tem posição válida no relato mascarado. Confira o texto manualmente.");
+          const msg = "Este campo não tem posição válida no relato mascarado. Confira o texto manualmente.";
+          feedback("relato-destaque-status", msg, "caution");
+          feedback("caso-mensagem", msg);
+          $("relato-destaque-status")?.scrollIntoView?.({ block: "nearest" });
         }
       }));
       const original = item.entrada || {};
@@ -1209,13 +1260,19 @@
       const updated = (item.historico || []).some((entry) => entry.de || entry.checkin === "piorou");
       $("comparacao").innerHTML = `<div><p>Só formulário</p>${badge(formPriority)}</div><div><p>${extraction ? "Com IA" : "Sem extração de IA"}${updated ? " · decisão atual" : ""}</p>${badge(decision.prioridade)}</div>${updated ? '<p class="comparison-note small muted">A decisão atual inclui as mudanças registradas no histórico.</p>' : ""}`;
       const tasks = decision.tarefas || [];
+      const session = sessaoAtual();
+      const isDoctor = session?.perfil === "medico";
       const teleHint = decision.ligar_192
         ? "Caso com sinal de alarme (192): teleconsulta não se aplica."
         : decision.elegivel_teleconsulta
           ? "Elegível para teleconsulta pela regra atual."
           : "Não elegível para teleconsulta pela regra atual (atendimento presencial).";
-      $("tarefas-acs").innerHTML = `<div class="case-tele-action"><a class="button ${decision.elegivel_teleconsulta ? "" : "secondary"}" href="${esc(caseURL("teleconsulta", item.id))}">${decision.elegivel_teleconsulta ? "Abrir teleconsulta e orientações" : "Abrir painel de teleconsulta"}</a><p class="small muted">${esc(teleHint)}</p></div><h4 class="case-sub-title">Tarefas da equipe</h4>${tasks.length ? `<ul class="reasons">${tasks.map((task) => `<li><strong>${esc(task.tarefa)}</strong>${task.detalhe ? `<br>${esc(task.detalhe)}` : ""}<span class="source">Para: ${esc(task.para || "ACS")}</span></li>`).join("")}</ul>` : '<p class="small muted">Nenhuma tarefa pendente.</p>'}`;
-      const session = sessaoAtual();
+      const teleRoleHint = isDoctor ? "" : " Acesso exclusivo do perfil médico(a).";
+      const teleBtnClass = isDoctor && decision.elegivel_teleconsulta ? "" : "secondary";
+      const teleBtnLabel = isDoctor
+        ? (decision.elegivel_teleconsulta ? "Abrir teleconsulta e orientações" : "Abrir painel de teleconsulta")
+        : "Área médica: teleconsulta e orientações";
+      $("tarefas-acs").innerHTML = `<div class="case-tele-action"><a class="button ${teleBtnClass}" href="${esc(caseURL("teleconsulta", item.id))}">${esc(teleBtnLabel)}</a><p class="small muted">${esc(teleHint + teleRoleHint)}</p></div><h4 class="case-sub-title">Tarefas da equipe</h4>${tasks.length ? `<ul class="reasons">${tasks.map((task) => `<li><strong>${esc(task.tarefa)}</strong>${task.detalhe ? `<br>${esc(task.detalhe)}` : ""}<span class="source">Para: ${esc(task.para || "ACS")}</span></li>`).join("")}</ul>` : '<p class="small muted">Nenhuma tarefa pendente.</p>'}`;
       const mayLower = ["enfermeiro", "medico"].includes(session?.perfil);
       if ($("pec-painel")) $("pec-painel").hidden = !mayLower;
       if ($("pec-copia-manual")) $("pec-copia-manual").hidden = true;
@@ -1385,11 +1442,21 @@
   async function initFollowup() {
     let loading = false;
     let auditLoading = false;
+    let allItems = [];
+    let lastUpdated = "";
     let itemMap = new Map();
     const results = new Map();
     const reminderState = new Map();
     const reminderResults = new Map();
     const pendingCards = new Set();
+    const filterSelect = $("acompanhar-filtro");
+    const searchInput = $("acompanhar-busca");
+    const normSearch = (value) => String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const isOverdue = (item) => {
+      const agenda = item?.checkin_agendado;
+      return !!(agenda && (agenda.sem_resposta || (!agenda.respondido && agenda.quando && !Number.isNaN(new Date(agenda.quando).getTime()) && new Date(agenda.quando).getTime() <= Date.now())));
+    };
+    const needsAttention = (item) => item?.ultimo_checkin?.resposta === "piorou" || isOverdue(item);
     // Extrai só o booleano de avisos ligados e a data do último envio: nunca retém nem exibe endpoint/keys do push.
     function extractReminderState(detail) {
       if (!detail || typeof detail !== "object") return { known: false, ativo: false, enviadoEm: null };
@@ -1404,18 +1471,70 @@
       if (!state?.known) return '<span class="queue-marker">Avisos ligados: não verificado</span>';
       const label = state.ativo ? "Avisos ligados: sim" : "Avisos ligados: não";
       const sent = state.enviadoEm ? ` <span class="small muted">· Último envio: ${esc(dateText(state.enviadoEm))}</span>` : "";
-      return `<span class="queue-marker${state.ativo ? " neutro" : ""}" data-reminder-state>${esc(label)}</span>${sent}`;
+      const note = !state.ativo ? '<span class="small muted followup-reminder-hint">O paciente ainda não ativou avisos no link do atendimento.</span>' : "";
+      return `<span class="queue-marker${state.ativo ? " neutro" : ""}" data-reminder-state>${esc(label)}</span>${sent}${note}`;
     }
     function followupMarkersHTML(item) {
-      const agenda = item.checkin_agendado;
       const ultimo = item.ultimo_checkin;
-      const atrasado = !!(agenda && (agenda.sem_resposta || (!agenda.respondido && agenda.quando && !Number.isNaN(new Date(agenda.quando).getTime()) && new Date(agenda.quando).getTime() <= Date.now())));
+      const atrasado = isOverdue(item);
+      const menor18 = item.paciente?.idade != null && Number(item.paciente.idade) < 18;
       const tags = [
         [ultimo?.resposta === "piorou", "critico", "Check-in: piorou"],
         [atrasado, "critico", "Check-in atrasado (busca ativa)"],
+        [menor18, "atencao", "Menor de 18 anos"],
         [item.barreira, "atencao", item.barreira && `Barreira: ${item.barreira}`]
       ].filter(([show]) => show).map(([, tone, text]) => `<span class="queue-marker ${tone}">${esc(text)}</span>`).join("");
       return tags ? `<div class="followup-markers">${tags}</div>` : "";
+    }
+    function matchesFollowup(item, filter, query) {
+      if (filter === "atencao" && !needsAttention(item)) return false;
+      const rem = reminderState.get(item.id);
+      if (filter === "avisos_sim" && !rem?.ativo) return false;
+      if (filter === "avisos_nao" && (!rem?.known || rem.ativo)) return false;
+      if (!query) return true;
+      const cleanTerm = query.replace(/^#/, "");
+      const haystack = normSearch([
+        item.id,
+        `#${item.id}`,
+        item.paciente?.nome,
+        item.paciente?.sexo_rotulo,
+        places[item.local],
+        authors[item.quem_preenche],
+        item.barreira
+      ].filter(Boolean).join(" "));
+      return haystack.includes(query) || (cleanTerm && haystack.includes(cleanTerm));
+    }
+    function renderCases(focusCaseId = null) {
+      const listNode = $("acompanhamento-lista");
+      const filter = filterSelect?.value || "";
+      const query = normSearch(searchInput?.value);
+      const hasFilter = Boolean(filter || query);
+      const visible = allItems.filter((item) => matchesFollowup(item, filter, query));
+      itemMap = new Map(visible.map((item, index) => [String(index), item]));
+      if (visible.length) {
+        listNode.innerHTML = visible.map((item, index) => {
+          const rem = reminderState.get(item.id) || { known: false, ativo: false, enviadoEm: null };
+          const remRes = reminderResults.get(item.id);
+          const pessoa = item.paciente || {};
+          const identity = [pessoa.nome ? `${pessoa.nome} · #${item.id}` : `Caso #${item.id}`, pessoa.idade == null ? "" : `${pessoa.idade} anos`, pessoa.sexo_rotulo || ""].filter(Boolean).join(", ");
+          return `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a data-followup-case="${esc(item.id)}" href="${esc(caseURL("caso", item.id))}">${esc(identity)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local || "Local a definir")} · ${esc(authors[item.quem_preenche] || item.quem_preenche || "Não informado")} · ${item.status === "revisado" ? "Revisado" : "Aguardando revisão"}</p>${followupMarkersHTML(item)}${agendaHTML(item)}<div class="followup-reminder"><div class="followup-reminder-status" data-reminder-info>${reminderBadgeHTML(rem)}</div><button type="button" class="secondary" data-send-reminder="true">Enviar lembrete ao celular</button></div><p class="feedback${remRes?.type ? ` ${remRes.type}` : ""}" data-reminder-result role="status" aria-live="polite">${esc(remRes?.text || "")}</p>${(item.tarefas || []).length ? `<details class="follow-tasks"><summary>Últimas tarefas (${item.tarefas.length})</summary><ul class="reasons">${item.tarefas.map(t => `<li><strong>${esc(t.tarefa)}</strong><span class="source">Para: ${esc(t.para || "equipe")}</span></li>`).join("")}</ul></details>` : ""}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do retorno (opcional)</label><input id="detalhe-${index}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Registrar retorno por telefone ou visita do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`;
+        }).join("");
+      } else if (hasFilter && allItems.length) {
+        listNode.innerHTML = '<div class="empty"><h3>Nenhum caso encontrado com estes filtros</h3><p>Altere a busca ou limpe os filtros para ver todos os casos em acompanhamento.</p><button type="button" class="secondary" data-clear-followup-filter="true">Limpar filtros</button></div>';
+      } else {
+        listNode.innerHTML = '<div class="empty"><h3>Nenhum caso para acompanhar</h3><p>Crie um acolhimento ou carregue os quatro exemplos na página inicial.</p><a class="button secondary" href="index.html">Ir para o início</a></div>';
+      }
+      if (lastUpdated) {
+        const atencaoCount = allItems.filter(needsAttention).length;
+        const countSummary = hasFilter
+          ? `Exibindo ${visible.length} de ${allItems.length} caso(s)`
+          : `${allItems.length} caso(s)${atencaoCount ? ` (${atencaoCount} precisa(m) de atenção)` : ""}`;
+        feedback("acompanhar-mensagem", `${countSummary}. Atualizado às ${lastUpdated}. As respostas do paciente pelo link entram sozinhas; use os botões para enviar lembrete ou registrar retorno.`);
+      }
+      if (focusCaseId != null) {
+        const target = listNode.querySelector?.(`[data-followup-case="${focusCaseId}"]`);
+        target?.focus?.({ preventScroll: true });
+      }
     }
     async function audit() {
       if (auditLoading) return;
@@ -1443,10 +1562,10 @@
         auditLoading = false;
         $("atualizar-auditoria").disabled = false;
         $("atualizar-auditoria").removeAttribute("aria-busy");
-        $("atualizar-auditoria").textContent = "Atualizar";
+        $("atualizar-auditoria").textContent = "Atualizar agora";
       }
     }
-    async function loadCases(manual = false) {
+    async function loadCases(manual = false, focusCaseId = null) {
       if (loading) return;
       loading = true;
       const refreshBtn = $("atualizar-acompanhamento");
@@ -1476,18 +1595,12 @@
             reminderState.set(item.id, extractReminderState(item));
           }
         });
-        itemMap = new Map(items.map((item, index) => [String(index), item]));
-        listNode.innerHTML = items.length ? items.map((item, index) => {
-          const rem = reminderState.get(item.id) || { known: false, ativo: false, enviadoEm: null };
-          const remRes = reminderResults.get(item.id);
-          const pessoa = item.paciente || {};
-          const identity = [pessoa.nome ? `${pessoa.nome} · #${item.id}` : `Caso #${item.id}`, pessoa.idade == null ? "" : `${pessoa.idade} anos`, pessoa.sexo_rotulo || ""].filter(Boolean).join(", ");
-          return `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a href="${esc(caseURL("caso", item.id))}">${esc(identity)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local || "Local a definir")} · ${esc(authors[item.quem_preenche] || item.quem_preenche || "Não informado")} · ${item.status === "revisado" ? "Revisado" : "Aguardando revisão"}</p>${followupMarkersHTML(item)}${agendaHTML(item)}<div class="followup-reminder"><div class="followup-reminder-status" data-reminder-info>${reminderBadgeHTML(rem)}</div><button type="button" class="secondary" data-send-reminder="true">Enviar lembrete ao celular</button></div><p class="feedback${remRes?.type ? ` ${remRes.type}` : ""}" data-reminder-result role="status" aria-live="polite">${esc(remRes?.text || "")}</p>${(item.tarefas || []).length ? `<details class="follow-tasks"><summary>Últimas tarefas (${item.tarefas.length})</summary><ul class="reasons">${item.tarefas.map(t => `<li><strong>${esc(t.tarefa)}</strong><span class="source">Para: ${esc(t.para || "equipe")}</span></li>`).join("")}</ul></details>` : ""}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do retorno (opcional)</label><input id="detalhe-${index}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Registrar retorno por telefone ou visita do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`;
-        }).join("") : '<div class="empty"><h3>Nenhum caso para acompanhar</h3><p>Crie um acolhimento ou carregue os quatro exemplos na página inicial.</p><a class="button secondary" href="index.html">Ir para o início</a></div>';
-        feedback("acompanhar-mensagem", `${items.length} caso(s). Atualizado às ${new Date().toLocaleTimeString("pt-BR")}. As respostas do paciente pelo link entram sozinhas; use os botões para enviar lembrete ou registrar retorno.`);
+        allItems = items;
+        lastUpdated = new Date().toLocaleTimeString("pt-BR");
+        renderCases(focusCaseId);
       } catch (error) {
-        feedback("acompanhar-mensagem", `${error.message} ${itemMap.size ? "Os dados abaixo são da última atualização bem-sucedida." : "Use Atualizar agora para tentar novamente."}`, "error");
-        if (!itemMap.size) {
+        feedback("acompanhar-mensagem", `${error.message} ${allItems.length ? "Os dados abaixo são da última atualização bem-sucedida." : "Use Atualizar agora para tentar novamente."}`, "error");
+        if (!allItems.length) {
           listNode.innerHTML = '<div class="empty"><h3>Não foi possível carregar os casos</h3><p>Confira a conexão e tente atualizar novamente.</p><button type="button" class="secondary" data-retry-followup="true">Tentar novamente</button></div>';
         }
         if (manual) $("acompanhar-mensagem")?.focus?.();
@@ -1500,6 +1613,13 @@
       }
     }
     $("acompanhamento-lista").addEventListener("click", async (event) => {
+      if (event.target?.closest?.("[data-clear-followup-filter]")) {
+        if (filterSelect) filterSelect.value = "";
+        if (searchInput) searchInput.value = "";
+        renderCases();
+        filterSelect?.focus?.();
+        return;
+      }
       if (event.target?.closest?.("[data-retry-followup]")) {
         await loadCases(true);
         await audit();
@@ -1576,7 +1696,7 @@
           card.querySelector(".badge").outerHTML = badge("prioritario");
         }
         await audit();
-        if (result.acao !== "segue_acompanhamento") { pendingCards.delete(item.id); await loadCases(); }  // tarefas e local novos aparecem sem F5
+        if (result.acao !== "segue_acompanhamento") { pendingCards.delete(item.id); await loadCases(false, item.id); }  // tarefas e local novos aparecem sem F5, preservando o foco
       } catch (error) { resultNode.className = "feedback error"; resultNode.textContent = error.message; }
       finally {
         pendingCards.delete(item.id);
@@ -1584,6 +1704,8 @@
         $("atualizar-acompanhamento").disabled = pendingCards.size > 0;
       }
     });
+    filterSelect?.addEventListener("change", () => renderCases());
+    searchInput?.addEventListener("input", () => renderCases());
     $("atualizar-acompanhamento").addEventListener("click", async () => {
       if (pendingCards.size) return;
       await loadCases(true);

@@ -169,8 +169,9 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       return;
     }
     if (event.target?.closest?.("[data-switch-profile]") && entrar) {
-      await entrar("Entre com perfil de enfermagem ou médico(a) para ver o Painel da UBS.");
-      await carregar(true);
+      const nextSession = await entrar("Entre com perfil de enfermagem ou médico(a) para ver o Painel da UBS.");
+      if (nextSession) await carregar(true);
+      else $("painel-trocar-perfil")?.focus?.();
     }
   });
   $("painel-atualizar").addEventListener("click", () => carregar(true));
