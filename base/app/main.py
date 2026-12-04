@@ -15,7 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, FiniteFloat, TypeAdapter, ValidationError, field_validator
 
-from . import audit, email_retorno, fhir, fora_da_linha, painel, pec, sessao
+from . import audit, email_retorno, fhir, fora_da_linha, painel, pec, saude as diagnostico, sessao
 from . import identificacao as _ident
 from .identificacao import Identificacao
 from .config import ROOT, env, load_task
@@ -329,6 +329,13 @@ def saude():
     return {"ok": True}
 
 
+@app.get("/api/saude/detalhe", dependencies=[Depends(sessao.equipe)])
+def saude_detalhe():
+    with _TRAVA_ESTADO:
+        banco_ok = _BANCO is not None and _BANCO.verificar_leitura()
+    return diagnostico.detalhe(banco_ok, env("ASR_URL", ASR_URL_PADRAO))
+
+
 @app.get("/api/acolhe/perguntas")
 def acolhe_perguntas():
     r = LINHA_ATIVA.carregar_regras()
@@ -354,6 +361,7 @@ def _ler_relato(a: Acolhimento, linha: LinhaDeCuidado, regras: dict) -> tuple[di
             extr = extrair(load_task(linha.caminho_extracao), sem_id(a.relato), ctx)
             relato_mascarado = extr.get("texto")
         except (LLMIndisponivel, NerIndisponivel) as err:
+            diagnostico.registrar_falha_ia(err)
             erro_ia = f"IA indisponível ({err}): o relato NÃO foi lido pela IA. Leia o relato abaixo hoje."
             relato_mascarado = mascarar(sem_id(a.relato), uso_local=True)[0]  # o relato nunca se perde: fica mascarado para o profissional ler
     dec = linha.modulo.decidir(
@@ -863,6 +871,7 @@ def orient_gerar(item_id: str, t: Transcricao, s: dict = Depends(sessao.medico))
     try:
         r = RASC.preparar(item_id, segs, t.notas_medico if t.segmentos else "")
     except LLMIndisponivel as e:
+        diagnostico.registrar_falha_ia(e)
         raise HTTPException(503, f"IA indisponível ({e}). Escreva as orientações manualmente.")
     return _registrar_rascunho(item_id, r, s)
 
@@ -1174,6 +1183,7 @@ def conversa_acolhimento(t: TurnoAcolhimento, request: Request):
                                                              celular=next((x for x in t.ocultar if sum(c.isdigit() for c in x) >= 8), None),
                                                              email=next((x for x in t.ocultar if "@" in x), None)))
     except LLMIndisponivel as e:
+        diagnostico.registrar_falha_ia(e)
         raise HTTPException(503, f"O assistente está indisponível agora ({e}). Escreva do seu jeito no campo de texto.")
     if espera is None and (r["confirmar"] or r["bloqueada"]):  # sem conteúdo: só o que aconteceu
         audit.registrar("conversa_" + ("pergunta_fixa_refeita" if r["confirmar"] else "resposta_bloqueada"), "paciente",
@@ -1192,8 +1202,11 @@ def conversa_pergunta(a: AjudaPergunta, request: Request):
     regras = LINHA_ATIVA.carregar_regras()
     if a.pergunta_id not in conversa.perguntas(regras):
         raise HTTPException(404, "Pergunta não encontrada.")
-    return conversa.ajuda_pergunta(regras, a.pergunta_id, a.duvida,
-                                   antes_da_ia=partial(verificar_cota_conversa, request.state.espera_publica))
+    resposta = conversa.ajuda_pergunta(regras, a.pergunta_id, a.duvida,
+                                       antes_da_ia=partial(verificar_cota_conversa, request.state.espera_publica))
+    if resposta["origem"] == "fixa":  # Explicação padrão após indisponibilidade da IA.
+        diagnostico.registrar_falha_ia()
+    return resposta
 
 
 class DuvidaPaciente(BaseModel):
@@ -1213,7 +1226,8 @@ def paciente_duvida(d: DuvidaPaciente, item: dict = Depends(episodio)):
     try:
         r = conversa.duvida_orientacao(_linha_do_caso(caso).carregar_regras(), env_["texto"], [m.model_dump() for m in d.historico], d.pergunta,
                                       ocultar=_ident.termos(ident))
-    except LLMIndisponivel:
+    except LLMIndisponivel as e:
+        diagnostico.registrar_falha_ia(e)
         raise HTTPException(503, "O assistente está indisponível agora. Leia as orientações acima ou pergunte à equipe da UBS.")
     audit.registrar("duvida_paciente", "paciente", {"id": item["id"], "versao": env_["versao"], "origem": r["origem"],
                                                     "alarme": r["alarme"], "fora_do_texto": r["fora_do_texto"],

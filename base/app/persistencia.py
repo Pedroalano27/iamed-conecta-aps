@@ -30,6 +30,14 @@ class Banco:
     def __exit__(self, *_):
         self.con.close()
 
+    def verificar_leitura(self) -> bool:
+        try:
+            with closing(self.con.execute("SELECT 1 FROM registros LIMIT 1")) as cursor:
+                cursor.fetchone()
+        except sqlite3.Error:
+            return False
+        return True
+
     def carregar(self):
         with self.con:
             self.con.execute("BEGIN")

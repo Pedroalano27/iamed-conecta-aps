@@ -7,7 +7,29 @@ from urllib import request
 import httpx
 import pytest
 
-from app import llm, orientacoes
+from app import llm, orientacoes, saude
+
+
+@pytest.mark.parametrize(("mensagem", "codigo"), [
+    ("Resposta inválida com conteúdo sintético", "ia_indisponivel"),
+    ("Teto mensal de IA atingido", "teto_mensal"),
+])
+def test_falha_do_provedor_chega_ao_diagnostico_sem_expor_conteudo(monkeypatch, mensagem, codigo):
+    monkeypatch.setenv("LLM_PROVIDER", "maritaca")
+    monkeypatch.setattr(saude, "_ultimo_erro_ia", None)
+    falha = llm.LLMIndisponivel(mensagem)
+
+    def indisponivel(*args):
+        raise falha
+
+    monkeypatch.setitem(llm.PROVEDORES, "maritaca", indisponivel)
+    with pytest.raises(llm.LLMIndisponivel) as erro:
+        orientacoes.gerar([{"id": "s1", "falante": "medico", "texto": "Fala sintética"}])
+    assert erro.value is falha
+    registro = saude._ultimo_erro_ia
+    assert set(registro) == {"codigo", "quando"}
+    assert registro["codigo"] == codigo
+    assert datetime.fromisoformat(registro["quando"]).tzinfo == timezone.utc
 
 
 def test_medicao_por_etapa_privacidade_e_retentativa(monkeypatch, tmp_path):

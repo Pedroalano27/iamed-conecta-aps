@@ -72,3 +72,13 @@
 - Ambiente: a coleta inicial esbarrou em duas pastas de estado da F11 com `WinError 5`. A coleta final ignorou só esses dois caminhos, com permissões padrão nos temporários isolados do pytest. Três testes de uso e teto da IA falharam durante edição concorrente da F5 e passaram na execução final.
 - Pedidos feitos ao outro / perguntas ao Godoy: repassei o contrato de `adesao` à F4, informei a F11 sobre as duas pastas temporárias e registrei na fila da F5 o resultado da verificação de C1/C2. Nenhuma pergunta ao Godoy.
 - Próximo na fila: I1, implementar `GET /api/saude/detalhe` para a equipe.
+
+## Rodada 35 — 2026-12-04 10:01
+
+- Feito: a equipe precisava verificar o estado dos serviços → implementei `GET /api/saude/detalhe` com sessão da equipe, leitura de controle do SQLite, integridade da auditoria, disponibilidade de NER e ASR, configuração e última falha da IA, versão configurada e tempo no ar. A rota pública `/api/saude` segue com `{"ok": true}`. As sondas usam timeout de 0,5 s por chamada. Para o NER atual, o app consulta `/saude` primeiro e usa `/entidades` com texto vazio se receber HTTP 404 ou 501 → `base/app/main.py:327`, `base/app/saude.py:43`, `base/app/persistencia.py:33`, `base/app/audit.py:51`.
+- Feito: o diagnóstico precisava preservar a privacidade → a última falha capturada pelas rotas fica apenas em memória, como código fixo e horário. A versão vem de `ACOLHE_VERSAO` e é `null` quando a variável não está definida. Cobri o acesso da equipe, o SQLite indisponível, a auditoria inválida, os serviços simulados fora do ar e o NER antigo → `base/app/saude.py:23`, `base/tests/test_saude.py:32`.
+- Feito: o arquivo de uso da IA podia entrar no controle de versão por engano → incluí `data/uso_ia.jsonl` no `.gitignore` da base → `base/.gitignore:5`.
+- Testes: pytest 329 passed em 25,84 s · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado e porta livre. Usei dados sintéticos, IA simulada e sondas de NER/ASR simuladas. Conferência visual, áudio real e sondas nos serviços em execução não testados.
+- Ambiente: a coleta intermediária ocorreu antes de a F5 concluir `eval/portao.py` e a execução final incluiu seus testes. O Windows negou acesso a um temporário vazio da primeira tentativa (`.escala-r35-eteagkx4`), que ficou na raiz do workspace. Na execução final, usei permissões padrão em uma pasta isolada e removida ao fim.
+- Pedidos feitos ao outro / perguntas ao Godoy: repassei o contrato de status à F4, pedi o `GET /saude` do NER à F10 e o registro central de falha da IA à F5 para abranger os erros tratados internamente pela videochamada. Nenhuma pergunta ao Godoy.
+- Próximo na fila: C3, integrar `uso_ia.resumo()` ao painel e informar que a medição é da instância.

@@ -350,15 +350,22 @@ def complete_json(system: str, user: str, schema: dict, gravar: bool = True) -> 
 
     if provider == "mock":
         return {}, "mock"
-    if provider == "replay":
-        cached = _cache_get(k)
-        if cached is None:
-            raise LLMIndisponivel("Modo replay: esta entrada não foi gravada antes.")
-        return cached, "replay"
+    try:
+        if provider == "replay":
+            cached = _cache_get(k)
+            if cached is None:
+                raise LLMIndisponivel("Modo replay: esta entrada não foi gravada antes.")
+            return cached, "replay"
 
-    if provider not in PROVEDORES:
-        raise LLMIndisponivel(f"LLM_PROVIDER desconhecido: {provider}")
-    data = PROVEDORES[provider](system, user, schema)
+        if provider not in PROVEDORES:
+            raise LLMIndisponivel(f"LLM_PROVIDER desconhecido: {provider}")
+        data = PROVEDORES[provider](system, user, schema)
+    except LLMIndisponivel as erro:
+        from .saude import registrar_falha_ia
+
+        registrar_falha_ia(erro)
+        raise
+
     if gravar and env("LLM_RECORD", "0") == "1":  # padrão: NÃO grava (dados de saúde)
         _cache_put(k, data)
     return data, "ao_vivo"

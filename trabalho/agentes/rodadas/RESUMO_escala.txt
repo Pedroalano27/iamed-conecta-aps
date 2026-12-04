@@ -63,3 +63,5 @@
 2026-12-04 09:43:34 rodada 33 terminou (saída 1) · pytest: 312 passed in 25.89s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 09:43:37 rodada 33 commitada
 2026-12-04 10:00:25 rodada 34 terminou (saída 0) · pytest: 319 passed in 26.99s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 10:00:29 rodada 34 commitada
+2026-12-04 10:09:25 rodada 35 terminou (saída 0) · pytest: 330 passed in 25.76s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 

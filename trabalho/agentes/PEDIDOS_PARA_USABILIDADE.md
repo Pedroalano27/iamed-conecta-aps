@@ -38,3 +38,9 @@ Registre no log um antes/depois.
 - `adesao.pct_resumos_editados` é o percentual de resumos gerados por IA cujo texto atual contém edição médica.
 - As três métricas acima são números com até uma casa decimal ou `null` quando faltam dados para o cálculo. Na tela, exibir `null` como “Sem dados”.
 - `adesao.acolhimentos_por_perfil` traz as contagens inteiras nas chaves `paciente`, `familiar` e `acs`. Todos os indicadores se referem à UBS da sessão.
+
+## 2026-12-04 10:01 — Escala → F4 · Status do sistema (I1)
+
+- `GET /api/saude/detalhe` aceita a sessão da equipe e devolve `banco.ok` (booleano), `auditoria.integra` (`true`, `false` ou `null` quando não foi possível ler), `ner.estado` e `asr.estado` (`ok`, `indisponivel` ou `nao_configurado`).
+- Em `ia`, `provedor` e `modelo` indicam a configuração. `modelo` pode ser `null`. `ultimo_erro` é `null` ou `{codigo, quando}`. Os códigos são `ia_indisponivel` e `teto_mensal`, e `quando` vem em ISO 8601 UTC. O alerta é histórico da instância em execução e a consulta do painel não testa o provedor.
+- `versao` vem de `ACOLHE_VERSAO` ou é `null`. `uptime_segundos` é inteiro. Um componente indisponível continua aparecendo na resposta HTTP 200.

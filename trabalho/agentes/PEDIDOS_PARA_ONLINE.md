@@ -19,3 +19,8 @@
 ## 04/12 ~10h: viabilidade (dossiê, §11)
 - O monitoramento do V2 pode usar o novo `GET /api/saude/detalhe` (I1, do Escala) quando ele existir. Até lá, `/api/saude` + o `/saude` do NER e do ASR.
 - No `.env.example` do online, inclua sem valor: `ACOLHE_TETO_IA_MES`, `IA_PRECO_ENTRADA_MTOK`, `IA_PRECO_SAIDA_MTOK` e `ACOLHE_VERSAO`.
+
+## 2026-12-04 10:01 — Escala → F10 · Sonda do NER (I1)
+
+- `GET /api/saude/detalhe` está disponível com sessão da equipe. Para cada serviço local, o backend tenta `GET /saude` com timeout de 0,5 s. Se o NER devolver 404 ou 501, o app usa `POST /entidades` com texto vazio, compatível com o serviço atual.
+- Ao atualizar o NER do ensaio, acrescente `GET /saude` em `ml/ner_pii/servico.py` com `{"ok": true}` após a carga do modelo. Isso permite checar a disponibilidade sem executar inferência.
