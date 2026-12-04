@@ -307,4 +307,67 @@ def test_descartar_trechos_tambem_descarta_segmentos_da_consulta_webrtc(monkeypa
     assert consulta["resumo_medico"]["pendencias"][0]["evidencia"] is None
 
 
+def test_login_limita_tentativas_de_pin_incorreto():
+    """Achado 4.1 (Classe A): POST /api/login deve bloquear força bruta de PIN após limite de falhas."""
+    from app import sessao
+
+    if hasattr(sessao, "limpar_tentativas"):
+        sessao.limpar_tentativas()
+    client = TestClient(main.app)
+    for _ in range(5):
+        r = client.post("/api/login", json={"perfil": "medico", "pin": "0000", "ubs": "UBS Demo Centro"})
+        assert r.status_code == 401
+    bloqueado = client.post("/api/login", json={"perfil": "medico", "pin": "0000", "ubs": "UBS Demo Centro"})
+    assert bloqueado.status_code == 429
+    assert "Retry-After" in bloqueado.headers
+    if hasattr(sessao, "limpar_tentativas"):
+        sessao.limpar_tentativas()
+
+
+def test_multi_ubs_ignora_parametro_ubs_na_query():
+    """Item 4 (verificação): forçar ?ubs=UBS Demo Norte na query não vaza casos de outra UBS."""
+    client = TestClient(main.app)
+    h_centro = _headers_medico(client)
+    e_norte = client.post("/api/acolhe/entrada", json={
+        "consentimento": True,
+        "ubs": "UBS Demo Norte",
+        "alarmes": {"dor_peito": "nao", "falta_ar": "nao", "deficit_neurologico": "nao",
+                    "alteracao_visual": "nao", "desmaio_confusao": "nao"},
+        "relato": "Caso exclusivo da Norte.",
+    })
+    assert e_norte.status_code == 200
+    id_norte = e_norte.json()["id"]
+
+    fila = client.get("/api/acolhe/fila?ubs=UBS+Demo+Norte", headers=h_centro)
+    assert fila.status_code == 200
+    assert all(c["id"] != id_norte for c in fila.json())
+    assert client.get(f"/api/acolhe/{id_norte}?ubs=UBS+Demo+Norte", headers=h_centro).status_code == 404
+
+
+def test_pedido_humano_nao_envia_relato_para_ia(monkeypatch):
+    """Achado 5.1 (Classe A): 'Prefiro que a equipe me ligue' (pedido_humano=True) nunca envia
+    o relato à IA, mesmo que exista texto no campo relato."""
+    from app import extract
+
+    chamou_llm = []
+    monkeypatch.setattr(extract, "complete_json", lambda *a, **k: (chamou_llm.append(True), ({}, "mock"))[1])
+
+    client = TestClient(main.app)
+    resp = client.post("/api/acolhe/entrada", json={
+        "consentimento": True,
+        "ubs": "UBS Demo Centro",
+        "alarmes": {"dor_peito": "nao", "falta_ar": "nao", "deficit_neurologico": "nao",
+                    "alteracao_visual": "nao", "desmaio_confusao": "nao"},
+        "relato": "Comecei a escrever mas prefiro que a equipe me ligue.",
+        "pedido_humano": True,
+    })
+    assert resp.status_code == 200
+    assert chamou_llm == []
+    h = _headers_medico(client)
+    caso = client.get(f"/api/acolhe/{resp.json()['id']}", headers=h).json()
+    assert caso["extracao"] is None
+    assert "prefiro que a equipe me ligue" in (caso["relato_mascarado"] or "")
+
+
+
 

@@ -140,8 +140,9 @@ class Login(BaseModel):
 
 @app.post("/api/login")
 @_gravavel
-def login(l: Login):
-    r = sessao.entrar(l.perfil, l.pin, l.ubs)
+def login(l: Login, request: Request):
+    ip = request.client.host if request.client else ""
+    r = sessao.entrar(l.perfil, l.pin, l.ubs, ip=ip)
     audit.registrar("login", r["usuario"], {"perfil": r["perfil"], "ubs": r["ubs"]})
     return r
 
@@ -351,7 +352,10 @@ def _ler_relato(a: Acolhimento, linha: LinhaDeCuidado, regras: dict) -> tuple[di
     extr, erro_ia, relato_mascarado = None, None, None
     ner_contexto = None
     sem_id = partial(_ident.ocultar, t=_ident.termos(a.identificacao))  # nome/contato declarados nunca vão à IA
-    if a.relato.strip():
+    if a.relato.strip() and a.pedido_humano:
+        # "Prefiro que a equipe me ligue": o relato nunca vai à IA, mas fica mascarado localmente para a equipe.
+        relato_mascarado = mascarar(sem_id(a.relato), uso_local=True)[0]
+    elif a.relato.strip():
         try:
             ctx = f"quem preenche: {a.quem_preenche}"
             contexto_guiado = conversa.contexto_conversa(a.conversa)
@@ -470,7 +474,7 @@ def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks, request: Request = 
     else:
         token = secrets.token_urlsafe(32)
     sem_id = partial(_ident.ocultar, t=_ident.termos(a.identificacao))
-    agora_192 = pre["ligar_192"] and a.relato.strip()
+    agora_192 = pre["ligar_192"] and a.relato.strip() and not a.pedido_humano
     if agora_192:
         # "Ligue 192" volta na hora; a IA lê o relato depois, só para a equipe (o paciente já está na tela de emergência).
         extr, erro_ia, relato_mascarado, dec = None, None, mascarar(sem_id(a.relato), uso_local=True)[0], pre
