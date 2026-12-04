@@ -1,0 +1,5 @@
+**Rodada 6 concluída.** Atualizei a [síntese do pitch](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/entregas/PESQUISA_PITCH.md>) com o resultado de telemonitoramento no Top 10, dados de acesso à internet no slide 7 e respostas à banca sobre acompanhamento remoto e exclusão digital.
+
+Uma metanálise de 24 ensaios encontrou redução adicional média de **3,69 mmHg na pressão sistólica** com telemonitoramento frente ao cuidado habitual. O efeito do AcolheAPS ainda precisa ser medido em campo. A [nota de evidências](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/pesquisa_pitch/04_telessaude_e_digital.md>) reúne também duas experiências brasileiras, o marco do SUS e os limites da evidência econômica. [Metanálise de Grover et al., 2025](https://pubmed.ncbi.nlm.nih.gov/40156340/)
+
+**Testes:** 379 passaram no pytest após isolar os temporários no Windows, 5 contratos e 12 grupos de fluxos passaram. A porta 8844 foi liberada. Registrei os resultados no [log da Rodada 6](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/agentes/LOG_PESQUISA.md:8>).
