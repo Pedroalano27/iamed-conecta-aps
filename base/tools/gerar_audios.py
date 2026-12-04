@@ -20,9 +20,14 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-import lameenc
+import numpy as np
 import yaml
 from dotenv import load_dotenv
+
+if __package__:
+    from .limpar_audios import codificar_mp3, limpar_pcm, pcm16
+else:
+    from limpar_audios import codificar_mp3, limpar_pcm, pcm16
 
 BASE = Path(__file__).resolve().parents[1]
 SAIDA = BASE / "web" / "acolhe" / "audio"
@@ -70,9 +75,9 @@ class Cota(Exception):
 
 
 def mp3(pcm: bytes, taxa: int) -> bytes:
-    enc = lameenc.Encoder()
-    enc.set_bit_rate(48); enc.set_in_sample_rate(taxa); enc.set_channels(1); enc.set_quality(2)
-    return enc.encode(pcm) + enc.flush()
+    amostras = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
+    limpo, _ = limpar_pcm(amostras, taxa)
+    return codificar_mp3(pcm16(limpo), taxa, 48)
 
 
 def main():
