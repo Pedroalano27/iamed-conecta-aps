@@ -8,7 +8,9 @@
 
 | # | Item | Achado | Classe | Arquivo:linha | Status |
 |---|---|---|---|---|---|
-| 1.1 | 1 (LLM/PII) | `POST /api/acolhe/{item_id}/orientacoes` enviava `segmentos` e `notas_medico` ao `RASC.preparar()` sem aplicar `_ident.ocultar(..., _ident.termos(item.get("identificacao")))`, permitindo vazamento de nome/contato declarados ao LLM quando o NER está desligado ou falha em detectar o nome. | **A** | `base/app/main.py:855-874` | Corrigido (ver commit da volta 1) |
+| 1.1 | 1 (LLM/PII) | `POST /api/acolhe/{item_id}/orientacoes` enviava `segmentos` e `notas_medico` ao `RASC.preparar()` sem aplicar `_ident.ocultar(..., _ident.termos(item.get("identificacao")))`, permitindo vazamento de nome/contato declarados ao LLM quando o NER está desligado ou falha em detectar o nome. | **A** | `base/app/main.py:855-874` | Corrigido (`95d76a7`) |
+| 1.2 | 1 (LLM/PII) | Data de nascimento (`nascimento`) declarada na identificação não era extraída por `identificacao.termos()` nem ocultada por `identificacao.ocultar()`, e `pii.py` não possuía regex contextual para data de nascimento. | **A** | `base/app/identificacao.py:126-189`, `base/app/pii.py:15-22` | Corrigido (volta 2) |
+| 1.3 | 1 (LLM/PII) | `pii.py` não possuía camada regex de fallback para endereços residenciais (`Rua`, `Av.`, `Qd.`, `Lt.`) quando o NER está desligado/falha, e a regex `TELEFONE` deixava escapar prefixo `+55` e formato com espaço após o `9` (`(62) 9 9123-4567`). | **A** | `base/app/pii.py:15-22` | Corrigido (volta 2) |
 
 ## Registro por volta
 
@@ -17,3 +19,9 @@
 - **Correção:** aplicado `_ident.ocultar(..., _ident.termos(item.get("identificacao")))` em cada segmento e nas notas do médico antes de chamar `RASC.preparar`.
 - **Teste:** adicionado `test_orientacoes_oculta_identificacao_declarada_antes_do_llm` em `base/tests/test_auditoria_lgpd_ia.py` (falhou antes da correção comprovando vazamento de nome sintético; passou após a correção).
 - **Suíte:** `test_auditoria_lgpd_ia.py` 1 passed · `contratos.py` 5/5 OK · `fluxos.cjs` 12/12 grupos OK.
+
+### Volta 2 — 2026-12-04 14:05 (Item 1: Data de nascimento, endereço e telefone antes do LLM)
+- **Achados 1.2 e 1.3 (Classe A):** `identificacao.termos()`/`ocultar()` não incluíam a data de nascimento declarada; `pii.py` não tinha regex contextual para data de nascimento nem fallback para endereços residenciais (`Rua`/`Av.`/`Qd.`/`Lt.`), e `TELEFONE` deixava escapar `+55` e espaço após o `9`.
+- **Correção:** adicionado mascaramento de `nascimento` em `base/app/identificacao.py` (`[DATA_NASCIMENTO]`) e padrões de `DATA_NASCIMENTO`, `ENDERECO` e melhoria em `TELEFONE` em `base/app/pii.py` (preservando dados clínicos como PA, doses e datas de consulta).
+- **Testes:** adicionados `test_ocultar_identificacao_mascara_data_de_nascimento_declarada`, `test_pii_mascara_nascimento_contextual_endereco_e_telefone_variacoes` e `test_todos_fluxos_llm_bloqueiam_pii_sintetico_completo` (cobrindo extração, conversa, orientações, resumo da teleconsulta e tira-dúvidas).
+- **Suíte:** 64 passed (incluindo `test_pii.py` e `test_demo_replay.py`) · `contratos.py` 5/5 OK · `fluxos.cjs` 12/12 grupos OK.

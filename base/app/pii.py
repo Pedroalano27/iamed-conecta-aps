@@ -16,9 +16,20 @@ PADROES: list[tuple[str, re.Pattern]] = [
     ("CPF", re.compile(r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b")),
     ("CNS", re.compile(r"\b[1-2789]\d{2}\s?\d{4}\s?\d{4}\s?\d{4}\b")),
     ("EMAIL", re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")),
-    ("TELEFONE", re.compile(r"(?:\(?\b\d{2}\)?\s?)?\b9?\d{4}-?\d{4}\b")),
+    ("TELEFONE", re.compile(r"(?:\+?55\s*)?(?:\(?\b\d{2}\)?\s*)?\b(?:9\s?)?\d{4}-?\d{4}\b")),
     ("CEP", re.compile(r"\b\d{5}-\d{3}\b")),
     ("RG", re.compile(r"\bRG[:\s]*[\d.\-xX]{5,}\b", re.IGNORECASE)),
+    ("DATA_NASCIMENTO", re.compile(
+        r"\b(?:nascid[oa]\s+em|data\s+de\s+nascimento|nascimento|nasc\.?|dn)\s*[:\-]?\s*\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}\b",
+        re.IGNORECASE,
+    )),
+    ("ENDERECO", re.compile(
+        r"\b(?:Rua|Avenida|Av\.|Travessa|Alameda|Rodovia|Estrada|Pra[çc]a)\s+"
+        r"(?:[A-Za-zÀ-ÿ0-9][\wÀ-ÿ.\-']*(?:\s+(?:da|de|do|das|dos|e|[A-Za-zÀ-ÿ0-9][\wÀ-ÿ.\-']*)){0,5})"
+        r"(?:,?\s*(?:n[º°o.]?\s*)?\d{1,5})?"
+        r"(?:,?\s*(?:Qd\.?|Quadra|Lt\.?|Lote|Bl\.?|Bloco|Ap\.?|Apto\.?|Casa|Setor)\s*[\wÀ-ÿ.\-]+)*",
+        re.IGNORECASE,
+    )),
 ]
 
 
