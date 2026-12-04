@@ -113,8 +113,8 @@ def renderizar(
 
 def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, Any]:
     """Gera e verifica o rascunho de resumo clínico para o médico a partir da transcrição."""
-    linhas = [re.sub(r"\s*\n\s*", " ", str(s.get("texto", ""))) for s in segmentos] + [
-        re.sub(r"\s*\n\s*", " ", notas_medico or "")
+    linhas = [re.sub(r"\s*[\r\n]+\s*", " ", str(s.get("texto") or "")) for s in segmentos] + [
+        re.sub(r"\s*[\r\n]+\s*", " ", notas_medico or "")
     ]
     try:
         texto_m, _, ner = mascarar_com_status("\n".join(linhas))
@@ -138,7 +138,8 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
         bruto = {}
 
     pendencias: list[dict[str, Any]] = []
-    for p in bruto.get("pendencias") or []:
+    pendencias_brutas = bruto.get("pendencias")
+    for p in pendencias_brutas if isinstance(pendencias_brutas, list) else []:
         if not isinstance(p, dict):
             continue
         texto = str(p.get("texto") or "").strip()
@@ -168,7 +169,8 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
     resultado_secoes: dict[str, list[dict[str, Any]]] = {secao: [] for secao in SECOES}
     for secao in SECOES:
         prefixo = PREFIXOS[secao]
-        lista_bruta = bruto.get(secao) or []
+        bruto_secao = bruto.get(secao)
+        lista_bruta = bruto_secao if isinstance(bruto_secao, list) else []
         for it in lista_bruta:
             if not isinstance(it, dict):
                 continue
@@ -186,7 +188,7 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
             elif score < LIMIAR_EVIDENCIA:
                 problemas.append("trecho citado não encontrado no segmento")
 
-            falante = (seg or {}).get("falante", "incerto")
+            falante = str((seg or {}).get("falante") or "incerto")
             if secao == "decisoes" and seg and falante.lower() not in FALANTE_PROFISSIONAL:
                 problemas.append(f"origem é fala de '{falante}', não do profissional")
 
@@ -202,7 +204,7 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
                 vizinhas = [
                     x["texto"]
                     for x in segs[max(0, pos - 3):pos]
-                    if pos >= 0 and x.get("falante", "").lower() in FALANTE_PROFISSIONAL
+                    if pos >= 0 and str(x.get("falante") or "").lower() in FALANTE_PROFISSIONAL
                 ]
             else:
                 vizinhas = [x["texto"] for x in segs[max(0, pos - 3):pos] if pos >= 0]

@@ -743,6 +743,8 @@ def rotas(
         with alterar():
             item = _caso_medico(item_id, s)
             c = _garantir_consulta(item)
+            if not _nome_sala(item) and c.get("estado") in ("transcrevendo", "gerando", "pronto"):
+                raise HTTPException(409, "A consulta já foi encerrada.")
             c["concordancia"]["medico"] = body.concorda
             if not body.concorda:
                 _revogar_gravacao(item["id"], c)
@@ -758,6 +760,8 @@ def rotas(
             if atual is None:
                 raise HTTPException(401, "Link inválido ou vencido. Procure a sua UBS ou o seu ACS. Em caso de urgência ligue 192.")
             c = _garantir_consulta(atual)
+            if not _nome_sala(atual) and c.get("estado") in ("transcrevendo", "gerando", "pronto"):
+                raise HTTPException(409, "A consulta já foi encerrada.")
             c["concordancia"]["paciente"] = body.concorda
             if not body.concorda:
                 _revogar_gravacao(atual["id"], c)
@@ -823,6 +827,10 @@ def rotas(
             if seq == 0 or trilha["offset_s"] is None:
                 trilha["offset_s"] = offset_s
             pacote["total_bytes"] = novo_total
+            # Reconfirma concordância sob a mesma trava caso uma revogação concorrente tenha ocorrido.
+            if not _transcricao_ligada(atual):
+                _AUDIOS.pop(item_id, None)
+                raise HTTPException(409, "A gravação só é aceita depois que o médico e o paciente concordarem.")
             entrar_em_gravacao = c_atual["estado"] != "gravando"
 
         if entrar_em_gravacao:
@@ -860,15 +868,7 @@ def rotas(
                 raise HTTPException(409, "A sala de vídeo está fechada.")
 
             with _TRAVA:
-                fila_s = _SINAIS.get(item_id)
-                if fila_s is not None and fila_s.get("sala") == sala_nome:
-                    fila_s["seq"] += 1
-                    fila_s["sinais"].append({
-                        "n": fila_s["seq"],
-                        "de": "medico",
-                        "tipo": "bye",
-                        "dados": {"motivo": "consulta_encerrada"},
-                    })
+                # Fecha a sala e descarta sinais em memória; o paciente encerra ao receber 409 no polling.
                 _SINAIS.pop(item_id, None)
                 pacote_audio = _AUDIOS.pop(item_id, None)
 

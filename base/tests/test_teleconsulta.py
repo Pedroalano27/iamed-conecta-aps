@@ -517,3 +517,72 @@ def test_persistencia_sqlite_nao_grava_audio_e_preserva_resumo_e_orientacoes(mon
         assert est2["resumo_medico"]["texto_final"] == "Resumo revisado e salvo pelo médico."
         assert c2.get(f"/api/orientacoes/{rid}", headers=med).status_code == 200
         assert c2.get("/api/paciente/episodio", headers=pac).json()["orientacao"] is None
+
+
+def test_trilha_remota_silenciosa_e_falha_parcial_de_ia_preserva_rascunho_pronto(api, monkeypatch):
+    med = entrar_equipe(api, "medico")
+
+    # 1) Trilha do paciente só com silêncio (ASR devolve segmentos=[] sem erro) e trilha do médico com fala:
+    # conclui em "pronto" sem pendência espúria de erro de ASR.
+    caso1 = criar_caso_elegivel(api)
+    cid1 = caso1["id"]
+    pac1 = {"X-Episodio": caso1["token_paciente"]}
+    assert api.post(f"/api/acolhe/{cid1}/sala", headers=med).status_code == 200
+    admitir(api, cid1, med, pac1)
+    assert api.post(f"/api/acolhe/{cid1}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac1, json={"concorda": True}).status_code == 200
+    assert api.post(f"/api/acolhe/{cid1}/consulta/audio?falante=medico&seq=0", headers=med, content=b"fala-m").status_code == 200
+    assert api.post(f"/api/acolhe/{cid1}/consulta/audio?falante=paciente&seq=0", headers=med, content=b"silencio-p").status_code == 200
+
+    monkeypatch.setattr(videochamada, "transcrever_audio", lambda audio, _tipo: (
+        {"segmentos": [], "duracao": 5.0, "segundos": 0.1}
+        if audio == b"silencio-p"
+        else {
+            "segmentos": [{"inicio": 0.0, "fim": 3.0, "texto": "Manter losartana 50 mg. Se tiver dor no peito ligue 192."}],
+            "duracao": 5.0,
+            "segundos": 0.1,
+        }
+    ))
+    monkeypatch.setattr(resumo_consulta, "complete_json", lambda *a, **k: ({
+        "motivo": [],
+        "pontos": [],
+        "decisoes": [{"texto": "Manter losartana 50 mg.", "segmento": "s1", "evidencia": "Manter losartana 50 mg"}],
+        "pendencias": [],
+    }, "teste"))
+    monkeypatch.setattr(orientacoes, "complete_json", lambda *a, **k: ({
+        "itens": [
+            {"tipo": "decisao", "texto_paciente": "Continue a losartana 50 mg.", "segmento": "s1", "evidencia": "Manter losartana 50 mg"},
+            {"tipo": "sinal_alerta", "texto_paciente": "Dor no peito: ligue 192.", "segmento": "s1", "evidencia": "dor no peito ligue 192"},
+        ],
+        "pendencias": [],
+    }, "teste"))
+
+    assert api.post(f"/api/acolhe/{cid1}/consulta/encerrar", headers=med).status_code == 202
+    est1 = api.get(f"/api/acolhe/{cid1}/consulta", headers=med).json()
+    assert est1["estado"] == "pronto"
+    assert len(est1["segmentos"]) == 1 and est1["segmentos"][0]["falante"] == "medico"
+    assert est1["resumo_medico"]["pendencias"] == []
+
+    # 2) Falha parcial de IA: resumo gera, orientações falha -> estado="erro", mas resumo fica salvo e disponível.
+    caso2 = criar_caso_elegivel(api)
+    cid2 = caso2["id"]
+    pac2 = {"X-Episodio": caso2["token_paciente"]}
+    assert api.post(f"/api/acolhe/{cid2}/sala", headers=med).status_code == 200
+    admitir(api, cid2, med, pac2)
+    assert api.post(f"/api/acolhe/{cid2}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac2, json={"concorda": True}).status_code == 200
+    assert api.post(f"/api/acolhe/{cid2}/consulta/audio?falante=medico&seq=0", headers=med, content=b"fala-m").status_code == 200
+
+    def falhar_orient(*_a, **_k):
+        raise llm.LLMIndisponivel("orientacoes fora")
+
+    monkeypatch.setattr(orientacoes, "complete_json", falhar_orient)
+    assert api.post(f"/api/acolhe/{cid2}/consulta/encerrar", headers=med).status_code == 202
+    est2 = api.get(f"/api/acolhe/{cid2}/consulta", headers=med).json()
+    assert est2["estado"] == "erro"
+    assert "orientações" in est2["erro"].lower()
+    assert est2["resumo_medico"] is not None
+    assert est2["orientacoes_id"] is None
+    assert api.get(f"/api/acolhe/{cid2}/resumo-consulta", headers=med).status_code == 200
+    # Paciente continua sem ver nada.
+    assert api.get("/api/paciente/episodio", headers=pac2).json()["orientacao"] is None

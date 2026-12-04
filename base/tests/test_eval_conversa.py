@@ -168,7 +168,8 @@ def test_resumo_calcula_mediana_e_p90_das_latencias(metrica, esperado):
 ])
 def test_cli_registra_prompt_avaliado_e_sinaliza_subtriagem(tmp_path, monkeypatch, versao, prioridade, codigo):
     fonte = tmp_path / run_conversa.CONJUNTOS["dev"]
-    fonte.write_text(json.dumps([{"id": "sintetico"}]), encoding="utf-8")
+    persona = {"id": "sintetico", "persona": "Estou com dor no peito.", "verdade": {"sinais": ["dor_peito"]}}
+    fonte.write_text(json.dumps([persona]), encoding="utf-8")
     saida = tmp_path / "saida.json"
     argv = ["run_conversa", "--parte", "dev", "--gasto-anterior", "0", "--saida", str(saida)]
     if versao == "v2":
@@ -180,7 +181,7 @@ def test_cli_registra_prompt_avaliado_e_sinaliza_subtriagem(tmp_path, monkeypatc
     original = run_conversa.conversa.SISTEMA_ACOLHIMENTO
     prompts = []
 
-    def avaliar(personas, regs, _falhas):
+    def avaliar(_regras, personas, regs, _falhas):
         prompts.append(run_conversa.conversa.SISTEMA_ACOLHIMENTO)
         regs.append({**personas[0], "oraculo": "imediato", "A_so_formulario": "programado",
                      "B_primeira_fala": "programado", "C_conversa": prioridade, "turnos": 1,
@@ -228,4 +229,37 @@ def test_cli_rejeita_conjunto_invalido_antes_de_avaliar(tmp_path, monkeypatch, c
 
     assert erro.value.code == 2
     assert "conjunto de personas" in capsys.readouterr().err
+    assert not saida.exists()
+
+
+@pytest.mark.parametrize(("alteracao", "campo"), [
+    ({"persona": " "}, "persona"),
+    ({"verdade": None}, "verdade"),
+    ({"verdade": {"sinais": "dor_peito"}}, "verdade.sinais"),
+    ({"verdade": {"sinais": ["sinal_inexistente"]}}, "verdade.sinais"),
+    ({"verdade": {"sinais": [], "pa": 160}}, "verdade.pa"),
+    ({"verdade": {"sinais": [], "dias": "60"}}, "verdade.dias"),
+    ({"verdade": {"sinais": [], "sem_remedio": "false"}}, "verdade.sem_remedio"),
+    ({"quem": []}, "quem"),
+    ({"form_extra": {"dor_peito": True}}, "form_extra"),
+])
+def test_cli_valida_ultima_persona_antes_de_avaliar(tmp_path, monkeypatch, capsys, alteracao, campo):
+    persona = {"id": "sintetico", "persona": "Quer renovar a receita.", "verdade": {"sinais": []}}
+    fonte = tmp_path / run_conversa.CONJUNTOS["dev"]
+    fonte.write_text(json.dumps([persona, {**persona, "id": "ultima", **alteracao}]), encoding="utf-8")
+    saida = tmp_path / "saida.json"
+    monkeypatch.setattr(sys, "argv", ["run_conversa", "--parte", "dev", "--gasto-anterior", "0", "--saida", str(saida)])
+    monkeypatch.setattr(run_conversa, "AQUI", tmp_path)
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+
+    def inesperado(*_):
+        pytest.fail("Uma persona inválida precisa impedir o início da avaliação.")
+
+    monkeypatch.setattr(run_conversa, "avaliar", inesperado)
+
+    with pytest.raises(SystemExit) as erro:
+        run_conversa.main()
+
+    assert erro.value.code == 2
+    assert f"ultima: {campo} " in capsys.readouterr().err
     assert not saida.exists()

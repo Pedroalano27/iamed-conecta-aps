@@ -199,3 +199,32 @@ def test_atualizar_texto_edicao_e_modo_manual():
     assert editado["versao"] == 2
     assert editado["editado"] is True
     assert editado["texto_final"] == "Motivo: renovação de losartana 50 mg."
+
+
+def test_resumo_tolera_falante_nulo_quebra_crlf_e_resposta_malformada_do_llm(monkeypatch):
+    segs = [
+        {"id": "s1", "falante": None, "texto": "Manter losartana\r\npor trinta dias."},
+        {"id": "s2", "falante": "medico", "texto": "Retorno em trinta dias."},
+    ]
+
+    def fake(_s, _u, _sc, **_):
+        return {
+            "motivo": "campo-nao-lista",
+            "pontos": None,
+            "decisoes": [
+                {"texto": "Manter losartana por 30 dias.", "segmento": "s1", "evidencia": "Manter losartana por trinta dias"},
+                {"texto": "Retorno em 30 dias.", "segmento": "s2", "evidencia": "Retorno em trinta dias"},
+            ],
+            "pendencias": "nao-lista",
+        }, "teste"
+
+    monkeypatch.setattr(resumo_consulta, "complete_json", fake)
+    r = resumo_consulta.gerar(segs)
+    assert r["motivo"] == []
+    assert r["pontos"] == []
+    assert len(r["decisoes"]) == 2
+    # Segmento com falante=None vira "incerto" e não sustenta decisão clínica.
+    assert r["decisoes"][0]["falante"] == "incerto"
+    assert r["decisoes"][0]["status"] == "bloqueado"
+    assert any("incerto" in p for p in r["decisoes"][0]["problemas"])
+    assert r["decisoes"][1]["status"] == "ok"

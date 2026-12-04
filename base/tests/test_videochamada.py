@@ -450,3 +450,26 @@ def test_sala_de_espera_paciente_so_entra_depois_de_admitido(api):
     assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
     assert api.get(f"/api/acolhe/{cid}/consulta", headers=med).json()["sala_espera"] == "vazia"
     assert api.get("/api/paciente/sinal", headers=pac).status_code == 409
+
+
+def test_concordancia_recusada_apos_consulta_encerrada_e_encerramento_idempotente(api):
+    caso = criar_caso_elegivel(api)
+    cid = caso["id"]
+    med = entrar_equipe(api, "medico")
+    pac = {"X-Episodio": caso["token_paciente"]}
+    assert api.post(f"/api/acolhe/{cid}/sala", headers=med).status_code == 200
+    admitir(api, cid, med, pac)
+    assert api.post(f"/api/acolhe/{cid}/consulta/concordancia", headers=med, json={"concorda": True}).status_code == 200
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": True}).status_code == 200
+
+    # Simula consulta encerrada em andamento ("transcrevendo"): encerrar de novo é idempotente (202)
+    # e cliques atrasados de concordância são recusados com 409 sem corromper o registro.
+    main.FILA[cid].pop("sala_video", None)
+    main.FILA[cid]["consulta"]["estado"] = "transcrevendo"
+    r_idem = api.post(f"/api/acolhe/{cid}/consulta/encerrar", headers=med)
+    assert r_idem.status_code == 202 and r_idem.json() == {"estado": "transcrevendo"}
+    assert api.post(f"/api/acolhe/{cid}/consulta/concordancia", headers=med, json={"concorda": False}).status_code == 409
+    assert api.post("/api/paciente/consulta/concordancia", headers=pac, json={"concorda": False}).status_code == 409
+    assert api.get(f"/api/acolhe/{cid}/consulta", headers=med).json()["concordancia"] == {
+        "medico": True, "paciente": True,
+    }
