@@ -45,6 +45,9 @@ from eval.uso_maritaca import LIMITE_REAIS, MedicaoInterrompida, UsoMaritaca
 
 AQUI = Path(__file__).parent
 CONJUNTOS = {"dev": "conversa_personas_dev.json", "teste": "conversa_personas.json"}
+PRESSAO_V1 = "3. A última medida de pressão: valor e quando ou onde mediu."
+PRESSAO_V2 = ("3. A última medida de pressão: pergunte só quanto deu. Se ainda ajudar, pergunte quando ou onde "
+              "mediu em outro turno, uma informação por vez.")
 ESQ_PACIENTE = {"type": "object", "properties": {"fala": {"type": "string"}}, "required": ["fala"],
                 "additionalProperties": False}
 SIST_PACIENTE = """Você interpreta um PACIENTE SIMULADO conversando por mensagem com o assistente de acolhimento da UBS.
@@ -215,6 +218,7 @@ def avaliar(personas: list[dict], regs: list[dict], falhas: list[dict]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Avalia a conversa guiada com personas sintéticas e Maritaca.")
     parser.add_argument("--parte", choices=CONJUNTOS, required=True)
+    parser.add_argument("--versao", choices=("v1", "v2"), default="v1", help="Prompt atual (v1) ou candidato (v2).")
     parser.add_argument("--gasto-anterior", required=True, help="Gasto acumulado com reserva, em reais.")
     parser.add_argument("--saida", type=Path, required=True)
     args = parser.parse_args()
@@ -228,11 +232,17 @@ def main() -> int:
     if not os.getenv("MARITACA_API_KEY", "").strip():
         parser.error("MARITACA_API_KEY ausente no ambiente do processo.")
 
+    prompt = conversa.SISTEMA_ACOLHIMENTO
+    if args.versao == "v2":
+        if prompt.splitlines().count(PRESSAO_V1) != 1:
+            parser.error("A instrução sobre a medida de pressão mudou. Revise a candidata v2 antes de avaliar.")
+        prompt = prompt.replace(PRESSAO_V1, PRESSAO_V2, 1)
+
     fonte = (AQUI / CONJUNTOS[args.parte]).read_bytes()
     personas = json.loads(fonte)
-    os.environ.update(LLM_PROVIDER="maritaca", MARITACA_MODEL=MARITACA_MODELO_PADRAO,
-                      MARITACA_BASE_URL=MARITACA_URL_PADRAO, LLM_RECORD="0",
-                      PII_EXIGIR_NER="1", PII_NER_URL="http://127.0.0.1:8766")
+    ambiente = {"LLM_PROVIDER": "maritaca", "MARITACA_MODEL": MARITACA_MODELO_PADRAO,
+                "MARITACA_BASE_URL": MARITACA_URL_PADRAO, "LLM_RECORD": "0",
+                "PII_EXIGIR_NER": "1", "PII_NER_URL": "http://127.0.0.1:8766"}
     uso = UsoMaritaca(httpx.post, gasto, intervalo)
     regs, falhas = [], []
     interrupcao = None
@@ -243,7 +253,8 @@ def main() -> int:
 
     with arquivo:
         try:
-            with patch.object(httpx, "post", uso.post):
+            with (patch.dict(os.environ, ambiente), patch.object(httpx, "post", uso.post),
+                  patch.object(conversa, "SISTEMA_ACOLHIMENTO", prompt)):
                 avaliar(personas, regs, falhas)
         except MedicaoInterrompida as erro:
             interrupcao = str(erro)
@@ -253,17 +264,19 @@ def main() -> int:
             metricas = resumo(regs)
             c = metricas["C_conversa"]
             completa = len(regs) == len(personas) and interrupcao is None
-            resultado = {"parte": args.parte, "modelo": MARITACA_MODELO_PADRAO,
-                         "prompt_sha256": hashlib.sha256(conversa.SISTEMA_ACOLHIMENTO.encode()).hexdigest(),
+            segura = completa and c["subtriagem"] == c["imediatos_perdidos"] == 0
+            resultado = {"parte": args.parte, "versao": args.versao, "modelo": MARITACA_MODELO_PADRAO,
+                         "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
                          "personas_sha256": hashlib.sha256(fonte).hexdigest(), "previstos": len(personas),
                          "completa": completa, "interrupcao": interrupcao,
-                         "travas_de_triagem_ok": completa and c["subtriagem"] == c["imediatos_perdidos"] == 0,
+                         "travas_de_triagem_ok": segura,
                          "resumo": metricas, "falhas": falhas, "uso": uso.resumo(), "casos": regs}
             json.dump(resultado, arquivo, ensure_ascii=False, indent=2)
     if interrupcao:
         print(interrupcao)
-    print(json.dumps({"resumo": metricas, "uso": resultado["uso"]}, ensure_ascii=False, indent=2))
-    return 0 if completa else 1
+    print(json.dumps({"versao": args.versao, "travas_de_triagem_ok": segura, "resumo": metricas,
+                      "uso": resultado["uso"]}, ensure_ascii=False, indent=2))
+    return 0 if segura else 1
 
 
 if __name__ == "__main__":

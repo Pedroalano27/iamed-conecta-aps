@@ -3,9 +3,12 @@
 | Prompt | Versão | O que mudou | Dev | Teste | Latência | Tokens de entrada / saída | Custo estimado |
 |---|---|---|---|---|---|---|---|
 | `SISTEMA_ACOLHIMENTO` | v1 (atual) | Linha de base com S5-br-sp, medida pelo Claude em 04/12 às 03h | **8/8 corretos, 0 subtriagens, 0 imediatos perdidos**. Só formulário: 3/8 e 3 imediatos perdidos. Primeira fala: 7/8 e 1 imediato perdido. Na conversa, 3 alertas 192 e 1 resposta bloqueada. | Pendente · 30 personas reservadas | Turno: mediana 5,04 s, p90 7,87 s | 74.439 / 30.258 (inclui o simulador) | R$ 0,14672385 |
+| `SISTEMA_ACOLHIMENTO` | v2 (candidata no avaliador) | Pergunta primeiro o valor da pressão. Pede quando ou onde mediu em outro turno, uma informação por vez, se ajudar. | Pendente | Pendente · 30 personas reservadas | — | — | R$ 0,00 na Rodada 18 |
 | `SISTEMA` de orientações | v1 (atual) | Avaliador registra cobertura lexical por tipo, origem profissional, números, latência e uso. | Pendente · tc01–tc04 | Pendente · tc05–tc12 | — | — | — |
 
 **Acumulado para a próxima avaliação** · R$ 0,74672385 com reserva. O relatório do dev v1 registra 48 chamadas, 74.439 tokens de entrada e 30.258 de saída, com custo estimado de R$ 0,14672385 e R$ 0,60 trazidos de antes. O artefato não detalha a composição dos R$ 0,60. A Rodada 17 conferiu os hashes do prompt e do dev e acrescentou R$ 0,00. [Medição do dev v1](../entregas/medicoes/conversa_maritaca_dev_v1.json)
+
+A Rodada 18 preparou a v2 a partir de duas respostas sintéticas da v1 no dev. Em `dev05`, o assistente perguntou quando a pessoa mediu a pressão e quanto deu no mesmo turno. Em `dev07`, pediu quando, quanto e onde de uma vez. Os exemplos da v2 aguardam a medição com a credencial no ambiente do processo.
 
 Estimativa pela tarifa padrão do S5-br-sp, sem aplicar descontos de cache ou horário. Entrada a R$ 0,65 e saída a R$ 3,25 por milhão de tokens. O avaliador inclui as novas tentativas e registra uma reserva conservadora quando uma falha deixa incerto o consumo. [Preços da Maritaca](https://docs.maritaca.ai/en/precos)
 
@@ -24,7 +27,8 @@ Comandos independentes a partir de `base`, com a credencial já presente no ambi
 
 ```powershell
 $env:EVAL_INTERVALO = '1.5'
-& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte teste --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/conversa_maritaca_teste_v1.json'
+& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte dev --versao v2 --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/conversa_maritaca_dev_v2.json'
+& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte teste --versao v1 --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/conversa_maritaca_teste_v1.json'
 & './.venv/Scripts/python.exe' -B -m eval.run_orientacoes '../trabalho/teleconsultas_sinteticas.json' dev --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/orientacoes_maritaca_dev_v1.json'
 & './.venv/Scripts/python.exe' -B -m eval.run_orientacoes '../trabalho/teleconsultas_sinteticas.json' teste --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/orientacoes_maritaca_teste_v1.json'
 ```

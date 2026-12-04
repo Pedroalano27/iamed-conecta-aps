@@ -316,6 +316,11 @@ def linhas_ativas():
     return {"ativas": [LINHA_ATIVA.id]}
 
 
+@app.get("/api/saude")
+def saude():
+    return {"ok": True}
+
+
 @app.get("/api/acolhe/perguntas")
 def acolhe_perguntas():
     r = LINHA_ATIVA.carregar_regras()
@@ -989,7 +994,7 @@ def sala_abrir(item_id: str, s: dict = Depends(sessao.medico)):
     if not item.get("sala_video"):
         item["sala_video"] = {"nome": f"acolheaps-{secrets.token_hex(8)}", "criada": datetime.now(timezone.utc).isoformat()}
         audit.registrar("sala_video_aberta", s["usuario"], {"id": item_id})
-    return {"sala": item["sala_video"]["nome"]}
+    return {"sala": item["sala_video"]["nome"], "modo": "webrtc"}
 
 
 @app.post("/api/acolhe/{item_id}/sala/encerrar")

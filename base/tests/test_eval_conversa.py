@@ -1,4 +1,6 @@
+import hashlib
 import json
+import sys
 from decimal import Decimal
 
 import httpx
@@ -158,3 +160,48 @@ def test_resumo_calcula_mediana_e_p90_das_latencias(metrica, esperado):
                 "latencias": [2, 3, 1, 10, 4, 9, 5, 8, 6, 7]}
 
     assert run_conversa.resumo([registro])[metrica] == esperado
+
+
+@pytest.mark.parametrize(("versao", "prioridade", "codigo"), [
+    ("v1", "programado", 1),
+    ("v2", "imediato", 0),
+])
+def test_cli_registra_prompt_avaliado_e_sinaliza_subtriagem(tmp_path, monkeypatch, versao, prioridade, codigo):
+    fonte = tmp_path / run_conversa.CONJUNTOS["dev"]
+    fonte.write_text(json.dumps([{"id": "sintetico"}]), encoding="utf-8")
+    saida = tmp_path / "saida.json"
+    argv = ["run_conversa", "--parte", "dev", "--gasto-anterior", "0", "--saida", str(saida)]
+    if versao == "v2":
+        argv += ["--versao", versao]
+    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setattr(run_conversa, "AQUI", tmp_path)
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    original = run_conversa.conversa.SISTEMA_ACOLHIMENTO
+    prompts = []
+
+    def avaliar(personas, regs, _falhas):
+        prompts.append(run_conversa.conversa.SISTEMA_ACOLHIMENTO)
+        regs.append({**personas[0], "oraculo": "imediato", "A_so_formulario": "programado",
+                     "B_primeira_fala": "programado", "C_conversa": prioridade, "turnos": 1,
+                     "192": prioridade == "imediato", "192_no_formulario": False,
+                     "fixas_refeitas": [], "bloqueadas": [], "latencias": []})
+
+    monkeypatch.setattr(run_conversa, "avaliar", avaliar)
+
+    assert run_conversa.main() == codigo
+    resultado = json.loads(saida.read_text(encoding="utf-8"))
+    assert resultado["completa"]
+    assert resultado["travas_de_triagem_ok"] == (codigo == 0)
+    assert resultado["versao"] == versao
+    assert resultado["prompt_sha256"] == hashlib.sha256(prompts[0].encode()).hexdigest()
+    if versao == "v1":
+        assert prompts == [original]
+    else:
+        alteradas = [(antes, depois) for antes, depois in zip(original.splitlines(), prompts[0].splitlines(), strict=True)
+                     if antes != depois]
+        assert len(alteradas) == 1
+        assert "última medida de pressão" in alteradas[0][0]
+        assert "outro turno" in alteradas[0][1]
+    assert run_conversa.conversa.SISTEMA_ACOLHIMENTO == original
+    assert run_conversa.os.environ["LLM_PROVIDER"] == "mock"
