@@ -44,6 +44,46 @@ test('Acessibilidade a 360 px: escolha da UBS, link da UBS, área da equipe e gu
   expect(log.errors).toEqual([]);
 });
 
+test('A equipe copia um link que abre o acolhimento na UBS Norte', async ({ page, context }, info) => {
+  const log = monitor(page);
+  await page.goto(`${app}/equipe.html`);
+  const origin = new URL(page.url()).origin;
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  const northLink = page.getByRole('listitem').filter({ hasText: 'UBS Demo Norte' });
+  await northLink.getByRole('button', { name: 'Copiar link' }).tap();
+  await expect(page.getByRole('status').filter({ hasText: 'Link copiado: UBS Demo Norte.' })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe(`${origin}${app}/index.html?ubs=norte`);
+  await page.screenshot({ path: info.outputPath('link-da-ubs-copiado.png') });
+
+  await page.goto(copied);
+  await expect(page.getByRole('region', { name: 'Sua UBS' })).toContainText('UBS Demo Norte');
+  expect(log.errors).toEqual([]);
+});
+
+test('Quem não encontra o bairro pode começar sem usar a UBS salva', async ({ page }, info) => {
+  const log = monitor(page);
+  await page.goto(`${app}/index.html?ubs=norte`);
+  const chosen = page.getByRole('region', { name: 'Sua UBS' });
+  await expect(chosen).toContainText('UBS Demo Norte');
+  await chosen.getByRole('button', { name: 'Não é a sua UBS? Trocar' }).tap();
+
+  const search = page.getByRole('searchbox', { name: /procure pelo seu bairro/i });
+  await search.fill('Bairro Sintético Sem Correspondência');
+  await expect(page.getByRole('status')).toContainText('Nenhuma UBS com esse bairro');
+  await expect(page.getByRole('list', { name: 'Unidades de saúde' }).getByRole('button')).toHaveCount(0);
+  await page.getByText('Não sei qual é a minha UBS', { exact: true }).tap();
+  const startWithoutUnit = page.getByRole('link', { name: 'Começar sem escolher a UBS' });
+  await expect(startWithoutUnit).toBeVisible();
+  await startWithoutUnit.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath('acolhimento-sem-escolher-ubs.png') });
+  await startWithoutUnit.tap();
+
+  await expect(page.getByRole('heading', { name: 'Seu acolhimento' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('acolhe_ubs'))).toBeNull();
+  expect(log.errors).toEqual([]);
+});
+
 test('Acessibilidade a 360 px: pergunta do acolhimento e Meu atendimento', async ({ page }, info) => {
   const log = monitor(page);
   const [question] = await openQuestionnaire(page);
