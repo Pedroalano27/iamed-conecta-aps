@@ -1,0 +1,121 @@
+# AcolheAPS: custo, plano de piloto e integração com o PEC
+
+> MVP com **dados sintéticos**. Os números marcados **medido** saíram de execuções nesta máquina em 04/12/2026. O que não foi medido está escrito como "estimativa" ou "não medido". Nada aqui substitui a validação clínica nem o RIPD formal com o município.
+
+## 1. Por que um município adotaria
+**Financiamento:** o cofinanciamento federal da APS (Portaria GM/MS nº 3.493/2024) tem um componente de qualidade. Um dos seus indicadores é o **C5, Cuidado da pessoa com hipertensão** ([nota metodológica C5](https://www.gov.br/saude/pt-br/composicao/saps/publicacoes/fichas-tecnicas/equipe-de-atencao-primaria-e-saude-da-familia/nota-metodologica-c5-cuidado-da-pessoa-com-hipertensao)). Cada pessoa vale até 100 pontos, 25 por boa prática.
+
+| Boa prática do C5 | Como o AcolheAPS ajuda |
+|---|---|
+| **A.** Consulta **presencial ou remota** com médico ou enfermeiro nos últimos 6 meses | A teleconsulta conta como consulta remota. O app traz de volta quem está há mais de 180 dias sem consulta presencial (`dias_max_sem_presencial`) e o check-in mensal mantém o vínculo |
+| **B.** Registro de aferição de PA nos últimos 6 meses | O acolhimento e o check-in pedem a última medida. A equipe registra no PEC; se a PA referida pelo paciente conta para o indicador, a conferir com o município |
+| **C.** Peso e altura nos últimos 12 meses | Não coletamos hoje. Fica como pendência na orientação pós-consulta, se o médico pedir |
+| **D.** Duas visitas do ACS em 12 meses | No modo assistido, o ACS faz o acolhimento na casa da pessoa. Quem registra a visita é o ACS, no e-SUS |
+
+Esse alinhamento é uma **hipótese a testar** no piloto, não um resultado.
+
+## 2. Custo da IA por paciente e por UBS
+### Medido
+Modelo **Maritaca S5-br-sp**, tarifa padrão de R$ 0,65 por milhão de tokens de entrada e R$ 3,25 por milhão de saída ([preços](https://docs.maritaca.ai/en/precos)), sem descontos. Arquivo: `trabalho/entregas/medicoes/custo_2026-12-04.json`; para refazer, `python -m tools.medir_custo`.
+
+| Etapa | Chamadas | Tokens (entrada / saída) | Custo | Latência mediana por chamada |
+|---|---|---|---|---|
+| Acolhimento: conversa guiada + extração (8 personas sintéticas) | 4,4 por acolhimento | 9.305 / 3.374 por acolhimento | **R$ 0,017 por acolhimento** | 3,7 s |
+| Teleconsulta: resumo para o médico + orientações para o paciente (14 falas) | 2 | 2.192 / 3.608 | **R$ 0,013 por teleconsulta** | 8,2 s |
+
+- A transcrição da teleconsulta usa **faster-whisper local**: zero custo de IA externa, e o áudio não sai do servidor.
+- O filtro de nomes (NER) também é local.
+- As falas do "paciente" vieram de um simulador; as chamadas dele foram medidas à parte e **não** entram na conta.
+
+### Estimativa para uma UBS (parâmetros ajustáveis)
+**Hipóteses:**
+- 3 equipes de Saúde da Família;
+- cerca de 3.000 pessoas por equipe (a PNAB 2017 prevê de 2.000 a 3.500);
+- cerca de 70% de adultos;
+- cerca de 25% de adultos com hipertensão diagnosticada (o Vigitel 2023 traz algo perto de 28% nas capitais; a PNS 2019, 23,9%).
+
+Isso dá cerca de **1.600 hipertensos por UBS**.
+
+| Cenário mensal | Conta | Custo de IA por mês |
+|---|---|---|
+| Todos fazem 1 acolhimento ou check-in com IA por mês, e 20% fazem teleconsulta | 1.600 × R$ 0,017 + 320 × R$ 0,013 | **cerca de R$ 32 por UBS** |
+| Por hipertenso acompanhado | R$ 0,017 + 0,2 × R$ 0,013 | **cerca de R$ 0,02 por mês, ou R$ 0,24 por ano** |
+
+- O cenário é conservador: o check-in de rotina não chama a IA (é regra).
+- O tira-dúvidas do paciente sobre a orientação aprovada chama a IA, mas **não foi medido**.
+- Mesmo com 10 vezes mais uso, a IA fica abaixo de R$ 400 por UBS por mês.
+
+### Infraestrutura
+**Medido** (servidor do app com a IA simulada, `python -m tools.carga`):
+- 60 acolhimentos com 8 envios simultâneos em 1,9 s;
+- latência p50 de 235 ms e p95 de 295 ms, com 0 erros;
+- leitura da fila com p95 de 244 ms.
+
+O servidor não é o gargalo; a IA externa responde em segundos e roda em paralelo.
+
+**Não medido:**
+- o custo de hospedagem do NER e do ASR em CPU para várias UBS;
+- o tempo de transcrição por minuto de consulta em servidor dedicado.
+
+No piloto, a proposta é uma VM no datacenter do município ou numa nuvem no Brasil, compartilhada por todas as UBS (o app já separa as unidades; ver seção 5).
+
+**Custo que importa mais do que a IA:** o tempo da equipe.
+- A conversa guiada chega com o resumo pronto, as fontes indicadas (formulário ou relato) e as divergências destacadas.
+- A orientação pós-consulta vem como rascunho para o médico revisar.
+
+O ganho de tempo é a métrica principal do piloto, ainda **não medida** com profissionais.
+
+## 3. Plano de piloto
+| Fase | Duração | Onde | O que acontece | Critério para seguir |
+|---|---|---|---|---|
+| **0. Preparação** | 4–6 semanas | Secretaria + 1 UBS | Validação clínica das regras com médico de família (a SEIA ofereceu caminho de validação clínica); RIPD formal com o encarregado; base legal publicada; contrato de operador; DPA com a Maritaca **ou** modelo local; enquadramento na Anvisa (RDC 657/2022); treino da equipe (2 h) | Regras assinadas por médico responsável; RIPD aprovado |
+| **1. Sombra** | 8 semanas | 1 UBS, 2 equipes | O ACS e a enfermagem usam o app no modo assistido. **A prioridade do app é registrada, mas a decisão continua sendo a da equipe, como hoje.** Comparamos as duas | Nenhuma emergência que o app deixaria passar; subtriagem auditada em amostra semanal |
+| **2. Uso assistido** | 12 semanas | 3 UBS | Link aberto ao paciente; teleconsulta com transcrição (com a concordância dos dois); orientações aprovadas pelo médico | Indicadores da seção 4 estáveis ou melhores; nenhuma orientação enviada sem aprovação |
+| **3. Expansão** | — | Mais UBS | Mesma instalação, uma unidade a mais por vez (seção 5) | Decisão da Secretaria com os dados das fases 1 e 2 |
+
+**Regra de parada em qualquer fase:** um caso de emergência perdido pelo app ou uma orientação errada enviada suspende o uso até a análise do caso pelo médico responsável.
+
+## 4. Indicadores do piloto
+- **Segurança:**
+  - subtriagem (prioridade do app abaixo da prioridade da equipe), por amostra auditada;
+  - número de "Ligue 192" mostrados e o que aconteceu depois.
+- **Acesso:**
+  - tempo entre o acolhimento e o primeiro contato da equipe;
+  - proporção resolvida por teleconsulta sem precisar de ida presencial.
+- **Continuidade:**
+  - hipertensos com consulta (presencial ou remota) e PA registradas nos últimos 6 meses, as boas práticas A e B do C5;
+  - adesão ao check-in.
+- **Trabalho da equipe:**
+  - minutos por acolhimento e por registro pós-consulta, antes e depois;
+  - percentual de rascunhos editados pelo médico.
+- **Experiência:** facilidade de uso relatada por pacientes, ACS, enfermagem e médicos.
+
+## 5. Várias UBS no mesmo sistema (já no MVP)
+- Cada caso pertence a uma unidade (`ubs`). A fila, o painel, a exportação e a videochamada só mostram os casos da unidade da sessão; outra UBS recebe 404. Testes: `tests/test_multi_ubs.py`, `tests/test_teleconsulta.py`.
+- A linha de cuidado é um módulo plugável (`ACOLHE_LINHA`, `GET /api/linhas`; guia em `base/docs/LINHAS_DE_CUIDADO.md`). Hoje só a hipertensão está ativa e validada; outra linha exigiria as próprias regras clínicas e a própria validação.
+- **Limites conhecidos:**
+  - estado em memória (cotas e sinalização da videochamada) e SQLite numa instância;
+  - para muitas UBS, Postgres e Redis, com mais de uma instância.
+  
+  Detalhes em `trabalho/entregas/ESCALABILIDADE.md` (agente Escala).
+
+## 6. Integração com o e-SUS APS / PEC
+**Hoje (MVP):**
+- `GET /api/acolhe/fila/{id}/exportar` (só enfermagem ou médico da mesma UBS, auditado sem conteúdo) gera um texto **SOAP** para copiar no PEC:
+  - nome, nascimento e sexo, **sem contato**;
+  - S: queixa e relato mascarado;
+  - O: PA referida e sinais com a fonte (formulário ou trecho do relato);
+  - A: prioridade, motivos, reclassificação com justificativa e sugestão de CIAP-2 K86 a confirmar;
+  - P: orientação aprovada (versão e hash);
+  - **resumo da teleconsulta revisado pelo médico**, marcado como "editado pelo médico" ou "texto gerado pela IA: conferir".
+- **Por que copiar e não enviar:** o registro no PEC é o que conta para o C5 (atendimento individual com CBO de médico ou enfermeiro). Quem registra é o profissional, depois de revisar.
+
+**No piloto:**
+- buscar a pessoa no cadastro do e-SUS por CNS ou CPF; o C5 identifica por nome, nascimento e CPF ou CNS, que o canal não pede ao paciente;
+- enviar o atendimento pela integração oficial do e-SUS APS (Thrift/LEDI) ou como FHIR R4 para a RNDS, quando o município habilitar. O FHIR mínimo está na fila do agente Escala.
+
+## 7. O que ainda não está provado
+- Nenhum teste com paciente ou profissional real.
+- As regras clínicas foram revisadas por um estudante de Medicina (Godoy) em casos sintéticos, não validadas clinicamente.
+- Não medimos tempo de equipe, desfecho clínico nem custo de hospedagem.
+- A política de retenção da Maritaca precisa ser conferida no contrato (DPA) antes de dado real. A alternativa é o modelo local, que o app já suporta (Ollama).

@@ -151,3 +151,20 @@ def test_caso_mostra_remedios_com_evidencia_literal_do_relato_mascarado(api, rel
     assert resposta["remedios_citados"] == esperado
     assert all(m["evidencia"] in resposta["relato_mascarado"] for m in esperado)
     assert "remedios_citados" not in main.FILA[caso["id"]]
+
+
+def test_exportacao_inclui_resumo_da_teleconsulta_com_estado_da_revisao():
+    from app import pec
+    from app.config import ROOT
+    from app.triagem import carregar_regras
+    regras = carregar_regras(ROOT / "configs/triagem_has.yaml")
+    item = {"relato_mascarado": "", "entrada": {"alarmes": {}}, "historico": [],
+            "decisao": {"prioridade": "programado", "motivos": []}}
+    assert "teleconsulta" not in pec.exportar(item, regras, {})["dados"]
+    item["consulta"] = {"resumo_medico": {"texto_final": "Motivo: PA alta sem remédio. Decisão: renovar receita.",
+                                          "versao": 1, "editado": False}}
+    gerado = pec.exportar(item, regras, {})
+    assert gerado["dados"]["teleconsulta"]["editado_pelo_medico"] is False
+    assert "texto gerado pela IA: conferir" in gerado["soap"] and "renovar receita" in gerado["soap"]
+    item["consulta"]["resumo_medico"].update(versao=2, editado=True)
+    assert "(versão 2, editado pelo médico)" in pec.exportar(item, regras, {})["soap"]

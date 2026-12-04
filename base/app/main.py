@@ -452,8 +452,9 @@ def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks, request: Request = 
         extr, erro_ia, relato_mascarado, dec = _ler_relato(a, linha, regras)
     conversa_mascarada = [{**m, "texto": mascarar(sem_id(m["texto"]), uso_local=True)[0]} for m in a.conversa]
     if a.identificacao and _ident.idade(a.identificacao.nascimento) < 18:
-        dec.setdefault("avisos", []).append({"tipo": "menor_de_idade", "mensagem": "Pessoa com menos de 18 anos: o "
-                                             "AcolheAPS foi pensado para adultos com hipertensão. A equipe confere o fluxo."})
+        dec.setdefault("avisos", []).append({"tipo": "menor_de_idade", "mensagem": "Pessoa com menos de 18 anos: avaliar por "
+                                             "teleconsulta (investigar causa secundária); presencial só se o profissional indicar. "
+                                             "O AcolheAPS foi pensado para adultos."})
     item = {
         "id": uuid4().hex[:8], "criado": datetime.now(timezone.utc).isoformat(), "quem_preenche": a.quem_preenche,
         "ubs": a.ubs, "linha": linha.id,

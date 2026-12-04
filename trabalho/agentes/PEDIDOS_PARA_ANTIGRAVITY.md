@@ -68,3 +68,14 @@ O médico também é usuário. Na tela de teleconsulta, ele precisa ver ao mesmo
 - o estado da transcrição.
 
 Isso sem rolar a página no notebook (1366×768). Os rascunhos depois da chamada precisam de ações claras: editar, conferir o trecho, aprovar e enviar. Mostre "o paciente ainda não vê" bem visível até a aprovação.
+
+## 2026-12-04 02:20 — Claude/Pedro: SALA DE ESPERA na videochamada (logo depois de A3–A5; prioridade alta)
+Critério "Segurança, ética e LGPD" da banca: o paciente não entra sozinho na sala; o médico admite.
+- **Back (`videochamada.py`):**
+  - `POST /api/paciente/consulta/entrar` (X-Episodio): marca `espera: {"desde": iso}` na sala e devolve `{"estado":"na_espera"}`;
+  - `POST /api/acolhe/{id}/consulta/admitir` (médico, mesma UBS): `{"admitido": true}`; auditoria `paciente_admitido` sem conteúdo;
+  - enquanto não admitido, `POST/GET /api/paciente/sinal` devolvem **409** `{"detail":"Aguardando o médico admitir você."}`;
+  - `GET /api/acolhe/{id}/consulta` e o campo `consulta` do episódio ganham `"sala_espera": "vazia"|"na_espera"|"admitido"`;
+  - encerrar a consulta limpa a espera; testes de recusa (sinal antes de admitir, outra UBS, enfermeiro tentando admitir).
+- **Telas:** paciente (`cuidado.html`): "Você está na sala de espera. O médico vai chamar você." com aviso para quem usa leitor de tela (`aria-live`). Médico (`teleconsulta.html`): aviso grande "Paciente na sala de espera" + botão **Admitir paciente**; a oferta WebRTC só é criada depois de admitir.
+- Não mexa no Jitsi além disso; a sala própria é a principal.

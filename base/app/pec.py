@@ -77,6 +77,14 @@ def exportar(item: dict, regras: dict, rascunhos: dict) -> dict:
         linhas += [f"Orientação {orientacao['origem']} (versão {orientacao['versao']})", orientacao["texto"]]
     else:
         linhas.append("Sem orientação aprovada registrada.")
+    resumo = (item.get("consulta") or {}).get("resumo_medico")
+    if resumo and str(resumo.get("texto_final") or "").strip():
+        revisado = bool(resumo.get("editado"))
+        dados["teleconsulta"] = {"resumo_medico": resumo["texto_final"], "versao": resumo.get("versao"),
+                                 "editado_pelo_medico": revisado}
+        linhas += ["", f"Teleconsulta — resumo do médico (versão {resumo.get('versao') or 1}, "
+                   + ("editado pelo médico)" if revisado else "texto gerado pela IA: conferir antes de registrar)"),
+                   resumo["texto_final"]]
     if ident := item.get("identificacao"):
         sexo = SEXOS[ident["sexo"]]
         nascimento = date.fromisoformat(ident["nascimento"]).strftime("%d/%m/%Y")
