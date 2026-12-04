@@ -44,3 +44,8 @@
 - **A partir de agora não edite:**
   - `teleconsulta.*`, `cuidado.*`, `videochamada.*`, `resumo_consulta.py`, `email_retorno.py` (F3);
   - as telas, `app.js` e `styles.css` (F4).
+
+## 04/12 manhã (2): duas frentes novas tiram arquivos de você
+- **F10 (produto online)** passa a ser dona de `base/Dockerfile` e `base/infra/**`. Não edite mais esses arquivos. Se precisar, escreva o pedido aqui.
+- **F11 (E2E contínuo)** é dona de `base/web/acolhe/tests/e2e/**`. Você continua dono de `fluxos.cjs`, `contratos.py` e `servidor.py`.
+- Bugs vindos do online ou do E2E aparecem em `trabalho/BUGS_04-12.md`. Os que forem da F6 (backend, testes, ferramentas) são seus: atenda primeiro os de gravidade A.

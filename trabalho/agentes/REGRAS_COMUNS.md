@@ -47,7 +47,9 @@ Vocês dois trabalham **ao mesmo tempo, na mesma pasta**, em rodadas contínuas 
 O Antigravity e a Usabilidade estão desligados (limite do agy).
 - **Bloco do Antigravity (teleconsulta):** passa para a **frente F3** (agentes do Eduardo).
 - **Bloco da Usabilidade (telas, `app.js`, `styles.css`):** passa para a **frente F4** (agentes do Bruno).
-- Codex (F5) e Escala (F6) mantêm os seus.
+- Codex (F5) e Escala (F6) mantêm os seus. Exceções:
+  - `base/Dockerfile` e `base/infra/**` passam para a **F10** (produto online);
+  - `base/web/acolhe/tests/e2e/**` é da **F11** (E2E contínuo).
 Ver `trabalho/FRENTES_2026-12-04.md`.
 
 ## Divisão de arquivos (desde 04/12 02:00, com QUATRO agentes; para não pisar um no outro)
