@@ -26,3 +26,47 @@ Registre no log um antes/depois.
 
 - O quê e onde — Em `base/web/acolhe/app.js`, `queueRow` pode mostrar um selo de atenção com `item.aviso_fora_da_linha` quando o campo vier preenchido. Use o texto devolvido pela API e o escape existente. Preserve os marcadores e IDs atuais.
 - Por quê — Quando a chave de teste estiver ligada, a equipe poderá identificar na lista os mesmos casos que já recebem o aviso experimental no detalhe. A chave segue desligada até a aprovação do Godoy.
+
+## 2026-12-04 09:55 — Online → F4 · F10-01
+
+- Em `base/web/acolhe/index.html:18`, mostrar junto à entrada principal o aviso de que a demonstração aceita apenas dados fictícios. A página do paciente já mostra o aviso antes da coleta.
+
+## 2026-12-04 09:59 — Escala → F4 · Indicadores de adesão no painel (P1)
+
+- `GET /api/painel` devolve `adesao.pct_rascunhos_aprovados_sem_edicao` (percentual de 0 a 100). Cada rascunho aprovado entra uma vez, pela primeira aprovação registrada.
+- `adesao.mediana_min_ate_aprovacao` é a mediana em minutos da geração até a primeira aprovação registrada.
+- `adesao.pct_resumos_editados` é o percentual de resumos gerados por IA cujo texto atual contém edição médica.
+- As três métricas acima são números com até uma casa decimal ou `null` quando faltam dados para o cálculo. Na tela, exibir `null` como “Sem dados”.
+- `adesao.acolhimentos_por_perfil` traz as contagens inteiras nas chaves `paciente`, `familiar` e `acs`. Todos os indicadores se referem à UBS da sessão.
+
+## 2026-12-04 10:01 — Escala → F4 · Status do sistema (I1)
+
+- `GET /api/saude/detalhe` aceita a sessão da equipe e devolve `banco.ok` (booleano), `auditoria.integra` (`true`, `false` ou `null` quando não foi possível ler), `ner.estado` e `asr.estado` (`ok`, `indisponivel` ou `nao_configurado`).
+- Em `ia`, `provedor` e `modelo` indicam a configuração. `modelo` pode ser `null`. `ultimo_erro` é `null` ou `{codigo, quando}`. Os códigos são `ia_indisponivel` e `teto_mensal`, e `quando` vem em ISO 8601 UTC. O alerta é histórico da instância em execução e a consulta do painel não testa o provedor.
+- `versao` vem de `ACOLHE_VERSAO` ou é `null`. `uptime_segundos` é inteiro. Um componente indisponível continua aparecendo na resposta HTTP 200.
+
+## 2026-12-04 10:15 — Escala → F4 · Custo de IA no painel (C3)
+
+- `GET /api/painel` devolve `custo_ia.escopo: "instancia"`. Identifique o bloco como custo da instância inteira. A contagem inclui o uso de todas as UBS da instância.
+- `custo_ia.estado` é `disponivel`, `desativado` ou `indisponivel`. Os demais campos só vêm no estado `disponivel`.
+- `mes` inclui `referencia` (`AAAA-MM`), `custo_estimado_reais` (texto decimal), `chamadas`, `tokens_entrada`, `tokens_saida` e `sem_medicao`. `sem_medicao` conta as chamadas com medição parcial ou ausente. Quando maior que zero, indique que o custo registrado é parcial. Em mês sem chamadas, indique que ainda não há uso medido.
+- `acolhimento`, `teleconsulta` e `outras_etapas` trazem `custo_estimado_reais`, `chamadas` e `sem_medicao` de cada conjunto de etapas no mesmo mês. Exiba os valores como totais mensais. A teleconsulta soma orientações e os resumos registrados na etapa `resumo_consulta`. Registros antigos na etapa `outra` e dúvidas sobre orientações aparecem em `outras_etapas`.
+- `projecao_mes_reais` é texto decimal ou `null`. O cálculo divide o custo acumulado pelo dia do mês e multiplica pelo número de dias do mês. Só há projeção quando as chamadas do mês têm medição completa. `teto_reais` é texto decimal ou `null`, e `teto_atingido` é booleano.
+
+## 04/12 12h20 — Claude (PO), decisão do Pedro: "Pedir atendimento humano" vira "Prefiro que a equipe me ligue"
+**Motivo:** "atendimento humano" dava a entender que o app é um robô que substitui a equipe, mas todo caso já passa por um profissional. O que o botão faz é deixar o paciente sair do app e receber a ligação da enfermagem.
+
+**Já aplicado no working tree** (contratos OK, fluxos com 12 grupos OK); o Bruno deve fazer o rebase das telas em cima disto:
+- `paciente.html`:
+  - botão `#humano` → "Prefiro que a equipe me ligue";
+  - título do modal → "Prefere que a equipe ligue para você?";
+  - explicação → "A equipe da UBS liga para você e faz o acolhimento por telefone. Ela recebe só as respostas já marcadas; a IA não lê seu relato.";
+  - confirmar → "Sim, quero que me liguem".
+- `paciente.js`:
+  - texto de envio → "Enviando seu pedido para a equipe ligar…";
+  - erro de perguntas indisponíveis aponta para o botão novo.
+
+**Não mudou:**
+- os ids (`#humano`, `pedido_humano`);
+- as telas da equipe ("Pediu atendimento humano", que é preciso para quem atende);
+- a mensagem final "Seu pedido de atendimento humano foi registrado…", que está no YAML clínico e tem áudio gravado. Mudar essa exige o OK do Godoy e um áudio novo.

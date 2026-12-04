@@ -62,3 +62,282 @@ warning: in the working copy of 'base/app/resumo_consulta.py', LF will be replac
 4b3e0f6 Codex · rodada 16: melhorias
  base/app/main.py | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
+warning: in the working copy of 'base/eval/run_orientacoes.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tools/carga.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/app/fhir.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_exportacao_fhir.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_orientacoes_eval.py', LF will be replaced by CRLF the next time Git touches it
+25e9c3f Codex · rodada 17: melhorias
+ base/app/fhir.py                           |  74 +++++++++++
+ base/app/main.py                           |  14 ++-
+ base/eval/run_orientacoes.py               | 193 ++++++++++++++++++++---------
+ base/tests/test_exportacao_fhir.py         |  90 ++++++++++++++
+ base/tests/test_orientacoes_eval.py        |  71 +++++++++++
+ base/tools/carga.py                        |  54 +++++++-
+ trabalho/agentes/LOG_CODEX.md              |  10 ++
+ trabalho/agentes/PROMPTS_RESULTADOS.md     |  14 ++-
+ trabalho/agentes/rodadas/RESUMO_codex.txt  |   1 +
+ trabalho/agentes/rodadas/codex_17_saida.md |   5 +
+ 10 files changed, 454 insertions(+), 72 deletions(-)
+warning: in the working copy of 'base/tests/test_api_estado.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_eval_conversa.py', LF will be replaced by CRLF the next time Git touches it
+a43415f Codex · rodada 18: melhorias
+ base/app/main.py                           |  7 ++++-
+ base/eval/run_conversa.py                  | 31 ++++++++++++++------
+ base/tests/test_api_estado.py              |  6 ++++
+ base/tests/test_eval_conversa.py           | 47 ++++++++++++++++++++++++++++++
+ trabalho/agentes/LOG_CODEX.md              |  9 ++++++
+ trabalho/agentes/PROMPTS_RESULTADOS.md     |  6 +++-
+ trabalho/agentes/rodadas/RESUMO_codex.txt  |  2 ++
+ trabalho/agentes/rodadas/codex_18_saida.md |  8 +++++
+ 8 files changed, 105 insertions(+), 11 deletions(-)
+warning: in the working copy of 'base/tests/test_eval_conversa.py', LF will be replaced by CRLF the next time Git touches it
+8fa7635 Codex · rodada 19: o avaliador da conversa podia aceitar um conjunto vazio ou c
+ base/eval/run_conversa.py                  | 14 ++++++++--
+ base/tests/test_eval_conversa.py           | 24 +++++++++++++++++
+ base/web/acolhe/tests/fluxos.cjs           | 42 +++++++++++++++++++++++++++++-
+ base/web/acolhe/tests/servidor.py          | 30 +++++++++++++++++----
+ trabalho/agentes/LOG_CODEX.md              |  7 +++++
+ trabalho/agentes/rodadas/RESUMO_codex.txt  |  2 ++
+ trabalho/agentes/rodadas/codex_19_saida.md |  5 ++++
+ 7 files changed, 116 insertions(+), 8 deletions(-)
+warning: in the working copy of 'base/eval/run_orientacoes.py', LF will be replaced by CRLF the next time Git touches it
+38a20eb Codex · rodada 20: o avaliador de orientações podia começar a gastar crédit
+ base/eval/run_orientacoes.py               | 25 +++++++++++++++++++++++++
+ trabalho/agentes/LOG_CODEX.md              |  7 +++++++
+ trabalho/agentes/rodadas/RESUMO_codex.txt  |  2 ++
+ trabalho/agentes/rodadas/codex_20_saida.md |  7 +++++++
+ 4 files changed, 41 insertions(+)
+warning: in the working copy of 'base/app/resumo_consulta.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_eval_conversa.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_resumo_consulta.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_videochamada.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tools/carga.py', LF will be replaced by CRLF the next time Git touches it
+555b1d1 Codex · rodada 21: uma persona com descrição, gabarito ou formulário inváli
+ base/app/resumo_consulta.py                |  14 +-
+ base/app/videochamada.py                   |  18 +--
+ base/eval/run_conversa.py                  |  50 ++++++-
+ base/tests/test_eval_conversa.py           |  38 +++++-
+ base/tests/test_resumo_consulta.py         |  29 +++++
+ base/tests/test_teleconsulta.py            |  69 ++++++++++
+ base/tests/test_videochamada.py            |  23 ++++
+ base/tools/carga.py                        |  56 +++++---
+ trabalho/agentes/LOG_CODEX.md              |   7 +
+ trabalho/agentes/VALIDACAO_TELECONSULTA.md | 202 +++++++++++++++++++++--------
+ trabalho/agentes/rodadas/RESUMO_codex.txt  |   2 +
+ trabalho/agentes/rodadas/codex_21_saida.md |   5 +
+ 12 files changed, 423 insertions(+), 90 deletions(-)
+warning: in the working copy of 'base/eval/run_orientacoes.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_orientacoes_eval.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tools/carga.py', LF will be replaced by CRLF the next time Git touches it
+d49f84b Codex · rodada 22: a avaliação de orientações só contava números inventad
+ base/eval/run_orientacoes.py               |  14 ++--
+ base/tests/test_orientacoes_eval.py        |  27 +++++++
+ base/tools/carga.py                        | 111 +++++++++++++++++++++--------
+ trabalho/agentes/LOG_CODEX.md              |   7 ++
+ trabalho/agentes/PROMPTS_RESULTADOS.md     |   2 +
+ trabalho/agentes/rodadas/RESUMO_codex.txt  |   2 +
+ trabalho/agentes/rodadas/codex_22_saida.md |   5 ++
+ 7 files changed, 133 insertions(+), 35 deletions(-)
+warning: in the working copy of 'base/eval/uso_maritaca.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_eval_conversa.py', LF will be replaced by CRLF the next time Git touches it
+d473d95 Codex · rodada 23: o medidor das avaliações ignorava tokens informados em res
+ base/eval/uso_maritaca.py                  | 23 ++++++++++++-----------
+ base/tests/test_eval_conversa.py           | 24 ++++++++++++++++++++++++
+ trabalho/agentes/LOG_CODEX.md              |  7 +++++++
+ trabalho/agentes/PROMPTS_RESULTADOS.md     |  2 ++
+ trabalho/agentes/rodadas/RESUMO_codex.txt  |  2 ++
+ trabalho/agentes/rodadas/codex_23_saida.md |  5 +++++
+ 6 files changed, 52 insertions(+), 11 deletions(-)
+warning: in the working copy of 'base/eval/run_orientacoes.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_orientacoes_eval.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tools/carga.py', LF will be replaced by CRLF the next time Git touches it
+67ffa33 Codex · rodada 24: a cobertura lexical aceitava o mesmo item para várias entra
+ base/eval/run_orientacoes.py               | 29 ++++++++-
+ base/tests/test_orientacoes_eval.py        | 21 +++++++
+ base/tools/carga.py                        | 97 ++++++++++++++++++++++--------
+ trabalho/agentes/LOG_CODEX.md              |  7 +++
+ trabalho/agentes/PROMPTS_RESULTADOS.md     |  2 +
+ trabalho/agentes/rodadas/RESUMO_codex.txt  |  2 +
+ trabalho/agentes/rodadas/codex_24_saida.md |  5 ++
+ 7 files changed, 134 insertions(+), 29 deletions(-)
+warning: in the working copy of 'base/eval/run_orientacoes.py', LF will be replaced by CRLF the next time Git touches it
+4c1784c Codex · rodada 25: a similaridade lexical dava crédito a orientações com pra
+ base/app/videochamada.py                   | 11 +++++++-
+ base/eval/run_orientacoes.py               |  8 ++++--
+ base/tests/test_teleconsulta.py            | 44 ++++++++++++++++++++++++++++++
+ trabalho/agentes/LOG_CODEX.md              |  7 +++++
+ trabalho/agentes/rodadas/RESUMO_codex.txt  |  2 ++
+ trabalho/agentes/rodadas/codex_25_saida.md |  5 ++++
+ 6 files changed, 74 insertions(+), 3 deletions(-)
+warning: in the working copy of 'base/eval/run_orientacoes.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_orientacoes_eval.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tools/carga.py', LF will be replaced by CRLF the next time Git touches it
+564f0c8 Codex · rodada 26: o relatório de orientações mostrava a contagem, mas não
+ base/eval/run_orientacoes.py               |  1 +
+ base/tests/test_orientacoes_eval.py        | 18 +++++++
+ base/tools/carga.py                        | 84 +++++++++++++++++++++++++++---
+ trabalho/agentes/LOG_CODEX.md              |  7 +++
+ trabalho/agentes/PROMPTS_RESULTADOS.md     |  2 +
+ trabalho/agentes/rodadas/RESUMO_codex.txt  |  2 +
+ trabalho/agentes/rodadas/codex_26_saida.md |  5 ++
+ 7 files changed, 112 insertions(+), 7 deletions(-)
+warning: in the working copy of 'base/eval/run_orientacoes.py', LF will be replaced by CRLF the next time Git touches it
+b320244 Codex · rodada 27: melhorias
+ base/eval/run_orientacoes.py               | 5 ++++-
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_27_saida.md | 0
+ 3 files changed, 6 insertions(+), 1 deletion(-)
+61c7d22 Codex · rodada 28: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_28_saida.md | 0
+ 2 files changed, 2 insertions(+)
+652f002 Codex · rodada 29: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_29_saida.md | 0
+ 2 files changed, 2 insertions(+)
+8983e79 Codex · rodada 30: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_30_saida.md | 0
+ 2 files changed, 2 insertions(+)
+5d4c48d Codex · rodada 31: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_31_saida.md | 0
+ 2 files changed, 2 insertions(+)
+5d43fc7 Codex · rodada 32: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_32_saida.md | 0
+ 2 files changed, 2 insertions(+)
+12a1fdd Codex · rodada 33: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_33_saida.md | 0
+ 2 files changed, 2 insertions(+)
+a021742 Codex · rodada 34: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_34_saida.md | 0
+ 2 files changed, 2 insertions(+)
+be5af49 Codex · rodada 35: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_35_saida.md | 0
+ 2 files changed, 2 insertions(+)
+e1ff56e Codex · rodada 36: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_36_saida.md | 0
+ 2 files changed, 2 insertions(+)
+5c10e09 Codex · rodada 37: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_37_saida.md | 0
+ 2 files changed, 2 insertions(+)
+089f1a5 Codex · rodada 38: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_38_saida.md | 0
+ 2 files changed, 2 insertions(+)
+efe2cf8 Codex · rodada 39: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_39_saida.md | 0
+ 2 files changed, 2 insertions(+)
+9eca8ad Codex · rodada 40: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_40_saida.md | 0
+ 2 files changed, 2 insertions(+)
+83378cb Codex · rodada 41: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_41_saida.md | 0
+ 2 files changed, 2 insertions(+)
+becd61c Codex · rodada 42: melhorias
+ trabalho/{BUGS_CELULAR_04-12.md => BUGS_04-12.md} | 0
+ trabalho/agentes/rodadas/RESUMO_codex.txt         | 2 ++
+ trabalho/agentes/rodadas/codex_42_saida.md        | 0
+ 3 files changed, 2 insertions(+)
+fb87a4f Codex · rodada 43: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_43_saida.md | 0
+ 2 files changed, 2 insertions(+)
+a677d6c Codex · rodada 44: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_44_saida.md | 0
+ 2 files changed, 2 insertions(+)
+49cbb39 Codex · rodada 45: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_45_saida.md | 0
+ 2 files changed, 2 insertions(+)
+d796518 Codex · rodada 46: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_46_saida.md | 0
+ 2 files changed, 2 insertions(+)
+f0f9e73 Codex · rodada 47: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_47_saida.md | 0
+ 2 files changed, 2 insertions(+)
+7f20d7c Codex · rodada 48: melhorias
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_48_saida.md | 0
+ 2 files changed, 2 insertions(+)
+warning: in the working copy of 'base/eval/run_orientacoes.py', LF will be replaced by CRLF the next time Git touches it
+713c212 Codex · rodada 49: melhorias
+ base/eval/run_conversa.py                  | 1 +
+ base/eval/run_orientacoes.py               | 1 +
+ trabalho/agentes/LOG_CODEX.md              | 9 +++++++++
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_49_saida.md | 7 +++++++
+ 5 files changed, 20 insertions(+)
+warning: in the working copy of 'base/eval/run_triagem.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/eval/uso_maritaca.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/playwright.config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/eval/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/eval/linha_de_base.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/eval/portao.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/acolhimento.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/servidor_resiliencia.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/alarme.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/resiliencia.spec.js', LF will be replaced by CRLF the next time Git touches it
+dda9887 Codex · rodada 50: melhorias
+ base/eval/README.md                        |  33 ++++++++
+ base/eval/linha_de_base.json               |  18 +++++
+ base/eval/portao.py                        | 121 +++++++++++++++++++++++++++++
+ base/eval/run_triagem.py                   |  44 +++++++----
+ base/eval/uso_maritaca.py                  |  11 ++-
+ trabalho/agentes/LOG_CODEX.md              |  10 +++
+ trabalho/agentes/PROMPTS_RESULTADOS.md     |  12 +++
+ trabalho/agentes/rodadas/RESUMO_codex.txt  |   2 +
+ trabalho/agentes/rodadas/codex_50_saida.md |   5 ++
+ 9 files changed, 235 insertions(+), 21 deletions(-)
+warning: in the working copy of 'base/eval/portao.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/eval/run_orientacoes.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/eval/uso_maritaca.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/playwright.config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/servidor_e2e.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/acolhimento.spec.js', LF will be replaced by CRLF the next time Git touches it
+4256019 Codex · rodada 51: melhorias
+ base/eval/portao.py                        | 5 ++---
+ base/eval/run_conversa.py                  | 8 ++++----
+ base/eval/run_orientacoes.py               | 8 ++++----
+ base/eval/uso_maritaca.py                  | 1 +
+ trabalho/agentes/LOG_CODEX.md              | 9 +++++++++
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 2 ++
+ trabalho/agentes/rodadas/codex_51_saida.md | 5 +++++
+ 7 files changed, 27 insertions(+), 11 deletions(-)
+warning: in the working copy of 'base/app/painel.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_eval_conversa.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_painel.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/playwright.config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/servidor_e2e.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/acolhimento.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/equipe.spec.js', LF will be replaced by CRLF the next time Git touches it
+db248d7 Codex · rodada 62: o relatório da conversa contava os alertas do formulário e
+ base/app/main.py                           | 24 +++++++++++-
+ base/app/painel.py                         |  9 +++++
+ base/eval/run_conversa.py                  |  4 ++
+ base/tests/test_eval_conversa.py           | 19 ++++++++++
+ base/tests/test_painel.py                  | 60 ++++++++++++++++++++++++++++++
+ base/tests/test_persistencia.py            |  7 ++++
+ base/web/acolhe/tests/fluxos.cjs           | 19 ++++++++++
+ trabalho/agentes/LOG_CODEX.md              |  7 ++++
+ trabalho/agentes/PEDIDOS_PARA_ONLINE.md    |  9 +++++
+ trabalho/agentes/PROMPTS_RESULTADOS.md     |  2 +
+ trabalho/agentes/rodadas/RESUMO_codex.txt  | 22 +++++++++++
+ trabalho/agentes/rodadas/codex_62_saida.md |  5 +++
+ 12 files changed, 186 insertions(+), 1 deletion(-)

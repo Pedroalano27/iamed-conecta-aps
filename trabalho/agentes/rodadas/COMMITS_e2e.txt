@@ -1,0 +1,63 @@
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/package-lock.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/playwright.config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/consumo.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/teleconsulta.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+05926e2 Codex (e2e) · rodada 1: pacote Playwright isolado, servidor de teste na 8830 e micro
+ base/web/acolhe/tests/e2e/package.json             |  12 ++
+ base/web/acolhe/tests/e2e/playwright.config.js     |  80 ++++++++
+ base/web/acolhe/tests/e2e/specs/consumo.spec.js    |  97 +++++++++
+ .../acolhe/tests/e2e/specs/teleconsulta.spec.js    |  23 +++
+ base/web/acolhe/tests/e2e/teleconsulta.js          | 216 +++++++++++++++++++++
+ trabalho/BUGS_04-12.md                             |   2 +-
+ trabalho/E2E_RESULTADOS.md                         |  13 ++
+ trabalho/agentes/LOG_E2E.md                        |   7 +
+ trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md       |   4 +
+ trabalho/agentes/PEDIDOS_PARA_ESCALA.md            |   6 +
+ trabalho/agentes/PEDIDOS_PARA_USABILIDADE.md       |   2 +-
+ trabalho/agentes/PROMPTS_RESULTADOS.md             |   2 +
+ trabalho/agentes/rodadas/RESUMO_e2e.txt            |   1 +
+ trabalho/agentes/rodadas/e2e_1_saida.md            |   5 +
+ 16 files changed, 543 insertions(+), 2 deletions(-)
+warning: in the working copy of 'base/web/acolhe/tests/e2e/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/playwright.config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/acolhimento.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/servidor_resiliencia.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/alarme.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/resiliencia.spec.js', LF will be replaced by CRLF the next time Git touches it
+d688eeb Codex (e2e) · rodada 2: teste Playwright do primeiro alarme em desktop e em celular
+ base/web/acolhe/tests/e2e/README.md                | 12 ++++
+ base/web/acolhe/tests/e2e/acolhimento.js           | 74 +++++++++++++++++++++
+ base/web/acolhe/tests/e2e/playwright.config.js     | 10 ++-
+ base/web/acolhe/tests/e2e/servidor_resiliencia.py  | 41 ++++++++++++
+ base/web/acolhe/tests/e2e/specs/alarme.spec.js     | 15 +++++
+ .../web/acolhe/tests/e2e/specs/resiliencia.spec.js | 77 ++++++++++++++++++++++
+ trabalho/E2E_RESULTADOS.md                         | 12 ++++
+ trabalho/agentes/LOG_E2E.md                        |  7 ++
+ trabalho/agentes/rodadas/RESUMO_e2e.txt            |  2 +
+ trabalho/agentes/rodadas/e2e_2_saida.md            |  7 ++
+ 10 files changed, 256 insertions(+), 1 deletion(-)
+warning: in the working copy of 'base/web/acolhe/tests/e2e/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/playwright.config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/servidor_e2e.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/acolhimento.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/equipe.spec.js', LF will be replaced by CRLF the next time Git touches it
+be15390 Codex (e2e) · rodada 13: cenário 5 cobre fila da própria UBS, parâmetro `ubs` de o
+ base/web/acolhe/tests/e2e/README.md                |   4 +-
+ base/web/acolhe/tests/e2e/playwright.config.js     |   4 +-
+ base/web/acolhe/tests/e2e/servidor_e2e.py          |  23 ++++
+ .../web/acolhe/tests/e2e/specs/acolhimento.spec.js | 136 +++++++++++++++++++++
+ base/web/acolhe/tests/e2e/specs/equipe.spec.js     |  94 ++++++++++++++
+ base/web/acolhe/tests/e2e/teleconsulta.js          |  31 ++++-
+ trabalho/E2E_RESULTADOS.md                         |   3 +
+ trabalho/agentes/LOG_E2E.md                        |   7 ++
+ trabalho/agentes/PEDIDOS_PARA_E2E.md               |  17 +++
+ trabalho/agentes/rodadas/RESUMO_e2e.txt            |  22 ++++
+ trabalho/agentes/rodadas/e2e_13_saida.md           |   5 +
+ 11 files changed, 341 insertions(+), 5 deletions(-)

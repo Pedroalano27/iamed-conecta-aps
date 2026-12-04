@@ -1,0 +1,26 @@
+2026-12-04 10:02:40 rodada 1 terminou (saída 0) · pytest: 319 passed in 26.72s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 10:02:43 rodada 1 commitada
+2026-12-04 10:13:39 rodada 2 terminou (saída 0) · pytest: 332 passed in 26.26s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 10:13:42 rodada 2 commitada
+2026-12-04 10:21:21 rodada 3 terminou (saída 1) · pytest: 1 failed, 338 passed in 28.50s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 10:21:22 rodada 3 NÃO commitada (testes não verdes)
+2026-12-04 10:32:11 rodada 4 terminou (saída 1) · pytest: 1 failed, 339 passed in 29.02s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 10:32:11 rodada 4 NÃO commitada (testes não verdes)
+2026-12-04 10:43:10 rodada 5 terminou (saída 1) · pytest: 1 failed, 339 passed in 30.59s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 10:43:10 rodada 5 NÃO commitada (testes não verdes)
+2026-12-04 10:54:07 rodada 6 terminou (saída 1) · pytest: 1 failed, 339 passed in 29.70s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 10:54:07 rodada 6 NÃO commitada (testes não verdes)
+2026-12-04 11:05:01 rodada 7 terminou (saída 1) · pytest: 1 failed, 339 passed in 28.53s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 11:05:01 rodada 7 NÃO commitada (testes não verdes)
+2026-12-04 11:15:56 rodada 8 terminou (saída 1) · pytest: 1 failed, 339 passed in 29.64s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 11:15:56 rodada 8 NÃO commitada (testes não verdes)
+2026-12-04 11:26:53 rodada 9 terminou (saída 1) · pytest: 1 failed, 339 passed in 29.29s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 11:26:53 rodada 9 NÃO commitada (testes não verdes)
+2026-12-04 11:37:48 rodada 10 terminou (saída 1) · pytest: 1 failed, 339 passed in 30.01s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 11:37:48 rodada 10 NÃO commitada (testes não verdes)
+2026-12-04 11:49:44 rodada 11 terminou (saída 1) · pytest: 1 failed, 339 passed in 64.38s (0:01:04) | contratos: OK | fluxos: [TypeError: fetch failed] {   [cause]: Error: connect ECONNREFUSED 127.0.0.1:8832 
+2026-12-04 11:49:45 rodada 11 NÃO commitada (testes não verdes)
+2026-12-04 12:02:57 rodada 12 terminou (saída 1) · pytest: 1 failed, 339 passed in 112.37s (0:01:52) | contratos: OK | fluxos: [TypeError: fetch failed] {   [cause]: Error: connect ECONNREFUSED 127.0.0.1:8832 
+2026-12-04 12:02:59 rodada 12 NÃO commitada (testes não verdes)
+2026-12-04 12:19:09 rodada 13 terminou (saída 0) · pytest: 341 passed in 37.82s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 12:19:16 rodada 13 commitada

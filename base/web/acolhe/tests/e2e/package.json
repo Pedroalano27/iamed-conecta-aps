@@ -1,0 +1,12 @@
+{
+  "name": "acolheaps-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "playwright test"
+  },
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}

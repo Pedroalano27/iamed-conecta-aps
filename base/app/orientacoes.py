@@ -22,6 +22,7 @@ from rapidfuzz import fuzz
 from .extract import ELIPSE, LIMIAR_EVIDENCIA, _norm
 from .config import env
 from .llm import LLMIndisponivel, apagar_cache, chave_cache, complete_json
+from .uso_ia import etapa
 from .pii import NerIndisponivel, mascarar_com_status
 
 TIPOS = ["decisao", "orientacao", "retorno", "sinal_alerta", "proximo_passo"]
@@ -184,7 +185,8 @@ def gerar(segmentos: list[dict], notas_medico: str = "") -> dict:
     transcr = "\n".join(f'[{s["id"]}] ({s.get("falante", "incerto")}) {s["texto"]}' for s in segmentos)
     user = f"TRANSCRIÇÃO (temporária):\n{transcr}" + (f"\n\nNOTAS DO PROFISSIONAL:\n{notas_medico}" if notas_medico else "")
     gravar = env("LLM_RECORD_ORIENTACOES", "0") == "1"  # só ao gravar a demo sintética
-    bruto, origem = complete_json(SISTEMA, user, ESQUEMA, gravar=gravar)
+    with etapa("orientacoes"):
+        bruto, origem = complete_json(SISTEMA, user, ESQUEMA, gravar=gravar)
     chave = chave_cache(SISTEMA, user, ESQUEMA) if gravar else None
 
     itens, pendencias = [], []

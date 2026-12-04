@@ -1,0 +1,54 @@
+warning: in the working copy of 'base/Dockerfile.dockerignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/.env.example', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/Caddyfile', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/compose.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/entregas/DEPLOY_ONLINE.md', LF will be replaced by CRLF the next time Git touches it
+e7e44f0 Codex (online) · rodada 1: demo dependente do túnel do PC → Compose reaproveita os t
+ base/Dockerfile.dockerignore               |  15 +++
+ base/infra/online/.env.example             |  29 +++++
+ base/infra/online/Caddyfile                |  18 +++
+ base/infra/online/README.md                | 119 ++++++++++++++++++
+ base/infra/online/compose.yml              | 189 +++++++++++++++++++++++++++++
+ trabalho/agentes/LOG_ONLINE.md             |   8 ++
+ trabalho/agentes/rodadas/RESUMO_online.txt |   1 +
+ trabalho/agentes/rodadas/online_1_saida.md |   5 +
+ trabalho/entregas/DEPLOY_ONLINE.md         |  40 ++++++
+ 9 files changed, 424 insertions(+)
+warning: in the working copy of 'base/infra/online/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/compose.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/entregas/DEPLOY_ONLINE.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/monitorar.py', LF will be replaced by CRLF the next time Git touches it
+0276884 Codex (online) · rodada 2: monitoramento manual → sonda reutilizável com checagem da
+ base/infra/online/README.md                | 52 ++++++++++--------------------
+ base/infra/online/compose.yml              |  1 +
+ base/infra/online/monitorar.py             | 39 ++++++++++++++++++++++
+ trabalho/agentes/LOG_ONLINE.md             |  8 +++++
+ trabalho/agentes/rodadas/RESUMO_online.txt |  2 ++
+ trabalho/agentes/rodadas/online_2_saida.md |  7 ++++
+ trabalho/entregas/DEPLOY_ONLINE.md         |  9 +++---
+ 7 files changed, 79 insertions(+), 39 deletions(-)
+warning: in the working copy of 'base/infra/online/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/entregas/DEPLOY_ONLINE.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/medir_turn.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/validar_backup.py', LF will be replaced by CRLF the next time Git touches it
+8ae9815 Codex (online) · rodada 3: medição de TURN dependia de anotar contadores manualmente
+ base/infra/online/README.md                | 23 ++++++++++---
+ base/infra/online/medir_turn.py            | 46 +++++++++++++++++++++++++
+ base/infra/online/validar_backup.py        | 54 ++++++++++++++++++++++++++++++
+ trabalho/agentes/LOG_ONLINE.md             |  7 ++++
+ trabalho/agentes/rodadas/RESUMO_online.txt |  2 ++
+ trabalho/agentes/rodadas/online_3_saida.md |  8 +++++
+ trabalho/entregas/DEPLOY_ONLINE.md         |  6 ++--
+ 7 files changed, 138 insertions(+), 8 deletions(-)
+warning: in the working copy of 'trabalho/entregas/DEPLOY_ONLINE.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/Caddyfile.tunnel', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/compose.tunnel.yml', LF will be replaced by CRLF the next time Git touches it
+0e98a67 Codex (online) · rodada 14: URL do túnel rápido muda a cada reinício → roteiro de t
+ base/infra/online/Caddyfile.tunnel          | 18 ++++++++++++++++++
+ base/infra/online/compose.tunnel.yml        | 13 +++++++++++++
+ trabalho/agentes/LOG_ONLINE.md              |  6 ++++++
+ trabalho/agentes/rodadas/RESUMO_online.txt  | 22 ++++++++++++++++++++++
+ trabalho/agentes/rodadas/online_14_saida.md |  5 +++++
+ trabalho/entregas/DEPLOY_ONLINE.md          | 29 ++++++++++++++++++++++++++++-
+ 6 files changed, 92 insertions(+), 1 deletion(-)

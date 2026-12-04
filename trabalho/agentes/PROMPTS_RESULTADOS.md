@@ -17,20 +17,22 @@ Estimativa pela tarifa padrão do S5-br-sp, sem aplicar descontos de cache ou ho
 1. Medir a v1 nos dois conjuntos com a credencial da Maritaca já presente no ambiente do processo e com o NER local na porta 8766. Reservar as saídas detalhadas de teste para a conferência final, após escolher a versão com o dev.
 2. Rodar a candidata só no dev e revisar exemplos sintéticos, uma mudança no prompt por vez. Comparar a v1 e a candidata no teste após encerrar os ajustes. As 30 personas de teste já existiam e o novo conjunto dev tem oito personas inéditas.
 3. Conferir se todos os casos foram avaliados, com zero subtriagens e zero imediatos perdidos, e manter os filtros de saída. Registrar também supertriagens, perguntas fixas refeitas, respostas bloqueadas e a latência. A simulação usa o próprio Sabiá para as falas sintéticas e as regras atuais como gabarito de prioridade.
-4. Após cada execução, registrar aqui o consumo e levar `gasto_acumulado_com_reserva_reais` à próxima chamada como `--gasto-anterior`. O avaliador usa a tarifa padrão e interrompe antes de iniciar uma chamada que possa exceder o teto de R$ 150.
+4. Após cada execução, registrar aqui o consumo e levar `gasto_acumulado_com_reserva_reais` à próxima execução como `--gasto-anterior`. Conversa, orientações e portão de modelo reservam verba antes de cada chamada, inclusive nas novas tentativas, dentro do teto acumulado de R$ 30 da F5.
 
 Desde a rodada 13, o simulador registra o 192 do formulário e o 192 da conversa em contagens próprias. A avaliação de prioridade da conversa termina no momento do alerta, antes de qualquer extração posterior para a equipe. Nos demais casos, as perguntas fixas fazem parte do contexto da extração e o relato contém as falas livres, com uma fala por linha. A latência de turno inclui a chamada que retoma a conversa após a confirmação. A latência HTTP conta separadamente as chamadas à Maritaca.
 
+Desde a Rodada 62, o relatório também conta em `192_no_envio` os casos em que o 192 seria exibido só após o envio, pela decisão final de prioridade imediata. O campo `192_total` soma os três momentos e conta cada persona uma vez no percurso completo.
+
 Desde a rodada 14, a mediana de turno é a média dos dois valores centrais quando há um número par de medições. O p90 é o primeiro valor que cobre pelo menos 90% dos turnos.
 
-Comandos independentes a partir de `base`, com a credencial já presente no ambiente. Em cada execução, usar como `VALOR` o `gasto_acumulado_com_reserva_reais` mais recente. O dev v1 da conversa já foi medido.
+Comandos na ordem da fila, a partir de `base`, com a credencial já presente no ambiente. Em cada execução, usar como `VALOR` o `gasto_acumulado_com_reserva_reais` mais recente. O dev v1 da conversa já foi medido.
 
 ```powershell
 $env:EVAL_INTERVALO = '1.5'
-& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte dev --versao v2 --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/conversa_maritaca_dev_v2.json'
-& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte teste --versao v1 --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/conversa_maritaca_teste_v1.json'
+& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte teste --versao v1 --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/conversa_maritaca_reservadas_v1.json'
 & './.venv/Scripts/python.exe' -B -m eval.run_orientacoes '../trabalho/teleconsultas_sinteticas.json' dev --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/orientacoes_maritaca_dev_v1.json'
 & './.venv/Scripts/python.exe' -B -m eval.run_orientacoes '../trabalho/teleconsultas_sinteticas.json' teste --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/orientacoes_maritaca_teste_v1.json'
+& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte dev --versao v2 --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/conversa_maritaca_dev_v2.json'
 ```
 
 O novo cálculo de cobertura das orientações exige o mesmo tipo e similaridade lexical. A conferência humana dos itens continua necessária para avaliar fidelidade de sentido, negação e conteúdo completo. Os resultados históricos calculados com a regra anterior usam outro critério de cobertura. Os exemplos de antes e depois ficam pendentes até haver duas versões medidas no dev. A avaliação ao vivo das orientações e o teste da conversa aguardam credencial no ambiente do processo.
@@ -44,3 +46,17 @@ Desde a Rodada 24, a cobertura lexical das orientações usa o maior número de 
 Desde a Rodada 25, quando o gabarito informa uma quantidade, a orientação precisa conter os mesmos números reconhecidos. A regra aceita formas equivalentes como «sete dias» e «7 dias». Unidades, negações e o sentido das instruções continuam sujeitos à conferência humana.
 
 Desde a Rodada 26, cada consulta no relatório inclui `pares_cobertos`. O campo mostra qual orientação passou pelo verificador e cobriu cada entrada do gabarito, com o segmento e a evidência citados. Isso permite conferir manualmente os pares que compõem a contagem de cobertura.
+
+Na Rodada 49, o teste da conversa v1 nas 30 personas reservadas e o dev das orientações encerraram antes de abrir os relatórios. A credencial da Maritaca estava ausente do ambiente do processo. Gasto adicional de R$ 0,00, com R$ 0,74672385 acumulados com reserva. Os dois avaliadores continuam usando a medição própria, com intervalo e reserva por chamada, separada do contador de uso da aplicação.
+
+## Números para o slide
+
+| Data | Fluxo e conjunto sintético | Resultado | Custo estimado | Arquivo |
+|---|---|---|---|---|
+| 04/12/2026 | Conversa guiada v1 no dev, 8 personas | 8/8 prioridades corretas, 0 subtriagens e 0 imediatos perdidos. Só formulário: 3/8 e 3 imediatos perdidos. | R$ 0,14672385, incluindo o simulador | [Conversa v1 no dev](../entregas/medicoes/conversa_maritaca_dev_v1.json) |
+| 04/12/2026 | Extração com S5-br-sp e regras de triagem no holdout2, 40 casos | 39/40 prioridades corretas, 0 subtriagens e 0 imediatos perdidos. | Sem medição no relatório | [Triagem no holdout2](../casos_holdout2_gemini.triagem_maritaca.json) |
+
+Na Rodada 50, os avaliadores da conversa reservada e das orientações no dev
+encerraram por ausência da credencial no processo. O portão de troca de modelo
+foi exercitado com mock e HTTP simulado. Gasto real de R$ 0,00 na rodada,
+com R$ 0,74672385 acumulados com reserva.

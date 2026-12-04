@@ -1,0 +1,13 @@
+services:
+  caddy:
+    environment:
+      ACOLHE_HTTP_PORT: "9080"
+    ports: !override
+      - "127.0.0.1:9080:9080/tcp"
+    volumes:
+      - ./Caddyfile.tunnel:/etc/caddy/Caddyfile:ro
+
+  turn:
+    # O navegador conecta ao relay externo, fora do túnel HTTP.
+    profiles: [relay-local-inativo]
+    ports: !reset []

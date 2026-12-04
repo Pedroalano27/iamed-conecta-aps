@@ -39,3 +39,101 @@ nada para commitar na rodada 4 do Antigravity (usabilidade)
 1589aaa Antigravity (usabilidade) · rodada 5: melhorias
  base/web/acolhe/teleconsulta.js | 301 +++++++++++++++++++++++++++++++++++++++-
  1 file changed, 299 insertions(+), 2 deletions(-)
+warning: in the working copy of 'base/web/acolhe/cuidado.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/paciente.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/paciente.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/painel.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/styles.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+936ba53 Antigravity (usabilidade) · rodada 6: melhorias
+ base/web/acolhe/app.js                          | 186 ++++++++++++++---
+ base/web/acolhe/caso.html                       |   3 +-
+ base/web/acolhe/cuidado.html                    |  34 ++--
+ base/web/acolhe/cuidado.js                      | 155 +++++++++++----
+ base/web/acolhe/paciente.html                   |  19 +-
+ base/web/acolhe/paciente.js                     | 186 ++++++++++++++---
+ base/web/acolhe/painel.js                       |   5 +-
+ base/web/acolhe/styles.css                      |  80 ++++++--
+ base/web/acolhe/teleconsulta.html               |  39 ++--
+ base/web/acolhe/teleconsulta.js                 | 254 +++++++++++++++++++++---
+ base/web/acolhe/videochamada.js                 |  79 +++++++-
+ trabalho/agentes/LOG_USABILIDADE.md             |  36 ++++
+ trabalho/agentes/rodadas/RESUMO_usabilidade.txt |   1 +
+ trabalho/agentes/rodadas/usabilidade_6_saida.md |  20 ++
+ 15 files changed, 930 insertions(+), 184 deletions(-)
+warning: in the working copy of 'base/web/acolhe/cuidado.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/fila.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/index.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/jitsi.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/paciente.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/paciente.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/painel.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/styles.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+2887f6e Antigravity (usabilidade) · rodada 7: melhorias
+ base/web/acolhe/cuidado.html                    |  2 +-
+ base/web/acolhe/cuidado.js                      | 11 ++-
+ base/web/acolhe/fila.html                       |  1 +
+ base/web/acolhe/index.html                      |  3 +-
+ base/web/acolhe/jitsi.js                        | 11 +--
+ base/web/acolhe/paciente.html                   |  2 +-
+ base/web/acolhe/paciente.js                     | 77 +++++++++++++++++---
+ base/web/acolhe/painel.js                       |  3 +
+ base/web/acolhe/styles.css                      | 11 ++-
+ base/web/acolhe/teleconsulta.js                 | 16 ++++-
+ base/web/acolhe/videochamada.js                 | 21 +++++-
+ trabalho/agentes/LOG_USABILIDADE.md             | 34 +++++++++
+ trabalho/agentes/rodadas/RESUMO_usabilidade.txt |  2 +
+ trabalho/agentes/rodadas/usabilidade_7_saida.md | 22 ++++++
+ 15 files changed, 263 insertions(+), 49 deletions(-)
+000a5b9 Antigravity (usabilidade) · rodada 8: melhorias
+ trabalho/agentes/LOG_USABILIDADE.md             | 35 +++++++++++++++++++++++++
+ trabalho/agentes/rodadas/RESUMO_usabilidade.txt |  2 ++
+ trabalho/agentes/rodadas/usabilidade_8_saida.md | 23 ++++++++++++++++
+ 3 files changed, 60 insertions(+)
+warning: in the working copy of 'base/web/acolhe/paciente.js', LF will be replaced by CRLF the next time Git touches it
+c3ef53c Antigravity (usabilidade) · rodada 9: melhorias
+ base/web/acolhe/paciente.js                     |  1 +
+ trabalho/agentes/LOG_USABILIDADE.md             | 34 +++++++++++++++++++++++++
+ trabalho/agentes/rodadas/RESUMO_usabilidade.txt |  2 ++
+ trabalho/agentes/rodadas/usabilidade_9_saida.md | 21 +++++++++++++++
+ 4 files changed, 58 insertions(+)
+warning: in the working copy of 'base/web/acolhe/paciente.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+0d93d38 Antigravity (usabilidade) · rodada 10: melhorias
+ base/web/acolhe/cuidado.js                       |  7 +++-
+ base/web/acolhe/paciente.js                      |  2 +-
+ base/web/acolhe/teleconsulta.js                  | 42 ++++++++++++++++++++----
+ base/web/acolhe/videochamada.js                  |  8 +++--
+ trabalho/agentes/LOG_USABILIDADE.md              | 32 ++++++++++++++++++
+ trabalho/agentes/rodadas/RESUMO_usabilidade.txt  |  2 ++
+ trabalho/agentes/rodadas/usabilidade_10_saida.md | 23 +++++++++++++
+ 7 files changed, 106 insertions(+), 10 deletions(-)
+87caeb8 Antigravity (usabilidade) · rodada 11: melhorias
+ trabalho/agentes/rodadas/RESUMO_usabilidade.txt  | 2 ++
+ trabalho/agentes/rodadas/usabilidade_11_saida.md | 0
+ 2 files changed, 2 insertions(+)
+0c84aa7 Antigravity (usabilidade) · rodada 12: melhorias
+ trabalho/agentes/rodadas/RESUMO_usabilidade.txt  | 2 ++
+ trabalho/agentes/rodadas/usabilidade_12_saida.md | 0
+ 2 files changed, 2 insertions(+)
+0af9d8e Antigravity (usabilidade) · rodada 13: melhorias
+ trabalho/agentes/rodadas/RESUMO_usabilidade.txt  | 2 ++
+ trabalho/agentes/rodadas/usabilidade_13_saida.md | 0
+ 2 files changed, 2 insertions(+)
+425a554 Antigravity (usabilidade) · rodada 14: melhorias
+ trabalho/agentes/rodadas/RESUMO_usabilidade.txt  | 2 ++
+ trabalho/agentes/rodadas/usabilidade_14_saida.md | 0
+ 2 files changed, 2 insertions(+)
+653d3a9 Antigravity (usabilidade) · rodada 15: melhorias
+ trabalho/agentes/rodadas/RESUMO_usabilidade.txt  | 2 ++
+ trabalho/agentes/rodadas/usabilidade_15_saida.md | 0
+ 2 files changed, 2 insertions(+)
+bf7d92a Antigravity (usabilidade) · rodada 16: melhorias
+ trabalho/agentes/rodadas/RESUMO_usabilidade.txt  | 2 ++
+ trabalho/agentes/rodadas/usabilidade_16_saida.md | 0
+ 2 files changed, 2 insertions(+)
+f498297 Antigravity (usabilidade) · rodada 17: melhorias
+ trabalho/agentes/rodadas/RESUMO_usabilidade.txt  | 2 ++
+ trabalho/agentes/rodadas/usabilidade_17_saida.md | 0
+ 2 files changed, 2 insertions(+)

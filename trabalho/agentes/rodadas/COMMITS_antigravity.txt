@@ -9,3 +9,96 @@ ae0648b Antigravity · rodada 10: melhorias
 nada para commitar na rodada 11 do Antigravity
 nada para commitar na rodada 12 do Antigravity
 nada para commitar na rodada 13 do Antigravity
+2199992 Antigravity · rodada 14: melhorias
+ trabalho/agentes/LOG_ANTIGRAVITY.md              | 43 ++++++++++++++++++++++++
+ trabalho/agentes/rodadas/RESUMO_antigravity.txt  |  1 +
+ trabalho/agentes/rodadas/antigravity_14_saida.md | 26 ++++++++++++++
+ 3 files changed, 70 insertions(+)
+c50788d Antigravity · rodada 15: melhorias
+ trabalho/agentes/LOG_ANTIGRAVITY.md              | 31 ++++++++++++++++++++++++
+ trabalho/agentes/rodadas/RESUMO_antigravity.txt  |  2 ++
+ trabalho/agentes/rodadas/antigravity_15_saida.md | 24 ++++++++++++++++++
+ 3 files changed, 57 insertions(+)
+warning: in the working copy of 'base/web/acolhe/cuidado.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/paciente.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/painel.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/styles.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+a5d2055 Antigravity · rodada 16: melhorias
+ base/web/acolhe/acompanhamento.html              |   2 +
+ base/web/acolhe/app.js                           | 121 ++++++++++++++++++-----
+ base/web/acolhe/cuidado.html                     |   2 +-
+ base/web/acolhe/cuidado.js                       |   3 +
+ base/web/acolhe/paciente.js                      |  96 ++++++++++++++----
+ base/web/acolhe/painel.js                        |  19 ++--
+ base/web/acolhe/styles.css                       |  68 +++++++++++--
+ base/web/acolhe/teleconsulta.html                |   2 +-
+ base/web/acolhe/teleconsulta.js                  |  86 ++++++++++++++--
+ base/web/acolhe/videochamada.js                  |   6 ++
+ trabalho/agentes/LOG_ANTIGRAVITY.md              |  27 ++++-
+ trabalho/agentes/rodadas/RESUMO_antigravity.txt  |   2 +
+ trabalho/agentes/rodadas/antigravity_16_saida.md |  20 ++++
+ 13 files changed, 378 insertions(+), 76 deletions(-)
+warning: in the working copy of 'base/web/acolhe/paciente.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/paciente.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/styles.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+50a4292 Antigravity · rodada 17: melhorias
+ base/web/acolhe/app.js                           | 111 +++++++++++++++++++----
+ base/web/acolhe/caso.html                        |   2 +-
+ base/web/acolhe/cuidado.js                       |   7 ++
+ base/web/acolhe/paciente.html                    |   5 +-
+ base/web/acolhe/paciente.js                      |  20 ++--
+ base/web/acolhe/styles.css                       |  19 +++-
+ base/web/acolhe/teleconsulta.js                  |  50 ++++++++--
+ base/web/acolhe/videochamada.js                  |  41 ++++++++-
+ trabalho/agentes/LOG_ANTIGRAVITY.md              |  27 ++++++
+ trabalho/agentes/rodadas/RESUMO_antigravity.txt  |   2 +
+ trabalho/agentes/rodadas/antigravity_17_saida.md |  23 +++++
+ 11 files changed, 262 insertions(+), 45 deletions(-)
+warning: in the working copy of 'base/web/acolhe/cuidado.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/paciente.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/styles.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+d78cae7 Antigravity · rodada 18: melhorias
+ base/web/acolhe/acompanhamento.html              |   1 +
+ base/web/acolhe/app.js                           | 113 ++++++++++++++++++-----
+ base/web/acolhe/cuidado.html                     |   6 +-
+ base/web/acolhe/cuidado.js                       |  68 +++++++++++---
+ base/web/acolhe/paciente.js                      |  73 ++++++++++++---
+ base/web/acolhe/styles.css                       |  10 +-
+ base/web/acolhe/teleconsulta.js                  |  63 ++++++++++---
+ base/web/acolhe/videochamada.js                  |   9 +-
+ trabalho/agentes/LOG_ANTIGRAVITY.md              |  26 ++++++
+ trabalho/agentes/rodadas/RESUMO_antigravity.txt  |   2 +
+ trabalho/agentes/rodadas/antigravity_18_saida.md |  23 +++++
+ 11 files changed, 324 insertions(+), 70 deletions(-)
+264f856 Antigravity · rodada 19: melhorias
+ trabalho/agentes/LOG_ANTIGRAVITY.md              | 26 ++++++++++++++++++++++++
+ trabalho/agentes/rodadas/RESUMO_antigravity.txt  |  2 ++
+ trabalho/agentes/rodadas/antigravity_19_saida.md |  0
+ 3 files changed, 28 insertions(+)
+1b1db78 Antigravity · rodada 20: melhorias
+ trabalho/agentes/rodadas/RESUMO_antigravity.txt  | 2 ++
+ trabalho/agentes/rodadas/antigravity_20_saida.md | 0
+ 2 files changed, 2 insertions(+)
+599667d Antigravity · rodada 21: melhorias
+ trabalho/agentes/rodadas/RESUMO_antigravity.txt  | 2 ++
+ trabalho/agentes/rodadas/antigravity_21_saida.md | 0
+ 2 files changed, 2 insertions(+)
+50fbde0 Antigravity · rodada 22: melhorias
+ trabalho/agentes/rodadas/RESUMO_antigravity.txt  | 2 ++
+ trabalho/agentes/rodadas/antigravity_22_saida.md | 0
+ 2 files changed, 2 insertions(+)
+9614017 Antigravity · rodada 23: melhorias
+ trabalho/agentes/rodadas/RESUMO_antigravity.txt  | 2 ++
+ trabalho/agentes/rodadas/antigravity_23_saida.md | 0
+ 2 files changed, 2 insertions(+)
+ae750b8 Antigravity · rodada 24: melhorias
+ trabalho/agentes/rodadas/RESUMO_antigravity.txt  | 2 ++
+ trabalho/agentes/rodadas/antigravity_24_saida.md | 0
+ 2 files changed, 2 insertions(+)
+8f9bc18 Antigravity · rodada 25: melhorias
+ trabalho/agentes/rodadas/RESUMO_antigravity.txt  | 2 ++
+ trabalho/agentes/rodadas/antigravity_25_saida.md | 0
+ 2 files changed, 2 insertions(+)

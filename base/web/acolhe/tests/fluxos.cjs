@@ -4,11 +4,29 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
+const {setTimeout: esperar} = require('node:timers/promises');
 const root = path.resolve(__dirname, '..');
 const base = process.env.ACOLHE_TEST_SERVER || 'http://127.0.0.1:8769';
 const requests = [], store = new Map(), checks = [];
 let token = '';
 const states = ['rascunho', 'em_revisao', 'aprovado', 'envio_pendente', 'enviado', 'falha_envio'];
+async function aguardarServidor() {
+  const saude = new URL('/api/saude', base);
+  const limite = performance.now() + 20_000;
+  let causa;
+  while (performance.now() < limite) {
+    try {
+      const resposta = await fetch(saude, {signal: AbortSignal.timeout(1_000)});
+      const estado = await resposta.json();
+      if (resposta.ok && estado?.ok === true) return;
+      causa = new Error(`Health check retornou HTTP ${resposta.status} sem confirmação de prontidão.`);
+    } catch (erro) {
+      causa = erro;
+    }
+    await esperar(250);
+  }
+  throw new Error(`Servidor de teste indisponível em ${saude.origin}. Confira a inicialização e a porta do servidor.py.`, {cause: causa});
+}
 async function api(url, body, extraHeaders = {}) {
   requests.push({url, body});
   const auth = token && !extraHeaders['X-Episodio'] ? {Authorization: 'Bearer ' + token} : {};
@@ -247,6 +265,7 @@ async function fluxoTeleconsultaComAudioSimulado() {
 }
 
 async function main() {
+  await aguardarServidor();
   // Telas da equipe exigem sessão (login de demonstração); o perfil médico cobre fila, revisão e teleconsulta.
   const sessao = await api('/api/login', {perfil: 'medico', pin: process.env.ACOLHE_DEMO_PIN || '2026'});
   token = sessao.token; store.set('acolhe_sessao', JSON.stringify(sessao));

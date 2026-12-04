@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from app import llm
-from eval import run_conversa, uso_maritaca
+from eval import run_conversa, run_orientacoes, uso_maritaca
 
 
 def test_conjunto_dev_tem_personas_proprias_e_varia_as_prioridades():
@@ -176,6 +176,54 @@ def test_simulacao_pula_conversa_quando_formulario_ja_marca_alarme(monkeypatch, 
     assert run_conversa.resumo([resultado])["192_na_conversa"] == 0
 
 
+def test_cli_distingue_consumo_do_acolhimento_das_chamadas_de_avaliacao(tmp_path, monkeypatch):
+    persona = {"id": "sintetico", "persona": "Quer renovar a receita.", "verdade": {"sinais": []}}
+    fonte = tmp_path / run_conversa.CONJUNTOS["dev"]
+    fonte.write_text(json.dumps([persona]), encoding="utf-8")
+    saida = tmp_path / "saida.json"
+    monkeypatch.setattr(sys, "argv", ["run_conversa", "--parte", "dev", "--gasto-anterior", "0", "--saida", str(saida)])
+    monkeypatch.setattr(run_conversa, "AQUI", tmp_path)
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+    monkeypatch.setattr(run_conversa.conversa, "_mascarar", lambda texto: texto)
+    monkeypatch.setattr(uso_maritaca, "sleep", lambda _: None)
+
+    def post(_url, *, tokens):
+        return httpx.Response(200, json={"usage": {"prompt_tokens": tokens, "completion_tokens": 5}})
+
+    def simular_fala(*_, **__):
+        httpx.post("https://provedor.example", tokens=100)
+        return {"fala": "Quero renovar a receita."}, "simulado"
+
+    def conduzir_turno(_regras, historico, *_):
+        if historico:
+            httpx.post("https://provedor.example", tokens=200)
+        return {"resposta": "Pode enviar.", "pronto": bool(historico)}
+
+    def extrair(_task, _relato, contexto):
+        httpx.post("https://provedor.example", tokens=300 if "perguntas do assistente" in contexto else 400)
+        return {"campos": []}
+
+    monkeypatch.setattr(httpx, "post", post)
+    monkeypatch.setattr(run_conversa, "complete_json", simular_fala)
+    monkeypatch.setattr(run_conversa.conversa, "turno_acolhimento", conduzir_turno)
+    monkeypatch.setattr(run_conversa, "extrair", extrair)
+
+    assert run_conversa.main() == 0
+    uso = json.loads(saida.read_text(encoding="utf-8"))["uso"]
+    assert uso["chamadas_http"] == 4
+    assert uso["tokens_entrada"] == 1000
+    assert uso["tokens_saida"] == 20
+    campos = ("chamadas_http", "tokens_entrada", "tokens_saida")
+    assert {grupo: tuple(medicao[campo] for campo in campos) for grupo, medicao in uso["por_grupo"].items()} == {
+        "paciente_simulado": (1, 100, 5),
+        "acolhimento_guiado": (2, 500, 10),
+        "comparacao_primeira_fala": (1, 400, 5),
+    }
+    assert sum(Decimal(grupo["custo_estimado_reais"]) for grupo in uso["por_grupo"].values()) == Decimal(
+        uso["custo_estimado_reais"]
+    )
+
+
 @pytest.mark.parametrize(("metrica", "esperado"), [("latencia_mediana_s", 5.5), ("latencia_p90_s", 9)])
 def test_resumo_calcula_mediana_e_p90_das_latencias(metrica, esperado):
     registro = {"oraculo": "programado", "A_so_formulario": "programado",
@@ -184,6 +232,25 @@ def test_resumo_calcula_mediana_e_p90_das_latencias(metrica, esperado):
                 "latencias": [2, 3, 1, 10, 4, 9, 5, 8, 6, 7]}
 
     assert run_conversa.resumo([registro])[metrica] == esperado
+
+
+def test_resumo_conta_192_no_envio_e_uma_vez_por_persona():
+    registros = [
+        {"id": "formulario", "192_no_formulario": True, "192": False, "C_conversa": "imediato"},
+        {"id": "conversa", "192_no_formulario": False, "192": True, "C_conversa": "imediato"},
+        {"id": "envio", "192_no_formulario": False, "192": False, "C_conversa": "imediato"},
+        {"id": "sem-alerta", "192_no_formulario": False, "192": False, "C_conversa": "programado"},
+    ]
+    for registro in registros:
+        registro.update(oraculo=registro["C_conversa"], A_so_formulario="programado",
+                        B_primeira_fala="imediato", turnos=0, fixas_refeitas=[], bloqueadas=[], latencias=[])
+
+    resumo = run_conversa.resumo(registros)
+
+    assert resumo["192_no_formulario"] == 1
+    assert resumo["192_na_conversa"] == 1
+    assert resumo["192_no_envio"] == 1
+    assert resumo["192_total"] == 3
 
 
 @pytest.mark.parametrize(("versao", "prioridade", "codigo"), [
@@ -287,3 +354,41 @@ def test_cli_valida_ultima_persona_antes_de_avaliar(tmp_path, monkeypatch, capsy
     assert erro.value.code == 2
     assert f"ultima: {campo} " in capsys.readouterr().err
     assert not saida.exists()
+
+
+@pytest.mark.parametrize("avaliador", [run_conversa, run_orientacoes], ids=["conversa", "orientacoes"])
+@pytest.mark.parametrize("anterior", ["29.11", "30.01"])
+def test_avaliadores_aplicam_teto_f5_antes_do_http(tmp_path, monkeypatch, capsys, avaliador, anterior):
+    saida = tmp_path / "saida.json"
+    argv = [avaliador.__name__]
+
+    def chamar_http(*_):
+        httpx.post("https://provedor.example")
+
+    if avaliador is run_conversa:
+        argv += ["--parte", "teste"]
+        monkeypatch.setattr(run_conversa, "avaliar", chamar_http)
+    else:
+        argv += [str(llm.ROOT.parent / "trabalho" / "teleconsultas_sinteticas.json"), "dev"]
+        monkeypatch.setattr(run_orientacoes.orientacoes, "gerar", chamar_http)
+
+    def http_indevido(*_, **__):
+        pytest.fail("A avaliação tentou chamar HTTP acima do teto da F5.")
+
+    monkeypatch.setattr(httpx, "post", http_indevido)
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+    monkeypatch.setattr(sys, "argv", argv + ["--gasto-anterior", anterior, "--saida", str(saida)])
+
+    if anterior == "30.01":
+        with pytest.raises(SystemExit) as erro:
+            avaliador.main()
+        assert erro.value.code == 2
+        assert "entre 0 e 30" in capsys.readouterr().err
+        assert not saida.exists()
+    else:
+        assert avaliador.main() == 1
+        relatorio = json.loads(saida.read_text(encoding="utf-8"))
+        assert not relatorio["completa"]
+        assert "Saldo insuficiente" in relatorio["interrupcao"]
+        assert relatorio["uso"]["chamadas_http"] == 0
+        assert relatorio["uso"]["gasto_acumulado_com_reserva_reais"] == anterior

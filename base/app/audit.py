@@ -49,8 +49,10 @@ def listar(n: int = 50) -> list[dict]:
 
 
 def verificar_integridade() -> bool:
+    with _TRAVA:
+        registros = listar(10**9)
     anterior = "0" * 64
-    for reg in listar(10**9):
+    for reg in registros:
         h = reg.pop("hash")
         if reg["hash_anterior"] != anterior:
             return False

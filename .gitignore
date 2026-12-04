@@ -33,3 +33,4 @@ base/web/acolhe/tests/e2e/playwright-report/
 base/web/acolhe/tests/e2e/estado/
 # Online (F10): valores reais nunca vão para o git
 base/infra/online/.env
+*.local.txt

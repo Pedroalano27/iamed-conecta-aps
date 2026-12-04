@@ -13,9 +13,9 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from typing import Literal
 
-from pydantic import BaseModel, Field, FiniteFloat, TypeAdapter, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, TypeAdapter, ValidationError, field_validator
 
-from . import audit, email_retorno, fhir, fora_da_linha, painel, pec, sessao
+from . import audit, email_retorno, fhir, fora_da_linha, painel, pec, saude as diagnostico, sessao
 from . import identificacao as _ident
 from .identificacao import Identificacao
 from .config import ROOT, env, load_task
@@ -329,6 +329,13 @@ def saude():
     return {"ok": True}
 
 
+@app.get("/api/saude/detalhe", dependencies=[Depends(sessao.equipe)])
+def saude_detalhe():
+    with _TRAVA_ESTADO:
+        banco_ok = _BANCO is not None and _BANCO.verificar_leitura()
+    return diagnostico.detalhe(banco_ok, env("ASR_URL", ASR_URL_PADRAO))
+
+
 @app.get("/api/acolhe/perguntas")
 def acolhe_perguntas():
     r = LINHA_ATIVA.carregar_regras()
@@ -354,6 +361,7 @@ def _ler_relato(a: Acolhimento, linha: LinhaDeCuidado, regras: dict) -> tuple[di
             extr = extrair(load_task(linha.caminho_extracao), sem_id(a.relato), ctx)
             relato_mascarado = extr.get("texto")
         except (LLMIndisponivel, NerIndisponivel) as err:
+            diagnostico.registrar_falha_ia(err)
             erro_ia = f"IA indisponível ({err}): o relato NÃO foi lido pela IA. Leia o relato abaixo hoje."
             relato_mascarado = mascarar(sem_id(a.relato), uso_local=True)[0]  # o relato nunca se perde: fica mascarado para o profissional ler
     dec = linha.modulo.decidir(
@@ -613,6 +621,7 @@ def acolhe_item(item_id: str, s: dict = Depends(sessao.equipe)):
         item["decisao"].setdefault("avisos", []).append({"tipo": "fora_da_linha", "mensagem": aviso})
     item["remedios_citados"] = remedios_citados(item.get("relato_mascarado") or "")
     item["identificacao"] = _ident.para_equipe(item.get("identificacao"))  # com idade calculada hoje
+    item.pop("_avaliacoes_paciente", None)
     if item.get("consulta") and s.get("perfil") != "medico":
         item.pop("consulta")  # transcrição e resumo da teleconsulta são do médico
     return item
@@ -863,6 +872,7 @@ def orient_gerar(item_id: str, t: Transcricao, s: dict = Depends(sessao.medico))
     try:
         r = RASC.preparar(item_id, segs, t.notas_medico if t.segmentos else "")
     except LLMIndisponivel as e:
+        diagnostico.registrar_falha_ia(e)
         raise HTTPException(503, f"IA indisponível ({e}). Escreva as orientações manualmente.")
     return _registrar_rascunho(item_id, r, s)
 
@@ -1100,6 +1110,13 @@ class CheckInPaciente(BaseModel):
     resposta: Literal["melhorou", "igual", "piorou"]
 
 
+class AvaliacaoPaciente(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    facilidade: Literal["facil", "medio", "dificil"]
+    momento: Literal["acolhimento", "orientacao"]
+
+
 @app.get("/api/paciente/episodio")
 @_gravavel
 def paciente_episodio(item: dict = Depends(episodio)):
@@ -1117,9 +1134,23 @@ def paciente_episodio(item: dict = Depends(episodio)):
     return {"estado": estado, "mensagem_paciente": dec["mensagem_paciente"], "ligar_192": dec["ligar_192"],
             "local": dec["local"], "orientacao": ({"texto": env_["texto"], "quando": env_["quando"]} if env_ else None),
             "checkins": [h["checkin"] for h in item["historico"] if "checkin" in h],
+            "avaliacoes_respondidas": list(item.get("_avaliacoes_paciente", {})),
             "sala_video": (item.get("sala_video") or {}).get("nome"),
             "consulta": _videochamada.estado_paciente(item),
             "proximo_checkin": (a["quando"] if (a := item.get("checkin_agendado")) and not a.get("respondido_em") else None)}
+
+
+@app.post("/api/paciente/avaliacao")
+@_gravavel
+def paciente_avaliacao(a: AvaliacaoPaciente, item: dict = Depends(episodio)):
+    caso = FILA[item["id"]]
+    if a.momento == "orientacao" and not caso.get("orientacao_enviada"):
+        raise HTTPException(409, "As orientações da consulta ainda não chegaram.")
+    avaliacoes = caso.setdefault("_avaliacoes_paciente", {})
+    if a.momento not in avaliacoes:
+        audit.registrar("avaliacao_paciente_recebida", "paciente", {"ubs": caso.get("ubs", sessao.UBS_PADRAO)})
+        avaliacoes[a.momento] = a.facilidade
+    return {"ok": True}
 
 
 @app.post("/api/paciente/checkin")
@@ -1174,6 +1205,7 @@ def conversa_acolhimento(t: TurnoAcolhimento, request: Request):
                                                              celular=next((x for x in t.ocultar if sum(c.isdigit() for c in x) >= 8), None),
                                                              email=next((x for x in t.ocultar if "@" in x), None)))
     except LLMIndisponivel as e:
+        diagnostico.registrar_falha_ia(e)
         raise HTTPException(503, f"O assistente está indisponível agora ({e}). Escreva do seu jeito no campo de texto.")
     if espera is None and (r["confirmar"] or r["bloqueada"]):  # sem conteúdo: só o que aconteceu
         audit.registrar("conversa_" + ("pergunta_fixa_refeita" if r["confirmar"] else "resposta_bloqueada"), "paciente",
@@ -1192,8 +1224,11 @@ def conversa_pergunta(a: AjudaPergunta, request: Request):
     regras = LINHA_ATIVA.carregar_regras()
     if a.pergunta_id not in conversa.perguntas(regras):
         raise HTTPException(404, "Pergunta não encontrada.")
-    return conversa.ajuda_pergunta(regras, a.pergunta_id, a.duvida,
-                                   antes_da_ia=partial(verificar_cota_conversa, request.state.espera_publica))
+    resposta = conversa.ajuda_pergunta(regras, a.pergunta_id, a.duvida,
+                                       antes_da_ia=partial(verificar_cota_conversa, request.state.espera_publica))
+    if resposta["origem"] == "fixa":  # Explicação padrão após indisponibilidade da IA.
+        diagnostico.registrar_falha_ia()
+    return resposta
 
 
 class DuvidaPaciente(BaseModel):
@@ -1213,7 +1248,8 @@ def paciente_duvida(d: DuvidaPaciente, item: dict = Depends(episodio)):
     try:
         r = conversa.duvida_orientacao(_linha_do_caso(caso).carregar_regras(), env_["texto"], [m.model_dump() for m in d.historico], d.pergunta,
                                       ocultar=_ident.termos(ident))
-    except LLMIndisponivel:
+    except LLMIndisponivel as e:
+        diagnostico.registrar_falha_ia(e)
         raise HTTPException(503, "O assistente está indisponível agora. Leia as orientações acima ou pergunte à equipe da UBS.")
     audit.registrar("duvida_paciente", "paciente", {"id": item["id"], "versao": env_["versao"], "origem": r["origem"],
                                                     "alarme": r["alarme"], "fora_do_texto": r["fora_do_texto"],
@@ -1252,7 +1288,9 @@ def painel_ubs(s: dict = Depends(sessao.clinico)):
     _verificar_silencio()
     ubs = s.get("ubs", sessao.UBS_PADRAO)
     casos = _copiar_fila(ubs)
-    return painel.indicadores(casos, _registros_da_ubs(ubs, casos))
+    indicadores = painel.indicadores(casos, _registros_da_ubs(ubs, casos))
+    indicadores["custo_ia"] = painel.custos_ia()
+    return indicadores
 
 
 app.include_router(rotas_publicas)

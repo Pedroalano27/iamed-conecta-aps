@@ -12,9 +12,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
+from decimal import DecimalException
 from pathlib import Path
 
+from . import uso_ia
 from .config import ROOT, env
 
 CACHE = ROOT / "data" / "cache"
@@ -29,6 +32,63 @@ _PALAVRAS_ESQUEMA = {"type", "enum", "properties", "required", "additionalProper
 
 class LLMIndisponivel(RuntimeError):
     pass
+
+
+def _registrar_uso(provedor, modelo, entrada, saida, teto_configurado):
+    try:
+        uso_ia.registrar(uso_ia.etapa_atual(), provedor, modelo, entrada, saida)
+    except (OSError, ValueError, DecimalException):
+        logging.getLogger(__name__).warning("Não foi possível gravar a medição de uso da IA.")
+        if teto_configurado:
+            raise LLMIndisponivel("Não foi possível registrar o uso da IA.") from None
+
+
+def _chamar_medido(provedor, modelo, ler_tokens, chamada, *args, **kwargs):
+    medir = env("ACOLHE_USO_IA") != "0"
+    # O saldo é conferido antes de cada tentativa. A estimativa chega com a resposta do provedor.
+    try:
+        teto = uso_ia.teto_mensal()
+        if teto is not None:
+            if not medir:
+                raise ValueError
+            if uso_ia.custo_do_mes() >= teto:
+                raise LLMIndisponivel("Teto mensal de IA atingido")
+    except (OSError, ValueError, KeyError, TypeError, DecimalException):
+        raise LLMIndisponivel("Não foi possível verificar o teto mensal de IA.") from None
+    try:
+        resposta = chamada(*args, **kwargs)
+    except Exception:
+        if medir:
+            _registrar_uso(provedor, modelo, None, None, teto is not None)
+        raise
+    if medir:
+        entrada, saida = ler_tokens(resposta)
+        _registrar_uso(provedor, modelo, entrada, saida, teto is not None)
+    return resposta
+
+
+def _tokens_anthropic(resposta):
+    uso = getattr(resposta, "usage", None)
+    if uso is None:
+        return None, None
+    entrada = uso.input_tokens + (uso.cache_creation_input_tokens or 0) + (uso.cache_read_input_tokens or 0)
+    return entrada, uso.output_tokens
+
+
+def _tokens_gemini(resposta):
+    uso = getattr(resposta, "usage_metadata", None)
+    if uso is None:
+        return None, None
+    saida = (uso.candidates_token_count or 0) + (uso.thoughts_token_count or 0)
+    return uso.prompt_token_count, saida
+
+
+def _tokens_maritaca(resposta):
+    try:
+        uso = resposta.json()["usage"]
+        return uso.get("prompt_tokens"), uso.get("completion_tokens")
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return None, None
 
 
 def _key(system: str, user: str, schema: dict) -> str:
@@ -69,11 +129,10 @@ def _anthropic_json(system: str, user: str, schema: dict) -> dict:
     try:
         if model in {"claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5"}:
             # Fallback server-side em caso de recusa por classificador de segurança.
-            resp = client.beta.messages.create(
-                betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kwargs
-            )
+            resp = _chamar_medido("anthropic", model, _tokens_anthropic, client.beta.messages.create,
+                                  betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kwargs)
         else:
-            resp = client.messages.create(**kwargs)
+            resp = _chamar_medido("anthropic", model, _tokens_anthropic, client.messages.create, **kwargs)
     except anthropic.RateLimitError as e:
         raise LLMIndisponivel(f"Limite de taxa: {e}") from e
     except anthropic.APIStatusError as e:
@@ -114,13 +173,16 @@ def _gemini_json(system: str, user: str, schema: dict) -> dict:
 
     for tentativa in range(4):  # 429/503 do tier gratuito são comuns: espera e tenta de novo
         try:
-            resp = client.models.generate_content(model=model, contents=user, config=cfg)
+            resp = _chamar_medido("gemini", model, _tokens_gemini, client.models.generate_content,
+                                  model=model, contents=user, config=cfg)
             break
         except errors.APIError as e:
             if getattr(e, "code", None) in (429, 500, 503) and tentativa < 3:
                 time.sleep(5 * 2 ** tentativa)
                 continue
             raise LLMIndisponivel(f"Erro da API Gemini ({getattr(e, 'code', '?')}): {e}") from e
+        except LLMIndisponivel:
+            raise
         except Exception as e:  # rede, DNS, timeout
             raise LLMIndisponivel(f"Falha ao chamar o Gemini: {e}") from e
 
@@ -140,8 +202,9 @@ def _ollama_json(system: str, user: str, schema: dict) -> dict:
     """Modelo aberto local via Ollama (dados não saem da máquina). LLM_MODEL ex.: qwen2.5:7b."""
     import urllib.request
 
+    model = env("LLM_MODEL", "qwen2.5:7b")
     body = {
-        "model": env("LLM_MODEL", "qwen2.5:7b"),
+        "model": model,
         "stream": False,
         "format": schema,
         "options": {"temperature": 0},
@@ -152,10 +215,20 @@ def _ollama_json(system: str, user: str, schema: dict) -> dict:
         data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    try:
+    def enviar():
         with urllib.request.urlopen(req, timeout=300) as r:
-            out = json.loads(r.read().decode("utf-8"))
+            return json.loads(r.read().decode("utf-8"))
+
+    def ler_tokens(out):
+        if isinstance(out, dict):
+            return out.get("prompt_eval_count"), out.get("eval_count")
+        return None, None
+
+    try:
+        out = _chamar_medido("ollama", model, ler_tokens, enviar)
         return json.loads(out["message"]["content"])
+    except LLMIndisponivel:
+        raise
     except Exception as e:
         raise LLMIndisponivel(f"Falha no modelo local (Ollama): {e}") from e
 
@@ -225,9 +298,10 @@ def _maritaca_json(system: str, user: str, schema: dict, *, tentativas: int = 2)
         sistema = instrucao if tentativa == 0 else f"{instrucao}\nConfira todos os campos e tipos antes de responder."
         mensagens = [{"role": "system", "content": sistema}, {"role": "user", "content": user}]
         try:
-            resposta = httpx.post(f"{base_url.rstrip('/')}/chat/completions",
-                                  headers={"Authorization": f"Bearer {key}"},
-                                  json={**corpo, "messages": mensagens}, timeout=60)
+            resposta = _chamar_medido("maritaca", model, _tokens_maritaca, httpx.post,
+                                      f"{base_url.rstrip('/')}/chat/completions",
+                                      headers={"Authorization": f"Bearer {key}"},
+                                      json={**corpo, "messages": mensagens}, timeout=60)
         except httpx.TimeoutException:
             raise LLMIndisponivel("A Maritaca excedeu o tempo de resposta.") from None
         except (httpx.HTTPError, httpx.InvalidURL, ValueError):
@@ -276,15 +350,22 @@ def complete_json(system: str, user: str, schema: dict, gravar: bool = True) -> 
 
     if provider == "mock":
         return {}, "mock"
-    if provider == "replay":
-        cached = _cache_get(k)
-        if cached is None:
-            raise LLMIndisponivel("Modo replay: esta entrada não foi gravada antes.")
-        return cached, "replay"
+    try:
+        if provider == "replay":
+            cached = _cache_get(k)
+            if cached is None:
+                raise LLMIndisponivel("Modo replay: esta entrada não foi gravada antes.")
+            return cached, "replay"
 
-    if provider not in PROVEDORES:
-        raise LLMIndisponivel(f"LLM_PROVIDER desconhecido: {provider}")
-    data = PROVEDORES[provider](system, user, schema)
+        if provider not in PROVEDORES:
+            raise LLMIndisponivel(f"LLM_PROVIDER desconhecido: {provider}")
+        data = PROVEDORES[provider](system, user, schema)
+    except LLMIndisponivel as erro:
+        from .saude import registrar_falha_ia
+
+        registrar_falha_ia(erro)
+        raise
+
     if gravar and env("LLM_RECORD", "0") == "1":  # padrão: NÃO grava (dados de saúde)
         _cache_put(k, data)
     return data, "ao_vivo"

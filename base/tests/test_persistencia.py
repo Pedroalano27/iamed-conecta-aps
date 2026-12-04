@@ -46,8 +46,11 @@ def test_reinicio_preserva_atendimento_link_aprovacao_e_sessao(armazenamento):
         aprovacao = resp.json()["aprovacao"]
         publicado = api.post(f"{url_rasc}/enviar", headers=equipe, json=envio)
         assert publicado.status_code == 200
+        avaliacao = {"momento": "orientacao", "facilidade": "facil"}
+        assert api.post("/api/paciente/avaliacao", headers=link, json=avaliacao).json() == {"ok": True}
         link_antes = api.get("/api/paciente/episodio", headers=link).json()
         assert link_antes["orientacao"]["texto"] == texto and link_antes["sala_video"] == sala
+        assert link_antes["avaliacoes_respondidas"] == ["orientacao"]
         expiracao = datetime.now(timezone.utc) + timedelta(days=6)
         assert main.EPISODIOS[main._hash_token(caso["token_paciente"])]["expira"] > expiracao
 
@@ -60,7 +63,11 @@ def test_reinicio_preserva_atendimento_link_aprovacao_e_sessao(armazenamento):
         assert fila.status_code == 200
         assert fila.json()[0]["id"] == caso["id"]
         assert api.get("/api/paciente/episodio", headers=link).json() == link_antes
+        repetida = api.post("/api/paciente/avaliacao", headers=link, json={**avaliacao, "facilidade": "dificil"})
+        assert repetida.json() == {"ok": True}
         assert audit.listar(100) == eventos_antes  # recarregar o link não duplica a auditoria
+        facilidade = api.get("/api/painel", headers=equipe).json()["adesao"]["facilidade_paciente"]
+        assert facilidade["orientacao"] == {"respostas": 1, "pct_facil": 100.0}
         assert api.get(url_rasc, headers=equipe).json()["aprovacao"] == aprovacao
         assert api.post(f"{url_rasc}/enviar", headers=equipe, json=envio).json() == publicado.json()
         assert api.get("/api/auditoria", headers=equipe).json()["integro"]

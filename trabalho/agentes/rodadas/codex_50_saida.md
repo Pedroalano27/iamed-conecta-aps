@@ -1,0 +1,5 @@
+**Rodada 50 concluída.** Implementei o portão de troca de modelo da triagem. Ele exige zero subtriagens, zero emergências perdidas e queda de acerto de até 2 pontos percentuais em cada conjunto. Usei as referências históricas de Gemini no dev e Maritaca no holdout. [Portão de avaliação](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/base/eval/README.md>)
+
+O diagnóstico da instância agora registra falhas de IA com código e horário. Também reuni os números já medidos para o slide. [Resultados](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/agentes/PROMPTS_RESULTADOS.md:50>)
+
+**Verificação:** 332 testes passaram, 5 contratos e 12 grupos de fluxos aprovados. A porta 8780 foi liberada. As medições ao vivo da conversa e das orientações seguem pendentes por falta da credencial no processo. Gasto da rodada de R$ 0,00. Conferência visual, áudio e vídeo reais ficaram fora da rodada. [Log da rodada](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/agentes/LOG_CODEX.md:215>)

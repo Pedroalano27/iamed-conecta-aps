@@ -1,0 +1,15 @@
+**
+!base/requirements.txt
+!base/app/*.py
+!base/configs/*.yaml
+!base/web/acolhe/*.html
+!base/web/acolhe/*.js
+!base/web/acolhe/*.css
+!base/web/acolhe/*.json
+!base/web/acolhe/audio/*.mp3
+!base/web/acolhe/audio/manifest.json
+!base/web/acolhe/fonts/*.woff2
+!base/web/acolhe/fonts/OFL.txt
+!base/data/demo_cache/*.json
+!ml/ner_pii/servico.py
+!ml/asr/servico.py

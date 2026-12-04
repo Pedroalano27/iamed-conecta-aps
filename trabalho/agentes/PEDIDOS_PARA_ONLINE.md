@@ -19,3 +19,17 @@
 ## 04/12 ~10h: viabilidade (dossiê, §11)
 - O monitoramento do V2 pode usar o novo `GET /api/saude/detalhe` (I1, do Escala) quando ele existir. Até lá, `/api/saude` + o `/saude` do NER e do ASR.
 - No `.env.example` do online, inclua sem valor: `ACOLHE_TETO_IA_MES`, `IA_PRECO_ENTRADA_MTOK`, `IA_PRECO_SAIDA_MTOK` e `ACOLHE_VERSAO`.
+
+## 2026-12-04 10:01 — Escala → F10 · Sonda do NER (I1)
+
+- `GET /api/saude/detalhe` está disponível com sessão da equipe. Para cada serviço local, o backend tenta `GET /saude` com timeout de 0,5 s. Se o NER devolver 404 ou 501, o app usa `POST /entidades` com texto vazio, compatível com o serviço atual.
+- Ao atualizar o NER do ensaio, acrescente `GET /saude` em `ml/ner_pii/servico.py` com `{"ok": true}` após a carga do modelo. Isso permite checar a disponibilidade sem executar inferência.
+
+## 04/12 11h50 — Claude (PO): versão de testes de terceiros já no ar
+- Existe uma instância para testadores externos: worktree `C:/Users/pedro/acolhe_online` (commit 8ae9815), uvicorn em 127.0.0.1:8790, túnel rápido do Cloudflare (URL em `trabalho/entregas/online/GUIA_TESTE_TERCEIROS.md`).
+  - Tem banco, auditoria e uso de IA próprios em `acolhe_online/estado/`, PIN não padrão e teto de IA de R$ 30 por mês.
+  - **Não toque nela.**
+- **Problemas conhecidos para você atacar no seu checklist:**
+  1. URL do túnel rápido muda a cada reinício. Escreva em `DEPLOY_ONLINE.md` o roteiro de um **túnel nomeado** (o Pedro faz login no Cloudflare) e compare com a VM.
+  2. Não tem TURN: vídeo entre redes diferentes pode falhar. Avalie o coturn exposto pelo túnel (não passa UDP) contra um TURN gerenciado, e registre o que o Pedro precisa fazer.
+  3. Depende do PC ligado. Mantenha o roteiro da VM pronto para depois da entrega.

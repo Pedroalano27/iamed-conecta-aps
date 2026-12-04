@@ -1,0 +1,18 @@
+{
+	admin off
+	auto_https off
+}
+
+http://:{$ACOLHE_HTTP_PORT} {
+	header X-Robots-Tag "noindex, nofollow"
+	respond /static/acolhe/jitsi-teste.html 404
+
+	@sem_ip not header_regexp CF-Connecting-IP ^[0-9A-Fa-f:.]+$
+	respond @sem_ip 403
+
+	# A porta de origem está publicada apenas em loopback para o cloudflared.
+	reverse_proxy app:8080 {
+		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+		header_up X-Forwarded-Proto https
+	}
+}

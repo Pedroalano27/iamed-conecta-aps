@@ -2,6 +2,7 @@
 .env
 data/cache/
 data/audit.jsonl
+data/uso_ia.jsonl
 __pycache__/
 .pytest_cache/
 eval/*.resultado.json

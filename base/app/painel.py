@@ -8,16 +8,69 @@ os indicadores do Previne Brasil e o acompanhamento das ICSAP (Portaria SAS/MS 2
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime, timezone
+from calendar import monthrange
+from datetime import date, datetime, timezone
+from decimal import Decimal, DecimalException
 from statistics import median
 from typing import Callable
 
 from fastapi import APIRouter, Depends
 
-from . import audit, sessao, triagem
+from . import audit, sessao, triagem, uso_ia
+from .config import env
 
 # Ações que contam como "a equipe respondeu" ao caso (qualquer perfil logado).
 ACOES_EQUIPE = {"reclassificacao", "sala_video_aberta", "checkin_agendado", "orientacao_publicada", "transcricao_local"}
+
+_CUSTO_POR_ETAPA = {
+    "acolhimento": "acolhimento",
+    "conversa": "acolhimento",
+    "ajuda_pergunta": "acolhimento",
+    "orientacoes": "teleconsulta",
+    "resumo_consulta": "teleconsulta",
+}
+
+
+def custos_ia() -> dict:
+    """Resume o mês civil da instância, com projeção linear quando há medição completa."""
+    escopo = {"escopo": "instancia"}
+    if env("ACOLHE_USO_IA") == "0":
+        return {**escopo, "estado": "desativado"}
+    try:
+        hoje = date.today()
+        resumo = uso_ia.resumo(desde=hoje.replace(day=1))
+        mes = resumo["mes"]
+        custo = Decimal(mes["custo_estimado_reais"])
+        teto = resumo["teto_reais"]
+        teto_atingido = teto is not None and custo >= Decimal(teto)
+        categorias = {
+            nome: {"chamadas": 0, "sem_medicao": 0, "custo_estimado_reais": Decimal(0)}
+            for nome in ("acolhimento", "teleconsulta", "outras_etapas")
+        }
+        for etapa, totais in mes["por_etapa"].items():
+            grupo = categorias[_CUSTO_POR_ETAPA.get(etapa, "outras_etapas")]
+            grupo["chamadas"] += totais["chamadas"]
+            grupo["sem_medicao"] += totais["sem_medicao"]
+            grupo["custo_estimado_reais"] += Decimal(totais["custo_estimado_reais"])
+        for grupo in categorias.values():
+            grupo["custo_estimado_reais"] = str(grupo["custo_estimado_reais"])
+
+        projecao = None
+        if mes["chamadas"] and not mes["sem_medicao"] and mes["referencia"] == hoje.isoformat()[:7]:
+            dias_no_mes = monthrange(hoje.year, hoje.month)[1]
+            projecao = str(round(custo * dias_no_mes / hoje.day, 2))
+    except (OSError, ValueError, KeyError, TypeError, DecimalException):
+        return {**escopo, "estado": "indisponivel"}
+
+    return {
+        **escopo,
+        "estado": "disponivel",
+        "mes": {chave: valor for chave, valor in mes.items() if chave != "por_etapa"},
+        **categorias,
+        "projecao_mes_reais": projecao,
+        "teto_reais": teto,
+        "teto_atingido": teto_atingido,
+    }
 
 
 def _quando(texto: str | None) -> datetime | None:
@@ -36,6 +89,65 @@ def _minutos(a: datetime, b: datetime) -> float:
 
 def _mais_urgente(a: str, b: str) -> bool:
     return triagem.ORDEM.index(a) < triagem.ORDEM.index(b)
+
+
+def _adesao(itens: list[dict], ids: set[str], registros: list[dict], quem: Counter) -> dict:
+    gerados: dict[str, dict] = {}
+    aprovados: set[str] = set()
+    sem_edicao: list[bool] = []
+    tempos: list[float] = []
+    for registro in registros:
+        evento = registro.get("evento")
+        if evento not in ("rascunho_gerado", "aprovacao"):
+            continue
+        dados = registro.get("dados") or {}
+        rid = dados.get("rascunho")
+        if not rid:
+            continue
+        if evento == "rascunho_gerado":
+            if dados.get("episodio") in ids:
+                gerados.setdefault(rid, registro)
+            continue
+        if rid not in gerados or rid in aprovados:
+            continue
+        # A primeira aprovação mede o trabalho até a revisão inicial, mesmo se o texto mudar depois.
+        aprovados.add(rid)
+        gerado = gerados[rid]
+        hash_gerado = gerado["dados"].get("hash")
+        hash_aprovado = dados.get("hash")
+        tipo = dados.get("tipo")
+        if tipo == "reforcada_sem_alteracao":
+            sem_edicao.append(True)
+        elif hash_gerado and hash_aprovado:
+            sem_edicao.append(hash_gerado == hash_aprovado)
+        elif tipo == "normal_com_edicao":
+            sem_edicao.append(False)
+        inicio = _quando(gerado.get("quando"))
+        fim = _quando(registro.get("quando"))
+        if inicio and fim and fim >= inicio:
+            tempos.append((fim - inicio).total_seconds() / 60)
+
+    resumos_editados: list[bool] = []
+    facilidade_paciente = {}
+    for momento in ("acolhimento", "orientacao"):
+        respostas = [item["_avaliacoes_paciente"][momento] for item in itens
+                     if momento in item.get("_avaliacoes_paciente", {})]
+        facilidade_paciente[momento] = {
+            "respostas": len(respostas),
+            "pct_facil": round(100 * respostas.count("facil") / len(respostas), 1) if respostas else None,
+        }
+    for item in itens:
+        resumo = (item.get("consulta") or {}).get("resumo_medico") or {}
+        if resumo.get("origem_llm") != "manual" and isinstance(resumo.get("editado"), bool):
+            resumos_editados.append(resumo["editado"])
+
+    return {
+        "pct_rascunhos_aprovados_sem_edicao": round(100 * sum(sem_edicao) / len(sem_edicao), 1) if sem_edicao else None,
+        "mediana_min_ate_aprovacao": round(median(tempos), 1) if tempos else None,
+        "pct_resumos_editados": round(100 * sum(resumos_editados) / len(resumos_editados), 1) if resumos_editados else None,
+        "acolhimentos_por_perfil": {perfil: quem[perfil] for perfil in ("paciente", "familiar", "acs")},
+        "facilidade_paciente": facilidade_paciente,
+    }
 
 
 def indicadores(fila: dict, registros: list[dict], agora: datetime | None = None) -> dict:
@@ -131,6 +243,7 @@ def indicadores(fila: dict, registros: list[dict], agora: datetime | None = None
             "orientacoes_publicadas": publicadas,
             "orientacoes_lidas_pelo_paciente": casos_com("orientacao_vista"),
         },
+        "adesao": _adesao(itens, ids, registros, quem),
         "continuidade": {
             "links_abertos_pelo_paciente": casos_com("link_paciente_aberto"),
             "checkins_agendados": sum(1 for x in itens if x.get("checkin_agendado")),

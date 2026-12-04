@@ -128,12 +128,23 @@ def test_painel_e_auditoria_mostram_a_ubs_da_equipe(api):
     centro, _ = equipe(api)
     norte, _ = equipe(api, ubs=NORTE)
     caso_centro = entrada(api)
-    caso_norte = entrada(api, ubs=NORTE, alarmes={"dor_peito": "sim"})
+    caso_norte = entrada(api, ubs=NORTE, alarmes={"dor_peito": "sim"}, quem_preenche="familiar")
     rasc = api.post(f"/api/acolhe/{caso_norte['id']}/orientacoes", headers=norte,
                     json={"participantes_concordam": False, "notas_medico": "Notas sintéticas."}).json()
+    aprovar = api.post(f"/api/orientacoes/{rasc['id']}/aprovar", headers=norte,
+                       json={"texto": "Texto sintético editado. Se piorar, ligue 192.", "declaracao": True})
+    assert aprovar.status_code == 200
     for headers, caso, outro, alarmes in ((centro, caso_centro, caso_norte, 0), (norte, caso_norte, caso_centro, 1)):
         painel = api.get("/api/painel", headers=headers).json()
         assert painel["acesso"]["acolhimentos"] == 1 and painel["seguranca"]["orientados_192"] == alarmes
+        adesao = painel["adesao"]
+        assert adesao["pct_rascunhos_aprovados_sem_edicao"] == (0.0 if alarmes else None)
+        if alarmes:
+            assert adesao["mediana_min_ate_aprovacao"] >= 0
+        else:
+            assert adesao["mediana_min_ate_aprovacao"] is None
+        assert adesao["pct_resumos_editados"] is None
+        assert adesao["acolhimentos_por_perfil"] == {"paciente": 1 - alarmes, "familiar": alarmes, "acs": 0}
         log = api.get("/api/auditoria", headers=headers)
         assert log.json()["integro"] and caso["id"] in log.text and outro["id"] not in log.text
         assert (rasc["id"] in log.text) == bool(alarmes)
