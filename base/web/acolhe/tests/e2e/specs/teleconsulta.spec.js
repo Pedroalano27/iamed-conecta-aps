@@ -47,7 +47,9 @@ test('Sem SMTP, a enfermagem pode abrir um e-mail de aviso sem informação clí
     page.getByRole('button', { name: /Enviar aviso por e-mail/ }).click(),
   ]);
   expect(response.status()).toBe(503);
-  await expect(page.locator('#rpc-email-mensagem')).toContainText(/não foi possível enviar.*SMTP/i);
+  const notice = page.locator('#rpc-email-mensagem');
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText(/envio automático de e-mail não está ligado neste servidor/i);
   await expect(fallback).toBeVisible();
 
   const mailto = new URL(await fallback.getAttribute('href'));

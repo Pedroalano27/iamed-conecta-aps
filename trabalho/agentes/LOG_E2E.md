@@ -63,3 +63,10 @@
 - Bugs registrados: nenhum novo.
 - Testes do laço: pytest 379 aprovados em 33,72 s após ajustar a criação dos temporários da rodada no processo de teste para contornar `WinError 5` do sandbox. 5 contratos OK · 12 grupos de fluxos OK na 8832. Servidor de teste encerrado e porta conferida sem processo em escuta.
 - Próximo na fila: conferir auditorias axe e navegação por teclado na próxima execução da 8838. “Foi fácil?” e o bloco de custo de IA aguardam as telas correspondentes.
+
+## Rodada 24 — 2026-12-04 17:52
+- Feito: atualizei a asserção da teleconsulta para a redação atual da consulta presencial na UBS. O cenário continua exigindo a orientação no rascunho do caso de 180 dias e no link do paciente após publicação → base/web/acolhe/tests/e2e/teleconsulta.js:8. No cenário de e-mail sem SMTP, a asserção agora confirma o aviso visível de que o envio automático está desativado, além do 503 e da alternativa sem informação clínica ou link pessoal → base/web/acolhe/tests/e2e/specs/teleconsulta.spec.js:50.
+- Execuções: laço externo na 8838 às 17h52, antes dos ajustes → 15 aprovados, 2 falhas de texto e 4 pulados (67 s, R$ 0). As auditorias axe e a navegação por teclado passaram nessa execução. As duas expressões ajustadas passaram contra as capturas da 8838 e rejeitaram controles negativos (2/2, 0,18 s, R$ 0). Playwright → 21 testes listados, com sintaxe conferida (4,04 s, R$ 0). A execução dos ajustes no Chromium aguarda o laço externo. Sem execução na 8835, no online, de V4 ou de TURN.
+- Bugs registrados: nenhum novo. As capturas confirmam que os dois comportamentos esperados estavam presentes.
+- Testes do laço: pytest 379 aprovados em 37,10 s · 5 contratos OK · 12 grupos de fluxos OK na 8832. Temporários e auditoria do pytest isolados na pasta ignorada do E2E. Servidor encerrado e porta 8832 conferida.
+- Próximo na fila: conferir os dois cenários corrigidos na próxima execução da 8838. “Foi fácil?” no acolhimento e o cartão de custo de IA aguardam as telas correspondentes.

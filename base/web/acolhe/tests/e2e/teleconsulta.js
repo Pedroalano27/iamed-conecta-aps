@@ -5,7 +5,7 @@ const UBS = 'UBS Demo Centro';
 const app = '/static/acolhe';
 const patientName = 'Paciente Sintético F11';
 const patientEmail = 'acolheaps-f11@example.invalid';
-const followUpAdvice = /consulta presencial na sua UBS para acompanhamento/i;
+const followUpAdvice = /marque (?:também )?uma consulta presencial na sua UBS/i;
 
 function monitor(page, closingCall = () => false) {
   const errors = [];

@@ -43,3 +43,5 @@
 2026-12-04 17:43:35 rodada 22 terminou (saída 0) · pytest: 379 passed in 34.05s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 17:43:39 rodada 22 commitada
 2026-12-04 17:50:51 rodada 23 terminou (saída 0) · pytest: 379 passed in 34.68s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 17:50:54 rodada 23 commitada
+2026-12-04 17:57:18 rodada 24 terminou (saída 0) · pytest: 379 passed in 36.29s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
