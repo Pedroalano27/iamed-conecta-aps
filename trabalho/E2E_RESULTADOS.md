@@ -41,3 +41,4 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 ~12:48 | Playwright, listagem local | `92e01ca` + alterações locais | 12 testes listados, 0 executados | Aguardando a próxima execução na 8838 | 2,6 s | R$ 0 |
 | 04/12 ~12:49 | API em memória, IA falsa | `92e01ca` + alterações locais | 2/2 verificações OK: tarefa de ligação e sinalização antes da admissão, admitida e encerrada | Nenhuma | 2,3 s | R$ 0 |
 | 04/12 12:59 | contínuo :8838 | d14fcb4 | 8 ok, 0 falhas, 4 pulados | 41 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 13:15 | contínuo :8838 | 43a12ea | 8 ok, 0 falhas, 4 pulados | 51 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
