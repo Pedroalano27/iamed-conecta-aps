@@ -29,3 +29,5 @@
 2026-12-04 06:34:31 rodada 16 terminou (saída 1) · pytest: 309 passed in 28.89s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 06:34:34 rodada 16 commitada
 2026-12-04 06:45:25 rodada 17 terminou (saída 1) · pytest: 309 passed in 29.76s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 06:45:29 rodada 17 commitada
+2026-12-04 06:56:23 rodada 18 terminou (saída 1) · pytest: 309 passed in 31.29s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
