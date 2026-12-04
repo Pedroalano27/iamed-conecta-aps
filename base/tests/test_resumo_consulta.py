@@ -228,3 +228,47 @@ def test_resumo_tolera_falante_nulo_quebra_crlf_e_resposta_malformada_do_llm(mon
     assert r["decisoes"][0]["status"] == "bloqueado"
     assert any("incerto" in p for p in r["decisoes"][0]["problemas"])
     assert r["decisoes"][1]["status"] == "ok"
+
+
+def test_resumo_normaliza_id_segmento_com_colchetes_e_limpa_pendencia_inexistente(monkeypatch):
+    def fake(_s, _u, _sc, **_):
+        return {
+            "motivo": [
+                {"texto": "Renovação de losartana.", "segmento": " [s1] ",
+                 "evidencia": "renovar a receita da losartana"},
+            ],
+            "pontos": [],
+            "decisoes": [
+                {"texto": "Manter losartana 1 comprimido ao dia.", "segmento": "[s2]",
+                 "evidencia": "Vamos manter a losartana, um comprimido por dia"},
+                # Mesmo com colchetes normalizados, fala do paciente em decisoes continua bloqueada.
+                {"texto": "Tomar 2 comprimidos à noite.", "segmento": "[s3]",
+                 "evidencia": "tomar dois comprimidos à noite"},
+                # Segmento inventado continua bloqueado e não deixa ID fantasma na pendência.
+                {"texto": "Solicitar eletrocardiograma.", "segmento": "[s99]",
+                 "evidencia": "solicitar eletrocardiograma"},
+            ],
+            "pendencias": [
+                {"texto": "Confirmar dose do anlodipino.", "segmento": "[s5]",
+                 "evidencia": "anlodipino [inaudível] à noite"},
+            ],
+        }, "teste"
+
+    monkeypatch.setattr(resumo_consulta, "complete_json", fake)
+    r = resumo_consulta.gerar(SEGS)
+
+    assert r["motivo"][0]["status"] == "ok"
+    assert r["motivo"][0]["segmento"] == "s1"
+    assert r["decisoes"][0]["status"] == "ok"
+    assert r["decisoes"][0]["segmento"] == "s2"
+    assert r["decisoes"][1]["status"] == "bloqueado"
+    assert r["decisoes"][1]["segmento"] == "s3"
+    assert r["decisoes"][2]["status"] == "bloqueado"
+    assert any("não existe" in p for p in r["decisoes"][2]["problemas"])
+
+    # Pendência da IA com [s5] preserva o vínculo normalizado; pendência de [s99] inexistente fica com segmento=None.
+    pend_ia = next(p for p in r["pendencias"] if p["origem"] == "ia")
+    assert pend_ia["segmento"] == "s5"
+    pend_inexist = next(p for p in r["pendencias"] if "eletrocardiograma" in p["texto"])
+    assert pend_inexist["segmento"] is None
+    assert pend_inexist["evidencia"] is None

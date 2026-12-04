@@ -111,6 +111,22 @@ def renderizar(
     return "\n\n".join(partes)
 
 
+def _normalizar_seg_id(valor: Any, por_id: dict[str, dict[str, Any]]) -> str | None:
+    """Aceita formatos como '[s2]' ou ' s2 ' devolvidos por LLMs reais sem afrouxar a verificação."""
+    if not isinstance(valor, str):
+        return None
+    limpo = valor.strip()
+    if not limpo:
+        return None
+    if limpo in por_id:
+        return limpo
+    if limpo.startswith("[") and limpo.endswith("]"):
+        interno = limpo[1:-1].strip()
+        if interno in por_id:
+            return interno
+    return limpo
+
+
 def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, Any]:
     """Gera e verifica o rascunho de resumo clínico para o médico a partir da transcrição."""
     linhas = [re.sub(r"\s*[\r\n]+\s*", " ", str(s.get("texto") or "")) for s in segmentos] + [
@@ -145,7 +161,7 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
         texto = str(p.get("texto") or "").strip()
         if not texto:
             continue
-        seg_id = p.get("segmento") if isinstance(p.get("segmento"), str) and p.get("segmento").strip() else None
+        seg_id = _normalizar_seg_id(p.get("segmento"), por_id)
         seg = por_id.get(seg_id) if seg_id else None
         evid_raw = str(p.get("evidencia") or "").strip()
         if seg:
@@ -177,7 +193,7 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
             texto = str(it.get("texto") or "").strip()
             if not texto:
                 continue
-            seg_id = it.get("segmento") if isinstance(it.get("segmento"), str) else None
+            seg_id = _normalizar_seg_id(it.get("segmento"), por_id)
             evid = str(it.get("evidencia") or "").strip()
             seg = por_id.get(seg_id) if seg_id else None
             problemas: list[str] = []
@@ -234,7 +250,7 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
                 pendencias.append({
                     "id": f"pd{len(pendencias) + 1}",
                     "texto": f"Item não confirmado em {TITULOS[secao]} ({'; '.join(problemas)}): {texto}",
-                    "segmento": seg_id,
+                    "segmento": seg_id if seg else None,
                     "evidencia": (seg or {}).get("texto", "")[:160] or None,
                     "falante": falante if seg else None,
                     "inicio": (seg or {}).get("inicio"),
