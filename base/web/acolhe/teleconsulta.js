@@ -1,9 +1,9 @@
 /* Orientações v2. O servidor é a autoridade sobre aprovação, versão e entrega. */
 "use strict";
-window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, badge, places, sessaoAtual, iaWarning, warningsHTML, reasonsHTML, gapsHTML, factsHTML, selectCase, readAgenda, agendaHTML, agendaKey }) {
+window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, badge, places, sessaoAtual, iaWarning, warningsHTML, reasonsHTML, gapsHTML, factsHTML, selectCase, agendaHTML }) {
   let current, draft, segments = [], busy = false, expiry, editedSinceApproval = false;
   const keys = new Map();
-  const labels = { rascunho: "Rascunho", em_revisao: "Em revisão", aprovado: "Aprovado", envio_pendente: "Envio pendente", enviado: "Enviado", falha_envio: "Falha de envio" };
+  const labels = { rascunho: "Rascunho", em_revisao: "Em revisão", aprovado: "Aprovado", envio_pendente: "Publicando", enviado: "Publicado", falha_envio: "Falha ao publicar" };
   const types = { decisao: "Decisão", orientacao: "Orientação", retorno: "Retorno", sinal_alerta: "Sinal de alerta", proximo_passo: "Próximo passo" };
   const dialog = $("confirmacao-modal");
   const speakers = { medico: "Médico(a)", médico: "Médico(a)", enfermeiro: "Enfermeiro(a)", enfermeira: "Enfermeiro(a)", profissional: "Profissional de saúde", paciente: "Paciente", acompanhante: "Acompanhante", incerto: "Pessoa não identificada" };
@@ -26,7 +26,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     $("orient-salvar").disabled = busy || !draft;
     $("orient-aprovar").disabled = busy || !draft || !$("declaracao").checked || !$("orient-texto").value.trim() || pendingMarkers;
     $("orient-restricao").hidden = !pendingMarkers;
-    ["orient-enviar", "orient-falha", "copiar-pec"].forEach(id => { $(id).disabled = busy || !hasApproval; });
+    ["orient-enviar", "copiar-pec"].forEach(id => { $(id).disabled = busy || !hasApproval; });
     $("descartar-trechos").disabled = busy || !draft?.trechos_retidos;
     $("gerar-orientacoes").disabled = busy || !current;
     ["orient-texto", "notas-medico", "concordancia", "carregar-transcricao", "nova-entrada", "declaracao"].forEach(id => { $(id).disabled = busy; });
@@ -77,9 +77,85 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     } catch (error) { feedback("orient-mensagem", error.message, "error"); }
     finally { setBusy(false); }
   };
+  // ---- Transcrição real em duas trilhas: microfone do médico + som da chamada (fala do paciente). ----
+  // Cada trilha vira um arquivo só em memória, é transcrita no computador da UBS (faster-whisper) e descartada.
+  let gravacao = null;
+  const relogio = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  function uiGravando(sim) { $("gravar-iniciar").hidden = sim; $("gravar-parar").hidden = !sim; $("gravar-status").classList.toggle("recording", sim); }
+  function soltar(g) { clearInterval(g.timer); [g.mic, g.tela].forEach(s => s?.getTracks().forEach(t => t.stop())); }
+  function descartarGravacao(msg) {
+    const g = gravacao; if (!g) return;
+    gravacao = null; soltar(g);
+    g.trilhas.forEach(t => { t.rec.ondataavailable = null; if (t.rec.state !== "inactive") t.rec.stop(); t.partes = []; });
+    uiGravando(false); feedback("gravar-status", msg || "");
+  }
+  async function enviarAudio(trilha, blob) {
+    const s = sessaoAtual();
+    const resp = await fetch(`/api/acolhe/${encodeURIComponent(current.id)}/transcrever?falante=${trilha}&concordam=${$("concordancia").checked}`, {
+      method: "POST", body: blob,
+      headers: { "Content-Type": blob.type || "audio/webm", ...(s?.token ? { Authorization: `Bearer ${s.token}` } : {}) }
+    });
+    const dados = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(typeof dados.detail === "string" ? dados.detail : "A transcrição falhou. Siga com notas manuais.");
+    return dados.segmentos || [];
+  }
+  $("gravar-iniciar").onclick = async () => {
+    if (!current || busy || gravacao) return;
+    if (!$("concordancia").checked) { feedback("gravar-status", "Antes de gravar, confirme que os participantes concordaram com a transcrição.", "error"); $("concordancia").focus(); return; }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { feedback("gravar-status", "Este navegador não grava áudio. Use o Chrome ou siga com notas manuais.", "error"); return; }
+    let mic, tela = null;
+    try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch { feedback("gravar-status", "O microfone não foi liberado. Permita o microfone no navegador ou siga com notas manuais.", "error"); return; }
+    feedback("gravar-status", "Na janela que abrir, escolha esta aba e deixe marcado \"Compartilhar áudio da aba\": é assim que a fala do paciente entra.");
+    try {
+      tela = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { suppressLocalAudioPlayback: false }, preferCurrentTab: true, selfBrowserSurface: "include", systemAudio: "exclude" });
+    } catch { tela = null; }
+    const somChamada = tela?.getAudioTracks()[0];
+    tela?.getVideoTracks().forEach(t => t.stop());  // só o som interessa; a imagem não é gravada
+    const trilhas = [{ falante: "medico", stream: new MediaStream(mic.getAudioTracks()) }];
+    if (somChamada) trilhas.push({ falante: "paciente", stream: new MediaStream([somChamada]) });
+    const tipo = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
+    trilhas.forEach(t => {
+      t.partes = [];
+      t.rec = new MediaRecorder(t.stream, tipo ? { mimeType: tipo } : undefined);
+      t.rec.ondataavailable = e => { if (e.data.size) t.partes.push(e.data); };
+      t.rec.start(1000);
+    });
+    const inicio = Date.now();
+    const aviso = somChamada ? "Gravando o médico e o som da chamada (paciente)." : "Gravando só o seu microfone: o som da chamada não foi compartilhado, então a fala do paciente não entra.";
+    gravacao = { trilhas, mic, tela, timer: setInterval(() => feedback("gravar-status", `${aviso} ${relogio(Math.round((Date.now() - inicio) / 1000))}`), 1000) };
+    uiGravando(true); feedback("gravar-status", aviso); $("gravar-parar").focus();
+  };
+  $("gravar-parar").onclick = async () => {
+    const g = gravacao; if (!g) return;
+    gravacao = null; clearInterval(g.timer);
+    await Promise.all(g.trilhas.map(t => new Promise(res => { if (t.rec.state === "inactive") return res(); t.rec.onstop = res; t.rec.stop(); })));
+    soltar(g); uiGravando(false);
+    feedback("gravar-status", "Transcrevendo neste computador… O áudio não sai da UBS.");
+    setBusy(true);
+    try {
+      // Uma trilha que falha não derruba a outra: o que deu certo segue, com aviso do que faltou.
+      const res = await Promise.allSettled(g.trilhas.map(t => {
+        const blob = new Blob(t.partes, { type: t.rec.mimeType || "audio/webm" }); t.partes = [];
+        return enviarAudio(t.falante, blob);
+      }));
+      const falhas = g.trilhas.filter((t, i) => res[i].status === "rejected").map(t => speakerName(t.falante));
+      if (falhas.length === res.length) throw res[0].reason;
+      const segs = res.filter(r => r.status === "fulfilled").map(r => r.value).flat().sort((a, b) => a.inicio - b.inicio).map((s, i) => ({ id: `s${i + 1}`, falante: s.falante, texto: s.texto }));
+      if (!segs.length) throw new Error("Nenhuma fala foi reconhecida. Confira o microfone ou siga com notas manuais.");
+      clearTranscript(""); segments = segs;
+      $("simulacao-aviso").hidden = true;
+      $("transcricao-segmentos").innerHTML = segments.map(s => `<p><strong>${esc(speakerName(s.falante))} (trecho ${esc(s.id)})</strong><br>${esc(s.texto)}</p>`).join("");
+      expiry = setTimeout(() => clearTranscript("A transcrição temporária expirou após 15 minutos. Grave de novo ou use notas manuais."), 15 * 60000);
+      feedback("gravar-status", `Transcrição pronta: ${segs.length} trechos. Confira quem falou o quê antes de gerar o rascunho. O áudio já foi descartado.${falhas.length ? ` Atenção: a trilha de ${falhas.join(" e ")} não foi transcrita; complete com notas manuais.` : ""}`, falhas.length ? "error" : "success");
+    } catch (error) { feedback("gravar-status", error.message, "error"); }
+    finally { setBusy(false); }
+  };
   $("concordancia").onchange = () => {
+    if (!$("concordancia").checked && gravacao) descartarGravacao("Gravação descartada: sem concordância, nada é transcrito.");
     if (!$("concordancia").checked && segments.length) clearTranscript("Transcrição retirada. A consulta pode seguir com notas manuais.");
   };
+  window.addEventListener("pagehide", () => descartarGravacao(""));
   $("nova-entrada").onclick = () => {
     clearTranscript(""); $("concordancia").checked = false;
     $("transcricao-conteudo").hidden = false; $("notas-medico").value = ""; $("concordancia").focus();
@@ -165,7 +241,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     let modalMessage, failure;
     try {
       render(await api(`/api/orientacoes/${encodeURIComponent(draft.id)}/aprovar`, { texto: $("orient-texto").value, declaracao: true, confirmacao_reforcada: reinforced }));
-      feedback("orient-aprovar-mensagem", "Versão aprovada pelo médico. Use Enviar ao paciente para registrar a entrega simulada.", "success");
+      feedback("orient-aprovar-mensagem", "Versão aprovada pelo médico. Use Publicar no Meu atendimento para o paciente ver no link.", "success");
     } catch (error) {
       if (error.status === 409 && error.detail?.requer_confirmacao_reforcada) modalMessage = error.detail.mensagem;
       else failure = error.message;
@@ -191,22 +267,15 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     if (busy || !approved()) return;
     const key = idempotencyKey();
     setBusy(true); state("envio_pendente");
-    feedback("orient-mensagem", "Envio pendente: aguardando confirmação do serviço…");
+    feedback("orient-mensagem", "Publicando no link do paciente…");
     try {
       const response = await api(`/api/orientacoes/${encodeURIComponent(draft.id)}/enviar`, { chave_idempotencia: key, simular_falha: failure });
       draft.estado = response.estado; state(response.estado);
-      feedback("orient-mensagem", response.estado === "enviado" ? `Versão ${response.versao} enviada na simulação. Repetir o clique reutiliza a mesma chave e não duplica o envio.` : "Falha de envio. A versão continua aprovada, mas não foi entregue. Tente Enviar ao paciente novamente.", response.estado === "enviado" ? "success" : "error");
-      // Prévia do aviso que o paciente recebe: só avisa que há orientação nova, sem conteúdo clínico (o texto fica no link).
-      const aviso = $("aviso-simulado");
-      if (aviso) {
-        aviso.hidden = !response.aviso_simulado;
-        if (response.aviso_simulado) aviso.innerHTML = `<h3>Aviso ao paciente · ${esc(response.aviso_simulado.canal)}</h3><p>${esc(response.aviso_simulado.texto)}</p><p class="small muted">O conteúdo clínico não vai na mensagem: o paciente lê as orientações no link do atendimento.</p>`;
-      }
+      feedback("orient-mensagem", response.estado === "enviado" ? `Versão ${response.versao} publicada no link "Meu atendimento" do paciente. Repetir o clique não publica de novo.` : "Falha ao publicar. A versão continua aprovada, mas o paciente ainda não a vê. Tente Publicar novamente.", response.estado === "enviado" ? "success" : "error");
     } catch (error) { state(draft.estado); feedback("orient-mensagem", `${error.message} A entrega não foi confirmada. Tente novamente com a mesma chave.`, "error"); }
     finally { setBusy(false); }
   }
   $("orient-enviar").onclick = () => send(false);
-  $("orient-falha").onclick = () => send(true);
   $("copiar-pec").onclick = async () => {
     if (busy || !approved()) return;
     const ap = draft.aprovacao;
@@ -214,7 +283,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     try {
       if (!navigator.clipboard?.writeText) throw new Error("manual");
       await navigator.clipboard.writeText(text);
-      feedback("orient-mensagem", "Versão aprovada copiada. Confira e registre no PEC.", "success");
+      feedback("orient-mensagem", "Texto aprovado copiado. Cole e registre no PEC; o AcolheAPS não grava no prontuário.", "success");
     } catch {
       $("texto-pec").value = text; $("copia-manual").hidden = false;
       $("texto-pec").focus(); $("texto-pec").select();
@@ -237,7 +306,8 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
   // Sala de vídeo: o servidor sorteia o nome (sem dado do paciente); o paciente entra pelo link "Meu atendimento".
   const jitsi = window.AcolheJitsi;
   const SEM_VIDEO = "Sala de vídeo indisponível. Faça o contato por telefone.";
-  function videoUI(aberta) { $("video-abrir").hidden = aberta; $("video-encerrar").hidden = !aberta; }
+  let videoBloqueio = "";  // a regra decide; o servidor também recusa (409), isto só evita oferecer o que não pode
+  function videoUI(aberta) { $("video-abrir").hidden = aberta || !!videoBloqueio; $("video-encerrar").hidden = !aberta; }
   function videoReset() { jitsi?.fechar({ silencioso: true, restaurarFoco: false }); $("video-palco").replaceChildren(); videoUI(false); feedback("video-status", ""); }
   $("video-abrir").onclick = async () => {
     if (!current) return;
@@ -266,29 +336,34 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     $("video-abrir").focus();
   };
   window.addEventListener("pagehide", () => jitsi?.fechar({ silencioso: true, restaurarFoco: false }));
-  $("form-agendar").onsubmit = event => {
+  $("form-agendar").onsubmit = async event => {
     event.preventDefault(); if (!current) return;
     const date = new Date($("checkin-data").value);
     if (Number.isNaN(date.getTime()) || date.getTime() <= Date.now()) { feedback("agenda-mensagem", "Escolha data e horário futuros.", "error"); return; }
     try {
-      const agenda = readAgenda(); agenda[current.id] = { date: date.toISOString(), note: $("checkin-nota").value.trim() };
-      localStorage.setItem(agendaKey, JSON.stringify(agenda));
-      feedback("agenda-mensagem", "Check-in simulado salvo neste navegador. Nenhuma mensagem será enviada.", "success");
-    } catch { feedback("agenda-mensagem", "Não foi possível salvar o check-in neste navegador.", "error"); }
+      const r = await api(`/api/acolhe/${encodeURIComponent(current.id)}/checkin/agendar`, { quando: date.toISOString(), nota: $("checkin-nota").value.trim() });
+      current.checkin_agendado = r.checkin_agendado;
+      feedback("agenda-mensagem", `Check-in combinado para ${dateText(r.checkin_agendado.quando)}. A data já aparece no link do paciente.`, "success");
+    } catch (error) { feedback("agenda-mensagem", error.message, "error"); }
   };
   window.addEventListener("pagehide", () => clearTranscript(""));
   await selectCase("tele-mensagem", async item => {
-    if (current?.id !== item.id) videoReset();  // trocar de caso nunca leva a sala aberta junto
+    if (current?.id !== item.id) { videoReset(); descartarGravacao(""); }  // trocar de caso nunca leva sala nem gravação junto
     current = item; $("tele-conteudo").hidden = false;
     $("tele-perfil").textContent = `Perfil da sessão: ${sessaoAtual()?.nome || "equipe"}.`;
     const d = item.decisao || {};
+    videoBloqueio = d.ligar_192 ? "Caso com sinal de alarme: oriente ligar 192 agora. Sem teleconsulta."
+      : !d.elegivel_teleconsulta ? "Sala de vídeo indisponível: a regra atual não libera teleconsulta para este caso. Encaminhe para atendimento presencial." : "";
+    if (!$("video-encerrar").hidden && !videoBloqueio) videoUI(true); else videoUI(false);
+    if (videoBloqueio) feedback("video-status", videoBloqueio, "error");
     $("tele-revisar").href = caseURL("caso", item.id);
-    $("tele-resumo").innerHTML = `<p><strong>Caso #${esc(item.id)}</strong> ${badge(d.prioridade)}</p><p>Local sugerido: ${esc(places[d.local] || d.local)}</p>${!d.elegivel_teleconsulta ? '<div class="warning">Teleconsulta não liberada pela regra atual. Avalie o encaminhamento profissionalmente.</div>' : '<p>Elegibilidade sujeita à avaliação profissional.</p>'}<details class="tele-context"><summary>Relato, justificativa e confirmações</summary><p class="summary-text">${esc(item.relato_mascarado || item.extracao?.texto || "Relato não informado; coletar manualmente.")}</p>${iaWarning(item)}${warningsHTML(d.avisos)}${reasonsHTML(d.motivos, item)}<h3>Lacunas e contradições</h3>${gapsHTML(d.lacunas)}<h3>Confirmações factuais</h3>${factsHTML(item)}</details>${agendaHTML(item.id)}`;
+    $("tele-resumo").innerHTML = `<p><strong>Caso #${esc(item.id)}</strong> ${badge(d.prioridade)}</p><p>Local sugerido: ${esc(places[d.local] || d.local)}</p>${d.ligar_192 ? '<div class="warning">Sinal de alarme: orientar SAMU 192 agora. Teleconsulta não se aplica.</div>' : !d.elegivel_teleconsulta ? '<div class="warning">Teleconsulta não liberada pela regra atual: encaminhar para atendimento presencial.</div>' : '<p>Elegível para teleconsulta pela regra; a decisão final é sua.</p>'}<details class="tele-context"><summary>Relato, justificativa e confirmações</summary><p class="summary-text">${esc(item.relato_mascarado || item.extracao?.texto || "Relato não informado; coletar manualmente.")}</p>${iaWarning(item)}${warningsHTML(d.avisos)}${reasonsHTML(d.motivos, item)}<h3>Lacunas e contradições</h3>${gapsHTML(d.lacunas)}<h3>Confirmações factuais</h3>${factsHTML(item)}</details>${agendaHTML(item)}`;
     const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
     $("checkin-data").min = local.toISOString().slice(0, 16);
-    const saved = readAgenda()[item.id];
-    if (saved?.date && !Number.isNaN(new Date(saved.date).getTime())) {
-      const date = new Date(saved.date); $("checkin-data").value = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); $("checkin-nota").value = saved.note || "";
+    const saved = item.checkin_agendado;
+    $("checkin-data").value = ""; $("checkin-nota").value = "";
+    if (saved?.quando && !Number.isNaN(new Date(saved.quando).getTime())) {
+      const date = new Date(saved.quando); $("checkin-data").value = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); $("checkin-nota").value = saved.nota || "";
     }
     if (item.rascunhos?.length) {
       try { await openDraft(item.rascunhos[item.rascunhos.length - 1]); }

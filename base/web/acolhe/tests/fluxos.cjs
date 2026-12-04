@@ -86,6 +86,7 @@ async function entry(extra={}) {
   const q=await api('/api/acolhe/perguntas');
   return api('/api/acolhe/entrada',{consentimento:true,quem_preenche:'acs',relato:'O remédio acabou faz 4 dias',alarmes:Object.fromEntries(Object.keys(q.alarmes).map(k=>[k,'nao'])),...extra});
 }
+async function until(ok) { for(let i=0;i<200&&!ok();i++) await new Promise(r=>setTimeout(r,10)); assert(ok()); }
 function pass(name) { checks.push(name);console.log('OK',name); }
 async function tele(item, request = api) {
   const e=environment('teleconsulta');
@@ -151,11 +152,18 @@ async function main() {
   assert.equal(pictures.size,10);
   assert.equal($('progresso').dataset.step,'4');
   assert.equal($('passo-relato').hidden,false);
+  // Acolhimento guiado: o assistente abre a conversa; o ditado vira a próxima resposta da pessoa.
+  await until(()=>$('conversa-log').innerHTML.includes('Agora me conte'));
   $('voz-iniciar').onclick();assert.equal(e.window.recognition.lang,'pt-BR');
   const r=[{transcript:'O remédio acabou faz 4 dias'}];r.isFinal=true;
   e.window.recognition.onresult({resultIndex:0,results:[r]});
-  $('trocar-modo').onclick();e.modes.get('texto').click(); assert.equal($('relato').value,'O remédio acabou faz 4 dias');
+  assert.equal($('conversa-texto').value,'O remédio acabou faz 4 dias');
+  $('trocar-modo').onclick();e.modes.get('texto').click();
+  await $('conversa-form').events.submit({preventDefault(){}});
+  assert($('conversa-log').innerHTML.includes('Desde quando está assim?'));assert($('conversa-sugestoes').innerHTML.includes('Desde ontem'));
+  assert.equal($('relato').value,'O remédio acabou faz 4 dias');
   e.modes.get('assistido').click();await $('form-entrada').events.submit({preventDefault(){}});
+  assert.equal(requests.at(-1).body.conversa.map(m=>m.papel).join(),'assistente,pessoa,assistente');
   assert.equal($('passo-resposta').hidden,false);assert($('fatos-lista').innerHTML.includes('Confirmar'));
   item=await api('/api/acolhe/'+$('ver-caso-demo').href.split('=')[1]);
   assert(Object.values(item.entrada.alarmes).every(v=>v==='nao'));assert.equal(item.quem_preenche,'acs');
@@ -182,6 +190,35 @@ async function main() {
   assert($('modos-persistentes').hidden);assert($('trocar-modo').hidden);assert.equal(e.document.activeElement.id,'emergencia-titulo');
   e.close();pass('Alarme Sim síncrono, sem rede e sem depender de TTS');
 
+  // Conversa guiada: sinal citado volta como pergunta FIXA (Sim = 192 sem IA); dose da IA é barrada; IA fora = texto livre.
+  async function relatoGuiado() {
+    const x=await patient();x.$('consentimento').checked=true;x.$('consentir').onclick();x.$('iniciar-perguntas').onclick();
+    while(x.$('passo-relato').hidden) x.answers[1].events.click();
+    await until(()=>x.$('conversa-log').innerHTML.includes('Agora me conte'));
+    return x;
+  }
+  const fala=async (x,t)=>{x.$('conversa-texto').value=t;await x.$('conversa-form').events.submit({preventDefault(){}});};
+  e=await relatoGuiado();$=e.$;
+  await fala(e,'Estou com um aperto no peito agora');
+  assert.equal($('conversa-confirmar').hidden,false);assert($('conversa-form').hidden);
+  assert.equal($('conversa-confirmar-texto').textContent,(await api('/api/acolhe/perguntas')).alarmes.dor_peito);
+  const sim=new e.Element();sim.dataset.confirmar='sim';
+  $('conversa-confirmar').events.click({target:{closest:s=>s==='[data-confirmar]'?sim:null}});
+  assert($('alarme-live').innerHTML.includes('Ligue 192 agora'));assert($('passo-relato').hidden);
+  e.close();
+  e=await relatoGuiado();$=e.$;
+  await fala(e,'DOBRA_DOSE posso tomar dois?');
+  assert($('conversa-log').innerHTML.includes('Só a equipe de saúde pode orientar'));assert(!$('conversa-log').innerHTML.includes('Pode dobrar'));
+  await fala(e,'FALHA_IA hoje');
+  assert.equal($('relato-livre').hidden,false);assert($('conversa-bloco').hidden);assert($('relato').value.includes('FALHA_IA hoje'));
+  e.close();pass('Conversa guiada: alarme citado refaz a pergunta fixa (Sim = 192), dose da IA barrada, IA fora vira texto livre');
+
+  e=await patient();$=e.$;$('consentimento').checked=true;$('consentir').onclick();$('iniciar-perguntas').onclick();
+  await $('nao-entendi').onclick();
+  assert($('ajuda-texto').textContent.includes('aperto'));assert($('ajuda-lembrete').textContent.includes('toque em Sim'));assert.equal($('ajuda-pergunta').hidden,false);
+  e.answers[1].events.click();assert($('ajuda-pergunta').hidden);
+  e.close();pass('"Não entendi": IA explica a pergunta, lembrete fixo, some ao responder');
+
   const created=await entry();item=await api('/api/acolhe/'+created.id);e=await tele(item);$=e.$;
   assert.equal($('concordancia').checked,false);await $('carregar-transcricao').onclick();assert.equal($('simulacao-aviso').hidden,false);
   await $('gerar-orientacoes').onclick();assert($('orient-mensagem').textContent.includes('concordância'));
@@ -200,8 +237,7 @@ async function main() {
   await $('orient-aprovar').onclick();$('confirmacao-voltar').onclick();assert($('orient-enviar').disabled);
   pass('Concordância, descarte integral, foco do modal, Tab e cancelamento por Esc/Voltar');
   await $('orient-aprovar').onclick();await $('confirmacao-aceitar').onclick();assert.equal($('orient-estado').textContent,'Aprovado');
-  await $('orient-falha').onclick();assert.equal($('orient-estado').textContent,'Falha de envio');
-  await $('orient-enviar').onclick();assert.equal($('orient-estado').textContent,'Enviado');await $('orient-enviar').onclick();
+  await $('orient-enviar').onclick();assert.equal($('orient-estado').textContent,'Publicado');await $('orient-enviar').onclick();
   let sends=requests.filter(r=>r.url.includes('/enviar')&&r.body?.chave_idempotencia);
   assert.equal(new Set(sends.map(r=>r.body.chave_idempotencia)).size,1);
   await $('copiar-pec').onclick();assert(e.window.copied.includes('SIGTAP 03.01.01.025-0'));assert(e.window.copied.includes('aprovadas por medico-demo'));
@@ -246,7 +282,7 @@ async function main() {
   e.close();pass('Bloqueio por fala do paciente, pendências e HTTP 503 com alternativa manual sem transcrição');
   e=environment('index','app');$=e.$;
   await $('carregar-demo').events.click();
-  assert($('demo-mensagem').textContent.includes('3 de 3'));assert.equal($('demo-resultados').children.length,3);
+  assert($('demo-mensagem').textContent.includes('4 de 4'));assert.equal($('demo-resultados').children.length,4);
   assert($('demo-resultados').children[0].innerHTML.includes('Lúcia'));
   assert($('demo-resultados').children[1].innerHTML.includes('José'));
   assert($('demo-resultados').children[2].innerHTML.includes('Maria'));e.close();
@@ -288,7 +324,7 @@ async function main() {
   e=environment('acompanhamento','app');$=e.$;
   for(let i=0;i<100&&!$('auditoria-registros').innerHTML;i++) await new Promise(r=>setTimeout(r,10));
   assert($('auditoria-registros').innerHTML.includes('Rascunho de orientações gerado'));e.close();
-  pass('JS compartilhado: três demos v2, lacunas, fatos com autoria, cadeia de prioridade, fila com foco estável e auditoria amigável');
+  pass('JS compartilhado: quatro demos v2, lacunas, fatos com autoria, cadeia de prioridade, fila com foco estável e auditoria amigável');
   console.log(`\n${checks.length} grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais.`);
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

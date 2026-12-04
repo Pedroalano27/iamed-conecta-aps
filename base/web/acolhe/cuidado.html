@@ -23,6 +23,7 @@
       <h2 id="video-titulo" tabindex="-1">Consulta por vídeo</h2>
       <p class="lead">O médico abriu a sala. Toque no botão para entrar.</p>
       <p>O celular vai pedir para usar a câmera e o microfone. Toque em <strong>Permitir</strong>.</p>
+      <p class="muted small">O vídeo não é gravado. O médico pode pedir para transcrever o áudio da conversa, só se você concordar; o áudio fica no computador da UBS e é apagado logo depois.</p>
       <button id="video-entrar" type="button" class="full">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h12v10H3zm12 4 6-4v10l-6-4"/></svg>Entrar na consulta por vídeo
       </button>
@@ -49,8 +50,22 @@
       <p id="orientacao-quando" class="muted small"></p>
     </section>
 
+    <section id="cuidado-duvidas" class="panel patient-step" aria-labelledby="duvidas-titulo" hidden>
+      <h2 id="duvidas-titulo" tabindex="-1">Tirar dúvidas sobre as orientações</h2>
+      <p class="small muted">O assistente só explica o que a equipe escreveu acima. Ele não muda nenhuma orientação. Se a resposta não estiver no texto, pergunte à equipe da UBS. Em emergência, ligue 192.</p>
+      <div id="duvidas-log" class="chat-log" role="log" aria-live="polite" aria-label="Dúvidas sobre as orientações" tabindex="0"></div>
+      <div id="duvidas-sugestoes" class="chat-suggestions">
+        <button type="button" class="secondary chip-button" data-duvida="Como devo tomar o remédio?">Como devo tomar o remédio?</button>
+        <button type="button" class="secondary chip-button" data-duvida="Quando devo voltar à UBS?">Quando devo voltar à UBS?</button>
+        <button type="button" class="secondary chip-button" data-duvida="Quando devo ligar 192?">Quando devo ligar 192?</button>
+      </div>
+      <form id="duvidas-form" class="chat-form"><label for="duvidas-texto" class="sr-only">Sua dúvida</label><textarea id="duvidas-texto" rows="2" maxlength="600" placeholder="Escreva sua dúvida…"></textarea><button type="submit" id="duvidas-enviar">Perguntar</button></form>
+      <p id="duvidas-status" class="feedback" role="status" aria-live="polite"></p>
+    </section>
+
     <section id="cuidado-checkin" class="panel patient-step" aria-labelledby="checkin-titulo" hidden>
       <h2 id="checkin-titulo" tabindex="-1">Como você está desde o atendimento?</h2>
+      <p id="checkin-proximo" class="lead" hidden></p>
       <div class="choice-stack" role="group" aria-labelledby="checkin-titulo">
         <button type="button" class="secondary" data-checkin="melhorou"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 14 6-6 6 6"/></svg>Melhorei</button>
         <button type="button" class="secondary" data-checkin="igual"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg>Estou igual</button>

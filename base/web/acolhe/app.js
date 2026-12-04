@@ -7,7 +7,10 @@
   const patientPage = page === "paciente" || page === "cuidado";
   // Link do paciente (sem conta): token do atendimento, guardado só neste aparelho.
   const EPISODIO_KEY = "acolhe_episodio";
-  const episodio = () => { try { return localStorage.getItem(EPISODIO_KEY) || ""; } catch { return ""; } };
+  // Sem armazenamento (aba anônima restrita, política do aparelho), o token do link fica só na memória desta página.
+  let episodioMemoria = "";
+  const lembrarEpisodio = token => { episodioMemoria = token || ""; };
+  const episodio = () => { try { return localStorage.getItem(EPISODIO_KEY) || episodioMemoria; } catch { return episodioMemoria; } };
   const priorities = ["imediato", "prioritario", "no_dia", "programado"];
   const priorityLabels = { imediato: "Imediato", prioritario: "Prioritário", no_dia: "No dia", programado: "Programado" };
   const places = { samu_upa: "SAMU / UPA", presencial_ubs: "Presencial na UBS", teleconsulta: "Teleconsulta", agendamento: "Agendamento" };
@@ -21,8 +24,9 @@
     pendencia_busca_ativa: "Pendência de busca ativa registrada para a equipe.",
     segue_acompanhamento: "Segue em acompanhamento pela equipe."
   };
-  const agendaKey = "acolheaps-checkins-demo-v1";
   const auditLabels = {
+    conversa_pergunta_fixa_refeita: "Conversa citou um sinal: pergunta fixa refeita", conversa_resposta_bloqueada: "Resposta da IA bloqueada pelo filtro de segurança",
+    duvida_paciente: "Paciente tirou dúvida sobre a orientação",
     acolhimento: "Acolhimento registrado", reclassificacao: "Prioridade revisada pelo profissional", checkin: "Check-in registrado",
     transcricao_consentida: "Concordância com a transcrição registrada", transcricao_recusada: "Transcrição recusada; uso de notas manuais",
     rascunho_gerado: "Rascunho de orientações gerado", descarte_transcricao: "Transcrição integral descartada pela aplicação",
@@ -33,7 +37,12 @@
     aprovacao: "Versão aprovada pelo profissional", envio_tentativa: "Tentativa de envio das orientações",
     envio_sucesso: "Envio das orientações concluído", envio_falha: "Falha no envio das orientações",
     descarte_trechos: "Trechos de origem descartados pela aplicação",
-    fato_confirmar: "Fato confirmado", fato_corrigir: "Fato corrigido", fato_nao_sei: "Fato marcado como não sei", fato_pendente: "Fato deixado pendente"
+    fato_confirmar: "Fato confirmado", fato_corrigir: "Fato corrigido", fato_nao_sei: "Fato marcado como não sei", fato_pendente: "Fato deixado pendente",
+    acolhimento_relato_lido: "Relato lido pela IA (segundo plano)", barreira_acesso: "Paciente informou que não consegue ir à UBS",
+    checkin_agendado: "Próximo check-in combinado", login: "Entrada da equipe", ner_indisponivel: "Detector de nomes indisponível (só regex)",
+    orientacao_publicada: "Orientações publicadas no link do paciente", orientacao_vista: "Paciente abriu as orientações",
+    link_paciente_aberto: "Paciente abriu o link do atendimento", sala_video_aberta: "Sala de vídeo aberta pelo médico",
+    sala_video_encerrada: "Sala de vídeo encerrada", transcricao_local: "Áudio transcrito no computador da UBS e descartado"
   };
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const display = (value) => value == null || value === "" ? "Não informado" : typeof value === "object" ? JSON.stringify(value) : String(value);
@@ -224,7 +233,8 @@
         const samples = [
           { title: "Dona Lúcia, 67 anos · com ACS", quem_preenche: "acs", relato: "Tenho 67 anos. O remédio da pressão acabou faz 4 dias, não consegui voltar no posto.", dias_desde_presencial: null },
           { title: "José, 62 anos · pelo filho", quem_preenche: "familiar", relato: "Meu pai José tem 62 anos, acordou meio estranho da cabeça, acho que a pressão subiu, ele pode dobrar o comprimido?", alarmes: Object.fromEntries(Object.keys(negative).map(key => [key, "nao_sei"])) },
-          { title: "Maria, 70 anos · alarme imediato", relato: "Tenho 70 anos. Aperto no peito desde cedo, suando frio, não tenho falta de ar.", alarmes: { ...negative, dor_peito: "sim" } }
+          { title: "Maria, 70 anos · alarme imediato", relato: "Tenho 70 anos. Aperto no peito desde cedo, suando frio, não tenho falta de ar.", alarmes: { ...negative, dor_peito: "sim" } },
+          { title: "Antônio, 58 anos · pode ser teleconsulta", relato: "Tenho 58 anos. Estou bem, a pressão está controlada, medi ontem no posto e deu 130 por 80. Preciso renovar a receita da losartana.", pa_referida: "130x80", dias_desde_presencial: 60 }
         ];
         // Sequencial para não sobrecarregar a IA. Cada resultado fica visível mesmo em falha parcial.
         for (let i = 0; i < samples.length; i++) {
@@ -245,11 +255,11 @@
   }
 
   async function initPatient() {
-    await window.AcolhePatient({ $, api, esc, feedback, caseURL, warningsHTML, iaWarning, EPISODIO_KEY });
+    await window.AcolhePatient({ $, api, esc, feedback, caseURL, warningsHTML, iaWarning, EPISODIO_KEY, lembrarEpisodio });
   }
 
   async function initCare() {
-    await window.AcolheCare({ $, api, esc, feedback, EPISODIO_KEY });
+    await window.AcolheCare({ $, api, esc, feedback, EPISODIO_KEY, lembrarEpisodio });
   }
 
   function queueRow(item) {
@@ -380,9 +390,15 @@
       return active.length ? `<mark data-fields="${esc(JSON.stringify([...new Set(active.map((span) => span.id))]))}" title="${esc(active.map((span) => span.label).join("; "))}">${value}</mark>` : value;
     }).join("");
   }
+  function barrierText(entry) {
+    const motivos = { trabalho: "trabalho no horário", transporte: "transporte", mobilidade: "dificuldade de locomoção", cuidador: "depende de cuidador", outro: "outro motivo" };
+    const casos = { imediato: "sinal de alarme: 192 mantido", prioritario: "prioritário: a enfermagem decide como avaliar hoje",
+      teleconsulta: "seguir por teleconsulta", presencial_necessario: "precisa de atendimento presencial (ACS/visita para viabilizar)" };
+    return `Motivo: ${motivos[entry.barreira] || entry.barreira}. Encaminhamento: ${casos[entry.caso] || String(entry.caso || "a definir").replaceAll("_", " ")}.`;
+  }
   function historyHTML(history = []) {
     if (!history.length) return '<p class="muted">Nenhuma mudança ou check-in registrado.</p>';
-    return `<ol class="history-list">${history.map((entry, index) => `<li><strong>${index + 1}. ${entry.checkin ? `Check-in: ${esc(checkins[entry.checkin] || entry.checkin)}` : `${esc(priorityName(entry.de))} → ${esc(priorityName(entry.para))}`}</strong><p>${esc(entry.checkin ? actions[entry.acao] || entry.acao : entry.justificativa || "Sem justificativa adicional (prioridade mantida ou elevada).")}</p>${entry.papel ? `<span class="small muted">Papel: ${esc(entry.papel)}</span>` : ""}</li>`).join("")}</ol>`;
+    return `<ol class="history-list">${history.map((entry, index) => entry.barreira ? `<li><strong>${index + 1}. Não consegue ir à UBS</strong><p>${esc(barrierText(entry))}</p></li>` : `<li><strong>${index + 1}. ${entry.checkin ? `Check-in: ${esc(checkins[entry.checkin] || entry.checkin)}` : `${esc(priorityName(entry.de))} → ${esc(priorityName(entry.para))}`}</strong><p>${esc(entry.checkin ? actions[entry.acao] || entry.acao : entry.justificativa || "Sem justificativa adicional (prioridade mantida ou elevada).")}</p>${entry.papel ? `<span class="small muted">Papel: ${esc(entry.papel)}</span>` : ""}</li>`).join("")}</ol>`;
   }
   async function initReview() {
     let current;
@@ -402,6 +418,8 @@
       const pii = extraction?.pii_mascarados;
       const count = Array.isArray(pii) ? pii.length : typeof pii === "number" ? pii : pii && typeof pii === "object" ? Object.keys(pii).length : 0;
       $("pii-chips").innerHTML = masks.length ? masks.map((mask) => `<span class="chip">Mascarado: ${esc(mask)}</span>`).join("") : `<span class="small muted">${count ? `${count} registro(s) de mascaramento; valores originais ocultos.` : "Nenhum dado pessoal mascarado informado."}</span>`;
+      const conversa = item.conversa || [];
+      $("conversa-caso").innerHTML = conversa.length ? `<details class="case-chat"><summary>Conversa guiada com o assistente (${conversa.filter((m) => m.papel === "pessoa").length} respostas)</summary><p class="small muted">As perguntas são do assistente de IA; as respostas são da pessoa, mascaradas. Só as respostas da pessoa servem de evidência.</p><ol class="chat-transcript">${conversa.map((m) => `<li class="${m.papel === "pessoa" ? "chat-pessoa" : "chat-assistente"}"><strong>${m.papel === "pessoa" ? "Pessoa" : "Assistente"}:</strong> ${esc(m.texto)}</li>`).join("")}</ol></details>` : "";
       $("extracao-origem").textContent = extraction ? `Origem: ${display(extraction.origem_llm)} · Bloqueados: ${display(extraction.bloqueados ?? 0)}` : "Extração indisponível";
       $("campos-extraidos").innerHTML = iaWarning(item) + (fields.length ? fields.map((field, index) => `<article class="field-card${field.status === "sem_evidencia" ? " blocked" : ""}" id="campo-${index}"><h3>${esc(field.rotulo || field.id)}</h3><span class="field-status ${["encontrado", "ausente", "incerto", "sem_evidencia"].includes(field.status) ? field.status : "incerto"}">${esc(statuses[field.status] || field.status || "Status não informado")}</span><p class="field-value">${states[field.valor] ? `Estado: ${esc(states[field.valor])}` : `Valor: ${esc(display(field.valor))}`}</p>${field.status === "sem_evidencia" ? `<p class="small">Proposta do modelo: ${esc(display(field.valor_proposto_pelo_modelo))}. Não aceita como evidência.</p>` : field.evidencia ? `<button type="button" class="text-button" data-evidence-index="${index}">Ver evidência: “${esc(field.evidencia)}”</button>` : '<p class="small muted">Sem evidência literal disponível.</p>'}</article>`).join("") : '<p class="muted">Nenhum campo extraído. A revisão segue com as respostas do formulário.</p>');
       document.querySelectorAll("[data-evidence-index]").forEach((button) => button.addEventListener("click", () => {
@@ -493,18 +511,22 @@
     await selectCase("caso-mensagem", render);
   }
 
-  function readAgenda() {
-    try {
-      const value = JSON.parse(localStorage.getItem(agendaKey) || "{}");
-      return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-    } catch { return {}; }
-  }
-  function agendaHTML(id) {
-    const entry = readAgenda()[id];
-    return entry?.date ? `<div class="note small"><strong>Check-in simulado neste navegador</strong><p>${esc(dateText(entry.date))}${entry.note ? ` · ${esc(entry.note)}` : ""}</p></div>` : "";
+  // Check-in combinado com o paciente: fica no servidor; o link do paciente mostra a data e o silêncio vira busca ativa.
+  function agendaHTML(item) {
+    const a = item?.checkin_agendado;
+    const ultimo = item?.ultimo_checkin;
+    const quem = q => q === "paciente" ? "pelo paciente, no link" : q === "sistema" ? "pelo sistema (sem resposta)" : "pela equipe";
+    const partes = [];
+    if (a?.quando) {
+      const respondido = a.respondido ?? !!a.respondido_em;
+      const semResposta = a.sem_resposta ?? !!a.sem_resposta_em;
+      partes.push(`<strong>Check-in combinado:</strong> ${esc(dateText(a.quando))}${a.nota ? ` · ${esc(a.nota)}` : ""} · ${respondido ? "respondido" : semResposta ? "sem resposta: busca ativa criada" : "aguardando resposta"}`);
+    }
+    if (ultimo) partes.push(`<strong>Último retorno:</strong> ${esc(checkins[ultimo.resposta] || ultimo.resposta)}, ${esc(quem(ultimo.quem))}${ultimo.quando ? ` em ${esc(dateText(ultimo.quando))}` : ""}`);
+    return partes.length ? `<div class="note small">${partes.map(p => `<p>${p}</p>`).join("")}</div>` : "";
   }
   async function initTeleconsultation() {
-    await window.AcolheTele({ $, api, esc, feedback, caseURL, dateText, badge, places, sessaoAtual, iaWarning, warningsHTML, reasonsHTML, gapsHTML, factsHTML, selectCase, readAgenda, agendaHTML, agendaKey });
+    await window.AcolheTele({ $, api, esc, feedback, caseURL, dateText, badge, places, sessaoAtual, iaWarning, warningsHTML, reasonsHTML, gapsHTML, factsHTML, selectCase, agendaHTML });
   }
 
   async function initFollowup() {
@@ -533,8 +555,8 @@
       try {
         const items = await api("/api/acolhe/fila");
         itemMap = new Map(items.map((item, index) => [String(index), item]));
-        $("acompanhamento-lista").innerHTML = items.length ? items.map((item, index) => `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a href="${esc(caseURL("caso", item.id))}">Caso #${esc(item.id)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local)} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</p>${agendaHTML(item.id)}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do check-in (opcional, sintético)</label><input id="detalhe-${index}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Simular check-in do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`).join("") : '<div class="empty"><h3>Nenhum caso para acompanhar</h3><p>Crie casos sintéticos para experimentar os check-ins.</p><a href="index.html">Carregar demonstração</a></div>';
-        feedback("acompanhar-mensagem", `${items.length} caso(s) · Todos os botões simulam respostas e registram a ação na API.`);
+        $("acompanhamento-lista").innerHTML = items.length ? items.map((item, index) => `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a href="${esc(caseURL("caso", item.id))}">Caso #${esc(item.id)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local)} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</p>${agendaHTML(item)}${(item.tarefas || []).length ? `<details class="follow-tasks"><summary>Últimas tarefas (${item.tarefas.length})</summary><ul class="reasons">${item.tarefas.map(t => `<li><strong>${esc(t.tarefa)}</strong><span class="source">Para: ${esc(t.para || "equipe")}</span></li>`).join("")}</ul></details>` : ""}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do retorno (opcional)</label><input id="detalhe-${index}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Registrar retorno por telefone ou visita do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`).join("") : '<div class="empty"><h3>Nenhum caso para acompanhar</h3><p>Crie casos sintéticos para experimentar os check-ins.</p><a href="index.html">Carregar demonstração</a></div>';
+        feedback("acompanhar-mensagem", `${items.length} caso(s). As respostas do paciente pelo link entram sozinhas; use os botões para registrar um retorno por telefone ou visita.`);
       } catch (error) { feedback("acompanhar-mensagem", `${error.message} Use Atualizar painel para tentar novamente.`, "error"); }
       finally { loading = false; $("atualizar-acompanhamento").disabled = false; }
     }
@@ -564,6 +586,7 @@
           card.querySelector(".badge").outerHTML = badge("prioritario");
         }
         await audit();
+        if (result.acao !== "segue_acompanhamento") { delete card.dataset.pending; await loadCases(); }  // tarefas e local novos aparecem sem F5
       } catch (error) { resultNode.className = "feedback error"; resultNode.textContent = error.message; }
       finally {
         delete card.dataset.pending;

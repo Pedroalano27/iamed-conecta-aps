@@ -47,6 +47,17 @@ main.extrair = extract
 def completion(_system, text, _schema, **_):
     if "FALHA_IA" in text:
         raise LLMIndisponivel("falha sintética de teste")
+    props = (_schema or {}).get("properties", {})
+    if "possivel_alarme" in props:  # acolhimento guiado: próxima pergunta determinística
+        if "DOBRA_DOSE" in text:
+            return {"resposta": "Pode dobrar o comprimido hoje.", "sugestoes": [], "possivel_alarme": [], "pronto": False}, "teste"
+        return {"resposta": "Desde quando está assim?", "sugestoes": ["Desde ontem", "Não sei"],
+                "possivel_alarme": [], "pronto": "Desde ontem" in text}, "teste"
+    if "explicacao" in props:
+        return {"explicacao": "É uma dor ou aperto no meio do peito, que começou agora."}, "teste"
+    if "trecho_usado" in props:
+        return {"resposta": "Volte à unidade em sete dias.", "trecho_usado": "Passe na unidade em sete dias",
+                "fora_do_texto": False}, "teste"
     if "COM_PENDENCIA" in text:
         # Item sustentado por fala do paciente deve ser bloqueado pelo verificador real.
         return {"itens": [{"tipo": "orientacao", "texto_paciente": "Tomar dois de uma vez.",
@@ -60,5 +71,8 @@ def completion(_system, text, _schema, **_):
 
 
 orientacoes.complete_json = completion
+from app import conversa  # noqa: E402
+conversa.complete_json = completion
+conversa.mascarar_com_status = lambda texto, uso_local=False: (texto, [], "desligado")
 if __name__ == "__main__":
     uvicorn.run(main.app, host="127.0.0.1", port=int(sys.argv[1]), log_level="error")

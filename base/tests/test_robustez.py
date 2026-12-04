@@ -37,6 +37,14 @@ def test_ner_exigido_falha_fechada_e_relato_fica_local(monkeypatch):
     assert not chamou
 
 
+def test_ner_exigido_e_desligado_tambem_falha_fechada(monkeypatch):
+    monkeypatch.setenv("PII_NER_URL", "")  # NER nem configurado: exigir não pode virar "só regex" em silêncio
+    monkeypatch.setenv("PII_EXIGIR_NER", "1")
+    with pytest.raises(pii.NerIndisponivel):
+        pii.mascarar_com_status("Sou a Maria")
+    assert pii.mascarar("Sou a Maria", uso_local=True)[0]
+
+
 def test_acolhimento_avisa_quando_ner_caiu(monkeypatch):
     monkeypatch.setattr(main.audit, "registrar", lambda *a, **k: {"hash": "0" * 16})
     monkeypatch.setattr(main, "extrair", lambda *a: {"campos": [], "texto": "relato", "origem_llm": "teste", "ner": "falhou"})

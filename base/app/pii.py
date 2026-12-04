@@ -44,7 +44,7 @@ def _numero_ditado(texto: str, achados: list[dict]) -> str:
 
 
 class NerIndisponivel(RuntimeError):
-    """NER configurado mas fora do ar, com PII_EXIGIR_NER=1: não enviar o texto a provedor externo."""
+    """NER fora do ar ou sem PII_NER_URL, com PII_EXIGIR_NER=1: não enviar o texto a provedor externo."""
 
 
 def _ner(texto: str) -> tuple[list[dict], str]:
@@ -54,7 +54,7 @@ def _ner(texto: str) -> tuple[list[dict], str]:
         return [], "desligado"
     try:
         req = urllib.request.Request(url, data=json.dumps({"texto": texto}).encode(), headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=10) as r:  # local: sem proxy
             return json.loads(r.read())["entidades"], "ativo"
     except Exception:
         return [], "falhou"
@@ -75,7 +75,7 @@ def mascarar_com_status(texto: str, uso_local: bool = False) -> tuple[str, list[
     """
     achados: list[dict] = []
     entidades, estado = _ner(texto)
-    if estado == "falhou" and not uso_local and os.getenv("PII_EXIGIR_NER", "0") == "1":
+    if estado in ("falhou", "desligado") and not uso_local and os.getenv("PII_EXIGIR_NER", "0") == "1":
         raise NerIndisponivel("NER de dados pessoais fora do ar")
     ents = sorted(entidades, key=lambda e: e["inicio"], reverse=True)
     for e in ents:  # de trás para frente, para não deslocar os índices

@@ -136,8 +136,15 @@ def _numeros(t: str) -> set[str]:
 def _numeros_inventados(texto: str, fontes: str) -> list[str]:
     """Números (dose, dias, horas) no texto gerado que o PROFISSIONAL não disse (em algarismos ou por extenso)."""
     ditos = _numeros(fontes)
-    if re.search(r"(?<![a-z])umas?(?![a-z])|(?<![a-z])um(?![a-z])", _norm(fontes)):
-        ditos.add("1")  # na fala do profissional, "um por dia" vale como 1 (no rascunho, só "um comprimido" conta)
+    # "um/uma" só vale como 1 quando é posologia ("um comprimido", "uma vez", "um por dia"); "traga uma caderneta" é artigo
+    # e não pode liberar "tome 1 comprimido" inventado (revisão cruzada final, 03/12).
+    for m in re.finditer(r"(?<![a-z])umas?(?![a-z])|(?<![a-z])um(?![a-z])", _norm(fontes)):
+        seguinte = re.findall(r"[a-z]+", _norm(fontes)[m.end():m.end() + 40])[:2]
+        if seguinte and (seguinte[0].startswith(UNIDADES_CLINICAS) or seguinte[:2] in (["por", "dia"], ["ao", "dia"])
+                         or seguinte[0] in ("de", "a", "pela", "pelo") and len(seguinte) > 1
+                         and seguinte[1] in ("manha", "tarde", "noite")):
+            ditos.add("1")
+            break
     return sorted(_numeros(texto) - ditos)
 
 
@@ -156,6 +163,7 @@ def gerar(segmentos: list[dict], notas_medico: str = "") -> dict:
     segmentos = [{**s, "texto": t} for s, t in zip(segmentos, mascaradas)]
     notas_medico = mascaradas[-1]
     por_id = {s["id"]: s for s in segmentos}
+    ordem = {s["id"]: i for i, s in enumerate(segmentos)}
     transcr = "\n".join(f'[{s["id"]}] ({s.get("falante", "incerto")}) {s["texto"]}' for s in segmentos)
     user = f"TRANSCRIÇÃO (temporária):\n{transcr}" + (f"\n\nNOTAS DO PROFISSIONAL:\n{notas_medico}" if notas_medico else "")
     gravar = env("LLM_RECORD_ORIENTACOES", "0") == "1"  # só ao gravar a demo sintética
@@ -182,11 +190,16 @@ def gerar(segmentos: list[dict], notas_medico: str = "") -> dict:
         # Números só valem se ditos NA FALA CITADA (ou nas notas do profissional): "PA 160 por 100" em outra fala
         # não pode sustentar "losartana 100 mg" (revisão cruzada 03/12). Dose dita em outra fala → pendência.
         fontes_num = " | ".join([seg["texto"] if seg else "", notas_medico])
-        fontes = " | ".join([seg["texto"] if seg else "", notas_medico] + falas_prof)
         inventados = _numeros_inventados(it["texto_paciente"], fontes_num)
         if inventados:
             problemas.append(f"número(s) {', '.join(inventados)} não aparecem na fala citada")
-        remedios = sorted(_remedios(it["texto_paciente"]) - _remedios(fontes))
+        # Remédio: dito pelo profissional na fala citada, nas notas ou nas 3 falas anteriores (o nome costuma vir antes
+        # da posologia: "renovo a losartana" ... "um por dia"). Fala distante não sustenta: "suspender o atenolol" em s2
+        # não autoriza "tome atenolol" citando s8 (revisão cruzada final 03/12).
+        pos = ordem.get(it.get("segmento"), -1)
+        vizinhas = [x["texto"] for x in segmentos[max(0, pos - 3):pos]
+                    if pos >= 0 and x.get("falante", "").lower() in FALANTE_PROFISSIONAL]
+        remedios = sorted(_remedios(it["texto_paciente"]) - _remedios(" | ".join([fontes_num] + vizinhas)))
         if remedios:
             problemas.append(f"remédio(s) {', '.join(remedios)} não citado(s) pelo profissional")
         item = {"id": f"i{i + 1}", "tipo": it["tipo"], "texto_paciente": it["texto_paciente"], "segmento": it.get("segmento"),
@@ -266,7 +279,7 @@ class Rascunhos:
             raise ValueError("Ainda há pendências no texto: resolva, remova ou trate cada uma antes de aprovar.")
         if not texto.strip():
             raise ValueError("Texto vazio.")
-        if "192" not in texto:
+        if not re.search(r"(?<![\d/x×])192(?!\s*(?:\d|[x×/]|por))", texto):  # "PA 192x100" não conta como orientação de ligar 192
             raise ValueError("Falta a seção de sinais de alerta: diga ao paciente quando ligar 192.")
         inalterado = hash_texto(texto) == r["hash_gerado"]
         if inalterado:
@@ -284,15 +297,16 @@ class Rascunhos:
 
     def enviar(self, rid: str, chave: str, usuario: str, simular_falha: bool = False) -> dict:
         r = self.db[rid]
-        if chave in r["envios"]:  # idempotente: mesma chave não duplica
-            return r["envios"][chave]
+        if chave in r["envios"]:  # idempotente: mesma chave não duplica nem republica (devolve o que já foi enviado)
+            return {**r["envios"][chave], "repetido": True}
         ap = r["aprovacao"]
         if not ap or ap["hash"] != hash_texto(r["texto_atual"]):
             raise PermissionError("Só a versão aprovada pode ser enviada.")
         r["estado"] = "envio_pendente"
         self.auditar("envio_tentativa", usuario, {"rascunho": rid, "versao": ap["versao"]})
+        # Cópia imutável do que foi aprovado: é isso (e só isso) que o paciente pode ver.
         res = {"estado": "falha_envio" if simular_falha else "enviado", "versao": ap["versao"],
-               "quando": datetime.now(timezone.utc).isoformat()}
+               "quando": datetime.now(timezone.utc).isoformat(), "texto": r["texto_atual"], "hash": ap["hash"]}
         if not simular_falha:  # falha não é registrada como envio concluído; nova tentativa usa outra chave
             r["envios"][chave] = res
         r["estado"] = res["estado"]

@@ -157,3 +157,16 @@ def test_sim_desmentido_pelo_relato_mantem_192_e_sinaliza():
     assert d["prioridade"] == "imediato" and d["ligar_192"]
     aviso = next(a for a in d["avisos"] if a["tipo"] == "alarme_contradito")
     assert aviso["campos"] == ["visao_alterada"] and aviso["prioridade_sugerida"] == "programado"
+
+
+def test_pa_baixa_sobe_para_prioritario_mesmo_com_leitura_alta_junto():
+    assert decidir(R, NAO, [], "80x50", 30)["prioridade"] == "prioritario"
+    d = decidir(R, NAO, [campo("pa_no_texto", "ontem 140x90, hoje 85x55")], None, 30)
+    assert d["prioridade"] == "prioritario" and any(m["regra"] == "pa_baixa" for m in d["motivos"])
+    assert decidir(R, NAO, [], "120x80", 30)["prioridade"] == "programado"
+
+
+def test_nao_sei_em_pergunta_de_prioridade_vira_lacuna():
+    pid = next(iter(R["perguntas_prioridade"]))
+    d = decidir(R, {**NAO, pid: "nao_sei"}, [], "130x80", 30)
+    assert d["prioridade"] == "prioritario" and any(l["campo"] == pid for l in d["lacunas"])

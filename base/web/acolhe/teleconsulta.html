@@ -10,17 +10,25 @@
         <div class="tele-main">
           <section class="panel video-panel" aria-labelledby="video-titulo">
             <h2 id="video-titulo">Vídeo da teleconsulta</h2>
-            <p class="small muted">Sala no servidor de vídeo da própria rede (Jitsi). O paciente entra pelo link "Meu atendimento", sem conta e sem instalar aplicativo. Nada é gravado.</p>
+            <p class="small muted">Sala no servidor de vídeo da própria rede (Jitsi). O paciente entra pelo link "Meu atendimento", sem conta e sem instalar aplicativo. O vídeo não é gravado.</p>
             <div class="fact-actions"><button id="video-abrir" type="button">Abrir sala de vídeo</button><button id="video-encerrar" type="button" class="secondary" hidden>Encerrar sala</button></div>
             <p id="video-status" class="feedback" role="status" aria-live="polite"></p>
             <div id="video-palco"></div>
           </section>
           <section class="panel transcript-panel" aria-labelledby="transcricao-titulo">
-            <h2 id="transcricao-titulo">Transcrição temporária</h2><p>A transcrição sintética serve para a IA organizar o que o profissional disse em orientações. O médico revisa e decide. Recusar a transcrição permite seguir com notas manuais. Não use dados reais.</p>
+            <h2 id="transcricao-titulo">Transcrição temporária</h2><p>Se você e o paciente concordarem, o áudio da consulta é transcrito neste computador e descartado logo depois. A IA só organiza o que o profissional disse em orientações; você revisa e decide. Sem concordância, siga com notas manuais. Não use dados reais.</p>
             <p id="tele-perfil" class="small muted"></p>
             <div id="transcricao-conteudo">
-              <label class="check-row"><input id="concordancia" type="checkbox"><span>Os participantes concordaram com a transcrição</span></label>
-              <button id="carregar-transcricao" type="button" class="secondary">Carregar transcrição de demonstração (simulação)</button>
+              <label class="check-row"><input id="concordancia" type="checkbox"><span>Perguntei ao paciente e ele concordou com a transcrição</span></label>
+              <div class="record-box">
+                <p class="small">Grava em trilhas separadas o seu microfone e o som da chamada (a fala do paciente). A transcrição roda neste computador e o áudio é descartado logo depois. Use fone de ouvido para a sua voz não vazar para a trilha do paciente.</p>
+                <div class="fact-actions"><button id="gravar-iniciar" type="button">Gravar a consulta para transcrever</button><button id="gravar-parar" type="button" class="secondary" hidden>Parar e transcrever</button></div>
+                <p id="gravar-status" class="feedback" role="status" aria-live="polite"></p>
+              </div>
+              <details class="demo-fallback"><summary>Sem chamada de vídeo? Usar uma conversa de exemplo</summary>
+                <p class="small muted">Conversa fictícia já escrita, para testar o rascunho sem gravar. Fica marcada como simulação.</p>
+                <button id="carregar-transcricao" type="button" class="secondary">Carregar conversa de exemplo (simulação)</button>
+              </details>
               <div id="simulacao-aviso" class="simulation-banner" hidden><strong>SIMULAÇÃO – transcrição pré-preparada, não é captura ao vivo</strong><p id="demo-aviso"></p></div>
               <h3>Transcrição/resumo da conversa</h3><div id="transcricao-segmentos" class="transcript-text"><p>Nenhuma transcrição carregada.</p></div>
               <p class="small muted">A entrada temporária expira após 15 minutos nesta sessão. Depois da geração, a aplicação descarta a transcrição integral; só os trechos de origem ficam para revisão. Descarte local não comprova exclusão em provedores.</p>
@@ -47,8 +55,8 @@
         <p id="orient-aprovar-mensagem" class="feedback" data-inline-feedback aria-live="polite" aria-atomic="true" tabindex="-1"></p>
         <p id="trechos-status" class="small"></p><button id="descartar-trechos" type="button" class="text-button">Descartar trechos de origem</button>
       </section>
-      <section id="aprovadas-painel" class="panel approved-panel" hidden aria-labelledby="aprovadas-titulo"><h2 id="aprovadas-titulo">Orientações aprovadas</h2><p id="aprovadas-carimbo" class="small"></p><pre id="aprovadas-texto" class="approved-text"></pre><div class="fact-actions"><button id="orient-enviar" type="button" disabled>Enviar ao paciente</button><button id="orient-falha" type="button" class="secondary" disabled>Simular falha de envio</button><button id="copiar-pec" type="button" class="secondary" disabled>Copiar para o PEC</button></div><p class="small muted">A entrega é simulada. Copiar para o PEC não registra automaticamente no prontuário.</p><div id="aviso-simulado" class="whatsapp-preview" role="status" hidden></div><div id="copia-manual" hidden><label for="texto-pec">Versão aprovada para cópia manual</label><textarea id="texto-pec" rows="10" readonly></textarea></div></section>
-      <section class="panel"><h2>Agendar check-in</h2><p class="small muted">Simulação salva somente neste navegador. Não envia mensagens nem cria agendamento na API.</p><form id="form-agendar"><label for="checkin-data">Data e horário</label><input id="checkin-data" type="datetime-local" required><label for="checkin-nota">Nota sintética (opcional)</label><input id="checkin-nota" maxlength="200"><button type="submit" class="secondary">Salvar check-in simulado</button><p id="agenda-mensagem" class="feedback" role="status" aria-live="polite"></p></form></section>
+      <section id="aprovadas-painel" class="panel approved-panel" hidden aria-labelledby="aprovadas-titulo"><h2 id="aprovadas-titulo">Orientações aprovadas</h2><p id="aprovadas-carimbo" class="small"></p><pre id="aprovadas-texto" class="approved-text"></pre><div class="fact-actions"><button id="orient-enviar" type="button" disabled>Publicar no Meu atendimento</button><button id="copiar-pec" type="button" class="secondary" disabled>Copiar texto para registro manual no PEC</button></div><p class="small muted">Publicar deixa esta versão aprovada no link "Meu atendimento" do paciente. O AcolheAPS não escreve no prontuário: o registro no PEC é feito por você.</p><div id="copia-manual" hidden><label for="texto-pec">Versão aprovada para cópia manual</label><textarea id="texto-pec" rows="10" readonly></textarea></div></section>
+      <section class="panel"><h2>Combinar o próximo check-in</h2><p class="small muted">A data aparece no link do paciente. Se ele não responder até lá, o caso ganha uma pendência de busca ativa para o ACS.</p><form id="form-agendar"><label for="checkin-data">Data e horário</label><input id="checkin-data" type="datetime-local" required><label for="checkin-nota">Nota para a equipe (opcional)</label><input id="checkin-nota" maxlength="200"><button type="submit" class="secondary">Combinar check-in</button><p id="agenda-mensagem" class="feedback" role="status" aria-live="polite"></p></form></section>
     </div>
   </main>
   <!-- Dialog nativo torna o restante da página inerte e oferece semântica de modal. -->

@@ -117,6 +117,9 @@ def extrair(task: TaskConfig, texto: str, contexto: str = "") -> dict:
         valor, evid, status = r.get("valor"), r.get("evidencia"), r.get("status", "ausente")
         score = _verifica(evid or "", fonte_norm)
         bloqueado = False
+        if status == "ausente" and valor not in (None, "", "nao_informado"):
+            # "Ausente" com valor afirmado é contradição do modelo: nunca vale como "negado" nem como "presente".
+            valor = "nao_informado" if c.tipo == "estado" else None
         if status in ("encontrado", "incerto") and score < LIMIAR_EVIDENCIA:
             # O modelo afirmou algo que não conseguimos achar no texto: bloqueia.
             bloqueado = True
