@@ -1839,6 +1839,11 @@ dialog::backdrop { background: #202827aa; }
   font-size: .75rem;
 }
 .diag-tabela-compacta { margin-top: 0; font-size: var(--size-small); }
+.diag-tabela-compacta th,
+.diag-tabela-compacta td { overflow-wrap: normal; word-break: normal; }
+.diag-tabela-compacta thead th,
+.diag-tabela-compacta td { white-space: nowrap; }
+.diag-tabela-compacta tbody th { min-width: 10rem; }
 .diag-ia-card {
   padding: 1.1rem;
   background: var(--white);
