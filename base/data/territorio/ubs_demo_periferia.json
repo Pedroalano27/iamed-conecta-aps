@@ -1,0 +1,31 @@
+{
+  "ubs": "UBS Demo Periferia",
+  "slug": "ubs_demo_periferia",
+  "dados_sinteticos": true,
+  "rotulo_sintetico": "dados de território sintéticos para demonstração",
+  "fonte_producao": "e-SUS APS (indicador C5 e cadastros) e IBGE (Censo/setores censitários)",
+  "tipo_bairro": "nao_planejado",
+  "tipo_bairro_rotulo": "Periferia não planejada (ocupação irregular / alta vulnerabilidade)",
+  "caracteristicas_territorio": [
+    "Loteamento não planejado com ruas sem pavimentação em parte das microáreas e transporte público escasso.",
+    "Baixa conectividade fixa e alta dependência de visita domiciliar do ACS e acolhimento assistido.",
+    "Elevada proporção de hipertensos sem cadastro ativo, descontinuidade medicamentosa e retorno presencial acima de 180 dias."
+  ],
+  "populacao_adscrita": 18200,
+  "adultos_18_mais": 12200,
+  "faixa_etaria_adulta_pct": {
+    "18_a_44": 59.5,
+    "45_a_64": 29.5,
+    "65_mais": 11.0
+  },
+  "hipertensos_estimados": 2928,
+  "hipertensos_cadastrados": 1347,
+  "pct_hipertensos_cadastrados": 46.0,
+  "pa_aferida_semestre_pct": 31.0,
+  "meta_pa_aferida_semestre_pct": 70.0,
+  "consulta_semestral_has_pct": 34.5,
+  "meta_consulta_semestral_has_pct": 70.0,
+  "cobertura_acs_pct": 54.0,
+  "equipes_esf": 4,
+  "vulnerabilidade_social": "alta"
+}

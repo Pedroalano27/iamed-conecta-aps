@@ -70,7 +70,12 @@
     consulta_pipeline_erro: "Falha ao processar áudio da consulta",
     transcricao_local_falha: "Falha na transcrição local da consulta",
     resumo_consulta_gerado: "Resumo da consulta gerado para o médico",
-    resumo_consulta_salvo: "Resumo da consulta editado pelo médico"
+    resumo_consulta_salvo: "Resumo da consulta editado pelo médico",
+    diagnostico_territorio_gerado: "Rascunho de diagnóstico do território gerado",
+    diagnostico_territorio_editado: "Diagnóstico do território editado pelo gestor",
+    diagnostico_territorio_aprovacao_invalidada: "Aprovação do diagnóstico territorial invalidada pela edição",
+    diagnostico_territorio_aprovado: "Diagnóstico do território aprovado pelo gestor",
+    diagnostico_territorio_publicado: "Diagnóstico do território publicado para a equipe da UBS"
   };
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const display = (value) => value == null || value === "" ? "Não informado" : typeof value === "object" ? JSON.stringify(value) : String(value);
