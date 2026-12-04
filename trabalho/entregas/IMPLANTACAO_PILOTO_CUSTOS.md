@@ -38,7 +38,7 @@ Isso dá cerca de **1.600 hipertensos por UBS**.
 
 | Cenário mensal | Conta | Custo de IA por mês |
 |---|---|---|
-| Todos fazem 1 acolhimento ou check-in com IA por mês, e 20% fazem teleconsulta | 1.600 × R$ 0,017 + 320 × R$ 0,013 | **cerca de R$ 32 por UBS** |
+| Todos fazem 1 acolhimento por mês, e 20% fazem teleconsulta | 1.600 × R$ 0,017 + 320 × R$ 0,013 | **R$ 31,36 por UBS** |
 | Por hipertenso acompanhado | R$ 0,017 + 0,2 × R$ 0,013 | **cerca de R$ 0,02 por mês, ou R$ 0,24 por ano** |
 
 - O cenário é conservador: o check-in de rotina não chama a IA (é regra).
@@ -51,11 +51,11 @@ Isso dá cerca de **1.600 hipertensos por UBS**.
 - latência p50 de 235 ms e p95 de 295 ms, com 0 erros;
 - leitura da fila com p95 de 244 ms.
 
-O servidor não é o gargalo; a IA externa responde em segundos e roda em paralelo.
+Na carga local isolada, a API respondeu em centenas de milissegundos. Na carga mista com 1.000 casos, o painel chegou a p95 de 3,69 s. Nos ensaios de IA da tabela acima, a mediana por chamada foi de 3,7 s no acolhimento e 8,2 s na teleconsulta. [Ensaios de capacidade](ESCALABILIDADE.md#capacidade-medida-localmente).
 
 **Não medido:**
 - o custo de hospedagem do NER e do ASR em CPU para várias UBS;
-- o tempo de transcrição por minuto de consulta em servidor dedicado.
+- o tempo de transcrição por minuto de consulta em servidor dedicado. O ensaio isolado do ASR `small` em CPU no notebook mediu 1,50 min de áudio por minuto acumulado de CPU. [Benchmark de ASR](DEPLOY_ONLINE.md#custo-do-servidor).
 
 No piloto, a proposta é uma VM no datacenter do município ou numa nuvem no Brasil, compartilhada por todas as UBS (o app já separa as unidades; ver seção 5).
 
@@ -64,6 +64,18 @@ No piloto, a proposta é uma VM no datacenter do município ou numa nuvem no Bra
 - A orientação pós-consulta vem como rascunho para o médico revisar.
 
 O ganho de tempo é a métrica principal do piloto, ainda **não medida** com profissionais.
+
+### Custo mensal por UBS com servidor rateado
+
+Usando os valores unitários medidos, 1.600 acolhimentos e 320 teleconsultas por UBS somam `1.600 × R$ 0,017 + 320 × R$ 0,013 = R$ 31,36` de IA por mês. O check-in de rotina usa regras locais. Para dimensionar a infraestrutura, a referência de 04/12/2026 é uma VM Linux de 4 vCPUs, 8 GB e 50 GB em São Paulo por US$ 47,39/mês. À taxa hipotética de R$ 5,50/US$, a VM com disco sai por R$ 260,65/mês. A fórmula por UBS é `custo de IA por UBS + custo mensal de todas as VMs ÷ número de UBS`. [Referência de hospedagem](DEPLOY_ONLINE.md#custo-do-servidor).
+
+| UBS no rateio | IA por UBS/mês | Fração de 1 VM por UBS/mês | IA + fração de 1 VM por UBS/mês |
+| ---: | ---: | ---: | ---: |
+| 5 | R$ 31,36 | R$ 52,13 | R$ 83,49 |
+| 20 | R$ 31,36 | R$ 13,03 | R$ 44,39 |
+| 60 | R$ 31,36 | R$ 4,34 | R$ 35,70 |
+
+A tabela mostra o efeito contábil de dividir a mesma VM. No cenário de 1.600 pessoas por unidade, até o menor grupo da tabela supera a estimativa de 2 UBS por VM pelo orçamento de CPU do ASR. Cada faixa exige medir a pilha e recalcular o rateio com o número de VMs necessário. Tributos, backup adicional, eventual tráfego TURN cobrado, uso do tira-dúvidas e tempo da equipe ficam fora desse subtotal. [Premissas de capacidade](ESCALABILIDADE.md#quantas-ubs-cabem-em-uma-vm).
 
 ## 3. Plano de piloto
 | Fase | Duração | Onde | O que acontece | Critério para seguir |
@@ -74,6 +86,25 @@ O ganho de tempo é a métrica principal do piloto, ainda **não medida** com pr
 | **3. Expansão** | — | Mais UBS | Mesma instalação, uma unidade a mais por vez (seção 5) | Decisão da Secretaria com os dados das fases 1 e 2 |
 
 **Regra de parada em qualquer fase:** um caso de emergência perdido pelo app ou uma orientação errada enviada suspende o uso até a análise do caso pelo médico responsável.
+
+### Manutenção e retenção
+
+| Responsável | Papel no piloto |
+| --- | --- |
+| TI municipal | Opera a instância, acompanha API, NER e ASR, verifica banco e auditoria e executa backup, restauração e atualizações. É o primeiro contato da UBS quando o sistema falha. |
+| Mantenedor do AcolheAPS | Investiga falhas encaminhadas pela TI, prepara correções e versões, documenta a reversão e roda a avaliação antes de propor troca de modelo. |
+| Responsável clínico | Aprova mudanças de regras, revisa incidentes de segurança clínica e decide com a coordenação da UBS quando retomar o piloto após uma suspensão. |
+| Encarregado de dados do município | Valida a política de retenção e descarte, incluindo backups, e o contrato de tratamento com o provedor de IA antes de usar dados reais. |
+
+Antes de trocar o modelo, o mantenedor roda `python -m eval.portao` no ambiente autorizado de avaliação. O portão exige, separadamente em desenvolvimento e holdout, zero subtriagens, zero emergências perdidas e acerto da prioridade até 2 pontos percentuais abaixo da linha de base. TI e responsável clínico conferem o resultado antes de liberar a versão. [Portão de avaliação](../../base/eval/portao.py) · [Roteiro de operação e reversão](../../base/infra/online/README.md).
+
+| Registro | Retenção proposta para validação municipal |
+| --- | --- |
+| Caso no AcolheAPS | Usar 30 dias após o registro no PEC para descartar o relato de trabalho e a PA referida. Identificação, respostas de alarme e orientação aprovada seguem vinculadas ao registro do atendimento. |
+| Auditoria | Reter pelo prazo de prontuário definido pelo município, com acesso restrito, verificação da cadeia de hashes e descarte conforme a política aprovada. |
+| Áudio e transcrição | O áudio é descartado após a transcrição local. Propor o descarte dos trechos de texto 30 dias após o registro no PEC, mantendo apenas o evento na auditoria. |
+
+Esses prazos são uma proposta do piloto. O município precisa aprovar os prazos e estabelecer a rotina de descarte do ambiente de trabalho e dos backups. [RIPD simplificado](RIPD_simplificado.md).
 
 ## 4. Indicadores do piloto
 - **Segurança:**
@@ -108,11 +139,12 @@ O ganho de tempo é a métrica principal do piloto, ainda **não medida** com pr
   - A: prioridade, motivos, reclassificação com justificativa e sugestão de CIAP-2 K86 a confirmar;
   - P: orientação aprovada (versão e hash);
   - **resumo da teleconsulta revisado pelo médico**, marcado como "editado pelo médico" ou "texto gerado pela IA: conferir".
+- `GET /api/acolhe/fila/{id}/fhir` devolve um Bundle FHIR R4 mínimo em JSON, com a mesma restrição por papel e UBS. [Exportação e escopo](ESCALABILIDADE.md#interoperabilidade).
 - **Por que copiar e não enviar:** o registro no PEC é o que conta para o C5 (atendimento individual com CBO de médico ou enfermeiro). Quem registra é o profissional, depois de revisar.
 
 **No piloto:**
 - buscar a pessoa no cadastro do e-SUS por CNS ou CPF; o C5 identifica por nome, nascimento e CPF ou CNS, que o canal não pede ao paciente;
-- enviar o atendimento pela integração oficial do e-SUS APS (Thrift/LEDI) ou como FHIR R4 para a RNDS, quando o município habilitar. O FHIR mínimo está na fila do agente Escala.
+- validar com o município a integração oficial do e-SUS APS (Thrift/LEDI) e os perfis exigidos pela RNDS antes de enviar atendimentos a esses sistemas.
 
 ## 7. O que ainda não está provado
 - Nenhum teste com paciente ou profissional real.

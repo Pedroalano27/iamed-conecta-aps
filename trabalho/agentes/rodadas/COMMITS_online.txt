@@ -52,3 +52,54 @@ warning: in the working copy of 'base/infra/online/compose.tunnel.yml', LF will 
  trabalho/agentes/rodadas/online_14_saida.md |  5 +++++
  trabalho/entregas/DEPLOY_ONLINE.md          | 29 ++++++++++++++++++++++++++++-
  6 files changed, 92 insertions(+), 1 deletion(-)
+warning: in the working copy of 'base/infra/online/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/validar_backup.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/entregas/DEPLOY_ONLINE.md', LF will be replaced by CRLF the next time Git touches it
+4c82c2c Codex (online) · rodada 15: o arquivo podia passar na verificação do SQLite com outras
+ base/infra/online/README.md                 | 7 ++++---
+ base/infra/online/validar_backup.py         | 3 +--
+ trabalho/agentes/LOG_ONLINE.md              | 7 +++++++
+ trabalho/agentes/rodadas/RESUMO_online.txt  | 1 +
+ trabalho/agentes/rodadas/online_15_saida.md | 7 +++++++
+ trabalho/entregas/DEPLOY_ONLINE.md          | 3 ++-
+ 6 files changed, 22 insertions(+), 6 deletions(-)
+warning: in the working copy of 'base/infra/online/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/infra/online/monitorar.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/entregas/DEPLOY_ONLINE.md', LF will be replaced by CRLF the next time Git touches it
+6ba097c Codex (online) · rodada 16: a manutenção podia reabrir a entrada pública antes de ver
+ base/infra/online/README.md                 | 51 +++++++++++++++++++++--------
+ base/infra/online/monitorar.py              | 21 ++++++++++--
+ trabalho/agentes/LOG_ONLINE.md              |  7 ++++
+ trabalho/agentes/rodadas/RESUMO_online.txt  |  2 ++
+ trabalho/agentes/rodadas/online_16_saida.md |  6 ++++
+ trabalho/entregas/DEPLOY_ONLINE.md          |  3 +-
+ 6 files changed, 73 insertions(+), 17 deletions(-)
+warning: in the working copy of 'base/infra/online/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/entregas/DEPLOY_ONLINE.md', LF will be replaced by CRLF the next time Git touches it
+92e01ca Codex (online) · rodada 17: a cadeia de auditoria era conferida só na restauração →
+ base/infra/online/README.md                 | 44 ++++++++++++++++++++---------
+ trabalho/agentes/LOG_ONLINE.md              |  7 +++++
+ trabalho/agentes/PEDIDOS_PARA_PESQUISA.md   |  0
+ trabalho/agentes/rodadas/RESUMO_online.txt  |  2 ++
+ trabalho/agentes/rodadas/online_17_saida.md |  5 ++++
+ trabalho/entregas/DEPLOY_ONLINE.md          |  1 +
+ 6 files changed, 46 insertions(+), 13 deletions(-)
+warning: in the working copy of 'trabalho/entregas/DEPLOY_ONLINE.md', LF will be replaced by CRLF the next time Git touches it
+17d5ea7 Codex (online) · rodada 18: melhorias
+ trabalho/agentes/rodadas/RESUMO_online.txt  |  2 ++
+ trabalho/agentes/rodadas/online_18_saida.md |  0
+ trabalho/entregas/DEPLOY_ONLINE.md          | 50 ++++++++++++++++++++++-------
+ 3 files changed, 41 insertions(+), 11 deletions(-)
+394f9f1 Codex (online) · rodada 19: melhorias
+ trabalho/agentes/rodadas/RESUMO_online.txt  | 2 ++
+ trabalho/agentes/rodadas/online_19_saida.md | 0
+ 2 files changed, 2 insertions(+)
+e163613 Codex (online) · rodada 20: melhorias
+ trabalho/agentes/PEDIDOS_PARA_CODEX.md      | 19 +++++++++++++++++++
+ trabalho/agentes/rodadas/RESUMO_online.txt  |  2 ++
+ trabalho/agentes/rodadas/online_20_saida.md |  0
+ 3 files changed, 21 insertions(+)
+ce9d6c3 Codex (online) · rodada 21: melhorias
+ trabalho/agentes/rodadas/RESUMO_online.txt  | 2 ++
+ trabalho/agentes/rodadas/online_21_saida.md | 0
+ 2 files changed, 2 insertions(+)

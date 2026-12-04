@@ -61,3 +61,199 @@ be15390 Codex (e2e) · rodada 13: cenário 5 cobre fila da própria UBS, parâme
  trabalho/agentes/rodadas/RESUMO_e2e.txt            |  22 ++++
  trabalho/agentes/rodadas/e2e_13_saida.md           |   5 +
  11 files changed, 341 insertions(+), 5 deletions(-)
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+d6f4567 Codex (e2e) · rodada 14: o coletor aceita um único `401` da sondagem anônima da fil
+ trabalho/E2E_RESULTADOS.md               | 1 +
+ trabalho/agentes/LOG_E2E.md              | 7 +++++++
+ trabalho/agentes/rodadas/RESUMO_e2e.txt  | 1 +
+ trabalho/agentes/rodadas/e2e_14_saida.md | 5 +++++
+ 4 files changed, 14 insertions(+)
+warning: in the working copy of 'base/web/acolhe/tests/e2e/acolhimento.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/equipe.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_ULTIMA_EXECUCAO.md', LF will be replaced by CRLF the next time Git touches it
+4ad5275 Codex (e2e) · rodada 15: o navegador do paciente pode receber um 409 terminal na sina
+ base/web/acolhe/tests/e2e/acolhimento.js       |  5 +--
+ base/web/acolhe/tests/e2e/specs/equipe.spec.js | 50 +++++++++++++++++++++++++-
+ base/web/acolhe/tests/e2e/teleconsulta.js      | 32 +++++++++++++----
+ trabalho/E2E_RESULTADOS.md                     |  8 +++++
+ trabalho/E2E_ULTIMA_EXECUCAO.md                | 19 ++++++++++
+ trabalho/agentes/LOG_E2E.md                    |  7 ++++
+ trabalho/agentes/rodadas/RESUMO_e2e.txt        |  2 ++
+ trabalho/agentes/rodadas/e2e_15_saida.md       |  6 ++++
+ 8 files changed, 120 insertions(+), 9 deletions(-)
+d14fcb4 Codex (e2e) · rodada 16: melhorias
+ trabalho/agentes/rodadas/RESUMO_e2e.txt  | 2 ++
+ trabalho/agentes/rodadas/e2e_16_saida.md | 0
+ 2 files changed, 2 insertions(+)
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_ULTIMA_EXECUCAO.md', LF will be replaced by CRLF the next time Git touches it
+29852b5 Codex (e2e) · rodada 17: melhorias
+ trabalho/E2E_RESULTADOS.md               |  1 +
+ trabalho/E2E_ULTIMA_EXECUCAO.md          | 13 +++++--------
+ trabalho/agentes/rodadas/RESUMO_e2e.txt  |  2 ++
+ trabalho/agentes/rodadas/e2e_17_saida.md |  0
+ 4 files changed, 8 insertions(+), 8 deletions(-)
+dba825f Codex (e2e) · rodada 18: melhorias
+ trabalho/agentes/rodadas/RESUMO_e2e.txt  | 2 ++
+ trabalho/agentes/rodadas/e2e_18_saida.md | 0
+ 2 files changed, 2 insertions(+)
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_ULTIMA_EXECUCAO.md', LF will be replaced by CRLF the next time Git touches it
+cc1ed47 Codex (e2e) · rodada 19: melhorias
+ trabalho/E2E_RESULTADOS.md               | 1 +
+ trabalho/E2E_ULTIMA_EXECUCAO.md          | 4 ++--
+ trabalho/agentes/rodadas/RESUMO_e2e.txt  | 2 ++
+ trabalho/agentes/rodadas/e2e_19_saida.md | 0
+ 4 files changed, 5 insertions(+), 2 deletions(-)
+warning: in the working copy of 'base/web/acolhe/tests/e2e/servidor_e2e.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/teleconsulta.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_ULTIMA_EXECUCAO.md', LF will be replaced by CRLF the next time Git touches it
+269d62f Codex (e2e) · rodada 20: o caso publicado sai da fila ativa do médico e da enfermage
+ base/web/acolhe/tests/e2e/servidor_e2e.py          |   5 +-
+ .../acolhe/tests/e2e/specs/teleconsulta.spec.js    |  51 ++++++++-
+ base/web/acolhe/tests/e2e/teleconsulta.js          | 118 +++++++++++++++------
+ trabalho/E2E_RESULTADOS.md                         |  13 +++
+ trabalho/E2E_ULTIMA_EXECUCAO.md                    |   4 +-
+ trabalho/agentes/LOG_E2E.md                        |   8 ++
+ trabalho/agentes/PEDIDOS_PARA_E2E.md               |  38 +++++++
+ trabalho/agentes/PEDIDOS_PARA_PESQUISA.md          |  44 ++++++++
+ trabalho/agentes/rodadas/RESUMO_e2e.txt            |   2 +
+ trabalho/agentes/rodadas/e2e_20_saida.md           |   7 ++
+ 10 files changed, 252 insertions(+), 38 deletions(-)
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/equipe.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+8330752 Codex (e2e) · rodada 21: o novo cenário abre o Diagnóstico do território usando o
+ base/web/acolhe/tests/e2e/specs/equipe.spec.js | 96 ++++++++++++++++++++++++--
+ trabalho/E2E_RESULTADOS.md                     |  3 +
+ trabalho/agentes/LOG_E2E.md                    |  7 ++
+ trabalho/agentes/rodadas/RESUMO_e2e.txt        |  2 +
+ trabalho/agentes/rodadas/e2e_21_saida.md       |  6 ++
+ 5 files changed, 107 insertions(+), 7 deletions(-)
+warning: in the working copy of 'base/web/acolhe/tests/e2e/package-lock.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/consumo.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/teleconsulta.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_ULTIMA_EXECUCAO.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/acessibilidade.spec.js', LF will be replaced by CRLF the next time Git touches it
+fba4fb7 Codex (e2e) · rodada 22: incluí auditorias axe de WCAG A e AA a 360×740 no início,
+ base/web/acolhe/tests/e2e/package-lock.json        | 27 ++++++
+ base/web/acolhe/tests/e2e/package.json             |  1 +
+ .../acolhe/tests/e2e/specs/acessibilidade.spec.js  | 97 ++++++++++++++++++++++
+ base/web/acolhe/tests/e2e/specs/consumo.spec.js    |  2 +-
+ .../acolhe/tests/e2e/specs/teleconsulta.spec.js    |  2 +-
+ base/web/acolhe/tests/e2e/teleconsulta.js          |  4 +-
+ trabalho/E2E_RESULTADOS.md                         |  4 +
+ trabalho/E2E_ULTIMA_EXECUCAO.md                    |  6 +-
+ trabalho/agentes/LOG_E2E.md                        |  7 ++
+ trabalho/agentes/rodadas/RESUMO_e2e.txt            |  2 +
+ trabalho/agentes/rodadas/e2e_22_saida.md           |  5 ++
+ 11 files changed, 150 insertions(+), 7 deletions(-)
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/acessibilidade.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/equipe.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+08a6c54 Codex (e2e) · rodada 23: às 360×740, o novo cenário usa Tab e Enter nas perguntas
+ .../acolhe/tests/e2e/specs/acessibilidade.spec.js  | 48 +++++++++++++++++++++-
+ base/web/acolhe/tests/e2e/specs/equipe.spec.js     | 34 ++++++++++++++-
+ trabalho/E2E_RESULTADOS.md                         |  2 +
+ trabalho/agentes/LOG_E2E.md                        |  7 ++++
+ trabalho/agentes/rodadas/RESUMO_e2e.txt            |  2 +
+ trabalho/agentes/rodadas/e2e_23_saida.md           |  8 ++++
+ 6 files changed, 99 insertions(+), 2 deletions(-)
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/teleconsulta.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_ULTIMA_EXECUCAO.md', LF will be replaced by CRLF the next time Git touches it
+850630f Codex (e2e) · rodada 24: atualizei a asserção da teleconsulta para a redação atua
+ base/web/acolhe/tests/e2e/specs/teleconsulta.spec.js |  4 +++-
+ base/web/acolhe/tests/e2e/teleconsulta.js            |  2 +-
+ trabalho/E2E_RESULTADOS.md                           |  3 +++
+ trabalho/E2E_ULTIMA_EXECUCAO.md                      | 16 +++++++++++-----
+ trabalho/agentes/LOG_E2E.md                          |  7 +++++++
+ trabalho/agentes/rodadas/RESUMO_e2e.txt              |  2 ++
+ trabalho/agentes/rodadas/e2e_24_saida.md             |  5 +++++
+ 7 files changed, 32 insertions(+), 7 deletions(-)
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/equipe.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+9305053 Codex (e2e) · rodada 25: o cenário do diagnóstico do território envia uma nota sin
+ base/web/acolhe/tests/e2e/specs/equipe.spec.js | 20 +++++++++++++-
+ base/web/acolhe/tests/e2e/teleconsulta.js      | 36 +++++++++++++++++++++-----
+ trabalho/E2E_RESULTADOS.md                     |  2 ++
+ trabalho/agentes/LOG_E2E.md                    |  7 +++++
+ trabalho/agentes/rodadas/RESUMO_e2e.txt        |  2 ++
+ trabalho/agentes/rodadas/e2e_25_saida.md       |  8 ++++++
+ 6 files changed, 68 insertions(+), 7 deletions(-)
+warning: in the working copy of 'base/web/acolhe/tests/e2e/teleconsulta.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_ULTIMA_EXECUCAO.md', LF will be replaced by CRLF the next time Git touches it
+b31d36d Codex (e2e) · rodada 26: o cenário da teleconsulta confirma que a API publicou a mes
+ base/web/acolhe/tests/e2e/teleconsulta.js | 60 ++++++++++++++++++++++++++-----
+ trabalho/E2E_RESULTADOS.md                |  3 ++
+ trabalho/E2E_ULTIMA_EXECUCAO.md           | 16 +++------
+ trabalho/agentes/LOG_E2E.md               |  8 +++++
+ trabalho/agentes/rodadas/RESUMO_e2e.txt   |  2 ++
+ trabalho/agentes/rodadas/e2e_26_saida.md  |  5 +++
+ 6 files changed, 74 insertions(+), 20 deletions(-)
+warning: in the working copy of 'base/web/acolhe/tests/e2e/acolhimento.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/acessibilidade.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/acolhimento.spec.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_ULTIMA_EXECUCAO.md', LF will be replaced by CRLF the next time Git touches it
+2283d7b Codex (e2e) · rodada 27: substituí o teste de Tab que ainda procurava “Sou pacient
+ base/web/acolhe/tests/e2e/acolhimento.js           |  9 ++-
+ .../acolhe/tests/e2e/specs/acessibilidade.spec.js  | 90 +++++++++++++++-------
+ .../web/acolhe/tests/e2e/specs/acolhimento.spec.js | 40 +++++++---
+ trabalho/E2E_RESULTADOS.md                         |  3 +
+ trabalho/E2E_ULTIMA_EXECUCAO.md                    | 12 +--
+ trabalho/agentes/LOG_E2E.md                        |  7 ++
+ trabalho/agentes/rodadas/RESUMO_e2e.txt            |  2 +
+ trabalho/agentes/rodadas/e2e_27_saida.md           |  5 ++
+ 8 files changed, 124 insertions(+), 44 deletions(-)
+warning: in the working copy of 'base/web/acolhe/tests/e2e/specs/acessibilidade.spec.js', LF will be replaced by CRLF the next time Git touches it
+2e06198 Codex (e2e) · rodada 28: melhorias
+ .../acolhe/tests/e2e/specs/acessibilidade.spec.js  | 40 ++++++++++++++++++++++
+ trabalho/agentes/rodadas/RESUMO_e2e.txt            |  2 ++
+ trabalho/agentes/rodadas/e2e_28_saida.md           |  0
+ 3 files changed, 42 insertions(+)
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_ULTIMA_EXECUCAO.md', LF will be replaced by CRLF the next time Git touches it
+5f1a773 Codex (e2e) · rodada 29: melhorias
+ trabalho/E2E_RESULTADOS.md               |  1 +
+ trabalho/E2E_ULTIMA_EXECUCAO.md          | 12 +++++-------
+ trabalho/agentes/rodadas/RESUMO_e2e.txt  |  2 ++
+ trabalho/agentes/rodadas/e2e_29_saida.md |  0
+ 4 files changed, 8 insertions(+), 7 deletions(-)
+7065a81 Codex (e2e) · rodada 30: melhorias
+ trabalho/agentes/rodadas/RESUMO_e2e.txt  | 2 ++
+ trabalho/agentes/rodadas/e2e_30_saida.md | 0
+ 2 files changed, 2 insertions(+)
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_ULTIMA_EXECUCAO.md', LF will be replaced by CRLF the next time Git touches it
+d58d7d6 Codex (e2e) · rodada 31: melhorias
+ trabalho/E2E_RESULTADOS.md               | 1 +
+ trabalho/E2E_ULTIMA_EXECUCAO.md          | 4 ++--
+ trabalho/agentes/rodadas/RESUMO_e2e.txt  | 2 ++
+ trabalho/agentes/rodadas/e2e_31_saida.md | 0
+ 4 files changed, 5 insertions(+), 2 deletions(-)
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_ULTIMA_EXECUCAO.md', LF will be replaced by CRLF the next time Git touches it
+d8f13d6 Codex (e2e) · rodada 32: melhorias
+ trabalho/E2E_RESULTADOS.md               | 1 +
+ trabalho/E2E_ULTIMA_EXECUCAO.md          | 4 ++--
+ trabalho/agentes/rodadas/RESUMO_e2e.txt  | 2 ++
+ trabalho/agentes/rodadas/e2e_32_saida.md | 0
+ 4 files changed, 5 insertions(+), 2 deletions(-)
+warning: in the working copy of 'trabalho/E2E_RESULTADOS.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/E2E_ULTIMA_EXECUCAO.md', LF will be replaced by CRLF the next time Git touches it
+202a551 Codex (e2e) · rodada 33: melhorias
+ trabalho/E2E_RESULTADOS.md               | 1 +
+ trabalho/E2E_ULTIMA_EXECUCAO.md          | 4 ++--
+ trabalho/agentes/rodadas/RESUMO_e2e.txt  | 2 ++
+ trabalho/agentes/rodadas/e2e_33_saida.md | 0
+ 4 files changed, 5 insertions(+), 2 deletions(-)
