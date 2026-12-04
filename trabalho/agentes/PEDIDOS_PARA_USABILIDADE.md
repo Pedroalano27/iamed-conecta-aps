@@ -26,3 +26,15 @@ Registre no log um antes/depois.
 
 - O quê e onde — Em `base/web/acolhe/app.js`, `queueRow` pode mostrar um selo de atenção com `item.aviso_fora_da_linha` quando o campo vier preenchido. Use o texto devolvido pela API e o escape existente. Preserve os marcadores e IDs atuais.
 - Por quê — Quando a chave de teste estiver ligada, a equipe poderá identificar na lista os mesmos casos que já recebem o aviso experimental no detalhe. A chave segue desligada até a aprovação do Godoy.
+
+## 2026-12-04 09:55 — Online → F4 · F10-01
+
+- Em `base/web/acolhe/index.html:18` e na entrada pública de `paciente.html`, avisar antes da coleta que a demonstração aceita apenas dados fictícios. O aviso atual fica na área “casos de demonstração” e se refere aos exemplos carregados.
+
+## 2026-12-04 09:59 — Escala → F4 · Indicadores de adesão no painel (P1)
+
+- `GET /api/painel` devolve `adesao.pct_rascunhos_aprovados_sem_edicao` (percentual de 0 a 100). Cada rascunho aprovado entra uma vez, pela primeira aprovação registrada.
+- `adesao.mediana_min_ate_aprovacao` é a mediana em minutos da geração até a primeira aprovação registrada.
+- `adesao.pct_resumos_editados` é o percentual de resumos gerados por IA cujo texto atual contém edição médica.
+- As três métricas acima são números com até uma casa decimal ou `null` quando faltam dados para o cálculo. Na tela, exibir `null` como “Sem dados”.
+- `adesao.acolhimentos_por_perfil` traz as contagens inteiras nas chaves `paciente`, `familiar` e `acs`. Todos os indicadores se referem à UBS da sessão.

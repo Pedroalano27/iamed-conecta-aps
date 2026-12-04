@@ -38,6 +38,56 @@ def _mais_urgente(a: str, b: str) -> bool:
     return triagem.ORDEM.index(a) < triagem.ORDEM.index(b)
 
 
+def _adesao(itens: list[dict], ids: set[str], registros: list[dict], quem: Counter) -> dict:
+    gerados: dict[str, dict] = {}
+    aprovados: set[str] = set()
+    sem_edicao: list[bool] = []
+    tempos: list[float] = []
+    for registro in registros:
+        evento = registro.get("evento")
+        if evento not in ("rascunho_gerado", "aprovacao"):
+            continue
+        dados = registro.get("dados") or {}
+        rid = dados.get("rascunho")
+        if not rid:
+            continue
+        if evento == "rascunho_gerado":
+            if dados.get("episodio") in ids:
+                gerados.setdefault(rid, registro)
+            continue
+        if rid not in gerados or rid in aprovados:
+            continue
+        # A primeira aprovação mede o trabalho até a revisão inicial, mesmo se o texto mudar depois.
+        aprovados.add(rid)
+        gerado = gerados[rid]
+        hash_gerado = gerado["dados"].get("hash")
+        hash_aprovado = dados.get("hash")
+        tipo = dados.get("tipo")
+        if tipo == "reforcada_sem_alteracao":
+            sem_edicao.append(True)
+        elif hash_gerado and hash_aprovado:
+            sem_edicao.append(hash_gerado == hash_aprovado)
+        elif tipo == "normal_com_edicao":
+            sem_edicao.append(False)
+        inicio = _quando(gerado.get("quando"))
+        fim = _quando(registro.get("quando"))
+        if inicio and fim and fim >= inicio:
+            tempos.append((fim - inicio).total_seconds() / 60)
+
+    resumos_editados: list[bool] = []
+    for item in itens:
+        resumo = (item.get("consulta") or {}).get("resumo_medico") or {}
+        if resumo.get("origem_llm") != "manual" and isinstance(resumo.get("editado"), bool):
+            resumos_editados.append(resumo["editado"])
+
+    return {
+        "pct_rascunhos_aprovados_sem_edicao": round(100 * sum(sem_edicao) / len(sem_edicao), 1) if sem_edicao else None,
+        "mediana_min_ate_aprovacao": round(median(tempos), 1) if tempos else None,
+        "pct_resumos_editados": round(100 * sum(resumos_editados) / len(resumos_editados), 1) if resumos_editados else None,
+        "acolhimentos_por_perfil": {perfil: quem[perfil] for perfil in ("paciente", "familiar", "acs")},
+    }
+
+
 def indicadores(fila: dict, registros: list[dict], agora: datetime | None = None) -> dict:
     """Calcula os indicadores a partir dos casos (FILA) e da auditoria. Função pura: fácil de testar."""
     agora = agora or datetime.now(timezone.utc)
@@ -131,6 +181,7 @@ def indicadores(fila: dict, registros: list[dict], agora: datetime | None = None
             "orientacoes_publicadas": publicadas,
             "orientacoes_lidas_pelo_paciente": casos_com("orientacao_vista"),
         },
+        "adesao": _adesao(itens, ids, registros, quem),
         "continuidade": {
             "links_abertos_pelo_paciente": casos_com("link_paciente_aberto"),
             "checkins_agendados": sum(1 for x in itens if x.get("checkin_agendado")),

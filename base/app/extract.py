@@ -13,6 +13,7 @@ from rapidfuzz import fuzz
 
 from .config import TaskConfig
 from .llm import LLMIndisponivel, complete_json
+from .uso_ia import etapa
 from .pii import NerIndisponivel, mascarar_com_status
 
 LIMIAR_EVIDENCIA = 88  # similaridade mínima (0-100) entre evidência citada e o texto
@@ -108,7 +109,8 @@ def extrair(task: TaskConfig, texto: str, contexto: str = "") -> dict:
     except NerIndisponivel as e:  # falha fechada: vira "IA indisponível" (relato preservado, prioridade sobe)
         raise LLMIndisponivel(f"{e}; com PII_EXIGIR_NER=1 o relato não vai ao provedor só com regex") from e
     user = (f"CONTEXTO: {contexto}\n" if contexto else "") + f"TEXTO:\n\"\"\"\n{texto_seguro}\n\"\"\""
-    bruto, origem = complete_json(prompt_sistema(task), user, schema_para(task))
+    with etapa("acolhimento"):
+        bruto, origem = complete_json(prompt_sistema(task), user, schema_para(task))
     fonte_norm = _norm(texto_seguro)
 
     campos = []

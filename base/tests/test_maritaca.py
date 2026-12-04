@@ -28,12 +28,14 @@ def resposta_json(texto):
 
 
 @pytest.fixture
-def simular_maritaca(monkeypatch):
+def simular_maritaca(monkeypatch, tmp_path):
     monkeypatch.setenv("LLM_PROVIDER", "maritaca")
     monkeypatch.setenv("MARITACA_API_KEY", CHAVE_FICTICIA)
     monkeypatch.delenv("MARITACA_MODEL", raising=False)
     monkeypatch.delenv("MARITACA_BASE_URL", raising=False)
     monkeypatch.setenv("LLM_RECORD", "0")
+    monkeypatch.setenv("ACOLHE_USO_IA", str(tmp_path / "uso.jsonl"))
+    monkeypatch.setenv("ACOLHE_TETO_IA_MES", "")
 
     def configurar(*respostas):
         chamadas = []

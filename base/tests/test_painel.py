@@ -66,3 +66,42 @@ def test_indicadores_ia_subiu_e_espera():
     assert d["equipe"]["espera_por_prioridade"]["imediato"] == {"casos": 1, "mais_antigo_min": 90.0}
     assert d["continuidade"]["checkins"]["piorou"] == 1 and d["continuidade"]["checkins"]["sem_resposta"] == 1
     assert d["seguranca"]["pergunta_de_alarme_refeita_na_conversa"] == 1
+
+
+def test_adesao_usa_primeira_aprovacao_e_so_resumos_gerados(monkeypatch):
+    inicio = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
+    monkeypatch.setattr(audit, "verificar_integridade", lambda: True)
+
+    def caso(cid, perfil, resumo):
+        return {"id": cid, "criado": inicio.isoformat(), "quem_preenche": perfil,
+                "entrada": {}, "status": "revisado", "decisao": {"prioridade": "programado"},
+                "consulta": {"resumo_medico": resumo} if resumo else None}
+
+    def evento(nome, minuto, rid, **dados):
+        return {"evento": nome, "quando": (inicio + timedelta(minutes=minuto)).isoformat(),
+                "dados": {"rascunho": rid, **dados}}
+
+    fila = {
+        "a": caso("a", "acs", {"origem_llm": "mock", "editado": True}),
+        "b": caso("b", "familiar", {"origem_llm": "mock", "editado": False}),
+        "c": caso("c", "paciente", {"origem_llm": "manual", "editado": True}),
+        "d": caso("d", "paciente", None),
+    }
+    registros = [
+        evento("rascunho_gerado", 1, "r1", episodio="a"),
+        evento("rascunho_gerado", 2, "r2", episodio="b", hash="texto-original"),
+        evento("rascunho_gerado", 2, "pendente", episodio="c"),
+        evento("rascunho_gerado", 2, "alheio", episodio="fora"),
+        evento("aprovacao", 4, "alheio", tipo="normal_com_edicao"),
+        evento("confirmacao_reforcada_cancelada", 5, "r1"),
+        evento("aprovacao", 7, "r1", tipo="reforcada_sem_alteracao"),
+        evento("aprovacao", 14, "r2", hash="texto-editado"),
+        evento("aprovacao", 25, "r1", tipo="normal_com_edicao"),
+    ]
+
+    assert painel.indicadores(fila, registros, inicio + timedelta(minutes=30))["adesao"] == {
+        "pct_rascunhos_aprovados_sem_edicao": 50.0,
+        "mediana_min_ate_aprovacao": 9.0,
+        "pct_resumos_editados": 50.0,
+        "acolhimentos_por_perfil": {"paciente": 2, "familiar": 1, "acs": 1},
+    }

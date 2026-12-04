@@ -21,6 +21,7 @@ from collections.abc import Callable
 from .extract import LIMIAR_EVIDENCIA, _norm, _verifica
 from .extract_regex import NEG, PADROES
 from .llm import LLMIndisponivel, complete_json
+from .uso_ia import etapa
 from .orientacoes import _numeros_inventados, _remedios
 from .pii import NerIndisponivel, mascarar_com_status
 from .identificacao import ocultar as _ocultar_id  # nome/contato declarados: apagados só no texto que vai à IA
@@ -214,9 +215,10 @@ def turno_acolhimento(regras: dict, historico: list[dict], alarmes: dict, quem: 
     user = (f"RESPOSTAS DO FORMULÁRIO:\n{form}\n\nCONVERSA (dados pessoais já mascarados):\n\"\"\"\n{_mascarar(_ocultar_id(conversa, ocultar))}\n\"\"\"\n\n"
             "Responda à última fala da Pessoa.")
     sinais_txt = "\n".join(f"- {k}: {p['texto']}" for k, p in qs.items() if p["nivel"] != "historico")
-    bruto, origem = complete_json(SISTEMA_ACOLHIMENTO.format(quem=QUEM.get(quem, QUEM["paciente"]), sinais=sinais_txt),
-                                  user, _esquema_acolhimento([k for k, p in qs.items() if p["nivel"] != "historico"]),
-                                  gravar=False)
+    with etapa("conversa"):
+        bruto, origem = complete_json(SISTEMA_ACOLHIMENTO.format(quem=QUEM.get(quem, QUEM["paciente"]), sinais=sinais_txt),
+                                      user, _esquema_acolhimento([k for k, p in qs.items() if p["nivel"] != "historico"]),
+                                      gravar=False)
     marcados = [i for i in (bruto.get("possivel_alarme") or []) if i in pendentes]
     if marcados:  # a IA só pode PEDIR a pergunta fixa; quem responde é a pessoa
         marcados.sort(key=lambda i: qs[i]["nivel"] != "imediato")
@@ -268,7 +270,8 @@ def ajuda_pergunta(regras: dict, pid: str, duvida: str = "", *, antes_da_ia: Cal
         if duvida:
             user += f"\nDÚVIDA DA PESSOA:\n\"\"\"\n{_mascarar(duvida)}\n\"\"\""
         # Sem dúvida escrita não há dado pessoal: a explicação pode ser gravada para o replay (só com LLM_RECORD=1).
-        bruto, origem = complete_json(SISTEMA_PERGUNTA, user, ESQUEMA_PERGUNTA, gravar=not duvida)
+        with etapa("ajuda_pergunta"):
+            bruto, origem = complete_json(SISTEMA_PERGUNTA, user, ESQUEMA_PERGUNTA, gravar=not duvida)
     except LLMIndisponivel:
         return {"explicacao": f"Agora não consegui explicar com outras palavras. A pergunta é: {p['texto']}",
                 "lembrete": LEMBRETE[p["nivel"]], "origem": "fixa", "bloqueada": None}
@@ -315,7 +318,8 @@ def duvida_orientacao(regras: dict, aprovado: str, historico: list[dict], pergun
     user = (f"ORIENTAÇÕES APROVADAS:\n\"\"\"\n{_mascarar(_ocultar_id(aprovado, ocultar))}\n\"\"\"\n\n"
             + (f"CONVERSA ANTERIOR:\n{_mascarar(_ocultar_id(conversa, ocultar))}\n\n" if conversa else "")
             + f"DÚVIDA DO PACIENTE:\n\"\"\"\n{_mascarar(_ocultar_id(pergunta, ocultar))}\n\"\"\"")
-    bruto, origem = complete_json(SISTEMA_DUVIDA, user, ESQUEMA_DUVIDA, gravar=False)
+    with etapa("duvida_orientacao"):
+        bruto, origem = complete_json(SISTEMA_DUVIDA, user, ESQUEMA_DUVIDA, gravar=False)
     resposta = str(bruto.get("resposta") or "").strip()
     trecho = str(bruto.get("trecho_usado") or "").strip()
     base = {"alarme": False, "origem": origem}

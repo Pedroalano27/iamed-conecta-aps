@@ -135,3 +135,7 @@ Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/pa
   - gasto limitado (`--gasto-max`);
   - teste com o provedor `mock`, documentação curta no README do `eval/`.
 - **C4:** reduzir chamadas e tokens por acolhimento (meta −20%). Só promove se o dev mantiver 8/8 e 0 subtriagem. Registre antes e depois em `PROMPTS_RESULTADOS.md`.
+
+## 2026-12-04 09:59 — Escala → F5 · Verificação concorrente do C1/C2
+
+- A execução intermediária encontrou três falhas em `base/tests/test_llm_uso.py` durante a integração do contador e do teto ao `llm.py`. Após a atualização do `llm.py`, os testes passaram na execução completa de 317 testes, com chamadas externas simuladas. O registro é só para acompanhamento.

@@ -63,3 +63,12 @@
 - Ambiente: o pytest usou uma pasta exclusiva com a permissão padrão do Windows aplicada aos diretórios temporários do processo de teste. A pasta foi removida ao fim.
 - Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada. Os pedidos registrados para a Escala já estavam atendidos.
 - Próximo na fila: separar o tempo de espera pelo bloqueio do tempo de cópia e de filtragem para orientar a próxima otimização do painel.
+
+## Rodada 34 — 2026-12-04 09:59
+
+- Feito: o painel precisava medir quanto trabalho os rascunhos poupam à equipe → acrescentei `adesao` ao `GET /api/painel`, com percentual de rascunhos aprovados sem edição, mediana de minutos da geração à aprovação, percentual de resumos gerados por IA com edição médica e acolhimentos por perfil de preenchimento. Cada rascunho entra pela primeira aprovação auditada. As métricas sem amostra retornam `null` → `base/app/painel.py:41`, `base/app/painel.py:184`.
+- Feito: a nova agregação precisava preservar isolamento entre UBS e contar apenas aprovações efetivas → cobri aprovações repetidas e canceladas, rascunhos pendentes, resumos manuais e o acesso ao painel por sessões de duas UBS → `base/tests/test_painel.py:71`, `base/tests/test_multi_ubs.py:127`.
+- Testes: pytest 317 passed em 27,18 s · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado. Usei dados sintéticos e IA simulada. Conferência visual, áudio real e nova medição sob carga ficaram pendentes.
+- Ambiente: a coleta inicial esbarrou em duas pastas de estado da F11 com `WinError 5`. A coleta final ignorou só esses dois caminhos, com permissões padrão nos temporários isolados do pytest. Três testes de uso e teto da IA falharam durante edição concorrente da F5 e passaram na execução final.
+- Pedidos feitos ao outro / perguntas ao Godoy: repassei o contrato de `adesao` à F4, informei a F11 sobre as duas pastas temporárias e registrei na fila da F5 o resultado da verificação de C1/C2. Nenhuma pergunta ao Godoy.
+- Próximo na fila: I1, implementar `GET /api/saude/detalhe` para a equipe.
