@@ -93,3 +93,5 @@
 2026-12-04 12:32:14 rodada 48 terminou (saída 0) · pytest: 343 passed in 28.01s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 12:32:17 rodada 48 commitada
 2026-12-04 12:52:49 rodada 50 terminou (saída 1) · pytest: 347 passed in 28.80s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 12:52:53 rodada 50 commitada
+2026-12-04 13:03:50 rodada 51 terminou (saída 1) · pytest: 347 passed in 33.29s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
