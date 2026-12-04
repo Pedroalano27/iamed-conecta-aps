@@ -61,8 +61,15 @@ Na Rodada 49, o teste da conversa v1 nas 30 personas reservadas e o dev das orie
 |---|---|---|---|---|
 | 04/12/2026 | Conversa guiada v1 no dev, 8 personas | 8/8 prioridades corretas, 0 subtriagens e 0 imediatos perdidos. Só formulário: 3/8 e 3 imediatos perdidos. | R$ 0,14672385, incluindo o simulador | [Conversa v1 no dev](../entregas/medicoes/conversa_maritaca_dev_v1.json) |
 | 04/12/2026 | Extração com S5-br-sp e regras de triagem no holdout2, 40 casos | 39/40 prioridades corretas, 0 subtriagens e 0 imediatos perdidos. | Sem medição no relatório | [Triagem no holdout2](../casos_holdout2_gemini.triagem_maritaca.json) |
+| 04/12/2026 | Extração com S5-br-sp e regras de triagem no dev, 60 casos (portão das correções de LGPD, 3 rodadas) | 59/60 com 1 subtriagem na 1ª rodada; 60/60 com 0 subtriagens nas 2 seguintes (código com e sem as correções). 0 imediatos perdidos nas 3. A subtriagem isolada foi variação do modelo. | R$ 0,98 nas 3 rodadas + holdout | Saídas locais do portão (não versionadas) |
 
 Na Rodada 50, os avaliadores da conversa reservada e das orientações no dev
 encerraram por ausência da credencial no processo. O portão de troca de modelo
 foi exercitado com mock e HTTP simulado. Gasto real de R$ 0,00 na rodada,
 com R$ 0,74672385 acumulados com reserva.
+
+Em 04/12, à tarde, o portão de troca de modelo validou as correções de LGPD (PR #21) com a Maritaca S5-br-sp:
+- **Rodada completa:** holdout com 39/40, 0 subtriagens e aprovado; dev com 59/60 e 1 subtriagem.
+- **Comparação, para separar efeito de código de variação do modelo:** o dev rodou de novo com o código antes e depois das correções e deu 60/60 nos dois, com 0 subtriagens e 0 imediatos perdidos.
+
+Nenhuma resposta de JSON inválido nessas rodadas. Gasto de R$ 1,55731485 (R$ 0,62504585 + R$ 0,20745855 de rodadas interrompidas pelo limite local + R$ 0,72481045). Acumulado com reserva: **R$ 2,49762495**.
