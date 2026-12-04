@@ -85,7 +85,7 @@ Faça o backup em uma janela sem atendimentos. Pare o Caddy antes do app para fe
 umask 077
 backup="estado-$(date +%Y%m%d-%H%M%S).tar.gz"
 if dc stop caddy && dc stop ner asr app &&
-   dc run --rm -T --no-deps --entrypoint tar app -C /state -czf - . > "$backup.parcial" &&
+   dc run --rm -T --no-deps --pull never --entrypoint tar app -C /state -czf - . > "$backup.parcial" &&
    python3 validar_backup.py "$backup.parcial" &&
    mv -- "$backup.parcial" "$backup"; then
   printf 'Backup salvo em %s\n' "$backup"
@@ -100,8 +100,9 @@ Restaure em um volume com nome novo para preservar o anterior. Use somente um ba
 ```sh
 volume_novo="acolhe-online-recuperacao-$(date +%Y%m%d-%H%M%S)"
 python3 validar_backup.py "$backup" &&
-  ACOLHE_STATE_VOLUME="$volume_novo" dc run --rm -T --no-deps --entrypoint /bin/sh app -ec '
-    if [ -n "$(find /state -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+  ACOLHE_STATE_VOLUME="$volume_novo" dc run --rm -T --no-deps --pull never --entrypoint /bin/sh app -ec '
+    entrada=$(find /state -mindepth 1 -maxdepth 1 -print -quit)
+    if [ -n "$entrada" ]; then
       printf "O volume de recuperação já contém arquivos. Escolha outro nome.\n" >&2
       exit 1
     fi
