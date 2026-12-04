@@ -1,0 +1,189 @@
+name: acolhe-online
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  app:
+    <<: *service
+    image: acolhe-online-app:${ACOLHE_VERSAO:-ensaio}
+    build:
+      context: ../../..
+      dockerfile: base/Dockerfile
+      target: app
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        if [ "$$ACOLHE_DEMO_PIN" = 2026 ]; then
+          echo 'Configure um PIN de demonstração diferente do padrão.' >&2
+          exit 1
+        fi
+        case "$$ACOLHE_PUBLIC_URL" in
+          https://*) ;;
+          *) echo 'Configure ACOLHE_PUBLIC_URL como uma origem HTTPS.' >&2; exit 1 ;;
+        esac
+        exec python -m uvicorn app.main:app --host 0.0.0.0 --port 8080 --workers 1 \
+          --proxy-headers --forwarded-allow-ips 172.30.94.2 --no-access-log
+    environment:
+      TZ: America/Sao_Paulo
+      ACOLHE_DB: /state/acolhe.db
+      ACOLHE_AUDIT: /state/audit.jsonl
+      ACOLHE_VERSAO: ${ACOLHE_VERSAO:-ensaio}
+      ACOLHE_DEMO_PIN: ${ACOLHE_DEMO_PIN:?Defina um PIN de demonstração próprio}
+      ACOLHE_PUBLIC_URL: ${ACOLHE_PUBLIC_URL:-https://localhost:9443}
+      LLM_PROVIDER: ${LLM_PROVIDER:-replay}
+      LLM_RECORD: "0"
+      LLM_RECORD_ORIENTACOES: "0"
+      MARITACA_API_KEY: ${MARITACA_API_KEY:-}
+      MARITACA_MODEL: ${MARITACA_MODEL:-S5-br-sp}
+      ACOLHE_TETO_IA_MES: ${ACOLHE_TETO_IA_MES:-}
+      IA_PRECO_ENTRADA_MTOK: ${IA_PRECO_ENTRADA_MTOK:-}
+      IA_PRECO_SAIDA_MTOK: ${IA_PRECO_SAIDA_MTOK:-}
+      PII_EXIGIR_NER: "1"
+      PII_NER_URL: http://127.0.0.1:8766/entidades
+      ASR_URL: http://127.0.0.1:8767
+      ACOLHE_LEMBRETES_AUTO: ${ACOLHE_LEMBRETES_AUTO:-0}
+      ACOLHE_VAPID_PEM: ${ACOLHE_VAPID_PEM:-}
+      ACOLHE_SMTP_HOST: ${ACOLHE_SMTP_HOST:-}
+      ACOLHE_SMTP_PORT: ${ACOLHE_SMTP_PORT:-}
+      ACOLHE_SMTP_SECURITY: ${ACOLHE_SMTP_SECURITY:-starttls}
+      ACOLHE_SMTP_FROM: ${ACOLHE_SMTP_FROM:-}
+      ACOLHE_SMTP_USER: ${ACOLHE_SMTP_USER:-}
+      ACOLHE_SMTP_PASSWORD: ${ACOLHE_SMTP_PASSWORD:-}
+      TURN_URL: ${TURN_URL:?Informe a URL TURN alcançável pelo navegador}
+      TURN_USER: ${TURN_USER:?Defina o usuário TURN}
+      TURN_PASS: ${TURN_PASS:?Defina a senha TURN}
+    volumes:
+      - estado:/state
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/saude', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  ner:
+    <<: *service
+    image: acolhe-online-ner:${ACOLHE_VERSAO:-ensaio}
+    build:
+      context: ../../..
+      dockerfile: base/Dockerfile
+      target: ner
+    # Os serviços de ML existentes escutam exclusivamente em loopback.
+    network_mode: service:app
+    volumes:
+      - type: bind
+        source: ${NER_MODELO_DIR:-../../../ml/runs/bertimbau/modelo}
+        target: /modelo
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "from socket import create_connection; create_connection(('127.0.0.1', 8766), timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
+
+  asr:
+    <<: *service
+    image: acolhe-online-asr:${ACOLHE_VERSAO:-ensaio}
+    build:
+      context: ../../..
+      dockerfile: base/Dockerfile
+      target: asr
+    network_mode: service:app
+    environment:
+      CUDA_VISIBLE_DEVICES: "-1"
+    command: ["--modelo", "${ASR_MODELO:-small}"]
+    volumes:
+      - modelos_asr:/modelos
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8767/saude', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5m
+
+  caddy:
+    <<: *service
+    image: caddy:2.11.9-alpine
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      ACOLHE_PUBLIC_URL: ${ACOLHE_PUBLIC_URL:-https://localhost:9443}
+      ACOLHE_HTTP_PORT: ${ACOLHE_HTTP_PORT:-9080}
+      ACOLHE_HTTPS_PORT: ${ACOLHE_HTTPS_PORT:-9443}
+      CADDY_TLS: ${CADDY_TLS-tls internal}
+    ports:
+      - "${ACOLHE_HTTP_BIND:-127.0.0.1}:${ACOLHE_HTTP_PORT:-9080}:${ACOLHE_HTTP_PORT:-9080}/tcp"
+      - "${ACOLHE_HTTP_BIND:-127.0.0.1}:${ACOLHE_HTTPS_PORT:-9443}:${ACOLHE_HTTPS_PORT:-9443}/tcp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      edge:
+        ipv4_address: 172.30.94.2
+
+  turn:
+    <<: *service
+    image: coturn/coturn:4.19.2-r0
+    command:
+      - -n
+      - --log-file=stdout
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-tcp-relay
+      - --no-multicast-peers
+      - --fingerprint
+      - --lt-cred-mech
+      - --listening-port=3478
+      - --listening-ip=172.30.95.2
+      - --relay-ip=172.30.95.2
+      - --external-ip=${TURN_PUBLIC_IP:?Informe o IPv4 que recebe as portas TURN}/172.30.95.2
+      - --min-port=49160
+      - --max-port=49200
+      - --realm=acolheaps
+      - --user=${TURN_USER:?Defina o usuário TURN}:${TURN_PASS:?Defina a senha TURN}
+      - --user-quota=16
+      - --total-quota=24
+      - --max-bps=1000000
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+    ports:
+      - "${TURN_BIND_IP:-127.0.0.1}:3478:3478/tcp"
+      - "${TURN_BIND_IP:-127.0.0.1}:3478:3478/udp"
+      - "${TURN_BIND_IP:-127.0.0.1}:49160-49200:49160-49200/udp"
+    networks:
+      relay:
+        ipv4_address: 172.30.95.2
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.94.0/29
+  relay:
+    ipam:
+      config:
+        - subnet: 172.30.95.0/29
+
+volumes:
+  estado:
+    name: ${ACOLHE_STATE_VOLUME:-acolhe-online_estado}
+  modelos_asr:
+  caddy_data:
+  caddy_config:

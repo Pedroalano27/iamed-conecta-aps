@@ -1,0 +1,5 @@
+Rodada 1 concluída. Preparei a [pilha online](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/base/infra/online/compose.yml>) com Caddy, coturn, NER obrigatório, ASR em CPU e volume para SQLite e auditoria. O [guia de operação](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/base/infra/online/README.md>) cobre instalação, monitoramento, backup, restauração e reversão.
+
+**Validação:** 317 testes pytest, 5 contratos e 12 grupos de fluxos passaram. O pytest ignorou apenas a pasta inacessível de estado gerado pela F11. O Compose validou nos modos local e VM. Com Caddy nativo, confirmei HTTPS com CA interna, redirecionamento, `/api/saude` e `noindex`. Dois minutos de áudio sintético levaram **20,70 s** no Whisper `small` e **7,28 s** no `base`, medidos diretamente no notebook. Mantive `small` como padrão.
+
+O sandbox bloqueou o Docker Engine. A pilha completa, a persistência após reinício e a chamada 4G ↔ Wi-Fi com TURN forçado seguem pendentes. Registrei os resultados e o custo de referência no [checklist F10](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/entregas/DEPLOY_ONLINE.md>) e encerrei os processos de teste.
