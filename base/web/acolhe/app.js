@@ -1554,6 +1554,32 @@
           $("caso-consulta-conteudo").innerHTML = "";
         }
       }
+      if ($("caso-longitudinal") && $("caso-longitudinal-conteudo")) {
+        const meds = item.medicoes || [];
+        const plano = item.plano_cuidado;
+        if (meds.length || plano) {
+          $("caso-longitudinal").hidden = false;
+          const partes = [];
+          if (meds.length) {
+            const pts = meds.slice(-12);
+            const w = 360, h = 120, pad = 20;
+            const x = i => pts.length === 1 ? w / 2 : pad + (i * (w - 2 * pad)) / (pts.length - 1);
+            const y = v => h - pad - ((Math.min(220, Math.max(50, v)) - 50) / 170) * (h - 2 * pad);
+            const polyS = pts.map((m, i) => `${x(i).toFixed(1)},${y(m.sistolica).toFixed(1)}`).join(" ");
+            const polyD = pts.map((m, i) => `${x(i).toFixed(1)},${y(m.diastolica).toFixed(1)}`).join(" ");
+            partes.push(`<h3>Evolução da pressão arterial (${meds.length} aferição(ões))</h3><svg viewBox="0 0 ${w} ${h}" width="100%" height="120" role="img" aria-label="Gráfico de evolução da pressão arterial"><line x1="${pad}" y1="${y(180).toFixed(1)}" x2="${w - pad}" y2="${y(180).toFixed(1)}" stroke="#c0392b" stroke-dasharray="4 3" stroke-width="1"/><line x1="${pad}" y1="${y(160).toFixed(1)}" x2="${w - pad}" y2="${y(160).toFixed(1)}" stroke="#d97706" stroke-dasharray="4 3" stroke-width="1"/><polyline fill="none" stroke="#1d4ed8" stroke-width="2" points="${polyS}"/><polyline fill="none" stroke="#0f766e" stroke-width="2" points="${polyD}"/></svg><p class="small muted">Linha azul: sistólica · Linha verde: diastólica · Tracejado laranja: 160 mmHg · Tracejado vermelho: 180 mmHg.</p>`);
+          }
+          if (plano?.tarefas?.length) {
+            const feitas = plano.tarefas.filter(t => t.status === "feito").length;
+            const difs = plano.tarefas.filter(t => t.status === "dificuldade").length;
+            partes.push(`<h3>Plano de cuidado (${esc(plano.estado)} · ${feitas}/${plano.tarefas.length} feitas${difs ? ` · ${difs} dificuldade(s)` : ""})</h3><ul class="reasons">${plano.tarefas.map(t => `<li><strong>${esc(t.titulo)}</strong> — ${esc(t.status)}${t.dificuldade ? ` (${esc(t.dificuldade)})` : ""}</li>`).join("")}</ul>`);
+          }
+          $("caso-longitudinal-conteudo").innerHTML = partes.join("");
+        } else {
+          $("caso-longitudinal").hidden = true;
+          $("caso-longitudinal-conteudo").innerHTML = "";
+        }
+      }
       const teleHint = isConcluded
         ? "Teleconsulta concluída e orientações já enviadas ao paciente."
         : decision.ligar_192

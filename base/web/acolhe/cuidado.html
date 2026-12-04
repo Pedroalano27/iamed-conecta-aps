@@ -120,6 +120,27 @@
       </div>
     </section>
 
+    <section id="cuidado-medicoes" class="panel patient-step" aria-labelledby="medicoes-titulo" hidden>
+      <h2 id="medicoes-titulo" tabindex="-1">Registrar pressão arterial em casa</h2>
+      <p class="small muted">Anote suas aferições para a equipe acompanhar sua evolução entre consultas. Em emergência, ligue 192.</p>
+      <form id="form-medicao">
+        <label for="medicao-valor">Pressão medida (ex.: 130x80)</label>
+        <input id="medicao-valor" type="text" placeholder="Ex.: 130x80" maxlength="30" autocomplete="off">
+        <label for="medicao-obs">Observação (opcional)</label>
+        <input id="medicao-obs" type="text" placeholder="Ex.: em repouso pela manhã" maxlength="200" autocomplete="off">
+        <button id="medicao-enviar" type="submit" class="secondary">Salvar aferição</button>
+      </form>
+      <p id="medicao-status" class="feedback" role="status" aria-live="polite"></p>
+      <div id="medicao-lista" class="small"></div>
+    </section>
+
+    <section id="cuidado-plano" class="panel patient-step" aria-labelledby="plano-titulo" hidden>
+      <h2 id="plano-titulo" tabindex="-1">Seu plano de cuidado aprovado</h2>
+      <p class="small muted">Marque o que você conseguiu fazer ou avise a equipe se tiver alguma dificuldade.</p>
+      <div id="plano-tarefas-lista"></div>
+      <p id="plano-status" class="feedback" role="status" aria-live="polite"></p>
+    </section>
+
     <section id="lembretes-bloco" class="panel patient-step" aria-labelledby="lembretes-titulo" hidden>
       <h2 id="lembretes-titulo" tabindex="-1">Lembrete para voltar aqui</h2>
       <p>Quando a equipe combinar um dia para saber como você está, escolha como prefere ser lembrado.</p>
