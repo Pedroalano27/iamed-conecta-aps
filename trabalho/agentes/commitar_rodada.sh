@@ -38,3 +38,5 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 EOF
 git log --oneline -1
 git show --stat --format= HEAD | tail -15
+# Publica na branch do PR (privado). Falha de rede não derruba o laço.
+git push -q origin agentes/rodadas 2>&1 | tail -2 || true
