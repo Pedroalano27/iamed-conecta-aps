@@ -32,3 +32,11 @@ Em ambos os perfis, a abertura do assistente respondeu 200, a primeira fala do p
 
 A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na checagem isolada de subprocessos Node com pipes ou IPC. A Rodada 2 ficou sem validação de interface no Chromium, screenshots ou medições V4. A instância 8835 e o alvo online ficaram sem execução. Nenhum bug do produto foi confirmado pelas checagens desta rodada.
 | 04/12 12:40 | servidor de teste 8838 (Claude, fora do sandbox) | 4c82c2c | **6 ok**, 1 falha (1. teleconsulta: 409 no console do paciente), 4 pulados | 31,5 s | R$ 0 | nota C abaixo |
+| 04/12 12:43 | contínuo :8838 | 6ba097c | 6 ok, 1 falhas, 4 pulados | 52 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+
+## Verificações locais da rodada 15
+
+| Hora | Alvo | Commit | Cenários OK/total | Falhas (bug #) | Duração | Custo estimado |
+|---|---|---|---|---|---|---|
+| 04/12 ~12:48 | Playwright, listagem local | `92e01ca` + alterações locais | 12 testes listados, 0 executados | Aguardando a próxima execução na 8838 | 2,6 s | R$ 0 |
+| 04/12 ~12:49 | API em memória, IA falsa | `92e01ca` + alterações locais | 2/2 verificações OK: tarefa de ligação e sinalização antes da admissão, admitida e encerrada | Nenhuma | 2,3 s | R$ 0 |

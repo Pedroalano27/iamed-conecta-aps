@@ -5,12 +5,13 @@ const UBS = 'UBS Demo Centro';
 const app = '/static/acolhe';
 const patientName = 'Paciente Sintético F11';
 
-function monitor(page) {
+function monitor(page, closingCall = () => false) {
   const errors = [];
   const allowed = [];
   let loginStarted = false;
   let queueProbe;
   let expectedProbeErrorUrl;
+  let closedSignal;
   const match = (url, pattern) => url && pattern.test(new URL(url, page.url()).pathname);
   page.on('request', request => {
     const url = new URL(request.url());
@@ -38,17 +39,27 @@ function monitor(page) {
       expectedProbeErrorUrl = url.href;
       return;
     }
-    if (status === 401 || (status >= 500 && !allowed.some(entry => entry.path.test(url.pathname) && entry.status === status))) {
+    const patientSignal = url.origin === new URL(page.url()).origin && url.pathname === '/api/paciente/sinal';
+    if (status === 409 && patientSignal && request.method() === 'GET' && closingCall() && !closedSignal) {
+      // O primeiro poll após o encerramento pode receber o aviso terminal de sala fechada.
+      closedSignal = response;
+      return;
+    }
+    if (status === 401 || (status === 409 && patientSignal) ||
+        (status >= 500 && !allowed.some(entry => entry.path.test(url.pathname) && entry.status === status))) {
       errors.push(`${status} ${request.method()} ${url.pathname}`);
     }
   });
   return {
     get errors() {
       // A mensagem de console pode chegar antes do evento da resposta HTTP.
-      const expectedIndex = errors.findIndex(error => expectedProbeErrorUrl && error.url === expectedProbeErrorUrl &&
+      const probeIndex = errors.findIndex(error => expectedProbeErrorUrl && error.url === expectedProbeErrorUrl &&
         /^Failed to load resource:.*\b401\b/.test(error.text));
-      return errors.filter((_, index) => index !== expectedIndex).map(error => error.text ?? error);
+      const closedIndex = errors.findIndex(error => closedSignal && error.url === closedSignal.url() &&
+        /^Failed to load resource:.*\b409\b/.test(error.text));
+      return errors.filter((_, index) => index !== probeIndex && index !== closedIndex).map(error => error.text ?? error);
     },
+    get closedSignal() { return closedSignal; },
     allow: (path, status) => allowed.push({ path, status }),
   };
 }
@@ -129,7 +140,8 @@ async function assertEvidence(panel) {
 
 async function teleconsultation({ doctor, patient, baseURL, capture, expectNoSmtp, step }) {
   const doctorLog = monitor(doctor);
-  const patientLog = monitor(patient);
+  let closingCall = false;
+  const patientLog = monitor(patient, () => closingCall);
   const audioBeforeConsent = [];
   const trackUploads = new Set();
   let secondConsentRequested = false;
@@ -179,7 +191,12 @@ async function teleconsultation({ doctor, patient, baseURL, capture, expectNoSmt
   const privateNote = 'Nota interna de revisão do ensaio F11.';
   let approvedText;
   await step('Encerrar e conferir as evidências dos dois rascunhos', async () => {
-    await doctor.locator('#consulta-encerrar').click();
+    const closePath = `/api/acolhe/${caseId}/consulta/encerrar`;
+    doctor.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === closePath) closingCall = true;
+    });
+    const [closed] = await Promise.all([postResponse(doctor, closePath), doctor.locator('#consulta-encerrar').click()]);
+    expect(closed.status()).toBe(202);
     await expect(patient.locator('#cuidado-pos-consulta')).toBeVisible();
     const summary = doctor.locator('#resumo-consulta-painel');
     const plan = doctor.locator('#rascunho-painel');
@@ -269,6 +286,9 @@ async function teleconsultation({ doctor, patient, baseURL, capture, expectNoSmt
   });
 
   expect(audioBeforeConsent).toEqual([]);
+  if (patientLog.closedSignal) {
+    expect(await patientLog.closedSignal.json()).toEqual({ detail: 'A sala de vídeo está fechada.' });
+  }
   expect(doctorLog.errors, 'Erros no navegador do médico').toEqual([]);
   expect(patientLog.errors, 'Erros no navegador do paciente').toEqual([]);
 }

@@ -2,7 +2,7 @@ const { expect } = require('@playwright/test');
 
 const app = '/static/acolhe';
 
-async function openQuestionnaire(page, press = selector => page.locator(selector).click()) {
+async function openQuestionnaire(page, press = selector => page.locator(selector).click(), { phone } = {}) {
   const questionsResponse = page.waitForResponse(response =>
     new URL(response.url()).pathname === '/api/acolhe/perguntas');
   await page.goto(`${app}/paciente.html`);
@@ -15,6 +15,7 @@ async function openQuestionnaire(page, press = selector => page.locator(selector
   await page.locator('#ident-nascimento').fill('14051968');
   await press('#ident-sexo-nao_informado');
   await page.locator('#ident-email').fill('acolhe-f11@example.invalid');
+  if (phone) await page.locator('#ident-celular').fill(phone);
   await press('#ident-canal-email');
   await press('#ident-continuar');
   await expect(page.locator('#pergunta-titulo')).toBeVisible();
@@ -71,4 +72,4 @@ async function confirmAlarm(page, capture, { mobile = false } = {}) {
   await capture(page, '03-alarme-registrado');
 }
 
-module.exports = { app, confirmAlarm, openQuestionnaire, postResponse };
+module.exports = { app, confirmAlarm, openQuestionnaire, postResponse, recordApiWrites };

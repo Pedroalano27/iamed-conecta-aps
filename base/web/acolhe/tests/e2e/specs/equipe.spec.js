@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { app } = require('../acolhimento');
+const { app, openQuestionnaire, postResponse, recordApiWrites } = require('../acolhimento');
 const { monitor } = require('../teleconsulta');
 
 const center = 'UBS Demo Centro';
@@ -90,5 +90,53 @@ test('6. Os números do painel correspondem à fila da enfermagem', async ({ pag
   }
   await page.locator('#painel-equipe').scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('02-totais-painel.png') });
+  expect(log.errors).toEqual([]);
+});
+
+test('O pedido de ligação chega à enfermagem sem passar pela conversa com IA', async ({ page }, info) => {
+  const log = monitor(page);
+  const writes = recordApiWrites(page);
+  const phone = '00900000000';
+  const [firstQuestion] = await openQuestionnaire(page, undefined, { phone });
+  await expect(page.locator('#pergunta-titulo')).toHaveText(firstQuestion.texto);
+  await page.locator('[data-resposta="nao"]').click();
+  await page.getByRole('button', { name: 'Opções e ajuda' }).click();
+  const callback = page.getByRole('button', { name: 'Prefiro que a equipe me ligue' });
+  const dialog = page.getByRole('dialog', { name: 'Prefere que a equipe ligue para você?' });
+  await callback.click();
+  await expect(dialog).toBeVisible();
+  await page.screenshot({ path: info.outputPath('01-confirmar-pedido-de-ligacao.png') });
+  await dialog.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(callback).toBeFocused();
+  expect(writes).toEqual([]);
+
+  await callback.click();
+  const [saved] = await Promise.all([
+    postResponse(page, '/api/acolhe/entrada'),
+    dialog.getByRole('button', { name: 'Sim, quero que me liguem' }).click(),
+  ]);
+  expect(saved.ok()).toBe(true);
+  const payload = saved.request().postDataJSON();
+  expect(payload).toMatchObject({
+    pedido_humano: true,
+    alarmes: { [firstQuestion.id]: 'nao' },
+    relato: '', conversa: [],
+  });
+  expect(payload.identificacao.celular.replace(/\D/g, '')).toBe(phone);
+  const episode = await saved.json();
+  await expect(page.locator('#resposta-conteudo')).toContainText('Seu pedido de atendimento humano foi registrado');
+  await expect(page.locator('#meu-cuidado')).toBeVisible();
+  expect(writes).toEqual(['/api/acolhe/entrada']);
+  await page.screenshot({ path: info.outputPath('02-pedido-de-ligacao-registrado.png') });
+
+  await enterQueue(page, episode.ubs);
+  const row = page.locator(`[data-queue-link="${episode.id}"]`);
+  await expect(row).toContainText('Pediu atendimento humano');
+  await row.click();
+  const task = page.locator('#tarefas-acs li').filter({ hasText: 'Pediu atendimento humano: ligar e fazer o acolhimento' });
+  await expect(task).toContainText('Para: Enfermagem');
+  await task.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath('03-tarefa-de-ligacao-na-ubs.png') });
   expect(log.errors).toEqual([]);
 });
