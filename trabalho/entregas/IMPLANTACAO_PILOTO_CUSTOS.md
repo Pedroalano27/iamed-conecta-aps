@@ -58,7 +58,7 @@ Isso dá cerca de **1.600 hipertensos por UBS**.
 - capacidade sustentada do NER + ASR em CPU dentro da VM Linux pública com teleconsultas concorrentes;
 - tráfego real de relay TURN em 4G/Wi-Fi (`base/infra/online/medir_turn.py` pronto para executar na VM).
 
-No piloto, a proposta é uma VM no datacenter do município ou numa nuvem no Brasil, compartilhada por várias UBS (o app já separa as unidades; ver seção 5). Para escala municipal (ex.: Goiânia ~75–107 UBS), migrar estado e auditoria para PostgreSQL + Redis.
+No piloto, a proposta é uma VM no datacenter do município ou numa nuvem no Brasil, compartilhada por várias UBS (o app já separa as unidades; ver seção 5). Para escala municipal (ex.: Goiânia, 88 Centros de Saúde/UBS no CNES em dez/2025), migrar estado e auditoria para PostgreSQL + Redis.
 
 **Custo que importa mais do que a IA:** o tempo da equipe.
 - A conversa guiada chega com o resumo pronto, as fontes indicadas (formulário ou relato) e as divergências destacadas.
