@@ -60,7 +60,7 @@ Você é o agente **$AG**. Rodada $N, $(date '+%d/%m %H:%M'). Prazo final das ro
 Verificação independente feita pelo orquestrador ao fim da sua rodada anterior: $ULTIMO
 
 Fim do seu log até agora (continue a sua fila daqui):
-$(tail -c 3500 "$LOG")
+$(tail -c 3500 "$LOG" | iconv -f UTF-8 -t UTF-8 -c 2>/dev/null)
 
 Pedidos para você: veja trabalho/agentes/$PEDIDOS.
 Faça de 1 a 3 melhorias, rode os testes, acrescente a entrada 'Rodada $N' no seu log e termine."
