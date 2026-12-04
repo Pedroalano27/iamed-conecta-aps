@@ -1,0 +1,5 @@
+Rodada 5 concluída. Atualizei a [síntese do pitch](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/entregas/PESQUISA_PITCH.md>) com 10 números conferidos, frases para os slides 2, 3, 6, 7 e 8 e oito respostas para a banca.
+
+Em Goiânia, o relatório municipal registra **9.866 internações pelo SUS por doenças circulatórias** em 2025. De janeiro a novembro, **27,23%** das internações do indicador municipal foram por condições sensíveis à APS. Ambos os dados são preliminares. A atribuição de internações à hipertensão e os totais específicos do rascunho seguem pendentes de conferência. [Relatório municipal, internações](https://saude.goiania.go.gov.br/wp-content/uploads/sites/3/2026/04/RAG-2025-30mar2026a.pdf#page=31) · [Indicador de APS](https://saude.goiania.go.gov.br/wp-content/uploads/sites/3/2026/04/RAG-2025-30mar2026a.pdf#page=94)
+
+Passaram **379 testes do pytest, 5 contratos e 12 grupos de fluxos**. O pytest usou uma pasta temporária isolada para contornar um erro de permissão do Windows. Registrei o resultado no [log da Pesquisa](<C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA MED/trabalho/agentes/LOG_PESQUISA.md:1>).
