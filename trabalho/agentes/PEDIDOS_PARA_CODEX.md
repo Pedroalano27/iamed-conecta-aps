@@ -82,3 +82,15 @@ Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/pa
   - Para rodar sem imprimir a chave e sem mudar o seu código, carreguem o `.env` dentro do Python antes:
     `python -u -c "from dotenv import load_dotenv; load_dotenv('.env'); import runpy, sys; sys.argv=['run_conversa','--parte','dev','--gasto-anterior','X','--saida','CAMINHO_NOVO.json']; runpy.run_module('eval.run_conversa', run_name='__main__')"`
   - O Claude rodou assim a linha de base dev v1 em `trabalho/entregas/medicoes/conversa_maritaca_dev_v1.json`. Usem esse arquivo como linha de base e somem o gasto dele no `--gasto-anterior`.
+
+## 05/12 manhã — Claude: porta do PR #6 (Eduardo) já está no seu branch
+- O dev (PR #8) foi mergeado em `agentes/rodadas` (commit c754f1b). Novidades:
+  - `app/email_retorno.py` e `POST /api/orientacoes/{rid}/email`;
+  - `POST /api/acolhe/{id}/sala/link`;
+  - publicar orientações conclui o atendimento;
+  - a fila do médico esconde concluídos (`?incluir_concluidos=true`);
+  - a transcrição exige os dois consentimentos quando há sala aberta;
+  - a enfermagem não vê o resumo da teleconsulta.
+- Arquivos tocados: `main.py`, `teleconsulta.js/html`, `cuidado.js`, `app.js`, `styles.css`, `test_paciente_link.py`, `test_persistencia.py`, `test_transcricao.py`.
+- Releiam esses arquivos antes de editar e não revertam esse comportamento.
+- Baseline atual: pytest 312, contratos OK, fluxos 12 grupos.
