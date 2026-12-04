@@ -14,7 +14,12 @@
     <p id="painel-periodo" class="small muted"></p>
     <div id="painel-estado"></div>
 
-    <div id="painel-conteudo" hidden>
+    <div id="diag-abas" class="diag-tabs" role="tablist" aria-label="Visões do painel da UBS">
+      <button id="diag-aba-indicadores" class="diag-tab" type="button" role="tab" aria-selected="true" aria-controls="painel-conteudo" tabindex="0">Indicadores da UBS</button>
+      <button id="diag-aba-territorio" class="diag-tab" type="button" role="tab" aria-selected="false" aria-controls="diag-painel" tabindex="-1">Diagnóstico do território</button>
+    </div>
+
+    <div id="painel-conteudo" role="tabpanel" aria-labelledby="diag-aba-indicadores" hidden>
       <section class="painel-bloco" aria-labelledby="painel-acesso-titulo">
         <h2 id="painel-acesso-titulo">Acesso</h2>
         <div id="painel-acesso" class="painel-grade"></div>
@@ -52,6 +57,136 @@
         <div id="painel-continuidade" class="painel-grade"></div>
       </section>
     </div>
+
+    <section id="diag-painel" class="diag-painel" role="tabpanel" aria-labelledby="diag-aba-territorio" hidden>
+      <p id="diag-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p>
+      <div id="diag-aviso-sintetico" class="note">
+        <strong>Atenção: dados de território sintéticos para demonstração.</strong>
+        Os números demográficos e de acompanhamento (e-SUS APS / indicador C5) abaixo são fictícios para esta UBS; em produção, viriam do e-SUS APS e do IBGE. Os indicadores de Vigitel, internações (ICSAP) e óbitos (SIM) são dados públicos agregados do município de Goiânia. Nenhum dado pessoal é exibido ou enviado à IA, e células de 1 a 4 casos aparecem como “&lt;5”.
+      </div>
+
+      <section class="painel-bloco" aria-labelledby="diag-territorio-titulo">
+        <h2 id="diag-territorio-titulo">1. Território e e-SUS APS (sintético para esta UBS)</h2>
+        <div id="diag-territorio-grade" class="painel-grade"></div>
+        <ul id="diag-territorio-notas" class="compact-list diag-notas"></ul>
+
+        <div id="diag-pa-meta-wrap" class="diag-viz-card">
+          <h3>PA aferida no semestre (C5) e acompanhamento contra a meta</h3>
+          <p class="small muted">Comparação visual com marcador textual da meta de 70% e tabela acessível ao lado.</p>
+          <div class="diag-viz-grid">
+            <div id="diag-pa-meta-grafico" class="diag-bars" aria-hidden="true"></div>
+            <div class="table-wrap">
+              <table id="diag-pa-meta-tabela" class="painel-tabela diag-tabela-compacta">
+                <caption>Acompanhamento de hipertensão vs. meta (dados sintéticos da UBS)</caption>
+                <thead><tr><th scope="col">Indicador</th><th scope="col">Atual</th><th scope="col">Meta</th><th scope="col">Situação</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="painel-bloco" aria-labelledby="diag-vigilancia-titulo">
+        <h2 id="diag-vigilancia-titulo">2. Vigilância em saúde e ICSAP (Goiânia · dados públicos)</h2>
+        <p class="small muted">Escopo municipal (Goiânia inteira): Vigitel 2023 (n=800), SIH/SUS ICSAP 2023–2026 (2026 parcial jan–set) e SIM 2023–2025 (2025 preliminar).</p>
+        <div id="diag-vigilancia-grade" class="painel-grade"></div>
+
+        <div class="diag-viz-card">
+          <h3>ICSAP ligadas à hipertensão por grupo (Goiânia, 2025)</h3>
+          <div class="diag-viz-grid">
+            <div id="diag-icsap-grupos-grafico" class="diag-bars" aria-hidden="true"></div>
+            <div class="table-wrap">
+              <table id="diag-icsap-grupos-tabela" class="painel-tabela diag-tabela-compacta">
+                <caption>Internações ICSAP por grupo cardiovascular em Goiânia (SIH/SUS, 2025)</caption>
+                <thead><tr><th scope="col">Grupo (CID)</th><th scope="col">Internações</th><th scope="col">Valor SUS</th><th scope="col">Óbitos hosp.</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="diag-viz-card">
+          <h3>Evolução anual de ICSAP cardiovasculares (Goiânia, 2023–2026)</h3>
+          <p class="small muted">2026 é parcial (jan–set) e aparece com barra hachurada e rótulo textual.</p>
+          <div class="diag-viz-grid">
+            <div id="diag-icsap-anos-grafico" class="diag-bars" aria-hidden="true"></div>
+            <div class="table-wrap">
+              <table id="diag-icsap-anos-tabela" class="painel-tabela diag-tabela-compacta">
+                <caption>Série anual de internações ICSAP ligadas à HAS em Goiânia (SIH/SUS)</caption>
+                <thead><tr><th scope="col">Ano</th><th scope="col">Internações</th><th scope="col">% total</th><th scope="col">Valor SUS</th><th scope="col">Óbitos hosp.</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="painel-bloco" aria-labelledby="diag-acolhe-titulo">
+        <h2 id="diag-acolhe-titulo">3. AcolheAPS nesta UBS (agregados com proteção &lt;5)</h2>
+        <p class="small muted">Contagens operacionais isoladas para a unidade da sessão. Células entre 1 e 4 casos são exibidas como “&lt;5” para proteger a privacidade.</p>
+        <div id="diag-acolhe-grade" class="painel-grade"></div>
+      </section>
+
+      <section id="diag-ia-bloco" class="painel-bloco diag-ia-card" aria-labelledby="diag-ia-titulo">
+        <div class="section-heading">
+          <div>
+            <h2 id="diag-ia-titulo">4. Síntese e ações sugeridas pela IA (sugestão para a equipe planejar)</h2>
+            <p class="small muted">A IA recebe apenas o JSON de agregados acima. Todo número citado precisa existir na entrada, cada ação aponta o indicador de origem e nada é publicado sem aprovação do gestor.</p>
+          </div>
+          <div class="diag-ia-head-actions">
+            <span id="diag-estado-badge" class="pill">Sem rascunho</span>
+            <button id="diag-gerar" type="button">Gerar diagnóstico e ações</button>
+          </div>
+        </div>
+
+        <div id="diag-teto-aviso" class="warning" hidden>
+          <strong>Teto mensal de IA atingido.</strong> O painel segue mostrando os números e gráficos do território acima sem gerar texto por IA.
+        </div>
+
+        <p id="diag-meta" class="small muted"></p>
+        <div id="diag-verificacao" class="diag-verificacao" hidden></div>
+
+        <div id="diag-editor" class="diag-editor" hidden>
+          <div class="diag-campo">
+            <label for="diag-resumo-texto">Diagnóstico situacional do território (revisável pelo gestor)</label>
+            <textarea id="diag-resumo-texto" rows="5"></textarea>
+          </div>
+
+          <div class="diag-campo">
+            <label for="diag-destaques-texto">Destaques-chave (um item por linha)</label>
+            <textarea id="diag-destaques-texto" rows="4"></textarea>
+          </div>
+
+          <div id="diag-acoes-bloco" class="diag-acoes-bloco">
+            <div class="section-heading">
+              <h3>Ações sugeridas nos 4 eixos do SUS (promoção, prevenção, cura, reabilitação)</h3>
+              <button id="diag-adicionar-acao" class="secondary" type="button">Adicionar ação</button>
+            </div>
+            <div id="diag-acoes-lista" class="diag-acoes-lista"></div>
+          </div>
+
+          <div class="diag-campo">
+            <label for="diag-limitacoes-texto">Limitações e transparência de fontes</label>
+            <textarea id="diag-limitacoes-texto" rows="3"></textarea>
+          </div>
+
+          <div id="diag-aprovacao-box" class="diag-aprovacao-box">
+            <label class="check-row" for="diag-declaracao">
+              <input id="diag-declaracao" type="checkbox">
+              <span>Revisei os números, os indicadores de origem e as sugestões. Confirmo que este material é sugestão coletiva para planejamento da equipe (sem dose nem ação clínica individual).</span>
+            </label>
+            <div class="diag-botoes-acao">
+              <button id="diag-salvar" class="secondary" type="button">Salvar revisão</button>
+              <button id="diag-aprovar" type="button">Aprovar diagnóstico</button>
+              <button id="diag-publicar" type="button" disabled>Publicar para a equipe da UBS</button>
+            </div>
+            <p id="diag-acao-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p>
+          </div>
+        </div>
+
+        <div id="diag-publicado-bloco" class="diag-publicado-bloco" hidden></div>
+      </section>
+    </section>
 
     <p class="small muted">Protótipo com dados sintéticos. Num piloto, estes números viriam do banco da UBS e alimentariam os indicadores de hipertensão do Previne Brasil e o acompanhamento das internações evitáveis (ICSAP).</p>
   </main>
