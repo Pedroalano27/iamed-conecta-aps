@@ -78,4 +78,74 @@
 
 ---
 
-*(Voltas 2 a 5 em andamento — serão acrescentadas nos próximos commits, culminando em "Slide 7 em 30 segundos" e "6 perguntas da banca".)*
+---
+
+## Volta 2 — Fluxo de trabalho da equipe e custo real para o município (Temas 3 e 4)
+
+### Tema 3: Fluxo de trabalho da equipe na APS e integração com o e-SUS APS/PEC
+
+#### Achados (fontes oficiais/científicas e auditoria de código, acesso 04/12/2026)
+1. **Tempo de consulta na APS e sobrecarga das eSF (`oficial` / científico):**
+   - Revisão sistemática de **67 países** publicada no *BMJ Open* (**Irving et al., 2017**) reportou duração média de consulta na atenção primária no **Brasil de 6,13 a 7,13 minutos** (estudos INRUD), muito abaixo do parâmetro de referência de ~15 minutos usado pela gestão e SBMFC, associando consultas muito curtas a maior *burnout* profissional, menor resolutividade em crônicos multimórbidos e piora na qualidade da prescrição.
+   - A **PNAB 2017** (Portaria nº 2.436/2017) prevê de 2.000 a 3.500 pessoas adscritas por eSF, mas na prática muitas equipes operam acima de 3.000–4.000 usuários, enquanto a **Portaria GM/MS nº 3.493/2024** passou a vincular parte do repasse federal à qualidade e ao acompanhamento efetivo de crônicos (hipertensos, diabéticos, gestantes).
+   - Fontes: [Irving et al., *BMJ Open* 2017 (PMC5734231)](https://pmc.ncbi.nlm.nih.gov/articles/PMC5734231/) · [RBMFC / SBMFC](https://rbmfc.org.br/) · [Portaria GM/MS nº 3.493/2024](https://www.gov.br/saude/pt-br) (acesso 04/12/2026).
+2. **Arquitetura oficial de integração com o e-SUS APS / PEC e RNDS (`oficial`):**
+   - O **e-SUS APS PEC** é o prontuário de registro oficial para produção no **SISAB** e cômputo dos indicadores de cofinanciamento (incluindo o **C5**).
+   - Sistemas externos se integram ao e-SUS APS pelo padrão **LEDI (Layout e-SUS APS de Dados e Interface)** via **Apache Thrift** ou **APIs REST** (versões recentes do PEC com credenciamento local), e ao barramento nacional da **RNDS** via **RESTful HL7 FHIR R4** com autenticação **mTLS** e certificado digital **ICP-Brasil** (e-CNPJ/e-CPF).
+   - Fontes: [e-SUS APS / LEDI — Ministério da Saúde / UFSC](https://sisaps.saude.gov.br/esus/) · [Guia oficial de integração RNDS (FHIR R4)](https://fhir.saude.gov.br/pt-BR/integracao.html) (acesso 04/12/2026).
+
+#### O AcolheAPS tira ou põe trabalho? (auditoria real no build atual)
+- **Contagem real de passos/cliques no build atual (`fila.html`, `caso.html`, `teleconsulta.html`, `app.js` — `medido no código`):**
+  - **Enfermagem — revisão de acolhimento:** `1` clique na fila ordenada por risco → tela `caso.html` já traz resumo pré-consulta, sinais grifados com trecho literal, lacunas e divergências entre formulário e relato → `1` clique em **"Copiar SOAP para o PEC"** (`GET /api/acolhe/fila/{id}/exportar`). Total: **2 a 3 cliques** (ou +2 cliques se reclassificar prioridade).
+  - **Médico — teleconsulta completa:** abrir caso (`1`) → abrir sala WebRTC (`1`) → admitir paciente (`1`) → iniciar gravação após dupla concordância (`1`) → encerrar e gerar automaticamente transcrição local + resumo médico + orientações (`1`) → revisar/marcar declaração (`1`) → aprovar (`1`) → publicar no link do paciente (`1`) → **"Copiar SOAP para o PEC"** (`1`, já incluindo `SIGTAP 03.01.01.025-0`, CIAP-2 `K86` sugerido e orientações aprovadas). Total: **~9 cliques**, eliminando digitar anamnese, evolução SOAP e receita de orientações do zero.
+- **Integração e-SUS PEC / FHIR — o que existe de verdade hoje vs. o que falta:**
+  - ✅ **Exportação SOAP estruturada para o PEC** (`base/app/pec.py` + `GET /api/acolhe/fila/{id}/exportar`): separa corretamente **S** (queixa + HDA + sinais referidos), **O** (apenas dados objetivos/PA), **A** (prioridade, justificativa e sugestão CIAP-2 `K86` a confirmar) e **P** (orientações aprovadas + recomendação presencial 180d pela CFM 2.314/2022), sem vazar telefone/e-mail.
+  - ✅ **Exportação HL7 FHIR R4 mínima** (`base/app/fhir.py` + `GET /api/acolhe/fila/{id}/fhir`): gera `Bundle` (`collection`) com `Patient` (sem contato), `Encounter` (`VR`), `Observation` (PA LOINC `85354-9`/`8480-6`/`8462-4`) e `Condition` (`BRCIAP2 K86` / `BRCID10 I10`, `unconfirmed`).
+  - ❌ **O que ainda põe atrito (buracos reais):**
+    1. **Dois sistemas e um login extra:** no MVP há login separado por PIN e cópia/cola manual do SOAP no PEC (não há envio automático via API LEDI/Thrift nem consulta ao cadastro do cidadão por CPF/CNS no e-SUS).
+    2. **Homologação RNDS pendente:** o `Bundle` FHIR R4 ainda não envia para a RNDS (exige credenciamento do município, certificado ICP-Brasil mTLS e perfis completos da RNDS).
+    3. **Ganho líquido de minutos não medido em campo:** se a equipe demorar mais revisando rascunhos da IA do que escrevendo do zero, o sistema "põe trabalho". Por isso o painel já mede `mediana_min_ate_aprovacao`, `pct_rascunhos_aprovados_sem_edicao` e `pct_resumos_editados` (`base/app/painel.py:94-150`) — métrica central da fase piloto.
+
+#### Ação proposta / executada
+- Corrigir em `IMPLANTACAO_PILOTO_CUSTOS.md` (§6) a menção desatualizada de que "o FHIR mínimo está na fila do agente Escala" (pois `GET /api/acolhe/fila/{id}/fhir` já está implementado e testado em `base/tests/test_exportacao_fhir.py`) e detalhar o caminho real para o piloto (SSO municipal/e-SUS + API LEDI/Thrift do PEC + homologação RNDS mTLS).
+
+---
+
+### Tema 4: Custo real para o município (conta refeita sobre medições)
+
+#### Parcelas medidas e cotadas (04/12/2026)
+
+| Parcela | Valor | Origem / Status |
+|---|---|---|
+| **IA por acolhimento** (conversa guiada + extração, Maritaca `S5-br-sp`, 4,4 chamadas, 9.305 tok entrada / 3.374 tok saída) | **R$ 0,0170** | `medido` (`trabalho/entregas/medicoes/custo_2026-12-04.json`) |
+| **IA por teleconsulta** (resumo médico + orientações, 2 chamadas, 2.192 / 3.608 tok; ASR e NER locais = R$ 0) | **R$ 0,0132** | `medido` (`trabalho/entregas/medicoes/custo_2026-12-04.json`) |
+| **IA por diagnóstico situacional do território** (1 rodada/UBS, Maritaca `S5-br-sp`) | **R$ 0,0155** | `medido` (`trabalho/tarefas_extras/DIAGNOSTICO_MODELOS.md`: R$ 0,0465 / 3 UBS) |
+| **IA por UBS/mês — cenário moderado** (300 acolhimentos + 60 teleconsultas + 4 diagnósticos/mês; check-in e 192 sem IA) | **R$ 5,95/mês** | `estimado sobre medição` (`300×0,017 + 60×0,0132 + 4×0,0155`) |
+| **IA por UBS/mês — cenário intenso do dossiê** (1.600 hipertensos, 1 acolhimento/mês, 20% = 320 teleconsultas + 4 diagnósticos) | **R$ 31,48/mês** (~R$ 32/mês · R$ 0,24/hipertenso/ano) | `estimado sobre medição` (`1.600×0,017 + 320×0,0132 + 4×0,0155`) |
+| **Servidor central compartilhado** (VM Linux Brasil: OCI São Paulo `VM.Standard.E4.Flex`, 4 vCPU, 8 GB RAM, 50 GB disco, 10 TB/mês egress incluídos) | **US$ 47,39/mês** (~**R$ 284/mês** ao câmbio conservador de R$ 6,00/US$, antes de tributos) | `cotado em tabela pública` (`trabalho/entregas/DEPLOY_ONLINE.md`, 04/12/2026; câmbio = `hipótese`) |
+| **Custo mensal estimado de infraestrutura + IA por UBS** (sem contar manutenção/suporte de TI) | **~R$ 316/mês** (1 UBS piloto isolada) · **~R$ 60/UBS/mês** (10 UBS na mesma VM) · **~R$ 41/UBS/mês** (30 UBS se validado sob carga) | `estimado` (rateio da VM + cenário intenso de IA; capacidade máxima por VM depende de ASR/carga — ver Tema 8) |
+| **Tira-dúvidas do paciente, tráfego TURN acima de 10 TB e horas de manutenção/suporte** | **Não medidos** | `não medido` (a medir no piloto; `ACOLHE_TETO_IA_MES` trava o teto mensal da IA) |
+
+#### Comparação com custos reais do SUS (`oficial` SIH/SUS + SIGTAP)
+1. **Internações evitáveis ligadas à HAS em Goiânia (SIH/SUS 2025 — `trabalho/numeros/numeros_goiania.json` — `oficial`):**
+   - **Média dos 4 grupos ICSAP cardiovasculares:** **R$ 3.669,27 por AIH** (4.969 internações; R$ 18.232.601,64; 426 óbitos hospitalares).
+   - **Por grupo (2025):** Angina (I20) = **R$ 4.006,97/AIH** (inclui procedimentos); Insuficiência cardíaca (I50, J81) = **R$ 4.138,57/AIH**; AVC/Cerebrovascular = **R$ 2.546,07/AIH** (192 óbitos).
+2. **Internações por AVC e IAM no Brasil (SIH/SUS + microcusteio — `oficial` / científico, acesso 04/12/2026):**
+   - **Infarto Agudo do Miocárdio (IAM, CID I21):** valor médio de AIH no SIH/SUS entre **R$ 5.764 e R$ 6.015** (2025/2026).
+   - **AVC isquêmico (CID I63–I66):** valor médio corrigido de AIH em torno de **R$ 2.795**, porém estudos de microcusteio hospitalar (TDABC / DRG Brasil) mostram que a tabela SUS cobre apenas ~39%–50% do custo real, com mediana hospitalar real de **R$ 8.500 (casos leves)** a **R$ 32.000+ (casos graves/UTI)** e permanência média de ~8 dias.
+   - Fontes: [SIH/SUS DATASUS — `trabalho/numeros/numeros_goiania.json`](../numeros/numeros_goiania.md) · [JBES / Faculdade Unimed / Microcusteio AVC](https://www.jbes.com.br/) (acesso 04/12/2026).
+3. **Custo de uma consulta na APS (`oficial` SIGTAP / IPEA, acesso 04/12/2026):**
+   - Na tabela **SIGTAP**, consulta médica APS (`03.01.01.006-4`) e teleconsulta na APS (`03.01.01.025-0`) registram valor facial **R$ 0,00** (o custeio vem do bloco de cofinanciamento da APS, não por procedimento; o valor histórico referencial de consulta especializada é R$ 10,00).
+   - Estudos de custeio do **IPEA** e da literatura científica (*SciELO* / *Saúde em Debate*) mostram que **58% a 80%+ do custo efetivo da APS é folha de pagamento de pessoal**. Logo, o custo marginal de IA (**R$ 0,017–R$ 0,030 por episódio**) é irrisório diante do custo-minuto da equipe — o verdadeiro ROI operacional está em **economizar minutos de digitação do médico e da enfermagem** e ampliar o vínculo longitudinal.
+   - Fontes: [SIGTAP / DATASUS](http://sigtap.datasus.gov.br/) · [IPEA — Custos da Atenção Básica](https://www.ipea.gov.br/) (acesso 04/12/2026).
+
+#### Ordem de grandeza (explicitamente NÃO é promessa de impacto)
+- **Apenas IA (`R$ 31,48/UBS/mês` = R$ 377,76/ano):** uma única AIH média de ICSAP cardiovascular em Goiânia (`R$ 3.669`) equivale a **~9,7 anos de IA** de uma UBS (e uma AIH de IAM a `R$ 5.764` equivale a **~15,3 anos**).
+- **IA + VM compartilhada por 10 UBS (`~R$ 60/UBS/mês` = R$ 720/ano, antes de suporte/TI):** uma única AIH média de ICSAP equivale a **~5,1 anos** de operação da UBS (e um AVC grave real de R$ 32.000 equivale a **>44 anos**).
+
+#### Ação proposta / executada
+- Atualizar `VIABILIDADE_ESCALA_DOSSIE.md` (§2) e `IMPLANTACAO_PILOTO_CUSTOS.md` (§2) na consolidação da Volta 5 para substituir `"servidor: a cotar ❌"` pela cotação datada da OCI São Paulo (`US$ 47,39/mês`, ~R$ 284/mês a R$ 6,00/US$), incluir o custo medido do diagnóstico territorial (`R$ 0,0155`) e apresentar a tabela de custo total por UBS (IA + VM rateada) com ressalva clara de que manutenção/suporte seguem `não medidos`.
+
+---
+
+*(Voltas 3 a 5 em andamento — serão acrescentadas nos próximos commits, culminando em "Slide 7 em 30 segundos" e "6 perguntas da banca".)*
