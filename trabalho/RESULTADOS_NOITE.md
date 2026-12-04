@@ -317,3 +317,19 @@ O local estrito ficou em 85% (holdout2) e 80% (holdout); dizer isso sempre que o
 - `log_holdout*_maritaca.txt`
 
 Custo das duas rodadas: cerca de R$ 0,40 (80 extrações).
+
+## 04/12 (madrugada): conversa guiada com a Maritaca, linha de base dev (Claude)
+`eval.run_conversa --parte dev`, 8 personas sintéticas, com o paciente simulado pelo próprio Sabiá. É a linha de base, sem ajuste de prompt. Gabarito: o que as regras decidiriam se soubessem todos os fatos verdadeiros da persona.
+
+| Condição | Prioridade correta | Subtriagem | Emergências perdidas |
+|---|---:|---:|---:|
+| A. Só formulário | 3/8 | 5 | 3 de 3 |
+| B. Formulário + primeira fala | 7/8 | 1 | 1 de 3 |
+| **C. Conversa guiada** | **8/8** | **0** | **0 de 3** |
+
+- As 3 emergências foram reconhecidas **durante a conversa** ("Ligue 192"). Nenhuma estava marcada no formulário.
+- O assistente refez 4 perguntas fixas e bloqueou 1 resposta pelo filtro de saída.
+- Em média, 2,2 turnos; latência do turno com mediana de 5,0 s e p90 de 7,9 s. Custo R$ 0,15, com o simulador incluído.
+- **Ressalva:** são só 8 casos de desenvolvimento, e o paciente é simulado por LLM. O conjunto de teste (30 personas) fica para o Codex.
+
+Arquivo: `entregas/medicoes/conversa_maritaca_dev_v1.json`.

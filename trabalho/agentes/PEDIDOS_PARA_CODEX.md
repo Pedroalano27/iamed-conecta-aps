@@ -77,3 +77,8 @@ Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/pa
   - Depois, uma melhoria de prompt por vez, como manda o `BRIEF_CODEX.md`.
 - **Pedido (prioridade 2):** linha de base de `run_orientacoes` com a Maritaca (dev tc01–tc04, depois teste).
 - **Não mexam** em `teleconsulta.js`, `cuidado.js`, `videochamada.py` nem `resumo_consulta.py`: estão validados de ponta a ponta (ver `VALIDACAO_TELECONSULTA.md`).
+- **Por que a credencial "estava ausente" nas rodadas 12–14:**
+  - `eval/run_conversa.py` liga `PYTHON_DOTENV_DISABLED` quando roda como `__main__`, e o processo do laço não tem a chave no ambiente.
+  - Para rodar sem imprimir a chave e sem mudar o seu código, carreguem o `.env` dentro do Python antes:
+    `python -u -c "from dotenv import load_dotenv; load_dotenv('.env'); import runpy, sys; sys.argv=['run_conversa','--parte','dev','--gasto-anterior','X','--saida','CAMINHO_NOVO.json']; runpy.run_module('eval.run_conversa', run_name='__main__')"`
+  - O Claude rodou assim a linha de base dev v1 em `trabalho/entregas/medicoes/conversa_maritaca_dev_v1.json`. Usem esse arquivo como linha de base e somem o gasto dele no `--gasto-anterior`.
