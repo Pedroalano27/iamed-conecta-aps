@@ -15,6 +15,17 @@
   const priorityLabels = { imediato: "Imediato", prioritario: "Prioritário", no_dia: "No dia", programado: "Programado" };
   const places = { samu_upa: "SAMU / UPA", presencial_ubs: "Presencial na UBS", teleconsulta: "Teleconsulta", agendamento: "Agendamento" };
   const authors = { paciente: "A própria pessoa", familiar: "Familiar", acs: "ACS" };
+  const roleLabels = {
+    paciente: "A própria pessoa",
+    familiar: "Familiar/acompanhante",
+    acompanhante: "Familiar/acompanhante",
+    acs: "ACS",
+    enfermeiro: "Enfermagem",
+    medico: "Médico(a)",
+    equipe: "Equipe",
+    sistema: "Sistema"
+  };
+  const roleLabel = (value) => roleLabels[String(value || "").trim().toLowerCase()] || (value ? String(value) : "Não informado");
   const states = { presente: "Presente", negado: "Negado", nao_informado: "Não informado", contraditorio: "Contraditório" };
   const statuses = { encontrado: "Encontrado", ausente: "Ausente", incerto: "Incerto · revisar", sem_evidencia: "IA afirmou sem evidência: bloqueado" };
   const checkins = { melhorou: "Melhorou", igual: "Igual", piorou: "Piorou", barreira: "Barreira", sem_resposta: "Sem resposta" };
@@ -349,7 +360,7 @@
     const alarm = alarmNames[parts.join("_")];
     if (alarm && prefix === "duvida") return `Dúvida sobre ${alarm}`;
     if (alarm && prefix === "alarme") return `Sinal de alarme: ${alarm}`;
-    return "Critério de triagem";
+    return "Critério de prioridade";
   }
   // Todo texto externo inserido em HTML passa por esc(); relatos nunca viram HTML executável.
   function reasonsHTML(reasons = [], item) {
@@ -461,7 +472,7 @@
     const lastReclass = [...(item.historico || [])].reverse().find(h => h.de && h.para);
     const teleTag = d.ligar_192 ? "SAMU 192 · sem teleconsulta" : d.elegivel_teleconsulta ? "Elegível para teleconsulta" : "Atendimento presencial";
     const mainEv = mainReason ? `${reasonEvidence(mainReason, item)}${mainReason.fonte ? ` · Fonte: ${mainReason.fonte}` : ""}` : "";
-    $("rpc-prioridade").innerHTML = `<div class="rpc-prio-row">${badge(d.prioridade)}<span class="rpc-tag neutro">${esc(places[d.local] || d.local || "Local a definir")}</span><span class="rpc-tag ${d.ligar_192 ? "critico" : d.elegivel_teleconsulta ? "positivo" : "neutro"}">${esc(teleTag)}</span></div>${mainReason ? `<p class="rpc-main-reason"><strong>Motivo principal:</strong> ${esc(ruleName(mainReason.regra))}${mainReason.detalhe ? ` — ${esc(mainReason.detalhe)}` : ""}</p>${rpcEvidenceHTML(mainEv, "Evidência da prioridade")}` : '<p class="small muted">Sem outros motivos além do formulário.</p>'}${lastReclass ? `<p class="small muted">Reclassificado pela equipe: ${esc(priorityName(lastReclass.de))} → ${esc(priorityName(lastReclass.para))}${lastReclass.papel ? ` (${esc(lastReclass.papel)})` : ""}</p>${lastReclass.justificativa ? rpcEvidenceHTML(lastReclass.justificativa, "Justificativa") : ""}` : ""}`;
+    $("rpc-prioridade").innerHTML = `<div class="rpc-prio-row">${badge(d.prioridade)}<span class="rpc-tag neutro">${esc(places[d.local] || d.local || "Local a definir")}</span><span class="rpc-tag ${d.ligar_192 ? "critico" : d.elegivel_teleconsulta ? "positivo" : "neutro"}">${esc(teleTag)}</span></div>${mainReason ? `<p class="rpc-main-reason"><strong>Motivo principal:</strong> ${esc(ruleName(mainReason.regra))}${mainReason.detalhe ? ` — ${esc(mainReason.detalhe)}` : ""}</p>${rpcEvidenceHTML(mainEv, "Evidência da prioridade")}` : '<p class="small muted">Sem outros motivos além do formulário.</p>'}${lastReclass ? `<p class="small muted">Reclassificado pela equipe: ${esc(priorityName(lastReclass.de))} → ${esc(priorityName(lastReclass.para))}${lastReclass.papel ? ` (${esc(roleLabel(lastReclass.papel))})` : ""}</p>${lastReclass.justificativa ? rpcEvidenceHTML(lastReclass.justificativa, "Justificativa") : ""}` : ""}`;
 
     // 3a) Analisa os 9 sinais antes dos alertas para destacar divergências entre formulário e relato também no topo.
     const alarmItems = [];
@@ -611,7 +622,7 @@
         teleconsulta: "Teleconsulta permitida (≤ 180 dias).",
         presencial_necessario: "Presencial obrigatória: ACS combina visita ou horário."
       })[bBtn.caso] || "";
-      barreiraList.push(`<li><span class="rpc-tag atencao">Não consegue ir à UBS</span> <strong>${esc(bBtn.rotulo || bBtn.motivo)}</strong>${casoResumo ? `<br><span class="small muted">${esc(casoResumo)}</span>` : ""}${rpcEvidenceHTML(`Registrado por ${bBtn.quem || "paciente"}${bBtn.quando ? ` em ${dateText(bBtn.quando)}` : ""}.`, "Origem")}</li>`);
+      barreiraList.push(`<li><span class="rpc-tag atencao">Não consegue ir à UBS</span> <strong>${esc(bBtn.rotulo || bBtn.motivo)}</strong>${casoResumo ? `<br><span class="small muted">${esc(casoResumo)}</span>` : ""}${rpcEvidenceHTML(`Registrado por ${roleLabel(bBtn.quem || "paciente")}${bBtn.quando ? ` em ${dateText(bBtn.quando)}` : ""}.`, "Origem")}</li>`);
     }
     if (bText) {
       barreiraList.push(`<li><strong>Relato:</strong> ${esc(bText.valor)}${rpcEvidenceHTML(bText.evidencia ? `Relato: “${bText.evidencia}”` : "", "Evidência")}</li>`);
@@ -632,7 +643,7 @@
     // 9) Últimos check-ins + check-in agendado
     const histCheckins = (item.historico || []).filter(h => h.checkin).slice(-3).reverse();
     const agenda = item.checkin_agendado;
-    const quemCheckin = q => q === "paciente" ? "paciente (link)" : q === "sistema" ? "sistema (sem resposta)" : q || "equipe";
+    const quemCheckin = q => q === "paciente" ? "paciente (link)" : q === "sistema" ? "sistema (sem resposta)" : q ? roleLabel(q) : "Equipe";
     const checkinParts = [];
     if (agenda?.quando) {
       const resp = agenda.respondido ?? !!agenda.respondido_em;
@@ -735,10 +746,13 @@
         d.querySelector("#login-cancelar")?.addEventListener("click", () => finish(null));
         const pinInput = d.querySelector("#login-pin");
         const errNode = d.querySelector("#login-erro");
-        pinInput.addEventListener("input", () => {
+        const clearLoginErr = () => {
           pinInput.removeAttribute("aria-invalid");
           if (errNode.textContent) errNode.textContent = "";
-        });
+        };
+        pinInput.addEventListener("input", clearLoginErr);
+        d.querySelector("#login-ubs")?.addEventListener("change", clearLoginErr);
+        d.querySelector("#login-perfil")?.addEventListener("change", clearLoginErr);
         let sending = false;
         d.querySelector("form").addEventListener("submit", async (ev) => {
           ev.preventDefault();
@@ -829,15 +843,31 @@
             : typeof data?.mensagem === "string" && data.mensagem.trim()
               ? data.mensagem
               : "";
+        const retryRaw = Number.parseInt(String(response.headers?.get?.("Retry-After") || ""), 10);
+        const retryAfter = Number.isFinite(retryRaw) && retryRaw > 0 ? retryRaw : null;
+        const ligar192 = Boolean(data?.ligar_192);
         const fallback = response.status === 404
           ? (patientPage
             ? "Este atendimento não foi encontrado ou o link venceu. Comece um novo acolhimento ou procure a UBS."
             : "Este caso não foi encontrado. Ele pode ter sido removido ao reiniciar o protótipo.")
-          : (patientPage
-            ? "Não foi possível enviar agora. Confira o que você escreveu e tente de novo."
-            : `Não foi possível concluir a ação agora (código ${response.status}). Confira os dados e tente novamente.`);
-        const error = new Error(apiMessage || fallback);
-        error.status = response.status; error.detail = detail; throw error;
+          : response.status === 429
+            ? "Muitos pedidos pela mesma conexão. Aguarde um pouco e tente novamente."
+            : (patientPage
+              ? "Não foi possível enviar agora. Confira o que você escreveu e tente de novo."
+              : `Não foi possível concluir a ação agora (código ${response.status}). Confira os dados e tente novamente.`);
+        let finalMessage = apiMessage || fallback;
+        if (response.status === 429 && retryAfter && !ligar192 && !/\bsegundo/i.test(finalMessage)) {
+          const waitPhrase = `cerca de ${retryAfter} ${retryAfter === 1 ? "segundo" : "segundos"}`;
+          finalMessage = /aguarde um pouco/i.test(finalMessage)
+            ? finalMessage.replace(/aguarde um pouco/i, (m) => `${m[0] === "A" ? "Aguarde" : "aguarde"} ${waitPhrase}`)
+            : `${finalMessage.replace(/\.$/, "")}. Aguarde ${waitPhrase} e tente novamente.`;
+        }
+        const error = new Error(finalMessage);
+        error.status = response.status;
+        error.detail = detail;
+        if (retryAfter) error.retryAfter = retryAfter;
+        if (ligar192) error.ligar_192 = true;
+        throw error;
       }
       return data;
     } catch (error) {
@@ -1103,8 +1133,9 @@
       }
     }
     async function load(manual = false) {
-      if (loading) return;
+      if (loading) return false;
       loading = true;
+      let ok = false;
       refresh.setAttribute("aria-disabled", "true");
       refresh.setAttribute("aria-busy", "true");
       list.setAttribute("aria-busy", "true");
@@ -1117,6 +1148,7 @@
         lastUpdated = new Date().toLocaleTimeString("pt-BR");
         render();
         feedback("fila-mensagem", manual ? "Fila atualizada." : "");
+        ok = true;
       } catch (error) {
         const message = `${error.message} ${items.length ? "Os dados abaixo são da última atualização bem-sucedida." : "Use Atualizar agora para tentar novamente."}`;
         if (manual || $("fila-mensagem").textContent !== message) feedback("fila-mensagem", message, "error");
@@ -1132,6 +1164,7 @@
         list.removeAttribute("aria-busy");
         refresh.textContent = "Atualizar agora";
       }
+      return ok;
     }
     summary.addEventListener("click", (event) => {
       const btn = event.target?.closest?.("[data-filter-priority]");
@@ -1167,7 +1200,8 @@
         return;
       }
       if (event.target?.closest?.("[data-retry-queue]")) {
-        load(true).then(() => {
+        load(true).then((ok) => {
+          if (!ok) return;
           const firstLink = list.querySelector?.("[data-queue-link]");
           (firstLink || refresh)?.focus?.();
         });
@@ -1203,23 +1237,28 @@
   async function selectCase(messageId, load) {
     const id = new URLSearchParams(window.location.search).get("id");
     const picker = $("seletor-caso");
-    async function choose(preserveMessage = false) {
+    async function choose(preserveMessage = false, focusPicker = false) {
       if (!preserveMessage) feedback(messageId, "Carregando lista de casos…");
       picker?.setAttribute?.("aria-busy", "true");
       try {
         const items = await api("/api/acolhe/fila");
         if (!preserveMessage) feedback(messageId, "");
-        if (!items.length) { picker.innerHTML = '<div class="empty"><h2>Nenhum caso disponível</h2><p>Crie um acolhimento ou carregue os quatro exemplos.</p><a class="button" href="index.html">Ir para o início</a></div>'; return; }
+        if (!items.length) {
+          picker.innerHTML = '<div class="empty"><h2>Nenhum caso disponível</h2><p>Crie um acolhimento ou carregue os quatro exemplos.</p><a class="button" href="index.html">Ir para o início</a></div>';
+          if (focusPicker) picker.querySelector?.("a")?.focus?.();
+          return;
+        }
         picker.innerHTML = `<form class="case-picker panel"><div><label for="caso-selecionado">Escolha um caso</label><select id="caso-selecionado">${items.map((item) => {
           const pessoa = item.paciente?.nome ? `${item.paciente.nome}${item.paciente.idade != null ? `, ${item.paciente.idade} anos` : ""} · ` : "";
           return `<option value="${esc(item.id)}">${esc(pessoa)}#${esc(item.id)} · ${esc(priorityName(item.prioridade))} · ${esc(places[item.local] || item.local)} · ${item.status === "revisado" ? "Revisado" : "Aguardando"} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</option>`;
         }).join("")}</select></div><button type="submit">Abrir caso</button></form>`;
         picker.querySelector("form").addEventListener("submit", (event) => { event.preventDefault(); window.location.href = caseURL(page, $("caso-selecionado").value); });
+        if (focusPicker) $("caso-selecionado")?.focus?.();
       } catch (error) {
         feedback(messageId, error.message, "error");
         $(messageId)?.focus?.();
         picker.innerHTML = '<button type="button" class="secondary">Tentar carregar casos</button>';
-        picker.querySelector("button").addEventListener("click", () => choose(false));
+        picker.querySelector("button").addEventListener("click", () => choose(false, true));
       } finally {
         picker?.removeAttribute?.("aria-busy");
       }
@@ -1263,7 +1302,20 @@
   }
   function historyHTML(history = []) {
     if (!history.length) return '<p class="muted">Nenhuma mudança ou check-in registrado.</p>';
-    return `<ol class="history-list">${history.map((entry, index) => entry.barreira ? `<li><strong>${index + 1}. Não consegue ir à UBS</strong><p>${esc(barrierText(entry))}</p></li>` : `<li><strong>${index + 1}. ${entry.checkin ? `Check-in: ${esc(checkins[entry.checkin] || entry.checkin)}` : `${esc(priorityName(entry.de))} → ${esc(priorityName(entry.para))}`}</strong><p>${esc(entry.checkin ? actions[entry.acao] || entry.acao : entry.justificativa || "Sem justificativa adicional (prioridade mantida ou elevada).")}</p>${entry.papel ? `<span class="small muted">Papel: ${esc(entry.papel)}</span>` : ""}</li>`).join("")}</ol>`;
+    return `<ol class="history-list">${history.map((entry, index) => {
+      const when = entry.quando ? dateText(entry.quando) : "";
+      if (entry.barreira) {
+        const meta = [entry.quem ? `Por: ${roleLabel(entry.quem)}` : "", when].filter(Boolean).join(" · ");
+        return `<li><strong>${index + 1}. Não consegue ir à UBS</strong><p>${esc(barrierText(entry))}</p>${meta ? `<span class="small muted">${esc(meta)}</span>` : ""}</li>`;
+      }
+      if (entry.checkin) {
+        const meta = [entry.quem ? `Por: ${roleLabel(entry.quem)}` : "", when].filter(Boolean).join(" · ");
+        const detail = entry.detalhe ? `<p class="small"><strong>Detalhe:</strong> ${esc(entry.detalhe)}</p>` : "";
+        return `<li><strong>${index + 1}. Check-in: ${esc(checkins[entry.checkin] || entry.checkin)}</strong><p>${esc(actions[entry.acao] || entry.acao)}</p>${detail}${meta ? `<span class="small muted">${esc(meta)}</span>` : ""}</li>`;
+      }
+      const meta = [entry.papel ? `Papel: ${roleLabel(entry.papel)}` : "", when].filter(Boolean).join(" · ");
+      return `<li><strong>${index + 1}. ${esc(priorityName(entry.de))} → ${esc(priorityName(entry.para))}</strong><p>${esc(entry.justificativa || "Sem justificativa adicional (prioridade mantida ou elevada).")}</p>${meta ? `<span class="small muted">${esc(meta)}</span>` : ""}</li>`;
+    }).join("")}</ol>`;
   }
   async function initReview() {
     let current;
@@ -1327,6 +1379,13 @@
       evidenceButtons.forEach((button) => button.addEventListener("click", () => {
         const field = fields[Number(button.dataset.evidenceIndex)];
         if (!field) return;
+        const wasActive = (button.getAttribute ? button.getAttribute("aria-pressed") : button.attrs?.["aria-pressed"]) === "true";
+        if (wasActive) {
+          $("relato-mascarado").querySelectorAll("mark").forEach((mark) => mark.classList.remove("active"));
+          evidenceButtons.forEach((b) => b.setAttribute?.("aria-pressed", "false"));
+          feedback("relato-destaque-status", "Destaque limpo no relato mascarado.");
+          return;
+        }
         if ($("detalhes-evidencias")) $("detalhes-evidencias").open = true;
         let first;
         $("relato-mascarado").querySelectorAll("mark").forEach((mark) => { const active = JSON.parse(mark.dataset.fields).includes(String(field.id)); mark.classList.toggle("active", active); if (active && !first) first = mark; });
@@ -1385,6 +1444,7 @@
       $("prioridade-botoes").innerHTML = options.map((key) => `<button type="button" class="${key}" data-priority="${key}" aria-pressed="false">${esc(priorityName(key))}${key === decision.prioridade ? " (atual)" : ""}</button>`).join("");
       $("confirmar-prioridade").disabled = true;
       $("justificativa").disabled = !canChangePriority;
+      $("justificativa").placeholder = canChangePriority ? "Descreva brevemente o motivo da mudança." : "";
       $("justificativa").required = false;
       $("justificativa").minLength = 0;
       $("justificativa").removeAttribute("aria-invalid");
@@ -1514,7 +1574,7 @@
           elegivel_teleconsulta: result.elegivel_teleconsulta
         });
         current.status = "revisado";
-        current.historico = [...(current.historico || []), { de: result.de, para: result.para, baixou: result.baixou, papel: result.papel, justificativa: justification }];
+        current.historico = [...(current.historico || []), { de: result.de, para: result.para, baixou: result.baixou, papel: result.papel, justificativa: justification, quando: new Date().toISOString() }];
         render(current);
         $("justificativa").value = "";
         updateJustificationHelp();
@@ -1670,10 +1730,12 @@
     }
     async function audit(manual = false) {
       if (auditLoading) return;
+      const auditUpdatedNode = $("auditoria-atualizada");
       if (sessaoAtual()?.perfil === "acs") {
         $("atualizar-auditoria").hidden = true;
         $("auditoria-integridade").replaceChildren();
         $("auditoria-registros").replaceChildren();
+        if (auditUpdatedNode) auditUpdatedNode.textContent = "";
         feedback("auditoria-mensagem", "A auditoria é restrita à enfermagem e ao médico(a). Você pode acompanhar casos, registrar retornos e enviar lembretes normalmente.");
         return;
       }
@@ -1683,8 +1745,10 @@
       auditLoading = true;
       auditBtn.disabled = true;
       auditBtn.setAttribute("aria-busy", "true");
-      auditBtn.textContent = "Atualizando…";
-      feedback("auditoria-mensagem", "Conferindo integridade dos registros…");
+      if (manual) {
+        auditBtn.textContent = "Atualizando…";
+        feedback("auditoria-mensagem", "Conferindo integridade dos registros…");
+      }
       try {
         const response = await api("/api/auditoria");
         $("auditoria-integridade").innerHTML = `<div class="audit-integrity${response.integro ? "" : " broken"}">${response.integro ? "✓ Cadeia de auditoria íntegra (hash verificado)" : "! Cadeia de auditoria com falha de integridade"}</div>`;
@@ -1694,9 +1758,16 @@
           const shortHash = fullHash ? (fullHash.length > 14 ? `${fullHash.slice(0, 12)}…` : fullHash) : "não informado";
           return `<article class="audit-entry"><strong>${esc(auditLabels[record.evento || record.acao] || (record.evento || record.acao || "Registro").replaceAll("_", " "))}</strong><p>${esc(dateText(record.quando || record.criado))} · ${esc(record.usuario || "sistema")}</p><code${fullHash ? ` title="${esc(fullHash)}"` : ""}>Código: ${esc(shortHash)}</code><details><summary>Ver detalhes técnicos do registro</summary><pre>${esc(JSON.stringify(record, null, 2))}</pre></details></article>`;
         }).join("") : '<p class="small muted">Nenhum registro de auditoria.</p>';
-        feedback("auditoria-mensagem", `Atualizado às ${new Date().toLocaleTimeString("pt-BR")}.`);
+        const stamp = `Atualizado às ${new Date().toLocaleTimeString("pt-BR")}.`;
+        if (auditUpdatedNode) {
+          auditUpdatedNode.textContent = stamp;
+          feedback("auditoria-mensagem", manual ? "Auditoria atualizada." : "");
+        } else {
+          feedback("auditoria-mensagem", stamp);
+        }
       } catch (error) {
         hadError = true;
+        if (auditUpdatedNode) auditUpdatedNode.textContent = "";
         feedback("auditoria-mensagem", `${error.message} A integridade não foi verificada nesta tentativa.`, "error");
         $("auditoria-integridade").replaceChildren();
         if (manual) $("auditoria-mensagem")?.focus?.();

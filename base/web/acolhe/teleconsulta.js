@@ -500,6 +500,13 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       }
     }
     if (dados && salaAberta) {
+      if (estado === "gravando" && $("consulta-encerrar")) {
+        $("consulta-encerrar").hidden = false;
+      }
+      // Se o servidor voltou a "aguardando" após revogação rápida/reinício de buffer, reinicia a captura do seq=0.
+      if (ligada && grav?.ativa && grav.enviados > 0 && estado === "aguardando") {
+        pararGravacao({ descartar: true });
+      }
       sincronizarGravacao(ligada);
       if (!grav) pill(estado === "aguardando" ? "aguardando" : estado);
     }
@@ -823,18 +830,17 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       }
     }
   }
-  async function enviarPedaco(g, falante, seq, blob) {
-    if (!g.ativa || !current || current.id !== g.casoId) return;
+  async function enviarUmPedaco(g, falante, seq, blob) {
     let tentouReautenticar = false;
     for (let tentativa = 0; tentativa < 3; tentativa++) {
-      if (!g.ativa || !current || current.id !== g.casoId) return;
+      if (!g.ativa || !current || current.id !== g.casoId) return "cancelado";
       const s = sessaoAtual();
       try {
         const resp = await fetch(`/api/acolhe/${encodeURIComponent(g.casoId)}/consulta/audio?falante=${falante}&seq=${seq}&offset_s=0`, {
           method: "POST", body: blob,
           headers: { "Content-Type": (blob.type || "audio/webm").split(";")[0], ...(s?.token ? { Authorization: `Bearer ${s.token}` } : {}) }
         });
-        if (resp.ok) { g.enviados++; return; }
+        if (resp.ok) { g.enviados++; return "ok"; }
         if (resp.status === 401 && !tentouReautenticar) {
           tentouReautenticar = true;
           const renovou = await reautenticarSessao(g.casoId);
@@ -845,20 +851,45 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
           g.falhas++;
           pararGravacao({ descartar: true });
           feedback("video-status", "Sua sessão expirou durante a gravação. Entre novamente como médico(a) para continuar; suas notas e textos nesta página continuam preservados.", "error");
-          return;
+          return "parado";
         }
-        if (resp.status === 409) {  // concordância retirada ou sala fechada: para de gravar e não reenvia
+        if (resp.status === 409) {  // concordância retirada, reiniciada ou sala fechada: para de gravar e não reenvia
           g.ativa = false;
           const d = await resp.json().catch(() => ({}));
+          const detalhe = typeof d.detail === "string" ? d.detail : "A gravação parou.";
           pararGravacao({ descartar: true });
-          feedback("video-status", typeof d.detail === "string" ? d.detail : "A gravação parou.", "error");
-          return;
+          if (/reiniciada/i.test(detalhe)) {
+            feedback("video-status", "A gravação foi reiniciada após mudança na concordância. Retomando do início…");
+            if (salaAberta) consultarEstadoChamada();
+          } else {
+            feedback("video-status", detalhe, "error");
+          }
+          return "parado";
         }
-        if (resp.status < 500 && resp.status !== 429) { g.falhas++; return; }
+        if (resp.status < 500 && resp.status !== 429) { g.falhas++; return "erro_definitivo"; }
       } catch { /* rede instável: tenta de novo */ }
       await new Promise(r => setTimeout(r, 800 * (tentativa + 1)));
     }
     g.falhas++;
+    return "erro_rede";
+  }
+  async function enviarPedaco(g, falante, seq, blob) {
+    if (!g.ativa || !current || current.id !== g.casoId) return;
+    const t = g.trilhas[falante];
+    // Se o cabeçalho WebM (seq=0) falhou por oscilação de rede, reenvia antes de qualquer pedaço seguinte.
+    if (seq > 0 && t?.cabecalhoPendente) {
+      const rCab = await enviarUmPedaco(g, falante, 0, t.cabecalhoPendente);
+      if (rCab !== "ok") {
+        if (rCab === "erro_definitivo") t.cabecalhoPendente = null;
+        return;
+      }
+      t.cabecalhoPendente = null;
+      if (g.falhas > 0) g.falhas--;
+    }
+    const r = await enviarUmPedaco(g, falante, seq, blob);
+    if (seq === 0 && r === "erro_rede" && g.ativa && t) {
+      t.cabecalhoPendente = blob;
+    }
   }
   function iniciarGravacao() {
     if (grav || !current) return;
@@ -886,7 +917,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
             silencio = { osc, ganho };
           }
         } catch { silencio = null; }
-        const t = { destino, fontes: new Map(), silencio, seq: 0 };
+        const t = { destino, fontes: new Map(), silencio, seq: 0, cabecalhoPendente: null };
         t.rec = new MediaRecorder(destino.stream, tipo ? { mimeType: tipo } : undefined);
         t.rec.ondataavailable = e => {
           if (!e.data?.size || !g.ativa) return;
@@ -942,6 +973,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       await g.envios;
     }
     trilhas.forEach(t => {
+      t.cabecalhoPendente = null;
       t.fontes.forEach(e => { try { (e.fonte || e).disconnect(); } catch { /* já solta */ } });
       t.fontes.clear();
       try { t.silencio?.osc?.stop(); t.silencio?.osc?.disconnect(); t.silencio?.ganho?.disconnect(); } catch { /* já parado */ }
@@ -1111,7 +1143,7 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       if (g) gravacaoFinalizadaSala = true;
       if (g?.falhas) feedback("video-status", `${g.falhas} trecho(s) de áudio não chegaram ao servidor. A transcrição pode ter lacunas.`, "error");
       const r = await api(`/api/acolhe/${encodeURIComponent(casoId)}/consulta/encerrar`, { notas_medico: $("notas-medico").value.trim() });
-      video?.fechar?.({ silencioso: false, restaurarFoco: false, enviarBye: false, origem: "encerrar" });
+      video?.fechar?.({ silencioso: true, restaurarFoco: false, enviarBye: false, origem: "encerrar" });
       modoVideoAtivo = null;
       gravacaoFinalizadaSala = false;
       videoUI(false);
@@ -1278,11 +1310,14 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     if (saved?.quando && !Number.isNaN(new Date(saved.quando).getTime())) {
       const date = new Date(saved.quando); $("checkin-data").value = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); $("checkin-nota").value = saved.nota || "";
     }
-    if (item.rascunhos?.length) {
-      try { await openDraft(item.rascunhos[item.rascunhos.length - 1]); }
-      catch (error) { feedback("orient-mensagem", error.message, "error"); }
-    }
     await retomarConsulta(item);
+    if (item.rascunhos?.length) {
+      const ultimoRascunho = item.rascunhos[item.rascunhos.length - 1];
+      if (!draft || draft.id !== ultimoRascunho) {
+        try { await openDraft(ultimoRascunho); }
+        catch (error) { feedback("orient-mensagem", error.message, "error"); }
+      }
+    }
     controls();
   });
 };

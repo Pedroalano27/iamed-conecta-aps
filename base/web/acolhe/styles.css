@@ -992,7 +992,7 @@ dialog::backdrop { background: #202827aa; }
     content: attr(data-tip);
     position: absolute;
     left: 0;
-    top: calc(100% + .1rem);
+    top: 100%;
     width: max-content;
     max-width: min(22rem, 100%);
     z-index: 6;
@@ -1141,8 +1141,14 @@ dialog::backdrop { background: #202827aa; }
 }
 
 .vc-perm-help, .vc-alt-jitsi { margin: .5rem 0 .85rem; }
-.vc-perm-help summary, .vc-alt-jitsi summary { font-weight: 700; color: var(--brand); }
+.vc-perm-help summary, .vc-alt-jitsi summary {
+  font-weight: 700;
+  color: var(--brand);
+  min-height: 44px;
+  padding-block: .4rem;
+}
 .vc-alt-jitsi[hidden] { display: none; }
+#cuidado-video[data-em-chamada="true"] .vc-patient-intro { display: none; }
 
 .vc-consent-box {
   margin: .65rem 0 .25rem;

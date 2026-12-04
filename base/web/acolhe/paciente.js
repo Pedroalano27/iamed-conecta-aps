@@ -28,6 +28,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   // Chave de idempotência fica apenas em memória nesta página (nunca em storage, URL ou logs).
   let idempotencyAttempt = null;
   const chat = { msgs: [], sugestoes: [], perguntados: [], ativo: true, iniciado: false, pendente: false, confirmar: null };
+  let lastChatPessoaLabel = "";
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   // Voz neural pré-gerada para as frases FIXAS (perguntas e mensagens das regras): sem custo por uso,
   // funciona offline e nenhum dado do paciente vai para serviço de voz. Texto sem áudio usa a voz do navegador.
@@ -474,10 +475,11 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       }
       async function abrirBarreira() {
         const trigger = $("barreira-abrir");
+        const alterarBtn = $("barreira-alterar");
         trigger.disabled = true;
         trigger.setAttribute("aria-busy", "true");
         trigger.textContent = "Carregando opções…";
-        if ($("barreira-alterar")) $("barreira-alterar").hidden = true;
+        if (alterarBtn) alterarBtn.hidden = true;
         feedback("barreira-status", "");
         try {
           const motivos = await api("/api/acolhe/barreira/motivos");
@@ -485,7 +487,16 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
           syncBarreiraSelection();
           $("barreira-motivos").hidden = false; trigger.hidden = true;
           ($("barreira-opcoes").querySelector('button[aria-pressed="true"]') || $("barreira-opcoes").querySelector("button"))?.focus();
-        } catch (error) { feedback("barreira-status", error.message, "error"); trigger.disabled = false; }
+        } catch (error) {
+          feedback("barreira-status", error.message, "error");
+          trigger.disabled = false;
+          if (barreiraSalva && alterarBtn) {
+            alterarBtn.hidden = false;
+            alterarBtn.focus?.();
+          } else {
+            trigger.focus?.();
+          }
+        }
         finally {
           trigger.removeAttribute("aria-busy");
           trigger.textContent = "Não consigo ir à UBS";
@@ -514,9 +525,13 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
         if (!b) return;
         const motivoLabel = (b.textContent || "").trim();
         $("barreira-opcoes").querySelectorAll("button").forEach(x => { x.disabled = true; });
+        b.setAttribute?.("aria-busy", "true");
+        b.textContent = "Registrando…";
         feedback("barreira-status", "Registrando…");
         try {
           const r = await api(`/api/acolhe/${encodeURIComponent(result.id)}/barreira`, { motivo: b.dataset.barreira, quem: who() });
+          b.removeAttribute?.("aria-busy");
+          b.textContent = motivoLabel;
           spoken = r.mensagem_paciente;
           if (lead) lead.textContent = r.mensagem_paciente;
           $("barreira-motivos").hidden = true;
@@ -529,15 +544,26 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
             lead?.setAttribute("tabindex", "-1"); lead?.focus();
             speak(r.mensagem_paciente);
           }
-        } catch (error) { feedback("barreira-status", error.message, "error"); $("barreira-opcoes").querySelectorAll("button").forEach(x => { x.disabled = false; }); }
+        } catch (error) {
+          b.removeAttribute?.("aria-busy");
+          b.textContent = motivoLabel;
+          feedback("barreira-status", error.message, "error");
+          $("barreira-opcoes").querySelectorAll("button").forEach(x => { x.disabled = false; });
+          b.focus?.();
+        }
       };
     } catch (error) {
       if (error?.status === 409 || error?.status === 410) idempotencyAttempt = null;
       feedback("paciente-status", "");
       feedback("envio-status", "");
-      feedback("paciente-erro", error.message, "error");
-      $("paciente-erro").focus();
-      $("paciente-erro").scrollIntoView?.({ block: "nearest" });
+      if (error?.ligar_192) {
+        emergency(false);
+        feedback("paciente-erro", "Não foi possível salvar suas respostas agora porque a conexão recebeu muitos pedidos. Não espere pela unidade: ligue 192 agora.", "error");
+      } else {
+        feedback("paciente-erro", error.message, "error");
+        $("paciente-erro").focus();
+        $("paciente-erro").scrollIntoView?.({ block: "nearest" });
+      }
     }
     finally {
       pending = false;
@@ -571,6 +597,8 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     textosIdentificacao();
     updateModeIndicator();
     if (!$("passo-perguntas").hidden) updateQuestionHint();
+    const nextLabel = data.quem_preenche === "paciente" ? "Você" : "Você (ajudando)";
+    if (chat.msgs.length && lastChatPessoaLabel && lastChatPessoaLabel !== nextLabel) renderChat();
   }
   function changeMode(next) {
     if (pending || next === mode) return;
@@ -703,12 +731,18 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (data_.getFullYear() !== Number(a) || data_.getMonth() !== Number(mo) - 1 || data_.getDate() !== Number(d)) return "";
     return `${a}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   }
+  function normalizarDigitosCelular(valor) {
+    return String(valor || "")
+      .replace(/\D/g, "")
+      .replace(/^55(?=(?:0[1-9]|[1-9])\d{9,10}$)/, "")
+      .replace(/^0(?=[1-9]\d{9,10}$)/, "");
+  }
   function lerIdentificacao() {
     const nome = $("ident-nome").value.replace(/\s+/g, " ").trim();
     const nascBruto = $("ident-nascimento").value.trim();
     const nascimento = nascimentoISO(nascBruto);
     const celular = $("ident-celular").value.trim(), email = $("ident-email").value.trim();
-    const digitos = celular.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+    const digitos = normalizarDigitosCelular(celular);
     const sexo = marcado("sexo", SEXOS), canal = marcado("canal", CANAIS), quem = marcado("quem", QUEM);
     const sobreOutro = quem && quem !== "paciente";
     if (!quem) return { erro: "Diga quem está preenchendo.", campo: "ident-quem-paciente", erroId: "ident-quem-erro", grupo: QUEM.map(v => `ident-quem-${v}`) };
@@ -732,7 +766,9 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (!canal) return { erro: "Escolha por onde prefere que a equipe fale: WhatsApp ou e-mail.", campo: "ident-canal-whatsapp", erroId: "ident-canal-erro", grupo: CANAIS.map(v => `ident-canal-${v}`) };
     if (canal === "whatsapp" && !celular) return { erro: "Se preferir que a equipe fale pelo WhatsApp, informe o celular.", campo: "ident-celular", erroId: "ident-celular-erro" };
     if (canal === "email" && !email) return { erro: "Se preferir que a equipe fale por e-mail, informe o e-mail.", campo: "ident-email", erroId: "ident-email-erro" };
-    return { valor: { nome, nascimento, sexo, celular: celular || null, email: email || null, canal, quem_preenche: quem } };
+    const digitosSem55 = celular.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+    const celularEnvio = celular ? (digitos !== digitosSem55 ? formatarCelular(digitos) : celular) : null;
+    return { valor: { nome, nascimento, sexo, celular: celularEnvio, email: email || null, canal, quem_preenche: quem } };
   }
   function textosIdentificacao() {
     const quem = marcado("quem", QUEM) || data.quem_preenche;
@@ -790,8 +826,10 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   });
   function formatarCelular(valor) {
     const bruto = String(valor || "").trim();
-    if (!bruto || /[()]/.test(bruto)) return bruto;
-    const digitos = bruto.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+    if (!bruto) return bruto;
+    const digitosBrutos = bruto.replace(/\D/g, "");
+    const digitos = normalizarDigitosCelular(bruto);
+    if (/[()]/.test(bruto) && digitos === digitosBrutos) return bruto;
     if (digitos.length === 11) return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 7)}-${digitos.slice(7)}`;
     if (digitos.length === 10) return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 6)}-${digitos.slice(6)}`;
     return bruto;
@@ -901,10 +939,12 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       $("ajuda-ouvir").setAttribute?.("aria-pressed", "false");
       $("ajuda-ouvir").hidden = !ultimaAjudaFalada || (!window.speechSynthesis && !window.Audio);
       speak(ultimaAjudaFalada);
-    } catch {
+    } catch (error) {
       if (seq === ajudaSeq) {
         ajudaFalhou = true;
-        $("ajuda-texto").textContent = "Não consegui explicar agora. Se não tiver certeza, toque em Não sei.";
+        $("ajuda-texto").textContent = error?.status === 429 && error.message
+          ? `${error.message} Se não tiver certeza, toque em Não sei.`
+          : "Não consegui explicar agora. Se não tiver certeza, toque em Não sei.";
         if (duvida && !$("ajuda-duvida").value.trim()) $("ajuda-duvida").value = duvida;
       }
     } finally {
@@ -956,6 +996,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (speakingButton?.dataset?.ouvir != null) stopSpeech();
     const podeOuvir = Boolean(window.speechSynthesis || window.Audio);
     const pessoaLabel = data.quem_preenche === "paciente" ? "Você" : "Você (ajudando)";
+    lastChatPessoaLabel = pessoaLabel;
     $("conversa-log").innerHTML = chat.msgs.map((m, i) => `<div class="chat-msg ${m.papel === "pessoa" ? "chat-pessoa" : "chat-assistente"}"><p class="chat-quem">${m.papel === "pessoa" ? pessoaLabel : "Assistente da UBS"}</p><p>${esc(m.texto)}</p>${m.papel === "assistente" && podeOuvir ? `<button type="button" class="text-button chat-ouvir" data-ouvir="${i}" aria-pressed="false" aria-label="Ouvir fala do assistente">Ouvir</button>` : ""}</div>`).join("")
       + (chat.pendente ? '<p class="chat-digitando">O assistente está escrevendo…</p>' : "");
     $("conversa-log").scrollTop = $("conversa-log").scrollHeight || 0;
@@ -1073,7 +1114,13 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   });
   $("conversa-sugestoes").addEventListener("click", event => {
     const b = event.target.closest("[data-sugestao]");
-    if (b) { clearConversaErro(); enviarFala(chat.sugestoes[Number(b.dataset.sugestao)]); }
+    if (b) {
+      clearConversaErro();
+      const fromSuggestion = document.activeElement === b
+        || (typeof $("conversa-sugestoes")?.contains === "function" && $("conversa-sugestoes").contains(document.activeElement));
+      if (fromSuggestion) $("conversa-log")?.focus?.({ preventScroll: true });
+      enviarFala(chat.sugestoes[Number(b.dataset.sugestao)]);
+    }
   });
   $("conversa-log").addEventListener("click", event => {
     const b = event.target.closest("[data-ouvir]");

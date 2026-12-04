@@ -760,6 +760,10 @@
             : "Sala aberta. Aguardando o paciente entrar…",
           false
         );
+      } else if (motivo === "admissao") {
+        definirEstado("aguardando", "Conectando com o paciente…", false);
+      } else if (motivo === "paciente_saiu") {
+        definirEstado("aguardando", "O paciente saiu da chamada. Aguardando voltar…", false);
       } else {
         definirEstado("reconectando", "Reconectando com o paciente…", true);
       }
@@ -870,18 +874,19 @@
       if (opcoes.papel === "medico") {
         temRemotoConectado = false;
         ui.placeholder.hidden = false;
+        ui.unmuteBtn.hidden = true;
         try { ui.remoteVideo.srcObject = null; } catch { /* DOM mínimo */ }
         if (motivo === "reconectar") {
           await renegociarMedico("pedido_paciente");
         } else {
           renegociacoes = 0;
-          definirEstado("aguardando", "O paciente saiu da chamada. Aguardando voltar…", false);
           await enviarOfertaMedico("paciente_saiu");
         }
       } else {
         // Médico encerrou ou saiu da chamada.
         temRemotoConectado = false;
         ui.placeholder.hidden = false;
+        ui.unmuteBtn.hidden = true;
         try { ui.remoteVideo.srcObject = null; } catch { /* DOM mínimo */ }
         if (motivo === "encerrar" || motivo === "sala_encerrada" || motivo === "consulta_encerrada") {
           definirEstado("encerrado", "O médico encerrou a consulta por vídeo.", false);
@@ -1110,7 +1115,7 @@
             p.className = "vc-estado";
             p.setAttribute("role", "status");
             p.setAttribute("aria-live", "polite");
-            p.textContent = opts.origem === "sala_fechada" || opts.origem === "remoto"
+            p.textContent = opts.origem === "sala_fechada" || opts.origem === "remoto" || opts.origem === "encerrar"
               ? (ehPaciente ? "A consulta por vídeo foi encerrada pelo médico." : "A consulta por vídeo foi encerrada.")
               : "Você saiu da chamada de vídeo.";
             alvo.replaceChildren(p);
