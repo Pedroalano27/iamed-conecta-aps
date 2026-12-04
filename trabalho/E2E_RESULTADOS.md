@@ -55,3 +55,6 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 17:20 (R20) | Playwright, listagem local | 11f0ff6 + alterações locais | 13 listados, 0 executados | 2,02 s | R$ 0 | Chromium a confirmar na 8838 |
 | 04/12 17:20 (R20) | API em memória, IA falsa | 11f0ff6 + alterações locais | 3/3: SMTP 503, orientação aos 180 dias e registro pós-teleconsulta | 0,57 s | R$ 0 | nenhum bug |
 | 04/12 17:20 (R20) | Coletor de console, eventos simulados | 11f0ff6 + alterações locais | 5/5 grupos de eventos OK | 0,002 s | R$ 0 | nenhum bug |
+| 04/12 17:30 (R21) | Playwright, listagem local | 242b87a + alterações locais | 15 listados, 0 executados | 2,15 s | R$ 0 | interface aguarda a 8838 |
+| 04/12 17:30 (R21) | Playwright, cenário só de API | 242b87a + alterações locais | 1 selecionado, 0 executados | 1,88 s | R$ 0 | worker local bloqueado por spawn EPERM |
+| 04/12 17:30 (R21) | API direta na 8832, IA falsa | 242b87a + alterações locais | 2/2: isolamento do link e dados agregados do território | 0,10 s | R$ 0 | nenhum bug |

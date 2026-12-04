@@ -42,3 +42,10 @@
 - Bugs registrados: nenhum novo.
 - Testes do laço: pytest 379 aprovados em 35,99 s · contratos 5 OK · fluxos 12 grupos OK na 8832. O servidor próprio da 8832 foi encerrado.
 - Próximo na fila: conferir na 8838 os cenários de pós-teleconsulta e e-mail. Em seguida, cobrir os dados agregados da aba Diagnóstico do território. “Foi fácil?” aguarda a tela do paciente. V4 e TURN seguem na fila de ensaios externos.
+
+## Rodada 21 — 2026-12-04 17:30
+- Feito: o novo cenário abre o Diagnóstico do território usando o teclado, confere o aviso de dados sintéticos, a tabela de C5 e a exibição de “<5” para poucos casos. Verifica na resposta da API e na tela a ausência de identificadores do episódio e dos dados sintéticos cadastrados → base/web/acolhe/tests/e2e/specs/equipe.spec.js:123. O cenário de API usa dois pacientes da mesma UBS para conferir que cada link só lê o próprio episódio, que o check-in fica no caso certo e que a fila exige sessão de equipe → base/web/acolhe/tests/e2e/specs/equipe.spec.js:66.
+- Execuções: último relatório externo da 8838 (17h20, anterior à rodada) → 8 aprovados, 0 falhas e 4 pulados (54 s, R$ 0). Playwright → 15 testes listados (2,15 s). O runner local foi bloqueado por spawn EPERM ao criar o worker do teste só de API. O mesmo cenário e as verificações dos agregados passaram por chamadas diretas à 8832 (2/2, 0,10 s, R$ 0). A interação pelo teclado, a renderização e a captura do novo cenário aguardam o laço externo. Sem execução na 8835, no online ou da medição V4.
+- Bugs registrados: nenhum novo.
+- Testes do laço: pytest 379 aprovados em 36,93 s · 5 contratos OK · 12 grupos de fluxos OK na 8832. Servidor de teste encerrado e porta 8832 conferida.
+- Próximo na fila: conferir a próxima execução da 8838, incluindo pós-teleconsulta, e-mail e território. Iniciar as verificações automatizadas de acessibilidade. “Foi fácil?” e o bloco de custo de IA aguardam as telas correspondentes. V4 e TURN seguem pendentes de ensaio externo.
