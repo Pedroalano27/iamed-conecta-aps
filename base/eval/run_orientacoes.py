@@ -36,6 +36,26 @@ IDS_TESTE = [f"tc{numero:02}" for numero in range(5, 13)]
 CONJUNTOS = {"dev": IDS_DEV, "teste": IDS_TESTE, "todos": IDS_DEV + IDS_TESTE}
 
 
+def validar_consulta(tc: dict) -> None:
+    segmentos = tc.get("segmentos")
+    if not isinstance(segmentos, list) or not segmentos or any(
+        not isinstance(seg, dict)
+        or any(not isinstance(seg.get(campo), str) or not seg[campo].strip() for campo in ("id", "falante", "texto"))
+        for seg in segmentos
+    ):
+        raise ValueError(f"{tc['id']}: segmentos devem ter ID, falante e texto preenchidos.")
+    if len({seg["id"] for seg in segmentos}) != len(segmentos):
+        raise ValueError(f"{tc['id']}: segmentos têm IDs repetidos.")
+
+    gabarito = tc.get("gabarito_itens")
+    if not isinstance(gabarito, list) or any(
+        not isinstance(item, dict) or item.get("tipo") not in orientacoes.TIPOS
+        or not isinstance(item.get("conteudo"), str) or not item["conteudo"].strip()
+        for item in gabarito
+    ):
+        raise ValueError(f"{tc['id']}: gabarito_itens deve ser uma lista de itens com tipo válido e conteúdo preenchido.")
+
+
 def casa(gab: dict, item: dict) -> bool:
     return (gab["tipo"] == item["tipo"]
             and fuzz.token_set_ratio(_norm(gab["conteudo"]), _norm(item["texto_paciente"])) >= 70)
@@ -98,6 +118,11 @@ def main() -> int:
         tcs = [por_id[cid] for cid in CONJUNTOS[args.parte]]
     except (OSError, ValueError, KeyError, TypeError):
         parser.error("Informe um arquivo de consultas sintéticas com todos os IDs da parte selecionada, sem duplicatas.")
+    try:
+        for tc in tcs:
+            validar_consulta(tc)
+    except ValueError as erro:
+        parser.error(str(erro))
 
     ambiente = {"LLM_PROVIDER": "maritaca", "MARITACA_MODEL": MARITACA_MODELO_PADRAO,
                 "MARITACA_BASE_URL": MARITACA_URL_PADRAO, "LLM_RECORD": "0", "LLM_RECORD_ORIENTACOES": "0",
