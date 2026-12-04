@@ -17,3 +17,13 @@
 - Testes: as três regressões do ASR falharam antes da correção e passaram depois. Total de pytest 127 passed · contratos 5/5 OK · fluxos 10 grupos OK. Testes com dados sintéticos, IA e ASR simulados e carregamento de `.env` desabilitado. Auditoria de teste isolada e pasta temporária do pytest removida. Servidor de teste da porta 8780 encerrado. Áudio real, vídeo Jitsi e conferência visual ficaram fora da rodada.
 - Pedidos feitos ao outro / perguntas ao Godoy: nenhum. O arquivo de pedidos para o Codex estava vazio.
 - Próximo na fila: verificar requisições malformadas nas rotas públicas, começando por JSON inválido, campos grandes e Unicode.
+
+## Rodada 3 — 2026-12-04 00:04
+
+- Feito:
+  - JSON malformado e erros de campo devolviam mensagens técnicas e podiam repetir dados digitados → as três rotas públicas mantêm o HTTP 422 com `detail` em lista e passam a incluir `mensagem` em português, omitindo valores, chaves arbitrárias e contexto do erro → `base/app/entrada_publica.py:44`, `base/tests/test_entrada_publica.py:29`.
+  - Corpos e relatos muito longos chegavam ao processamento → a API conta os bytes durante a leitura, devolve HTTP 413 acima de 256 KiB e limita o relato da entrada a 12.000 caracteres com instrução de correção no 422 → `base/app/entrada_publica.py:33`, `base/app/main.py:107`, `base/tests/test_entrada_publica.py:48`.
+  - Unicode inválido podia virar HTTP 500 → a validação devolve HTTP 400 em português antes da triagem e da IA. O teste confirma que acentos e emoji válidos chegam intactos à extração → `base/app/entrada_publica.py:14`, `base/tests/test_entrada_publica.py:72`.
+- Testes: 11 regressões falharam antes das correções. Resultado final com pytest 139 passed · contratos 5/5 OK · fluxos 10 grupos OK. Envio HTTP em partes na porta 8780 também retornou 413 em português. Dados sintéticos, IA simulada e carregamento de `.env` desabilitado. Auditoria isolada, pasta temporária da rodada removida e servidor de teste encerrado. Áudio real, vídeo Jitsi e conferência visual ficaram fora da rodada.
+- Pedidos feitos ao outro / perguntas ao Godoy: pedi ao Antigravity para exibir a mensagem já disponível no campo `mensagem` do 422. Nenhuma pergunta ao Godoy.
+- Próximo na fila: atender o pedido do Antigravity, recebido às 00:08 após o início da rodada, de cobrir os handlers do link do paciente em `fluxos.cjs`. Depois, verificar limite de requisições por IP e cabeçalhos básicos.

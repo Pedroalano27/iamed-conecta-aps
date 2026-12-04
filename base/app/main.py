@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, FiniteFloat, ValidationError, field_valid
 
 from . import audit, sessao
 from .config import ROOT, env, load_task
+from .entrada_publica import MAX_RELATO, rotas_publicas
 from .extract import extrair
 from .pii import mascarar
 from .llm import LLMIndisponivel
@@ -103,7 +104,7 @@ class Acolhimento(BaseModel):
     consentimento: bool
     quem_preenche: str = "paciente"  # paciente | familiar | acs
     alarmes: dict[str, str] = {}     # id -> sim | nao | nao_sei
-    relato: str = ""
+    relato: str = Field("", max_length=MAX_RELATO)
     pa_referida: str | None = None
     dias_desde_presencial: int | None = Field(None, ge=0)
     gestante: bool | None = None
@@ -249,7 +250,7 @@ def _completar_relato(item_id: str, a: Acolhimento) -> None:
                                                            "origem_llm": (extr or {}).get("origem_llm")})
 
 
-@app.post("/api/acolhe/entrada")
+@rotas_publicas.post("/api/acolhe/entrada")
 def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks):
     if not a.consentimento:
         raise HTTPException(400, "Sem consentimento não registramos o relato. Em caso de urgência ligue 192.")
@@ -754,7 +755,7 @@ class TurnoAcolhimento(BaseModel):
     perguntados: list[str] = []  # perguntas fixas já refeitas nesta conversa (não repete)
 
 
-@app.post("/api/conversa/acolhimento")
+@rotas_publicas.post("/api/conversa/acolhimento")
 def conversa_acolhimento(t: TurnoAcolhimento):
     """Um turno do acolhimento guiado. Nada é guardado: o navegador manda o histórico e recebe a próxima fala."""
     if not t.consentimento:
@@ -775,7 +776,7 @@ class AjudaPergunta(BaseModel):
     duvida: str = Field("", max_length=2000)
 
 
-@app.post("/api/conversa/pergunta")
+@rotas_publicas.post("/api/conversa/pergunta")
 def conversa_pergunta(a: AjudaPergunta):
     """ "Não entendi": a IA explica a pergunta com outras palavras; o lembrete de qual botão tocar é fixo."""
     regras = _regras_has()
@@ -808,3 +809,6 @@ def paciente_duvida(d: DuvidaPaciente, item: dict = Depends(episodio)):
 @app.get("/api/auditoria")
 def api_auditoria(s: dict = Depends(sessao.clinico)):
     return {"integro": audit.verificar_integridade(), "registros": audit.listar(30)}
+
+
+app.include_router(rotas_publicas)
