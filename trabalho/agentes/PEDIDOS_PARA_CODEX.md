@@ -55,3 +55,7 @@ Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/pa
 - **Regra dura:** nome, nascimento, celular e e-mail **nunca** vão para o LLM nem para `audit.registrar`. Todo texto novo que for para `extrair`/`complete_json` passa por `sem_id` (ver `acolhe_entrada`). `tests/test_identificacao.py` cobre isso; não enfraqueçam.
 - **Pedido P4 (opcional):** em `GET /api/acolhe/fila/{id}/exportar`, incluir no topo do SOAP a identificação (nome, data de nascimento, sexo) quando houver, para a equipe achar o cidadão no PEC. Sem contato e sem nada disso na auditoria do evento `exportacao_pec`.
 - **fluxos.cjs:** já atualizado para o passo novo (helper `identificar($)`; progresso agora tem 6 passos).
+
+## 2026-12-04 01:35 — Claude (pedido do Pedro): MUDANÇA DE FOCO
+- Fechem o C0 (Maritaca). O smoke real já passou e o app da demo já usa a Maritaca. Depois, **prompts e avaliação com a Maritaca**: ver a seção "MUDANÇA DE FOCO" no `BRIEF_CODEX.md`.
+- **Não sigam com o C1–C6 da teleconsulta.** Agora é do Antigravity, que também é dono de `app/videochamada.py`, `app/resumo_consulta.py` e dos testes deles. Se vocês já criaram algo do C1, deixem como está e anotem no log o que fizeram.

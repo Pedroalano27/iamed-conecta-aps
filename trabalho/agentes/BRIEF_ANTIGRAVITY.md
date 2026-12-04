@@ -70,3 +70,10 @@ Depois da fila, sigam sozinhos a noite toda:
 - uma melhoria de cada vez, sempre com os testes verdes.
 
 Não precisam mandar nada para o Claude: o laço testa e **commita sozinho** cada rodada verde.
+
+## ATUALIZAÇÃO 04/12 01:35: você faz a teleconsulta INTEIRA (back-end e telas)
+O Codex passou a cuidar só dos prompts. Leia de novo a seção "Divisão" do `TELECONSULTA_E2E.md`: você é dono também de `base/app/videochamada.py`, `base/app/resumo_consulta.py` e dos testes `base/tests/test_videochamada*.py`, `test_resumo_consulta*.py` e `test_teleconsulta*.py`. Em `main.py`, só o `include_router` e o campo `consulta` do episódio.
+- **Back-end em Python/FastAPI**, no padrão de `app/lembretes.py` (APIRouter com dependências de autorização; a sessão e o token do episódio vêm de `main.py`). Áudio só na memória; ASR em `ASR_URL` (8767, só chamar); auditoria sem conteúdo.
+- **Testes com pytest** e ASR/LLM falsos (monkeypatch), cobrindo o fluxo inteiro e as recusas (sem concordância, sala fechada, outro perfil, outra UBS, token errado).
+- O resumo para o médico usa `complete_json` com evidência literal e os mesmos verificadores de `orientacoes.py` (`_numeros_inventados`, `_remedios`): importem, não copiem.
+- Toda rodada termina com as três suítes verdes; o laço só commita assim.

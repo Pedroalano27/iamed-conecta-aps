@@ -51,11 +51,36 @@ O Pedro tem crédito na Maritaca e vai passar a usar esse provedor. Ele cola a c
 - Documentem no `ESTADO_MVP` (variáveis, como trocar o provedor). **Não mudem o `LLM_PROVIDER` do `.env`**: quem troca é o Pedro.
 - Argumento para a banca (anotem no log): é um provedor brasileiro, o que ajuda a LGPD (dados tratados no país) e o português.
 
-## Depois do C0
-Sigam a ordem C1 → C6 do `TELECONSULTA_E2E.md`. Depois, sigam sozinhos a noite toda:
-- robustez do fluxo inteiro: paciente → fila → caso → teleconsulta → orientações → check-in → lembretes → painel;
-- segurança: limites, autorização, multi-UBS;
-- testes que faltam e mensagens de erro em português;
-- uma melhoria de cada vez, sempre com os testes verdes.
+## MUDANÇA DE FOCO (pedido do Pedro, 04/12 01:35): depois do C0, o Codex cuida dos PROMPTS
+O C0 está quase pronto: o smoke já passou com `S5-br-sp` e o `.env` do Pedro já usa `LLM_PROVIDER=maritaca`. Feche o C0 com os testes e **não faça o C1–C6 da teleconsulta**: o Antigravity assumiu essa parte, inclusive o back-end (ver `TELECONSULTA_E2E.md`).
+
+A sua missão a noite toda é **melhorar as respostas do modelo (Sabiá/Maritaca) mexendo nos prompts**, medindo antes e depois.
+
+**Prompts, na ordem de impacto para a banca:**
+1. `SISTEMA_ACOLHIMENTO` (`app/conversa.py`): a conversa guiada com o paciente. Perguntas curtas, uma por vez, linguagem de quem lê pouco, sem jargão, empática; encontrar o que o formulário não pegou; nunca diagnosticar, nem dar dose, nem tranquilizar diante de sinal de alarme.
+2. `SISTEMA` de `app/orientacoes.py`: as orientações pós-teleconsulta. Linguagem simples, fiel ao que o médico disse, sem inventar.
+3. `SISTEMA_PERGUNTA` e `SISTEMA_DUVIDA` (`app/conversa.py`): explicar uma pergunta do formulário e tirar dúvidas sobre a orientação aprovada.
+4. A extração (`instrucoes` em `configs/acolhe_has.yaml`) é **protegida**. Não editem. Proponham em `base/configs/propostas/acolhe_has_v5.yaml` (pasta nova), meçam lado a lado com `eval/run_eval.py` / `eval/run_triagem.py` e deixem o resultado para o Pedro decidir.
+5. O prompt do **resumo da consulta para o médico** (`app/resumo_consulta.py`) é do Antigravity até ele registrar no log que terminou o C4. Depois, vocês podem melhorá-lo.
+
+**Método (obrigatório):**
+- **Linha de base primeiro:** meçam o prompt atual com a Maritaca antes de mudar.
+- Ajustem só no conjunto **dev** e confirmem no **teste**: `run_orientacoes` já separa dev (tc01–tc04) e teste. Para a conversa, criem personas **novas** de dev em `eval/conversa_personas_dev.json` e usem as 30 atuais só como teste. Nunca ajustem olhando o teste.
+- **Travas de segurança.** Nenhuma versão nova pode piorar:
+  - subtriagem 0 e imediatos perdidos 0 na conversa;
+  - itens com número inventado 0 e itens de fala não profissional 0 nas orientações;
+  - os filtros da conversa (`_filtro`/bloqueios), que continuam iguais ou mais fortes.
+  
+  Se uma versão piora qualquer uma dessas, ela não entra.
+- Uma mudança de prompt por vez. Registrem em `trabalho/agentes/PROMPTS_RESULTADOS.md` uma tabela com: prompt, versão, o que mudou, métricas dev/teste, latência, tokens e custo estimado. Guardem também 2–3 exemplos de resposta antes/depois (dados sintéticos).
+- Mantenham os testes automáticos (mock) verdes. Se um teste fixa um texto exato do prompt, ajustem o teste com cuidado, sem tirar a verificação de segurança.
+
+**IA real liberada só para a Maritaca e só para avaliação** (exceção à regra 5):
+- `LLM_PROVIDER=maritaca` no ambiente do processo da avaliação; o `.env` já está assim. Nada de Gemini nem de outro provedor.
+- Orçamento da noite: **até R$ 150** no total. Somem os tokens de `usage` de cada resposta, com o preço da documentação, num contador em `PROMPTS_RESULTADOS.md`. Ao chegar a R$ 150, parem as chamadas reais e sigam só com testes.
+- `EVAL_INTERVALO` de pelo menos 0,5 s. Se receberem 429, esperem e continuem.
+- Não usem o app da porta 8765 (é a demo pública). Chamem as funções direto, como os `eval/run_*.py` fazem.
+
+**Sobra de tempo:** latência (prompt menor, `max_tokens`), robustez do JSON com o Sabiá e as mensagens de erro em português.
 
 Não precisam mandar nada para o Claude: o laço testa e **commita sozinho** cada rodada verde.

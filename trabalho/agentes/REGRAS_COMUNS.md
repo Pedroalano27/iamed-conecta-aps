@@ -19,7 +19,7 @@ Vocês dois trabalham **ao mesmo tempo, na mesma pasta**, em rodadas contínuas 
 **Dados**
 3. Apagar `base/data/cache/`, `base/data/audit.jsonl`, `base/data/demo_cache/` ou qualquer coisa em `trabalho/` que não seja seu.
 4. Usar dado real de paciente. Só dados inventados.
-5. Chamar LLM de verdade (Gemini, Claude etc.). Nos testes, usem `LLM_PROVIDER=mock`, monkeypatch ou o servidor de teste (`base/web/acolhe/tests/servidor.py`), que tem IA falsa. **Única exceção:** o Codex pode rodar `base/tools/smoke_maritaca.py` até 3 vezes por rodada (ver `BRIEF_CODEX.md`).
+5. Chamar LLM de verdade (Gemini, Claude etc.). Nos testes, usem `LLM_PROVIDER=mock`, monkeypatch ou o servidor de teste (`base/web/acolhe/tests/servidor.py`), que tem IA falsa. **Exceções:** o Codex pode rodar `base/tools/smoke_maritaca.py` e as avaliações de prompt com a **Maritaca**, até R$ 150 na noite (ver `BRIEF_CODEX.md`). O Antigravity continua sem IA real.
 
 **Regras clínicas** (só o João Pedro/Godoy, de Medicina, muda)
 6. Não mexam em nenhum destes:
@@ -47,7 +47,7 @@ Vocês dois trabalham **ao mesmo tempo, na mesma pasta**, em rodadas contínuas 
 | Quem | É dono de (pode editar) |
 |---|---|
 | **Codex** | `base/app/**` (menos as regras clínicas da regra 6), `base/tests/**`, `base/web/acolhe/tests/**`, `base/eval/**`, `base/tools/**`, `ml/**/*.py` |
-| **Antigravity** | `base/web/acolhe/*.html`, `base/web/acolhe/styles.css`, `base/web/acolhe/*.js` (app, paciente, cuidado, teleconsulta, jitsi) |
+| **Antigravity** | `base/web/acolhe/*.html`, `base/web/acolhe/styles.css`, `base/web/acolhe/*.js` (app, paciente, cuidado, teleconsulta, jitsi, videochamada). **Desde 04/12 01:35:** também `base/app/videochamada.py`, `base/app/resumo_consulta.py`, `base/tests/test_videochamada*.py`, `test_resumo_consulta*.py`, `test_teleconsulta*.py` e, em `main.py`, só o `include_router` e o campo `consulta` do episódio |
 
 - Precisa de mudança no arquivo do outro? Escreva o pedido em `trabalho/agentes/PEDIDOS_PARA_CODEX.md` ou `trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md` (data, o quê, por quê, onde) e siga com outra coisa. No começo de cada rodada, leia os pedidos para você e atenda primeiro.
 - **IDs de elemento, `data-*` e nomes de função** usados pelo JS ou pelos testes (`fluxos.cjs`, `contratos.py`) **não podem ser renomeados nem removidos**. Podem ser acrescentados.

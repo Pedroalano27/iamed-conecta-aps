@@ -45,6 +45,13 @@ Todas as rotas `/api/acolhe/{id}/...` são **só para o perfil médico** e para 
 As rotas atuais `/transcrever` e `/orientacoes` continuam funcionando. Não removam.
 
 ## Divisão
+> **ATUALIZAÇÃO 04/12 01:35 (pedido do Pedro):** o Codex passou a cuidar só dos prompts. **O Antigravity faz C1–C6 e A1–A5**, ou seja, o back-end e as telas da teleconsulta. Para isso, ele é dono também de:
+> - `base/app/videochamada.py` (router novo com sinalização, concordância, áudio, encerrar e status);
+> - `base/app/resumo_consulta.py`;
+> - `base/tests/test_videochamada*.py`, `base/tests/test_resumo_consulta*.py` e `base/tests/test_teleconsulta*.py`.
+>
+> Em `base/app/main.py` ele só pode acrescentar o `include_router` do router novo e o campo `consulta` em `GET /api/paciente/episodio`, no padrão de `lembretes.rotas(...)`. O Codex não mexe nessas linhas. As orientações do paciente reaproveitam `orientacoes.gerar` **sem mudar** `orientacoes.py`, que é do Codex (prompts); se precisar mudar algo lá, façam um pedido. Para o C6, os roteiros e o passo a passo ficam em `VALIDACAO_TELECONSULTA.md`.
+
 ### Codex (back-end, testes, ml)
 - **C0. Maritaca AI** (primeiro; é pequeno): ver `BRIEF_CODEX.md`.
 - **C1. Sinalização e configuração ICE:** fila de sinais em memória por sala; limites de tamanho e de quantidade; a sala fechada recusa sinais; sinais apagados ao encerrar.
@@ -92,6 +99,8 @@ As rotas atuais `/transcrever` e `/orientacoes` continuam funcionando. Não remo
 - Pedidos ao Codex vão em `PEDIDOS_PARA_CODEX.md`. Os IDs e funções que os testes usam continuam valendo; acrescentem, não renomeiem.
 
 ## Ordem sugerida
-Codex: C0 → C1 → C2 → C3 → C4 → C5 → C6. Antigravity: A1 → A2 → A3 → A4 → A5.
+Antigravity: C1 → C2 → A1 → A2 → C3 → A3 → C4 → A4 → A5 → C5 → C6 (back-end e tela de cada parte juntos). Codex: C0 e depois os prompts (ver `BRIEF_CODEX.md`).
 
 Enquanto a rota do outro não existe, usem o contrato acima: o front pode tratar 404 com uma mensagem honesta, e o back tem os testes. Quando terminarem a fila, **sigam sozinhos a noite toda**: procurem defeitos e melhorias no fluxo inteiro (acesso, acessibilidade, robustez, segurança, clareza para a banca) e ataquem, uma de cada vez, com os testes verdes. Não precisam esperar ninguém.
+
+> Se o Codex já tiver começado algo do C1 na rodada 11, que estava em andamento na troca, aproveite o que existir e continue daí.

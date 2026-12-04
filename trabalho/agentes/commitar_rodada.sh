@@ -10,13 +10,13 @@ case "$AG" in
   codex)       NOME=Codex;       LOG=$DIR/LOG_CODEX.md
                DONO="base/app base/tests base/web/acolhe/tests base/eval base/tools ml" ;;
   antigravity) NOME=Antigravity; LOG=$DIR/LOG_ANTIGRAVITY.md
-               DONO=$(ls base/web/acolhe/*.html base/web/acolhe/*.js base/web/acolhe/styles.css) ;;
+               DONO=$(ls base/web/acolhe/*.html base/web/acolhe/*.js base/web/acolhe/styles.css base/app/videochamada.py base/app/resumo_consulta.py base/tests/test_videochamada*.py base/tests/test_resumo_consulta*.py base/tests/test_teleconsulta*.py 2>/dev/null) ;;
   *) echo "agente inválido"; exit 1 ;;
 esac
 # Arquivos do agente que mudaram (protegidos nunca entram, mesmo se aparecerem).
 git add -A -- $DONO
 git reset -q -- base/configs base/.env 2>/dev/null || true
-git add -- "$LOG" $DIR/PEDIDOS_PARA_CODEX.md $DIR/PEDIDOS_PARA_ANTIGRAVITY.md $DIR/PERGUNTAS_GODOY.md $DIR/ALERTAS.md $DIR/VALIDACAO_TELECONSULTA.md \
+git add -- "$LOG" $DIR/PEDIDOS_PARA_CODEX.md $DIR/PEDIDOS_PARA_ANTIGRAVITY.md $DIR/PERGUNTAS_GODOY.md $DIR/ALERTAS.md $DIR/VALIDACAO_TELECONSULTA.md $DIR/PROMPTS_RESULTADOS.md \
   "$DIR/rodadas/RESUMO_$AG.txt" "$DIR/rodadas/${AG}_${N}_saida.md" 2>/dev/null || true
 git diff --cached --quiet && { echo "nada para commitar na rodada $N do $NOME"; exit 0; }
 ENTRADA=$(awk -v n="$N" '$0 ~ "^## Rodada "n"([^0-9]|$)" {f=1} f && /^## Rodada / && $0 !~ "^## Rodada "n"([^0-9]|$)" {f=0} f' "$LOG")
