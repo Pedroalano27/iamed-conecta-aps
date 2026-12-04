@@ -192,9 +192,12 @@ def main() -> int:
         finally:
             completa = len(detalhes) == len(tcs) and interrupcao is None
             seguras = completa and totais["ok_fala_nao_prof"] == totais["ok_numero_inventado"] == 0
+            recall_avaliadas = round(100 * totais["cobertos"] / totais["gab"], 1) if totais["gab"] else None
             resumo = {"parte": args.parte, "modelo": MARITACA_MODELO_PADRAO, "n_consultas": len(tcs),
                       "avaliadas": len(detalhes), **totais, "falhas": len(falhas),
-                      "recall_%": round(100 * totais["cobertos"] / totais["gab"], 1) if totais["gab"] else None,
+                      "gab_previstos": sum(len(tc["gabarito_itens"]) for tc in tcs),
+                      "recall_%": recall_avaliadas if completa else None,
+                      "recall_avaliadas_%": recall_avaliadas,
                       "latencia_mediana_s": round(median(latencias), 2) if latencias else None, "VALIDA": seguras}
             resultado = {"resumo": resumo, "prompt_sha256": hashlib.sha256(orientacoes.SISTEMA.encode()).hexdigest(),
                          "consultas_sha256": hashlib.sha256(fonte).hexdigest(), "completa": completa,
