@@ -54,3 +54,12 @@
 - Ambiente: o pytest usou uma pasta temporária exclusiva com a permissão padrão do Windows aplicada apenas aos diretórios temporários daquele processo. A pasta foi removida ao fim.
 - Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada. Os pedidos de teste da teleconsulta já estavam atendidos.
 - Próximo na fila: medir quanto do tempo do painel sob carga vem da cópia dos casos e da leitura e verificação da auditoria.
+
+## Rodada 11 — 2026-12-04 05:40
+
+- Feito: a latência do painel sob carga ainda estava agregada → acrescentei `--detalhar-painel` ao ensaio misto para medir as etapas do servidor. Com 1.000 casos iniciais em duas UBS, 60 novos acolhimentos em até oito envios simultâneos terminaram em 20,381 s. As 18 leituras de fila e as 12 de painel passaram sem erros, com os totais finais de 630 e 430 casos e a auditoria íntegra → `base/tools/carga.py:67`, `base/tools/carga.py:388`.
+- Feito: faltava registrar a contribuição de cada etapa → documentei p50/p95 de 541/2.257 ms para cópia, 453/2.026 ms para leitura e filtro da auditoria e 104/151 ms para releitura e verificação dos hashes. O painel completo no servidor teve p50/p95 de 3.376/4.672 ms. O p95 é o máximo observado de 12 leituras e os tempos de espera pelo bloqueio e de processamento ainda não foram medidos separadamente → `trabalho/entregas/ESCALABILIDADE.md:53`.
+- Testes: pytest 306 passed · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado. A carga instrumentada e o modo padrão com 12 acolhimentos passaram com zero erros. Usei SQLite temporário, dados sintéticos e IA simulada nos ensaios. Capacidade sustentada, conferência visual e áudio real não testados.
+- Ambiente: o pytest usou uma pasta exclusiva com a permissão padrão do Windows aplicada aos diretórios temporários do processo de teste. A pasta foi removida ao fim.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada. Os pedidos registrados para a Escala já estavam atendidos.
+- Próximo na fila: separar o tempo de espera pelo bloqueio do tempo de cópia e de filtragem para orientar a próxima otimização do painel.

@@ -50,6 +50,19 @@ Depois da medição, um envio extra para cada UBS pelo mesmo IP recebeu HTTP 429
 
 A vazão de 230,8 acolhimentos/min extrapola a janela medida. Um primeiro ensaio com a mesma carga levou 19,804 s e também terminou sem erros. O volume pequeno de leituras limita a interpretação dos percentis. Capacidade sustentada, filas com históricos longos, latência de rede externa e demanda simultânea de vídeo, ASR e NER seguem como **não medidas**.
 
+### Etapas do painel sob carga
+
+Às 05:44 BRT de 04/12/2026, o ensaio instrumentado na mesma configuração criou 60 acolhimentos em 20,381 s e registrou 18 leituras de fila e 12 de painel, todas sem erros. A conferência final nos painéis confirmou 630 e 430 casos, com auditoria íntegra. Reproduzir em `base` com `.venv/Scripts/python.exe -B tools/carga.py --carga-mista --acolhimentos 60 --concorrencia 8 --detalhar-painel`.
+
+| Tempo no servidor nas 12 leituras do painel | p50 | p95 |
+| --- | ---: | ---: |
+| Cópia dos casos da UBS | 541 ms | 2.257 ms |
+| Leitura e filtro dos registros da auditoria por UBS | 453 ms | 2.026 ms |
+| Segunda leitura da auditoria e verificação da cadeia de hashes | 104 ms | 151 ms |
+| Requisição inteira no servidor | 3.376 ms | 4.672 ms |
+
+A cópia e o filtro incluíram a espera por acesso ao estado compartilhado. O ensaio mediu o tempo decorrido dessas etapas, incluindo contenção e escalonamento entre threads. Os percentis foram calculados por etapa e não podem ser somados. Com 12 leituras, o p95 corresponde ao máximo observado. A separação entre espera pelo bloqueio e tempo de processamento de cada etapa segue como **não medida**.
+
 ## Custo marginal da IA
 
 O ensaio com S5-br-sp registrou **R$ 0,017 por acolhimento** e **R$ 0,013 por teleconsulta** para os dois rascunhos, com transcrição local. Para 300 pessoas que façam um acolhimento e um check-in de rotina no mês, a projeção é de **R$ 5,10 por UBS/mês** em chamadas de acolhimento. O check-in de rotina usa regras locais. Hospedagem, energia, tempo da equipe e uso do tira-dúvidas seguem como **não medidos**. [Medição de tokens](medicoes/custo_2026-12-04.json) · [Tarifa da Maritaca](https://docs.maritaca.ai/en/precos) · [Cenários do piloto](IMPLANTACAO_PILOTO_CUSTOS.md#2-custo-da-ia-por-paciente-e-por-ubs).
