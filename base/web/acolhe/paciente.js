@@ -37,7 +37,13 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   function clearSpeakingButton(btn = speakingButton) {
     if (!btn) return;
     btn.setAttribute?.("aria-pressed", "false");
-    if (btn.dataset?.playLabel && btn.id !== "ouvir-pergunta") btn.textContent = btn.dataset.playLabel;
+    if (btn.id === "ouvir-pergunta") {
+      btn.setAttribute?.("aria-label", "Ouvir a pergunta");
+      btn.setAttribute?.("title", "Ouvir a pergunta");
+    } else {
+      if (btn.dataset?.ouvir != null) btn.setAttribute?.("aria-label", "Ouvir fala do assistente");
+      if (btn.dataset?.playLabel) btn.textContent = btn.dataset.playLabel;
+    }
     if (speakingButton === btn) speakingButton = null;
   }
   function stopSpeech() {
@@ -62,7 +68,11 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (btn) {
       speakingButton = btn;
       btn.setAttribute?.("aria-pressed", "true");
-      if (btn.id !== "ouvir-pergunta") {
+      if (btn.id === "ouvir-pergunta") {
+        btn.setAttribute?.("aria-label", "Parar leitura da pergunta");
+        btn.setAttribute?.("title", "Parar leitura da pergunta");
+      } else {
+        if (btn.dataset?.ouvir != null) btn.setAttribute?.("aria-label", "Parar fala do assistente");
         if (btn.dataset && !btn.dataset.playLabel) btn.dataset.playLabel = playLabel || btn.textContent || "Ouvir";
         btn.textContent = stopLabel;
       }
@@ -161,7 +171,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     $("fatos-lista").innerHTML = facts.map((fact, i) => {
       const isAlarm = questions.some(([id]) => id === fact.campo);
       const hint = isAlarm ? ' placeholder="Ex.: Sim, Não ou Não sei"' : "";
-      return `<article class="fact-card" data-fact="${i}"><h3>${esc(fact.rotulo)}</h3><p>${esc(valueText(fact.valor))}</p>${fact.status === "incerto" ? '<p class="warning">A informação ficou incerta. Confira com atenção.</p>' : ""}<div class="fact-actions"><button type="button" data-action="confirmar" aria-pressed="false">Confirmar</button><button type="button" class="secondary" data-action="corrigir" aria-pressed="false">Corrigir</button><button type="button" class="secondary" data-action="nao_sei" aria-pressed="false">Não sei</button><button type="button" class="secondary" data-action="pendente" aria-pressed="false">Deixar pendente</button></div><form data-correction hidden novalidate><label for="correcao-${i}">Como deve ficar esta informação?</label>${isAlarm ? '<p class="small muted">Escreva Sim, Não ou Não sei.</p>' : ""}<input id="correcao-${i}" required maxlength="500"${hint} aria-describedby="fato-status-${i}"><button type="submit">Salvar correção</button><button type="button" data-cancel class="text-button">Cancelar correção</button></form><p id="fato-status-${i}" data-fact-status class="feedback" role="status" aria-live="polite"></p></article>`;
+      return `<article class="fact-card" data-fact="${i}"><h3>${esc(fact.rotulo)}</h3><p>${esc(valueText(fact.valor))}</p>${fact.status === "incerto" ? '<p class="warning">A informação ficou incerta. Confira com atenção.</p>' : ""}<div class="fact-actions"><button type="button" data-action="confirmar" aria-pressed="false">Confirmar</button><button type="button" class="secondary" data-action="corrigir" aria-pressed="false" aria-expanded="false">Corrigir</button><button type="button" class="secondary" data-action="nao_sei" aria-pressed="false">Não sei</button><button type="button" class="secondary" data-action="pendente" aria-pressed="false">Deixar pendente</button></div><form data-correction hidden novalidate><label for="correcao-${i}">Como deve ficar esta informação?</label>${isAlarm ? '<p class="small muted">Escreva Sim, Não ou Não sei.</p>' : ""}<input id="correcao-${i}" required maxlength="500"${hint} aria-describedby="fato-status-${i}"><button type="submit">Salvar correção</button><button type="button" data-cancel class="text-button">Cancelar correção</button></form><p id="fato-status-${i}" data-fact-status class="feedback" role="status" aria-live="polite"></p></article>`;
     }).join("") || '<p>Não há outros pontos para confirmar agora. A equipe vai conferir suas respostas com você.</p>';
     const gaps = result.lacunas || [];
     const list = $("lacunas-paciente");
@@ -187,6 +197,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       value = options[normalized] || value;
     }
     input?.removeAttribute("aria-invalid");
+    let priorityRaised = false;
     card.dataset.pending = "true";
     card.querySelectorAll("button").forEach(b => { b.disabled = true; });
     status.className = "feedback";
@@ -202,7 +213,9 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
         if (valEl) valEl.textContent = valueText(value);
       }
       card.querySelector("[data-correction]").hidden = true;
+      card.querySelector('[data-action="corrigir"]')?.setAttribute?.("aria-expanded", "false");
       if (response.subiu_prioridade) {
+        priorityRaised = true;
         feedback("paciente-erro", "A equipe recebeu a mudança e vai olhar o seu caso mais rápido.", "caution");
         const lead = document.querySelector("#resposta-conteudo .lead");
         if (lead && response.mensagem_paciente) lead.textContent = response.mensagem_paciente;
@@ -210,7 +223,11 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
         else $("paciente-erro").focus();
       }
     } catch (error) { status.className = "feedback error"; status.textContent = error.message; }
-    finally { delete card.dataset.pending; card.querySelectorAll("button").forEach(b => { b.disabled = false; }); }
+    finally {
+      delete card.dataset.pending;
+      card.querySelectorAll("button").forEach(b => { b.disabled = false; });
+      if (!priorityRaised) card.querySelector(`[data-action="${action}"]`)?.focus?.();
+    }
   }
   $("fatos-lista").addEventListener("input", event => {
     const card = event.target.closest?.("[data-fact]");
@@ -228,12 +245,14 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       const status = card.querySelector("[data-fact-status]");
       if (status && status.className === "feedback error") { status.className = "feedback"; status.textContent = ""; }
       card.querySelector("[data-correction]").hidden = true;
+      card.querySelector('[data-action="corrigir"]')?.setAttribute?.("aria-expanded", "false");
       card.querySelector('[data-action="corrigir"]')?.focus();
     }
     if (!button) return;
     if (button.dataset.action === "corrigir") {
       card.querySelector("input")?.removeAttribute("aria-invalid");
       card.querySelector("[data-correction]").hidden = false;
+      button.setAttribute?.("aria-expanded", "true");
       card.querySelector("input").focus();
       return;
     }
@@ -523,6 +542,13 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (opening && currentStep !== "autor") $("autor-titulo")?.focus();
   };
   $("fechar-modos").onclick = () => { showModes(false); $("trocar-modo").focus(); };
+  $("modos-persistentes").addEventListener("keydown", event => {
+    if (event.key === "Escape" && !$("modos-persistentes").hidden && currentStep !== "autor") {
+      event.preventDefault();
+      showModes(false);
+      $("trocar-modo").focus();
+    }
+  });
   const voiceMode = modeButtons.find(button => button.dataset.modo === "voz");
   if (!Speech) {
     voiceMode.disabled = true;
@@ -700,11 +726,24 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     const formatado = formatarNascimento(el.value);
     if (formatado !== el.value) el.value = formatado;
   });
+  function formatarCelular(valor) {
+    const bruto = String(valor || "").trim();
+    if (!bruto || /[()]/.test(bruto)) return bruto;
+    const digitos = bruto.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+    if (digitos.length === 11) return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 7)}-${digitos.slice(7)}`;
+    if (digitos.length === 10) return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 6)}-${digitos.slice(6)}`;
+    return bruto;
+  }
   $("ident-celular").addEventListener("input", () => {
     clearIdentErrors();
     const temCel = !!$("ident-celular").value.trim(), temEmail = !!$("ident-email").value.trim();
     if (temCel && !temEmail) marcarCanal("whatsapp");
     else if (!temCel && temEmail && marcado("canal", CANAIS) === "whatsapp") marcarCanal("email");
+  });
+  $("ident-celular").addEventListener("blur", () => {
+    const el = $("ident-celular");
+    const formatado = formatarCelular(el.value);
+    if (formatado !== el.value) el.value = formatado;
   });
   $("ident-email").addEventListener("input", () => {
     clearIdentErrors();
@@ -820,6 +859,12 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   };
   $("ajuda-ouvir").onclick = () => { if (ultimaAjudaFalada) speak(ultimaAjudaFalada, true, $("ajuda-ouvir"), "Parar áudio", "Ouvir explicação"); };
   $("ajuda-fechar").onclick = () => fecharAjuda(true);
+  $("ajuda-pergunta").addEventListener("keydown", event => {
+    if (event.key === "Escape" && !$("ajuda-pergunta").hidden) {
+      event.preventDefault();
+      fecharAjuda(true);
+    }
+  });
   $("ajuda-duvida").addEventListener("input", clearAjudaErro);
   $("ajuda-form").addEventListener("submit", event => {
     event.preventDefault();
@@ -846,6 +891,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (conversaErroVazio) { conversaErroVazio = false; feedback("conversa-status", ""); }
   }
   function renderChat() {
+    if (speakingButton?.dataset?.ouvir != null) speakingButton = null;
     const podeOuvir = Boolean(window.speechSynthesis || window.Audio);
     $("conversa-log").innerHTML = chat.msgs.map((m, i) => `<div class="chat-msg ${m.papel === "pessoa" ? "chat-pessoa" : "chat-assistente"}"><p class="chat-quem">${m.papel === "pessoa" ? "Você" : "Assistente da UBS"}</p><p>${esc(m.texto)}</p>${m.papel === "assistente" && podeOuvir ? `<button type="button" class="text-button chat-ouvir" data-ouvir="${i}" aria-pressed="false" aria-label="Ouvir fala do assistente">Ouvir</button>` : ""}</div>`).join("")
       + (chat.pendente ? '<p class="chat-digitando">O assistente está escrevendo…</p>' : "");
@@ -878,6 +924,12 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     $("relato-dica").textContent = mensagem;
     $("relato").focus();
   }
+  function shouldFocusChatInput() {
+    const active = document.activeElement;
+    if (!active || active === document.body || active === document.documentElement) return true;
+    if (active === $("relato-titulo") || active === $("conversa-texto") || active === $("conversa-enviar")) return true;
+    return Boolean(typeof $("conversa-bloco")?.contains === "function" && $("conversa-bloco").contains(active));
+  }
   async function turno() {
     if (chat.pendente || !chat.ativo || submitted) return;
     chat.pendente = true; chat.sugestoes = []; renderSugestoes(); renderChat(); travarConversa(true);
@@ -895,7 +947,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       conversaErroVazio = false;
       feedback("conversa-status", r.pronto ? "Quando quiser, toque em \"Enviar para a equipe\". Você ainda pode contar mais." : "");
       speak(r.resposta);
-      $("conversa-texto").focus();
+      if (shouldFocusChatInput()) $("conversa-texto").focus();
     } catch (error) {
       chat.pendente = false; renderChat();
       modoLivre(`${error.message || "O assistente está indisponível agora."} Escreva do seu jeito; o que você já contou está aqui.`);
@@ -981,19 +1033,28 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   };
   updateModeIndicator();
   async function load() {
-    $("iniciar-perguntas").disabled = true;
+    const startBtn = $("iniciar-perguntas");
+    startBtn.disabled = true;
+    startBtn.setAttribute("aria-busy", "true");
+    startBtn.textContent = "Carregando perguntas…";
     try {
       const response = await api("/api/acolhe/perguntas");
       questions = response.perguntas ? response.perguntas.map(p => [p.id, p.texto, p.nivel])
         : Object.entries(response.alarmes || {}).map(([id, texto]) => [id, texto, "imediato"]);
       if (!questions.length) throw new Error("Perguntas indisponíveis. Use o atendimento humano ou tente novamente.");
       alarmMessage = response.mensagem_alarme || alarmMessage;
-      $("iniciar-perguntas").disabled = false;
+      startBtn.disabled = false;
     } catch (error) {
       feedback("paciente-erro", error.message, "error");
-      const retry = document.createElement("button"); retry.type = "button"; retry.textContent = "Tentar carregar perguntas";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "secondary retry-inline";
+      retry.textContent = "Tentar carregar perguntas";
       retry.onclick = () => { retry.remove(); feedback("paciente-erro", ""); load(); };
       $("paciente-erro").append(retry);
+    } finally {
+      startBtn.removeAttribute("aria-busy");
+      startBtn.textContent = "Continuar";
     }
   }
   await load();

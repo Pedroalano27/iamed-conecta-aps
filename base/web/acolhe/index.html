@@ -33,11 +33,12 @@
     <section class="demo-panel" aria-labelledby="demo-titulo">
       <h2 id="demo-titulo">Área de teste: casos de demonstração</h2>
       <p>Carregue quatro exemplos com dados inventados para revisar na fila da equipe (um deles pode seguir para consulta por vídeo). Se você é paciente, toque em <strong>Sou paciente</strong> acima.</p>
+      <p id="demo-ubs-nota" class="small muted" hidden></p>
       <div class="demo-actions">
         <button id="carregar-demo" class="secondary" type="button">Carregar demo</button>
         <a id="demo-ir-fila" class="button" href="fila.html" hidden>Abrir fila da equipe</a>
       </div>
-      <p id="demo-mensagem" class="feedback" role="status" aria-live="polite"></p>
+      <p id="demo-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p>
       <ul id="demo-resultados" class="compact-list demo-results"></ul>
     </section>
   </main>

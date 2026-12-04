@@ -115,6 +115,7 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       return;
     }
     loading = true;
+    let hadError = false;
     const botao = $("painel-atualizar");
     const conteudo = $("painel-conteudo");
     botao.hidden = false;
@@ -143,6 +144,7 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       }
       feedback("painel-mensagem", total ? (manual ? "Indicadores atualizados." : "") : (manual ? "Indicadores atualizados. Ainda não há acolhimentos nesta unidade." : ""));
     } catch (error) {
+      hadError = true;
       if (!loadedOnce) {
         if (conteudo) conteudo.hidden = true;
         if ($("painel-estado")) {
@@ -160,6 +162,7 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       botao.removeAttribute("aria-busy");
       if (conteudo) conteudo.removeAttribute("aria-busy");
       botao.textContent = "Atualizar agora";
+      if (manual && !hadError && !botao.hidden) botao.focus?.();
     }
   }
 

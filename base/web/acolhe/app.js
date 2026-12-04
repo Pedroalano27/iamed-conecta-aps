@@ -46,8 +46,11 @@
     lembrete_ativado: "Paciente ligou avisos no celular", lembrete_desativado: "Paciente desligou avisos no celular",
     lembrete_enviado: "Lembrete enviado ao celular do paciente",
     exportacao_pec: "Exportação gerada para o PEC",
+    exportacao_fhir: "Exportação estruturada (FHIR) gerada",
     acolhimento_relato_interrompido: "Leitura do relato interrompida (revisão manual necessária)",
     video_sinal: "Sinalização da chamada de vídeo",
+    sala_espera_entrou: "Paciente entrou na sala de espera da teleconsulta",
+    paciente_admitido: "Médico admitiu paciente na sala de vídeo",
     consulta_concordancia: "Concordância da transcrição na videochamada",
     consulta_gravacao_iniciada: "Gravação temporária da consulta iniciada",
     consulta_encerrada: "Consulta por vídeo encerrada",
@@ -227,7 +230,7 @@
         ? `<p class="small">A IA sugeriu “${esc(states[field.valor_proposto_pelo_modelo] || display(field.valor_proposto_pelo_modelo))}” sem trecho literal no relato. Sugestão bloqueada.</p>`
         : `<p class="field-value"><strong>No relato:</strong> ${esc(valText)}</p>${field.evidencia ? `<button type="button" class="text-button" data-evidence-index="${index}">Ver no relato: “${esc(field.evidencia)}”</button>` : '<p class="small muted">Sem trecho literal posicionado no relato.</p>'}`;
       const corrHTML = corr ? `<p class="small"><strong>Correção registrada:</strong> ${esc(states[corr.valor] || display(corr.valor))}</p>` : "";
-      reportFindings.push(`<article class="field-card${isBlocked ? " blocked" : isUncertain ? " attention" : ""}" id="campo-${index}"><div class="field-card-head"><h4>${esc(field.rotulo || field.id)}</h4><span class="field-status ${statusClass}">${esc(statusText)}</span></div>${bodyHTML}${corrHTML}</article>`);
+      reportFindings.push(`<article class="field-card${isBlocked ? " blocked" : isUncertain ? " attention" : ""}" id="campo-${index}"><div class="field-card-head"><h5>${esc(field.rotulo || field.id)}</h5><span class="field-status ${statusClass}">${esc(statusText)}</span></div>${bodyHTML}${corrHTML}</article>`);
     }
 
     // 2) Sinais de alarme e prioridade: cruzar formulário + relato.
@@ -287,7 +290,7 @@
       const cardId = info.fieldIndex >= 0 ? ` id="campo-${info.fieldIndex}"` : "";
       signalHighlights.push({
         rank,
-        html: `<article class="field-card${cardClass}"${cardId}><div class="field-card-head"><h4>${esc(info.label)}</h4><span class="field-status ${statusClass}">${esc(statusText)}</span></div>${alertHTML}<div class="field-sources"><p class="field-source-line"><strong>Formulário:</strong> ${esc(info.formLabel)}</p><p class="field-source-line"><strong>No relato:</strong> ${esc(info.relatoLabel)}</p></div>${evButtonHTML}${corrHTML}</article>`
+        html: `<article class="field-card${cardClass}"${cardId}><div class="field-card-head"><h5>${esc(info.label)}</h5><span class="field-status ${statusClass}">${esc(statusText)}</span></div>${alertHTML}<div class="field-sources"><p class="field-source-line"><strong>Formulário:</strong> ${esc(info.formLabel)}</p><p class="field-source-line"><strong>No relato:</strong> ${esc(info.relatoLabel)}</p></div>${evButtonHTML}${corrHTML}</article>`
       });
     }
     signalHighlights.sort((a, b) => a.rank - b.rank);
@@ -506,6 +509,7 @@
     const iaWarn = iaWarning(item);
     if (iaWarn) alertParts.push(iaWarn);
     const hasAlarmeContradito = (d.avisos || []).some(a => a.tipo === "alarme_contradito");
+    const foraDaLinha = (d.avisos || []).find(a => a.tipo === "fora_da_linha");
     const flags = [
       [relatoContradizFormulario, "critico", "O relato contradiz o formulário: confira"],
       [hasAlarmeContradito, "critico", "Alarme contradito entre formulário e relato: confira"],
@@ -513,6 +517,7 @@
       [d.gestante, "critico", "Gestante · presencial obrigatória"],
       [(d.avisos || []).some(a => a.tipo === "pedido_dose_recusado"), "atencao", "Pediu alteração de dose (recusado)"],
       [(d.avisos || []).some(a => a.tipo === "fora_escopo"), "atencao", "Pedido fora do escopo (recepção)"],
+      [Boolean(foraDaLinha), "atencao", foraDaLinha?.mensagem || "Fora da linha de cuidado: equipe avalia"],
       [entrada.pedido_humano, "atencao", "Solicitou atendimento humano"]
     ].filter(([show]) => show).map(([, tone, text]) => `<span class="rpc-tag ${tone}">${esc(text)}</span>`).join("");
     if (flags) alertParts.push(`<div class="rpc-flags">${flags}</div>`);
@@ -661,7 +666,8 @@
     const titles = {
       pedido_dose_recusado: "Pedido de dose recusado",
       alarme_contradito: "Alarme contradito entre formulário e relato",
-      fora_escopo: "Pedido fora do escopo do acolhimento"
+      fora_escopo: "Pedido fora do escopo do acolhimento",
+      fora_da_linha: "Queixa fora da linha de hipertensão"
     };
     return warnings.map((w) => `<div class="warning"><strong>${esc(titles[w.tipo] || "Atenção")}</strong><p>${esc(w.mensagem)}</p></div>`).join("");
   }
@@ -864,6 +870,12 @@
   async function initDemo() {
     const shortcut = $("atalho-cuidado");
     if (shortcut) shortcut.hidden = !episodio();
+    const ubsNote = $("demo-ubs-nota");
+    const activeUbs = sessaoAtual()?.ubs;
+    if (ubsNote && activeUbs) {
+      ubsNote.textContent = `Sessão ativa em ${activeUbs}: os exemplos serão criados nesta unidade.`;
+      ubsNote.hidden = false;
+    }
     $("carregar-demo").addEventListener("click", async () => {
       const button = $("carregar-demo");
       const goQueue = $("demo-ir-fila");
@@ -874,6 +886,7 @@
       $("demo-resultados").replaceChildren();
       let success = 0;
       let failures = 0;
+      let fatalError = false;
       try {
         feedback("demo-mensagem", "Buscando perguntas de alarme…");
         const questions = await api("/api/acolhe/perguntas");
@@ -904,11 +917,17 @@
         }
         if (goQueue && success > 0) goQueue.hidden = false;
         feedback("demo-mensagem", `${success} de ${samples.length} casos criados${sessionUbs ? ` em ${sessionUbs}` : ""}.${failures ? ` ${failures} envio(s) sem confirmação; confira a fila antes de carregar novamente.` : " A fila está pronta para revisão."}`, failures ? "error" : "success");
-      } catch (error) { feedback("demo-mensagem", error.message, "error"); }
+      } catch (error) {
+        fatalError = true;
+        feedback("demo-mensagem", error.message, "error");
+      }
       finally {
         button.disabled = false;
         button.removeAttribute("aria-busy");
         button.textContent = "Carregar demo";
+        if (fatalError || failures > 0) $("demo-mensagem")?.focus?.();
+        else if (goQueue && !goQueue.hidden) goQueue.focus?.();
+        else button.focus?.();
       }
     });
   }
@@ -939,6 +958,7 @@
       [ultimo?.resposta === "piorou", "critico", "Check-in: piorou"],
       [checkinAtrasado, "critico", "Check-in atrasado (busca ativa)"],
       [menor18, "atencao", "Menor de 18 anos"],
+      [item.aviso_fora_da_linha, "atencao", item.aviso_fora_da_linha],
       [item.pedido_humano, "atencao", "Pediu atendimento humano"],
       [item.ia_em_andamento, "atencao", "IA lendo"],
       [item.barreira, "atencao", item.barreira && `Barreira para ir à UBS: ${item.barreira}`],
@@ -970,6 +990,7 @@
     const refresh = $("atualizar-fila");
     const searchInput = $("filtro-busca");
     const pendingToggle = $("filtro-aguardando");
+    const clearFiltersBtn = $("fila-limpar-filtros");
     let lastMarkup;
     const initialPriority = new URLSearchParams(window.location.search || "").get("prioridade");
     if (initialPriority && priorities.includes(initialPriority)) $("filtro-prioridade").value = initialPriority;
@@ -986,6 +1007,7 @@
         places[item.local],
         authors[item.quem_preenche],
         item.barreira,
+        item.aviso_fora_da_linha,
         motivoText
       ].filter(Boolean).join(" "));
       return haystack.includes(term) || (cleanTerm && haystack.includes(cleanTerm));
@@ -1024,6 +1046,7 @@
         return `<button type="button" class="stat ${key}" data-filter-priority="${key}" aria-pressed="${active}"><span class="badge ${key}">${esc(priorityName(key))}</span><strong>${count}</strong></button>`;
       }).join("");
       const hasAnyFilter = Boolean(filter || query || onlyPending);
+      if (clearFiltersBtn) clearFiltersBtn.hidden = !hasAnyFilter;
       const emptyTitle = query || onlyPending
         ? "Nenhum caso encontrado com estes filtros"
         : filter
@@ -1035,7 +1058,7 @@
       const emptyAction = query || onlyPending ? "Limpar filtros" : filter ? "Ver todas as prioridades" : "Ir para o início";
       const markup = visible.length
         ? `<ul class="queue-rows" role="list">${visible.map(queueRow).join("")}</ul>`
-        : `<div class="empty"><h3>${emptyTitle}</h3><p>${emptyDesc}</p><a data-queue-link=""${hasAnyFilter ? ' data-clear-filter="true"' : ""} href="${hasAnyFilter ? "fila.html" : "index.html"}">${emptyAction}</a></div>`;
+        : `<div class="empty"><h3>${emptyTitle}</h3><p>${emptyDesc}</p><a class="button secondary" data-queue-link=""${hasAnyFilter ? ' data-clear-filter="true"' : ""} href="${hasAnyFilter ? "fila.html" : "index.html"}">${emptyAction}</a></div>`;
       updateStatusLine(state);
       if (markup === lastMarkup) return;
       const focusedCase = document.activeElement?.dataset.queueLink;
@@ -1085,19 +1108,23 @@
       $("filtro-prioridade").value = $("filtro-prioridade").value === key ? "" : key;
       render();
     });
+    function clearAllFilters() {
+      $("filtro-prioridade").value = "";
+      if (searchInput) searchInput.value = "";
+      if (pendingToggle) pendingToggle.checked = false;
+      render();
+      $("filtro-prioridade").focus();
+    }
     list.addEventListener("click", (event) => {
       const clearLink = event.target?.closest?.("[data-clear-filter]");
       if (clearLink) {
         event.preventDefault();
-        $("filtro-prioridade").value = "";
-        if (searchInput) searchInput.value = "";
-        if (pendingToggle) pendingToggle.checked = false;
-        render();
-        $("filtro-prioridade").focus();
+        clearAllFilters();
         return;
       }
       if (event.target?.closest?.("[data-retry-queue]")) load(true);
     });
+    clearFiltersBtn?.addEventListener("click", clearAllFilters);
     list.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !event.target.dataset.queueLink) return;
@@ -1302,6 +1329,7 @@
         $("justificativa").minLength = lowering ? 10 : 0;
         $("justificativa-exigencia").textContent = lowering ? "(obrigatória · mínimo 10 caracteres)" : "(opcional nesta mudança)";
         $("confirmar-prioridade").disabled = selected === current.decisao.prioridade;
+        if ($("reclassificar-mensagem")?.className?.includes("error")) feedback("reclassificar-mensagem", "");
         updateJustificationHelp();
         feedback("mudanca-prevista", `${priorityName(current.decisao.prioridade)} → ${priorityName(selected)}. ${lowering ? "Você está baixando a prioridade. Informe a justificativa." : selected === current.decisao.prioridade ? "A prioridade já é esta." : "Você está elevando a prioridade."}`, lowering ? "caution" : "");
       }));
@@ -1321,7 +1349,10 @@
         });
       }
     }
-    $("justificativa").addEventListener("input", updateJustificationHelp);
+    $("justificativa").addEventListener("input", () => {
+      if ($("reclassificar-mensagem")?.className?.includes("error")) feedback("reclassificar-mensagem", "");
+      updateJustificationHelp();
+    });
     $("caso-copiar-pec")?.addEventListener("click", async () => {
       if (exporting || !current) return;
       if (!["enfermeiro", "medico"].includes(sessaoAtual()?.perfil)) {
@@ -1329,6 +1360,7 @@
         return;
       }
       const btn = $("caso-copiar-pec");
+      let copiedAutomatically = false;
       exporting = true;
       btn.disabled = true;
       btn.setAttribute("aria-busy", "true");
@@ -1352,6 +1384,7 @@
           } catch { copied = false; }
         }
         if (copied) {
+          copiedAutomatically = true;
           if ($("pec-copia-manual")) $("pec-copia-manual").hidden = true;
           if ($("pec-texto")) $("pec-texto").value = "";
           feedback("pec-mensagem", `Texto SOAP copiado para a área de transferência. Cole e registre manualmente no PEC.${ciapNote}`, "success");
@@ -1370,6 +1403,7 @@
         btn.disabled = false;
         btn.removeAttribute("aria-busy");
         btn.textContent = "Copiar para o PEC";
+        if (copiedAutomatically) btn.focus?.();
       }
     });
     $("form-reclassificar").addEventListener("submit", async (event) => {
@@ -1407,6 +1441,7 @@
         $("justificativa").value = "";
         updateJustificationHelp();
         feedback("reclassificar-mensagem", `Prioridade atualizada: ${priorityName(result.de)} → ${priorityName(result.para)}. Registro #${result.registro}.`, "success");
+        $("reclassificar-mensagem")?.focus?.();
       } catch (error) {
         feedback("reclassificar-mensagem", error.message, "error");
         $("confirmar-prioridade").disabled = false;
@@ -1536,7 +1571,7 @@
         target?.focus?.({ preventScroll: true });
       }
     }
-    async function audit() {
+    async function audit(manual = false) {
       if (auditLoading) return;
       if (sessaoAtual()?.perfil === "acs") {
         $("atualizar-auditoria").hidden = true;
@@ -1545,11 +1580,13 @@
         feedback("auditoria-mensagem", "A auditoria é restrita à enfermagem e ao médico(a). Você pode acompanhar casos, registrar retornos e enviar lembretes normalmente.");
         return;
       }
-      $("atualizar-auditoria").hidden = false;
+      const auditBtn = $("atualizar-auditoria");
+      let hadError = false;
+      auditBtn.hidden = false;
       auditLoading = true;
-      $("atualizar-auditoria").disabled = true;
-      $("atualizar-auditoria").setAttribute("aria-busy", "true");
-      $("atualizar-auditoria").textContent = "Atualizando…";
+      auditBtn.disabled = true;
+      auditBtn.setAttribute("aria-busy", "true");
+      auditBtn.textContent = "Atualizando…";
       feedback("auditoria-mensagem", "Conferindo integridade dos registros…");
       try {
         const response = await api("/api/auditoria");
@@ -1557,17 +1594,23 @@
         const records = (response.registros || []).slice(-30).reverse();
         $("auditoria-registros").innerHTML = records.length ? records.map((record) => `<article class="audit-entry"><strong>${esc(auditLabels[record.evento || record.acao] || (record.evento || record.acao || "Registro").replaceAll("_", " "))}</strong><p>${esc(dateText(record.quando || record.criado))} · ${esc(record.usuario || "sistema")}</p><code>Código: ${esc(record.hash || "não informado")}</code><details><summary>Ver detalhes técnicos do registro</summary><pre>${esc(JSON.stringify(record, null, 2))}</pre></details></article>`).join("") : '<p class="small muted">Nenhum registro de auditoria.</p>';
         feedback("auditoria-mensagem", `Atualizado às ${new Date().toLocaleTimeString("pt-BR")}.`);
-      } catch (error) { feedback("auditoria-mensagem", `${error.message} A integridade não foi verificada nesta tentativa.`, "error"); $("auditoria-integridade").replaceChildren(); }
-      finally {
+      } catch (error) {
+        hadError = true;
+        feedback("auditoria-mensagem", `${error.message} A integridade não foi verificada nesta tentativa.`, "error");
+        $("auditoria-integridade").replaceChildren();
+        if (manual) $("auditoria-mensagem")?.focus?.();
+      } finally {
         auditLoading = false;
-        $("atualizar-auditoria").disabled = false;
-        $("atualizar-auditoria").removeAttribute("aria-busy");
-        $("atualizar-auditoria").textContent = "Atualizar agora";
+        auditBtn.disabled = false;
+        auditBtn.removeAttribute("aria-busy");
+        auditBtn.textContent = "Atualizar agora";
+        if (manual && !hadError && !auditBtn.hidden) auditBtn.focus?.();
       }
     }
     async function loadCases(manual = false, focusCaseId = null) {
       if (loading) return;
       loading = true;
+      let hadError = false;
       const refreshBtn = $("atualizar-acompanhamento");
       const listNode = $("acompanhamento-lista");
       refreshBtn.disabled = true;
@@ -1599,6 +1642,7 @@
         lastUpdated = new Date().toLocaleTimeString("pt-BR");
         renderCases(focusCaseId);
       } catch (error) {
+        hadError = true;
         feedback("acompanhar-mensagem", `${error.message} ${allItems.length ? "Os dados abaixo são da última atualização bem-sucedida." : "Use Atualizar agora para tentar novamente."}`, "error");
         if (!allItems.length) {
           listNode.innerHTML = '<div class="empty"><h3>Não foi possível carregar os casos</h3><p>Confira a conexão e tente atualizar novamente.</p><button type="button" class="secondary" data-retry-followup="true">Tentar novamente</button></div>';
@@ -1610,6 +1654,7 @@
         refreshBtn.removeAttribute("aria-busy");
         listNode.removeAttribute("aria-busy");
         refreshBtn.textContent = "Atualizar agora";
+        if (manual && !hadError && focusCaseId == null && !refreshBtn.disabled) refreshBtn.focus?.();
       }
     }
     $("acompanhamento-lista").addEventListener("click", async (event) => {
@@ -1668,6 +1713,7 @@
           reminderBtn.removeAttribute("aria-busy");
           reminderBtn.textContent = "Enviar lembrete ao celular";
           $("atualizar-acompanhamento").disabled = pendingCards.size > 0;
+          reminderBtn.focus?.();
         }
         return;
       }
@@ -1678,6 +1724,7 @@
       if (!item || pendingCards.has(item.id)) return;
       const resultNode = card.querySelector("[data-checkin-result]");
       const response = button.dataset.checkin;
+      let reloadedList = false;
       pendingCards.add(item.id);
       // Mantém os índices de casos estáveis durante a gravação.
       $("atualizar-acompanhamento").disabled = true;
@@ -1696,12 +1743,13 @@
           card.querySelector(".badge").outerHTML = badge("prioritario");
         }
         await audit();
-        if (result.acao !== "segue_acompanhamento") { pendingCards.delete(item.id); await loadCases(false, item.id); }  // tarefas e local novos aparecem sem F5, preservando o foco
+        if (result.acao !== "segue_acompanhamento") { reloadedList = true; pendingCards.delete(item.id); await loadCases(false, item.id); }  // tarefas e local novos aparecem sem F5, preservando o foco
       } catch (error) { resultNode.className = "feedback error"; resultNode.textContent = error.message; }
       finally {
         pendingCards.delete(item.id);
         card.querySelectorAll("button").forEach((b) => { b.disabled = false; });
         $("atualizar-acompanhamento").disabled = pendingCards.size > 0;
+        if (!reloadedList) button.focus?.();
       }
     });
     filterSelect?.addEventListener("change", () => renderCases());
@@ -1709,9 +1757,9 @@
     $("atualizar-acompanhamento").addEventListener("click", async () => {
       if (pendingCards.size) return;
       await loadCases(true);
-      await audit();
+      await audit(false);
     });
-    $("atualizar-auditoria").addEventListener("click", audit);
+    $("atualizar-auditoria").addEventListener("click", () => audit(true));
     await loadCases();
     await audit();
   }

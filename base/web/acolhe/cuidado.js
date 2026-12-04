@@ -102,7 +102,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     clearTimeout(salaPollTimer);
     salaPollTimer = null;
   }
-  function mostrarPosConsulta(texto, chegou = false) {
+  function mostrarPosConsulta(texto, chegou = false, focar = false) {
     const box = $("cuidado-pos-consulta");
     const p = $("cuidado-pos-consulta-texto");
     if (!box || !p) return;
@@ -115,6 +115,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     p.textContent = texto;
     box.className = `vc-pos-consulta${chegou ? " is-arrived" : ""}`;
     box.hidden = false;
+    if (focar) box.focus?.({ preventScroll: true });
   }
   function atualizarBotaoEntrar() {
     const btn = $("video-entrar");
@@ -187,7 +188,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
             if (ep.estado === "orientacao_disponivel" && ep.orientacao) {
               await carregar(false);
             } else {
-              mostrarPosConsulta(MSG_POS_CONSULTA, false);
+              mostrarPosConsulta(MSG_POS_CONSULTA, false, true);
               esperarOrientacao();
             }
             return;
@@ -400,7 +401,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
             pararPollSala();
             $("cuidado-video").hidden = true;
             aguardandoPosConsulta = true;
-            mostrarPosConsulta(MSG_POS_CONSULTA, false);
+            mostrarPosConsulta(MSG_POS_CONSULTA, false, true);
             esperarOrientacao();
           } else if (origem === "local") {
             feedback("video-status", "Você saiu da consulta. Pode entrar de novo pelo botão acima.");
@@ -505,6 +506,10 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       if (piorou || r.ligar_192) {
         sala = null;
         pararPollSala();
+        clearTimeout(orientTimer);
+        orientTimer = null;
+        aguardandoPosConsulta = false;
+        mostrarPosConsulta("");
         atualizarConsultaUI(null);
         $("cuidado-video").hidden = true;
         sairVideo({ enviarBye: modoVideo === "webrtc" });

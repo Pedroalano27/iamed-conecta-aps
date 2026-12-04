@@ -826,6 +826,13 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       conectarFontes(g);
       Object.values(g.trilhas).forEach(t => t.rec.start(PEDACO_MS));
     } catch (error) {
+      g.ativa = false;
+      Object.values(g.trilhas).forEach(t => {
+        try { if (t.rec && t.rec.state !== "inactive") { t.rec.ondataavailable = null; t.rec.stop(); } } catch { /* já parado */ }
+        t.fontes?.forEach(e => { try { (e.fonte || e).disconnect(); } catch { /* já solta */ } });
+        t.fontes?.clear?.();
+        try { t.silencio?.osc?.stop(); t.silencio?.osc?.disconnect(); t.silencio?.ganho?.disconnect(); } catch { /* já parado */ }
+      });
       feedback("video-status", "Não foi possível iniciar a gravação. A chamada segue; use as notas manuais.", "error");
       return;
     }
@@ -851,11 +858,14 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
       g.ativa = false;
       trilhas.forEach(t => { t.rec.ondataavailable = null; if (t.rec.state !== "inactive") t.rec.stop(); });
     } else {
-      // O último pedaço chega antes do evento "stop"; depois disso a fila de envio já contém tudo.
+      // O último pedaço chega antes do evento "stop"; timeout defensivo evita travar se o navegador não emitir onstop.
       await Promise.all(trilhas.map(t => new Promise(res => {
         if (t.rec.state === "inactive") return res();
-        t.rec.onstop = () => res();
-        try { t.rec.stop(); } catch { res(); }
+        let feito = false;
+        const concluir = () => { if (feito) return; feito = true; clearTimeout(limite); res(); };
+        const limite = setTimeout(concluir, 3000);
+        t.rec.onstop = concluir;
+        try { t.rec.stop(); } catch { concluir(); }
       })));
       await g.envios;
     }

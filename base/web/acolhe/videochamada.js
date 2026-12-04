@@ -487,6 +487,7 @@
     let pollTimer = null;
     let reconexaoTimer = null;
     let emPoll = false;
+    let falhasPollRede = 0;
     let estadoAtual = "conectando";
     let ofertaAtualId = null;
     let contadorOferta = 0;
@@ -689,6 +690,7 @@
         if (ice === "connected" || ice === "completed" || conn === "connected") {
           clearTimeout(reconexaoTimer);
           reconexaoTimer = null;
+          renegociacoes = 0;
           temRemotoConectado = true;
           ui.placeholder.hidden = true;
           definirEstado(
@@ -925,6 +927,17 @@
       try {
         const res = await opcoes.api(`${rotas.ler}?desde=${ultimoSeq}`);
         if (encerrada) return;
+        const recuperouRede = falhasPollRede >= 3;
+        falhasPollRede = 0;
+        if (recuperouRede && estadoAtual === "reconectando") {
+          definirEstado(
+            temRemotoConectado ? "conectado" : "aguardando",
+            temRemotoConectado
+              ? (ehPaciente ? "Conexão restabelecida com o médico(a)." : "Conexão restabelecida com o paciente.")
+              : `Conexão restabelecida. Aguardando o ${outroNome}…`,
+            false
+          );
+        }
         if (typeof res?.ultimo === "number" && res.ultimo > ultimoSeq) {
           ultimoSeq = res.ultimo;
         }
@@ -934,6 +947,7 @@
       } catch (erro) {
         if (encerrada) return;
         if (erro?.status === 409) {
+          falhasPollRede = 0;
           if (ehPaciente && /admitir/i.test(erro?.message || "")) {
             definirEstado("aguardando", "Aguardando o médico admitir você na consulta…", false);
             return;
@@ -948,10 +962,15 @@
           controle._encerrarInterno({ origem: "erro", enviarBye: false, silencioso: false, restaurarFoco: false });
           return;
         }
+        falhasPollRede += 1;
+        if (falhasPollRede >= 3) {
+          definirEstado("reconectando", "Sem conexão com o servidor. Tentando voltar…", true);
+        }
       } finally {
         emPoll = false;
         if (!encerrada) {
-          pollTimer = setTimeout(pollSinais, pollMs);
+          const esperaMs = falhasPollRede > 0 ? Math.min(pollMs * (falhasPollRede + 1), 4000) : pollMs;
+          pollTimer = setTimeout(pollSinais, esperaMs);
         }
       }
     }

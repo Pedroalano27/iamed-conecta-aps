@@ -245,7 +245,7 @@
     dica.style.margin = "0 0 0.75rem";
     dica.style.color = "#202827";
     dica.textContent = ehPaciente
-      ? "Toque no botão abaixo para tentar abrir em outra janela. Se não abrir, a equipe da UBS fala com você por telefone."
+      ? "Toque no botão abaixo para tentar abrir em outra janela. Se não abrir, fale com a UBS para combinar o atendimento por telefone."
       : "Você também pode tentar abrir a sala em outra aba (em ambiente local, pode ser preciso aceitar o aviso de segurança do servidor).";
 
     const link = document.createElement("a");
@@ -316,7 +316,7 @@
       if (opts.silencioso) {
         atual.container.replaceChildren();
       } else {
-        statusFinal = criarStatus("Sala de vídeo encerrada.");
+        statusFinal = criarStatus(atual.ehPaciente ? "A consulta por vídeo terminou." : "Sala de vídeo encerrada.");
         atual.container.replaceChildren(statusFinal);
       }
     }
@@ -432,13 +432,14 @@
       sala,
       urlSala,
       elementoOrigem,
+      ehPaciente,
       jaSaiu: false
     };
 
     const notificarSaida = (origem) => {
       if (sessao.jaSaiu) return;
       sessao.jaSaiu = true;
-      status.textContent = "Você saiu da sala de vídeo.";
+      status.textContent = ehPaciente ? "Você saiu da consulta por vídeo." : "Você saiu da sala de vídeo.";
       emitir(opcoes, "saiu", { sala, urlSala, origem });
     };
 
@@ -533,7 +534,7 @@
 
       api.addEventListener("videoConferenceJoined", (participante) => {
         if (sessaoAtiva !== sessao) return;
-        status.textContent = `Conectado à sala de vídeo como ${nomeExibicao}.`;
+        status.textContent = ehPaciente ? "Você entrou na consulta por vídeo." : `Conectado à sala de vídeo como ${nomeExibicao}.`;
         emitir(opcoes, "entrou", { sala, urlSala, nomeExibicao, participante });
       });
 
@@ -567,7 +568,7 @@
       api.addEventListener("errorOccurred", (evento) => {
         if (sessaoAtiva !== sessao) return;
         const mensagem = ehPaciente
-          ? "O vídeo parou de funcionar. Se continuar assim, a equipe da UBS fala com você por telefone."
+          ? "O vídeo parou de funcionar. Se continuar assim, fale com a UBS para combinar o atendimento por telefone."
           : "Ocorreu um erro na sala de vídeo. Se o problema continuar, faça o contato por telefone.";
         status.textContent = mensagem;
         emitir(opcoes, "erro", { motivo: "jitsi", mensagem, sala, urlSala, detalhe: evento });
