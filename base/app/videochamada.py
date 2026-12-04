@@ -1,12 +1,14 @@
-"""Videochamada WebRTC 1:1 (sinalização HTTP, ICE e concordância de transcrição).
+"""Videochamada WebRTC 1:1 (sinalização HTTP, ICE, concordância, áudio em memória e encerramento).
 
 Princípios de segurança e privacidade:
-- Sinalização WebRTC (offer, answer, ice, bye) fica APENAS em memória, por sala aberta,
-  com limites de tamanho (32 KB por sinal) e de quantidade, e é apagada quando a sala fecha.
-- Sala fechada recusa envio e leitura de sinais (HTTP 409).
+- Sinalização WebRTC (offer, answer, ice, bye) e pedaços de áudio ficam APENAS em memória, por sala aberta,
+  com limites de tamanho e de quantidade, e são apagados ao encerrar ou revogar concordância.
+- Sala fechada recusa sinais, áudio e encerramento (HTTP 409).
+- Áudio só é aceito com concordância explícita dos dois participantes (HTTP 409 caso contrário)
+  e é descartado logo após a transcrição local em `ASR_URL` (127.0.0.1:8767).
 - Rotas `/api/acolhe/{id}/...` exigem sessão do perfil médico na mesma UBS do caso.
 - Rotas `/api/paciente/...` exigem o token do episódio (`X-Episodio`) e nunca expõem
-  transcrição, resumo médico, notas nem rascunhos.
+  transcrição, resumo médico, notas, rascunhos não aprovados nem erros internos.
 - Auditoria registra apenas metadados, SEM SDP, SEM candidatos ICE, SEM áudio e SEM texto.
 """
 from __future__ import annotations
@@ -16,23 +18,40 @@ from copy import deepcopy
 import json
 from threading import RLock
 from typing import Any, Callable, Literal
+import urllib.error
+import urllib.request
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from pydantic import BaseModel, Field, StrictBool, ValidationError
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, FiniteFloat, StrictBool, ValidationError
 from pydantic_core import from_json
 
-from . import audit, sessao
+from . import audit, resumo_consulta, sessao
+from . import identificacao as _ident
 from .config import env
+from .llm import LLMIndisponivel
+from .orientacoes import Rascunhos
 
 STUN_PADRAO = "stun:stun.l.google.com:19302"
+ASR_URL_PADRAO = "http://127.0.0.1:8767"
 MAX_SINAL_BYTES = 32 * 1024
 MAX_CORPO_SINAL_BYTES = 64 * 1024
 MAX_SINAIS_SALA = 200
+MAX_PEDACO_AUDIO_BYTES = 2 * 1024 * 1024
+MAX_AUDIO_CONSULTA_BYTES = 60 * 1024 * 1024
+MAX_PEDACOS_TRILHA = 1200
+MAX_NOTAS_ENCERRAR = 10_000
+MAX_RESUMO_TEXTO = 20_000
 TIPOS_SINAL_AUDITADOS = frozenset({"offer", "answer", "bye"})
 
 _TRAVA = RLock()
 _SINAIS: dict[str, dict[str, Any]] = {}  # item_id -> {"sala": str, "seq": int, "sinais": list[dict]}
-_AUDIOS: dict[str, dict[str, Any]] = {}  # reservado para áudio em memória (C3), descartado após ASR ou revogação
+_AUDIOS: dict[str, dict[str, Any]] = {}  # item_id -> {"sala": str, "trilhas": {...}, "total_bytes": int}
+_PROCESSANDO: set[str] = set()  # item_id com pipeline de encerramento em execução
+
+
+class ErroASR(RuntimeError):
+    """Falha ao transcrever uma trilha no serviço local de ASR."""
 
 
 class Sinal(BaseModel):
@@ -42,6 +61,26 @@ class Sinal(BaseModel):
 
 class Concordancia(BaseModel):
     concorda: StrictBool
+
+
+class SegmentoASR(BaseModel):
+    inicio: FiniteFloat
+    fim: FiniteFloat
+    texto: str
+
+
+class RespostaASR(BaseModel):
+    segmentos: list[SegmentoASR]
+    duracao: FiniteFloat | None = None
+    segundos: FiniteFloat | None = None
+
+
+class EncerrarConsulta(BaseModel):
+    notas_medico: str = Field("", max_length=MAX_NOTAS_ENCERRAR)
+
+
+class SalvarResumoConsulta(BaseModel):
+    texto_final: str = Field(..., max_length=MAX_RESUMO_TEXTO)
 
 
 def config_ice() -> dict[str, list[dict[str, Any]]]:
@@ -57,6 +96,29 @@ def config_ice() -> dict[str, list[dict[str, Any]]]:
         if turn_urls:
             servidores.append({"urls": turn_urls, "username": turn_user, "credential": turn_pass})
     return {"ice_servers": servidores}
+
+
+def transcrever_audio(audio: bytes, tipo: str = "audio/webm") -> dict[str, Any]:
+    """Envia uma trilha de áudio em memória ao ASR local (faster-whisper em `ASR_URL`)."""
+    url = env("ASR_URL", ASR_URL_PADRAO).rstrip("/") + "/transcrever"
+    req = urllib.request.Request(
+        url,
+        data=audio,
+        headers={"Content-Type": tipo or "audio/webm"},
+        method="POST",
+    )
+    try:
+        # Serviço local na máquina da UBS: ignora proxy do sistema.
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=600) as resp:
+            return RespostaASR.model_validate_json(resp.read(), strict=True).model_dump()
+    except ValidationError as erro:
+        raise ErroASR("O serviço de voz retornou uma resposta inválida. Siga com notas manuais.") from erro
+    except urllib.error.HTTPError as erro:
+        if erro.code in (400, 413, 422):
+            raise ErroASR("Não foi possível ler o áudio gravado. Siga com notas manuais.") from erro
+        raise ErroASR("Transcrição local indisponível (serviço de voz com erro). Siga com notas manuais.") from erro
+    except OSError as erro:
+        raise ErroASR("Transcrição local indisponível (serviço de voz desligado). Siga com notas manuais.") from erro
 
 
 def limpar_sinais(item_id: str | None = None) -> None:
@@ -78,9 +140,16 @@ def limpar_audios(item_id: str | None = None) -> None:
 
 
 def limpar_memoria(item_id: str | None = None) -> None:
-    """Descarta todo o estado efêmero em memória (sinais e áudio)."""
-    limpar_sinais(item_id)
-    limpar_audios(item_id)
+    """Descarta todo o estado efêmero em memória (sinais, áudio e tarefas ativas)."""
+    with _TRAVA:
+        if item_id is None:
+            _SINAIS.clear()
+            _AUDIOS.clear()
+            _PROCESSANDO.clear()
+        else:
+            _SINAIS.pop(item_id, None)
+            _AUDIOS.pop(item_id, None)
+            _PROCESSANDO.discard(item_id)
 
 
 def _nome_sala(item: dict) -> str | None:
@@ -191,13 +260,20 @@ def _revogar_gravacao(item_id: str, consulta: dict[str, Any]) -> None:
 
 
 def _purgar_salas_inativas(casos: dict[str, dict]) -> None:
-    """Remove da memória sinais de salas já encerradas ou de casos removidos."""
-    inativos = [
+    """Remove da memória sinais e áudios de salas já encerradas ou de casos removidos."""
+    sinais_inativos = [
         cid for cid, fila_s in _SINAIS.items()
         if cid not in casos or _nome_sala(casos[cid]) != fila_s.get("sala")
     ]
-    for cid in inativos:
+    for cid in sinais_inativos:
         _SINAIS.pop(cid, None)
+
+    audios_inativos = [
+        cid for cid, pacote in _AUDIOS.items()
+        if cid not in casos or _nome_sala(casos[cid]) != pacote.get("sala")
+    ]
+    for cid in audios_inativos:
+        _AUDIOS.pop(cid, None)
 
 
 def _obter_fila_sinais(casos: dict[str, dict], item: dict) -> dict[str, Any]:
@@ -207,6 +283,7 @@ def _obter_fila_sinais(casos: dict[str, dict], item: dict) -> dict[str, Any]:
     with _TRAVA:
         if not sala_nome:
             _SINAIS.pop(item_id, None)
+            _AUDIOS.pop(item_id, None)
             raise HTTPException(409, "A sala de vídeo está fechada.")
         atual = _SINAIS.get(item_id)
         if atual is None or atual.get("sala") != sala_nome:
@@ -214,6 +291,28 @@ def _obter_fila_sinais(casos: dict[str, dict], item: dict) -> dict[str, Any]:
             atual = {"sala": sala_nome, "seq": 0, "sinais": []}
             _SINAIS[item_id] = atual
         return atual
+
+
+def _obter_pacote_audio(casos: dict[str, dict], item: dict) -> dict[str, Any]:
+    """Devolve o buffer de áudio em memória da sala aberta; limpa salas antigas."""
+    item_id = item["id"]
+    sala_nome = _nome_sala(item)
+    if not sala_nome:
+        _AUDIOS.pop(item_id, None)
+        raise HTTPException(409, "A sala de vídeo está fechada.")
+    atual = _AUDIOS.get(item_id)
+    if not isinstance(atual, dict) or atual.get("sala") != sala_nome or "trilhas" not in atual:
+        _purgar_salas_inativas(casos)
+        atual = {
+            "sala": sala_nome,
+            "trilhas": {
+                "medico": {"chunks": {}, "tipo": "audio/webm", "offset_s": None},
+                "paciente": {"chunks": {}, "tipo": "audio/webm", "offset_s": None},
+            },
+            "total_bytes": 0,
+        }
+        _AUDIOS[item_id] = atual
+    return atual
 
 
 async def _ler_sinal(request: Request) -> Sinal:
@@ -237,9 +336,70 @@ async def _ler_sinal(request: Request) -> Sinal:
     return sinal
 
 
-def rotas(fila: Callable[[], dict], episodio, alterar: Callable = nullcontext) -> APIRouter:
-    """Cria o router de videochamada (ICE, sinalização e concordância) no padrão de `app/lembretes.py`."""
+async def _ler_encerrar_opcional(request: Request) -> EncerrarConsulta:
+    bruto = await request.body()
+    if not bruto or not bruto.strip():
+        return EncerrarConsulta()
+    if len(bruto) > MAX_CORPO_SINAL_BYTES:
+        raise HTTPException(413, "As notas da consulta passaram do limite permitido.")
+    try:
+        objeto = from_json(bruto, allow_inf_nan=False)
+    except ValueError as erro:
+        raise HTTPException(422, "Formato inválido ao encerrar a consulta.") from erro
+    try:
+        return EncerrarConsulta.model_validate(objeto)
+    except ValidationError as erro:
+        raise HTTPException(422, "Dados inválidos ao encerrar a consulta.") from erro
+
+
+def _tipo_audio_valido(content_type: str | None) -> str:
+    bruto = (content_type or "").strip()
+    if not bruto:
+        return "audio/webm"
+    base = bruto.split(";", 1)[0].strip().lower()
+    if base.startswith("audio/") or base == "application/octet-stream":
+        return bruto
+    raise HTTPException(415, "Envie o áudio no formato audio/webm.")
+
+
+def _extrair_trilhas_audio(pacote: dict[str, Any] | None, sala_nome: str) -> dict[str, dict[str, Any]]:
+    """Concatena pedaços em ordem de `seq` por trilha e libera os buffers intermediários."""
+    if not isinstance(pacote, dict) or pacote.get("sala") != sala_nome:
+        return {}
+    trilhas_orig = pacote.get("trilhas")
+    if not isinstance(trilhas_orig, dict):
+        return {}
+    saida: dict[str, dict[str, Any]] = {}
+    for falante in ("medico", "paciente"):
+        trilha = trilhas_orig.get(falante)
+        if not isinstance(trilha, dict):
+            continue
+        chunks = trilha.get("chunks")
+        if not isinstance(chunks, dict) or not chunks:
+            continue
+        audio = b"".join(chunks[k] for k in sorted(chunks))
+        chunks.clear()
+        if audio:
+            saida[falante] = {
+                "bytes": audio,
+                "tipo": trilha.get("tipo") or "audio/webm",
+                "offset_s": float(trilha.get("offset_s") or 0.0),
+            }
+    return saida
+
+
+def rotas(
+    fila: Callable[[], dict],
+    episodio,
+    alterar: Callable = nullcontext,
+    rascunhos: Callable[[], Rascunhos] | None = None,
+) -> APIRouter:
+    """Cria o router de videochamada (ICE, sinalização, concordância, áudio, encerramento e resumo)."""
     r = APIRouter()
+    rascunhos_local = Rascunhos(lambda ev, u, d: audit.registrar(ev, u, d))
+
+    def _rascunhos() -> Rascunhos:
+        return rascunhos() if rascunhos is not None else rascunhos_local
 
     def _caso_medico(item_id: str, s: dict) -> dict:
         item = fila().get(item_id)
@@ -263,7 +423,12 @@ def rotas(fila: Callable[[], dict], episodio, alterar: Callable = nullcontext) -
             return "medico"
         raise HTTPException(401, "Entre como médico(a) ou abra o link do seu atendimento.")
 
-    async def _publicar_sinal(item: dict, de: Literal["medico", "paciente"], usuario: str, request: Request) -> dict[str, int]:
+    async def _publicar_sinal(
+        item: dict,
+        de: Literal["medico", "paciente"],
+        usuario: str,
+        request: Request,
+    ) -> dict[str, int]:
         cl = request.headers.get("content-length")
         if cl and cl.isdigit() and int(cl) > MAX_CORPO_SINAL_BYTES:
             raise HTTPException(413, "Os dados do sinal passaram do limite de 32 KB.")
@@ -294,6 +459,215 @@ def rotas(fila: Callable[[], dict], episodio, alterar: Callable = nullcontext) -
             novos = [deepcopy(s) for s in fila_s["sinais"] if s["de"] == outro_lado and s["n"] > desde]
         ultimo = max((s["n"] for s in novos), default=desde)
         return {"sinais": novos, "ultimo": ultimo}
+
+    def _marcar_erro_pipeline(
+        item_id: str,
+        sala_nome: str,
+        usuario: str,
+        etapa: str,
+        mensagem: str,
+        *,
+        resumo: dict[str, Any] | None = None,
+        rascunho_orient: dict[str, Any] | None = None,
+    ) -> None:
+        with alterar():
+            item = fila().get(item_id)
+            if item is None:
+                return
+            c = item.get("consulta")
+            if not isinstance(c, dict) or c.get("sala") != sala_nome:
+                return
+            if rascunho_orient is not None:
+                _rascunhos().registrar(rascunho_orient, usuario)
+                item.setdefault("rascunhos", []).append(rascunho_orient["id"])
+                c["orientacoes_id"] = rascunho_orient["id"]
+            if resumo is not None:
+                c["resumo_medico"] = resumo
+            c["estado"] = "erro"
+            c["erro"] = mensagem
+            audit.registrar("consulta_pipeline_erro", usuario, {"id": item_id, "etapa": etapa})
+
+    def _processar_encerramento(
+        item_id: str,
+        sala_nome: str,
+        usuario: str,
+        trilhas: dict[str, dict[str, Any]],
+        notas_medico: str,
+    ) -> None:
+        """Pipeline em segundo plano: ASR por trilha → mescla por tempo → descarte do áudio → dois rascunhos."""
+        try:
+            segmentos_brutos: list[dict[str, Any]] = []
+            erros_asr: list[tuple[str, str]] = []
+            for falante in ("medico", "paciente"):
+                trilha = trilhas.get(falante)
+                if not trilha:
+                    continue
+                audio = trilha.pop("bytes", b"")
+                tipo = trilha.get("tipo") or "audio/webm"
+                offset_s = float(trilha.get("offset_s") or 0.0)
+                if not audio:
+                    continue
+                try:
+                    resp = transcrever_audio(audio, tipo)
+                except ErroASR as erro:
+                    erros_asr.append((falante, str(erro)))
+                    audit.registrar("transcricao_local_falha", usuario, {
+                        "id": item_id, "falante": falante, "audio_descartado": True,
+                    })
+                    continue
+                finally:
+                    # O áudio só vive na memória durante o ASR e é descartado imediatamente.
+                    audio = b""
+                    trilha.clear()
+                segs_trilha = [
+                    {
+                        "falante": falante,
+                        "inicio": round(float(s["inicio"]) + offset_s, 2),
+                        "fim": round(float(s["fim"]) + offset_s, 2),
+                        "texto": s["texto"].strip(),
+                    }
+                    for s in resp.get("segmentos", [])
+                    if isinstance(s.get("texto"), str) and s["texto"].strip()
+                ]
+                segmentos_brutos.extend(segs_trilha)
+                audit.registrar("transcricao_local", usuario, {
+                    "id": item_id,
+                    "falante": falante,
+                    "duracao_s": resp.get("duracao"),
+                    "segmentos": len(segs_trilha),
+                    "audio_descartado": True,
+                })
+            trilhas.clear()
+
+            if not segmentos_brutos:
+                msg = (
+                    erros_asr[0][1]
+                    if erros_asr
+                    else "Nenhuma fala foi reconhecida no áudio da consulta. Siga com notas manuais."
+                )
+                _marcar_erro_pipeline(item_id, sala_nome, usuario, "asr", msg)
+                return
+
+            segmentos_brutos.sort(key=lambda s: (s["inicio"], s["fim"], 0 if s["falante"] == "medico" else 1))
+            segmentos = [{"id": f"s{i}", **s} for i, s in enumerate(segmentos_brutos, 1)]
+
+            # Grava os segmentos no atendimento e muda para "gerando" sem segurar a trava durante a IA.
+            with alterar():
+                item = fila().get(item_id)
+                if item is None:
+                    return
+                c = item.get("consulta")
+                if not isinstance(c, dict) or c.get("sala") != sala_nome:
+                    return
+                c["segmentos"] = segmentos
+                c["estado"] = "gerando"
+                termos_ident = _ident.termos(item.get("identificacao"))
+
+            # Nome/celular/e-mail declarados saem antes de qualquer envio ao LLM (além do NER/regex).
+            segs_llm = [{**s, "texto": _ident.ocultar(s["texto"], termos_ident)} for s in segmentos]
+            notas_llm = _ident.ocultar(notas_medico, termos_ident) if notas_medico else ""
+
+            resumo: dict[str, Any] | None = None
+            erro_resumo: str | None = None
+            try:
+                resumo = resumo_consulta.gerar(segs_llm, notas_llm)
+            except LLMIndisponivel as erro:
+                erro_resumo = str(erro)
+
+            rascunho_orient: dict[str, Any] | None = None
+            erro_orient: str | None = None
+            try:
+                rascunho_orient = _rascunhos().preparar(item_id, segs_llm, notas_llm)
+            except LLMIndisponivel as erro:
+                erro_orient = str(erro)
+
+            # Se uma das duas trilhas falhou no ASR mas a outra transcreveu, registra pendência explícita no resumo.
+            if resumo is not None and erros_asr:
+                for falante_falho, _ in erros_asr:
+                    rotulo = "do médico" if falante_falho == "medico" else "do paciente"
+                    resumo["pendencias"].append({
+                        "id": f"pd{len(resumo['pendencias']) + 1}",
+                        "texto": f"A trilha de áudio {rotulo} não pôde ser transcrita; confira e complete manualmente.",
+                        "segmento": None,
+                        "evidencia": None,
+                        "falante": None,
+                        "inicio": None,
+                        "fim": None,
+                        "origem": "verificador",
+                        "status": "pendente",
+                        "problemas": ["trilha de áudio não transcrita"],
+                    })
+                texto_atualizado = resumo_consulta.renderizar(
+                    resumo["motivo"], resumo["pontos"], resumo["decisoes"], resumo["pendencias"]
+                )
+                resumo["texto_gerado"] = texto_atualizado
+                resumo["texto_final"] = texto_atualizado
+
+            if erro_resumo or erro_orient:
+                if erro_resumo and erro_orient:
+                    msg = (
+                        "IA indisponível para gerar o resumo e as orientações agora. "
+                        "A transcrição foi preservada; siga com notas manuais."
+                    )
+                elif erro_resumo:
+                    msg = (
+                        "O rascunho de orientações foi gerado, mas a IA não conseguiu gerar o resumo médico. "
+                        "Você pode escrever o resumo manualmente."
+                    )
+                else:
+                    msg = (
+                        "O resumo médico foi gerado, mas a IA não conseguiu gerar as orientações ao paciente. "
+                        "Siga com notas manuais para as orientações."
+                    )
+                _marcar_erro_pipeline(
+                    item_id,
+                    sala_nome,
+                    usuario,
+                    "ia",
+                    msg,
+                    resumo=resumo,
+                    rascunho_orient=rascunho_orient,
+                )
+                return
+
+            with alterar():
+                item = fila().get(item_id)
+                if item is None:
+                    return
+                c = item.get("consulta")
+                if not isinstance(c, dict) or c.get("sala") != sala_nome:
+                    return
+                assert rascunho_orient is not None and resumo is not None
+                _rascunhos().registrar(rascunho_orient, usuario)
+                item.setdefault("rascunhos", []).append(rascunho_orient["id"])
+                c["orientacoes_id"] = rascunho_orient["id"]
+                c["resumo_medico"] = resumo
+                c["estado"] = "pronto"
+                c["erro"] = None
+                audit.registrar("resumo_consulta_gerado", usuario, {
+                    "id": item_id,
+                    "motivo": len(resumo["motivo"]),
+                    "pontos": len(resumo["pontos"]),
+                    "decisoes": len(resumo["decisoes"]),
+                    "pendencias": len(resumo["pendencias"]),
+                })
+                audit.registrar("consulta_processada", usuario, {
+                    "id": item_id,
+                    "segmentos": len(segmentos),
+                    "orientacoes_id": rascunho_orient["id"],
+                })
+        except Exception:
+            _marcar_erro_pipeline(
+                item_id,
+                sala_nome,
+                usuario,
+                "inesperado",
+                "Não foi possível concluir o processamento da consulta. Siga com notas manuais.",
+            )
+        finally:
+            trilhas.clear()
+            with _TRAVA:
+                _PROCESSANDO.discard(item_id)
 
     @r.get("/api/video/config")
     def video_config(_quem: str = Depends(_autorizar_config)):
@@ -355,5 +729,183 @@ def rotas(fila: Callable[[], dict], episodio, alterar: Callable = nullcontext) -
     def consulta_estado(item_id: str, s: dict = Depends(sessao.medico)):
         item = _caso_medico(item_id, s)
         return estado_medico(item)
+
+    @r.post("/api/acolhe/{item_id}/consulta/audio")
+    async def consulta_audio_receber(
+        item_id: str,
+        request: Request,
+        falante: Literal["medico", "paciente"] = Query(...),
+        seq: int = Query(..., ge=0, le=MAX_PEDACOS_TRILHA),
+        offset_s: float = Query(0.0, ge=0.0, le=7200.0),
+        s: dict = Depends(sessao.medico),
+    ):
+        item = _caso_medico(item_id, s)
+        if not _nome_sala(item):
+            raise HTTPException(409, "A sala de vídeo está fechada.")
+        if not _transcricao_ligada(item):
+            raise HTTPException(409, "A gravação só é aceita depois que o médico e o paciente concordarem.")
+        tipo = _tipo_audio_valido(request.headers.get("content-type"))
+
+        cl = request.headers.get("content-length")
+        if cl and cl.isdigit() and int(cl) > MAX_PEDACO_AUDIO_BYTES:
+            raise HTTPException(413, "O pedaço de áudio passou do limite permitido.")
+        bruto = await request.body()
+        if not bruto:
+            raise HTTPException(400, "Pedaço de áudio vazio.")
+        if len(bruto) > MAX_PEDACO_AUDIO_BYTES:
+            raise HTTPException(413, "O pedaço de áudio passou do limite permitido.")
+
+        casos = fila()
+        entrar_em_gravacao = False
+        with _TRAVA:
+            atual = casos.get(item_id)
+            if atual is None or atual.get("ubs", sessao.UBS_PADRAO) != s.get("ubs", sessao.UBS_PADRAO):
+                raise HTTPException(404, "Caso não encontrado.")
+            if not _nome_sala(atual):
+                _AUDIOS.pop(item_id, None)
+                raise HTTPException(409, "A sala de vídeo está fechada.")
+            c_atual = _consulta_efetiva(atual)
+            if not _transcricao_ligada(atual, c_atual):
+                _AUDIOS.pop(item_id, None)
+                raise HTTPException(409, "A gravação só é aceita depois que o médico e o paciente concordarem.")
+            pacote = _obter_pacote_audio(casos, atual)
+            trilha = pacote["trilhas"][falante]
+            chunks = trilha["chunks"]
+            if seq not in chunks and len(chunks) >= MAX_PEDACOS_TRILHA:
+                raise HTTPException(429, "Limite de pedaços de áudio atingido nesta consulta.")
+            anterior = len(chunks.get(seq, b""))
+            novo_total = int(pacote["total_bytes"]) - anterior + len(bruto)
+            if novo_total > MAX_AUDIO_CONSULTA_BYTES:
+                raise HTTPException(413, "O áudio da consulta passou do limite permitido.")
+            chunks[seq] = bruto
+            trilha["tipo"] = tipo
+            if seq == 0 or trilha["offset_s"] is None:
+                trilha["offset_s"] = offset_s
+            pacote["total_bytes"] = novo_total
+            entrar_em_gravacao = c_atual["estado"] != "gravando"
+
+        if entrar_em_gravacao:
+            with alterar():
+                atual = _caso_medico(item_id, s)
+                c = _garantir_consulta(atual)
+                if not _transcricao_ligada(atual, c):
+                    limpar_audios(item_id)
+                    raise HTTPException(409, "A gravação só é aceita depois que o médico e o paciente concordarem.")
+                if c["estado"] == "aguardando":
+                    c["estado"] = "gravando"
+                    audit.registrar("consulta_gravacao_iniciada", s["usuario"], {"id": item_id})
+
+        return {"ok": True, "falante": falante, "seq": seq, "bytes": len(bruto), "estado": "gravando"}
+
+    @r.post("/api/acolhe/{item_id}/consulta/encerrar", status_code=202)
+    async def consulta_encerrar(
+        item_id: str,
+        request: Request,
+        tarefas: BackgroundTasks,
+        s: dict = Depends(sessao.medico),
+    ):
+        dados = await _ler_encerrar_opcional(request)
+        trilhas_prontas: dict[str, dict[str, Any]] = {}
+        sala_nome: str | None = None
+
+        with alterar():
+            item = _caso_medico(item_id, s)
+            c = _garantir_consulta(item)
+            if c["estado"] in ("transcrevendo", "gerando"):
+                return JSONResponse({"estado": c["estado"]}, status_code=202)
+
+            sala_nome = _nome_sala(item)
+            if not sala_nome:
+                raise HTTPException(409, "A sala de vídeo está fechada.")
+
+            with _TRAVA:
+                fila_s = _SINAIS.get(item_id)
+                if fila_s is not None and fila_s.get("sala") == sala_nome:
+                    fila_s["seq"] += 1
+                    fila_s["sinais"].append({
+                        "n": fila_s["seq"],
+                        "de": "medico",
+                        "tipo": "bye",
+                        "dados": {"motivo": "consulta_encerrada"},
+                    })
+                _SINAIS.pop(item_id, None)
+                pacote_audio = _AUDIOS.pop(item_id, None)
+
+            audit.registrar("video_sinal", s["usuario"], {"id": item_id, "de": "medico", "tipo": "bye"})
+            item.pop("sala_video", None)
+            audit.registrar("sala_video_encerrada", s["usuario"], {"id": item_id, "motivo": "consulta_encerrada"})
+
+            conc = c["concordancia"]
+            if not (conc.get("medico") is True and conc.get("paciente") is True):
+                pacote_audio = None
+                c["estado"] = "erro"
+                c["erro"] = (
+                    "Sem concordância dos dois participantes, a consulta não foi transcrita. "
+                    "Siga com notas manuais."
+                )
+                audit.registrar("consulta_encerrada", s["usuario"], {
+                    "id": item_id, "transcrever": False, "motivo": "sem_concordancia",
+                })
+                return JSONResponse({"estado": "erro", "erro": c["erro"]}, status_code=202)
+
+            trilhas_prontas = _extrair_trilhas_audio(pacote_audio, sala_nome)
+            pacote_audio = None
+            if not trilhas_prontas:
+                c["estado"] = "erro"
+                c["erro"] = "Nenhum áudio foi gravado durante a consulta. Siga com notas manuais."
+                audit.registrar("consulta_encerrada", s["usuario"], {
+                    "id": item_id, "transcrever": False, "motivo": "sem_audio",
+                })
+                return JSONResponse({"estado": "erro", "erro": c["erro"]}, status_code=202)
+
+            c["sala"] = sala_nome
+            c["estado"] = "transcrevendo"
+            c["erro"] = None
+            c["segmentos"] = []
+            c["resumo_medico"] = None
+            c["orientacoes_id"] = None
+            with _TRAVA:
+                _PROCESSANDO.add(item_id)
+            audit.registrar("consulta_encerrada", s["usuario"], {
+                "id": item_id, "transcrever": True, "trilhas": sorted(trilhas_prontas),
+            })
+
+        tarefas.add_task(
+            _processar_encerramento,
+            item_id,
+            sala_nome,
+            s["usuario"],
+            trilhas_prontas,
+            dados.notas_medico.strip(),
+        )
+        return JSONResponse({"estado": "transcrevendo"}, status_code=202)
+
+    @r.get("/api/acolhe/{item_id}/resumo-consulta")
+    def resumo_consulta_ver(item_id: str, s: dict = Depends(sessao.medico)):
+        item = _caso_medico(item_id, s)
+        c = _consulta_efetiva(item)
+        if c["resumo_medico"] is None:
+            raise HTTPException(404, "O resumo desta consulta ainda não está disponível.")
+        return deepcopy(c["resumo_medico"])
+
+    @r.post("/api/acolhe/{item_id}/resumo-consulta/salvar")
+    def resumo_consulta_salvar(
+        item_id: str,
+        body: SalvarResumoConsulta,
+        s: dict = Depends(sessao.medico),
+    ):
+        if not body.texto_final.strip():
+            raise HTTPException(400, "Escreva o texto do resumo antes de salvar.")
+        with alterar():
+            item = _caso_medico(item_id, s)
+            c = _garantir_consulta(item)
+            if c.get("resumo_medico") is None and c.get("estado") in ("transcrevendo", "gerando"):
+                raise HTTPException(409, "Aguarde a geração do resumo terminar para editar.")
+            resumo = resumo_consulta.atualizar_texto(c.get("resumo_medico"), body.texto_final)
+            c["resumo_medico"] = resumo
+            audit.registrar("resumo_consulta_salvo", s["usuario"], {
+                "id": item_id, "versao": resumo["versao"],
+            })
+            return deepcopy(resumo)
 
     return r
