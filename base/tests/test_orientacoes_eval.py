@@ -53,6 +53,24 @@ def test_cobertura_usa_cada_item_e_cada_gabarito_no_maximo_uma_vez(textos, cober
     assert len(detalhe["sem_par"]) == sem_par
 
 
+def test_relatorio_mostra_quais_itens_cobriram_o_gabarito_apos_remanejamento():
+    primeiro = {"tipo": "retorno", "conteudo": "Volte à UBS em sete dias."}
+    segundo = {"tipo": "retorno", "conteudo": "Meça a pressão."}
+    fonte = "Volte à UBS em sete dias para medir a pressão."
+    consulta = {"id": "sintetica", "gabarito_itens": [primeiro, segundo],
+                "segmentos": [{"id": "s1", "falante": "medico", "texto": fonte}]}
+    amplo = {"tipo": "retorno", "texto_paciente": fonte, "segmento": "s1",
+             "evidencia": fonte, "status": "ok"}
+    so_retorno = {**amplo, "texto_paciente": "Volte à UBS em sete dias."}
+
+    _, detalhe = run_orientacoes.pontuar(consulta, {"itens": [amplo, so_retorno], "pendencias": []})
+
+    assert detalhe["pares_cobertos"] == [
+        {"gabarito": primeiro, "item": so_retorno},
+        {"gabarito": segundo, "item": amplo},
+    ]
+
+
 def test_avaliacao_contabiliza_tentativas_e_seleciona_dev_por_id(tmp_path, monkeypatch):
     segmentos = [{"id": "s1", "falante": "medico", "texto": "Volte em sete dias."}]
     gabarito = [{"segmento": "s1", "tipo": "retorno", "conteudo": "Volte em sete dias."}]

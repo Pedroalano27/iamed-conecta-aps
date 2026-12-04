@@ -4,8 +4,11 @@ from __future__ import annotations
 import argparse
 import asyncio
 from collections import Counter
+from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import wraps
 import json
 from math import ceil
 import os
@@ -15,6 +18,7 @@ import sys
 from tempfile import gettempdir
 from threading import Thread
 from time import perf_counter, sleep
+from unittest.mock import patch
 from uuid import uuid4
 
 import httpx
@@ -25,6 +29,7 @@ BASE = Path(__file__).resolve().parents[1]
 ENDERECO = "127.0.0.1"
 PORTA = 8800
 PIN_DE_TESTE = "2026"
+CABECALHO_MEDICAO = b"x-acolhe-medir-painel"
 
 
 @dataclass
@@ -56,6 +61,52 @@ class Medidas:
             "p50_ms": round(amostra[ceil(len(amostra) * 0.50) - 1], 2) if amostra else None,
             "p95_ms": round(amostra[ceil(len(amostra) * 0.95) - 1], 2) if amostra else None,
         }
+
+
+@contextmanager
+def medir_etapas_painel(modulo):
+    """Cronometra funções reais apenas nas requisições marcadas pelo ensaio local."""
+    etapas = {
+        "copia_casos": (modulo, "_copiar_fila"),
+        "leitura_e_filtro_auditoria": (modulo, "_registros_da_ubs"),
+        "verificacao_auditoria": (modulo.audit, "verificar_integridade"),
+    }
+    medidas = {nome: Medidas() for nome in (*etapas, "total_servidor")}
+    tempos = ContextVar("tempos_painel", default=None)
+
+    def cronometrar(funcao, nome):
+        @wraps(funcao)
+        def chamada(*args, **kwargs):
+            amostra = tempos.get()
+            if amostra is None:
+                return funcao(*args, **kwargs)
+            inicio = perf_counter()
+            resultado = funcao(*args, **kwargs)
+            amostra[nome] = (perf_counter() - inicio) * 1000
+            return resultado
+
+        return chamada
+
+    async def aplicacao(scope, receive, send):
+        if (scope["type"] != "http" or scope["path"] != "/api/painel"
+                or (CABECALHO_MEDICAO, b"1") not in scope["headers"]):
+            return await modulo.app(scope, receive, send)
+        amostra = {}
+        token = tempos.set(amostra)
+        inicio = perf_counter()
+        try:
+            await modulo.app(scope, receive, send)
+        finally:
+            tempos.reset(token)
+        if amostra.keys() == etapas.keys():
+            amostra["total_servidor"] = (perf_counter() - inicio) * 1000
+            for nome, duracao in amostra.items():
+                medidas[nome].latencias_ms.append(duracao)
+
+    with ExitStack() as pilha:
+        for nome, (objeto, atributo) in etapas.items():
+            pilha.enter_context(patch.object(objeto, atributo, cronometrar(getattr(objeto, atributo), nome)))
+        yield aplicacao, medidas
 
 
 def entrada_sintetica(numero, perguntas):
@@ -134,7 +185,7 @@ async def medir_duas_ubs(centro, norte, ids_por_ubs):
     return dict(zip((centro, norte), resultados))
 
 
-async def medir(total, concorrencia, unidades, ids_iniciais=None):
+async def medir(total, concorrencia, unidades, ids_iniciais=None, etapas_painel=None):
     entradas = Medidas()
     filas = {ubs: Medidas() for ubs in unidades}
     paineis = {ubs: Medidas() for ubs in unidades} if ids_iniciais else {}
@@ -176,11 +227,14 @@ async def medir(total, concorrencia, unidades, ids_iniciais=None):
 
         async def ler_painel(ubs):
             maximo = len(base_por_ubs[ubs]) + previstos[ubs]
+            headers = equipes[ubs]
+            if etapas_painel is not None:
+                headers = {**headers, CABECALHO_MEDICAO.decode("ascii"): "1"}
             while not terminou.is_set():
                 contagem = await paineis[ubs].requisitar(
                     cliente, "GET", "/api/painel",
                     lambda resposta: validar_painel(resposta, totais_painel[ubs], maximo),
-                    headers=equipes[ubs], params=parametros[ubs],
+                    headers=headers, params=parametros[ubs],
                 )
                 if contagem is not None:
                     totais_painel[ubs] = contagem
@@ -241,6 +295,8 @@ async def medir(total, concorrencia, unidades, ids_iniciais=None):
         "entrada": entradas.resumo(),
         "fila_final_conferida": all(ubs["fila_conferida"] for ubs in por_ubs.values()),
     }
+    if etapas_painel is not None:
+        resultado["etapas_painel"] = {nome: medida.resumo() for nome, medida in etapas_painel.items()}
     if len(unidades) == 1:
         return {**resultado, "fila": filas[unidades[0]].resumo()}
     return {
@@ -250,8 +306,9 @@ async def medir(total, concorrencia, unidades, ids_iniciais=None):
     }
 
 
-def executar(total, concorrencia, medir_fila_painel, medir_multi_ubs=False, entradas_multi_ubs=False, carga_mista=False):
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+def executar(total, concorrencia, medir_fila_painel, medir_multi_ubs=False, entradas_multi_ubs=False,
+             carga_mista=False, detalhar_painel=False):
+    with ExitStack() as pilha, socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         if sys.platform == "win32":
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         else:
@@ -268,9 +325,12 @@ def executar(total, concorrencia, medir_fila_painel, medir_multi_ubs=False, entr
                 LLM_RECORD="0", PII_NER_URL="", PII_EXIGIR_NER="0", ACOLHE_LEMBRETES_AUTO="0",
             )
             sys.path.insert(0, str(BASE))
-            from app.main import app
+            from app import main as modulo_app
             from app.sessao import UBS_PADRAO, UNIDADES
 
+            app, etapas_painel = modulo_app.app, None
+            if detalhar_painel:
+                app, etapas_painel = pilha.enter_context(medir_etapas_painel(modulo_app))
             servidor = uvicorn.Server(uvicorn.Config(app, log_level="error", access_log=False))
             thread = Thread(target=servidor.run, kwargs={"sockets": [listener]})
             thread.start()
@@ -297,7 +357,8 @@ def executar(total, concorrencia, medir_fila_painel, medir_multi_ubs=False, entr
                     if len(set.union(*ids_por_ubs.values())) != 1000:
                         raise RuntimeError("O banco de teste não recebeu 1.000 casos distintos.")
                     if carga_mista:
-                        return asyncio.run(medir(total, concorrencia, UNIDADES, ids_iniciais=ids_por_ubs))
+                        return asyncio.run(medir(total, concorrencia, UNIDADES, ids_iniciais=ids_por_ubs,
+                                                 etapas_painel=etapas_painel))
                     if medir_multi_ubs:
                         return asyncio.run(medir_duas_ubs(centro, norte, ids_por_ubs))
                     return asyncio.run(medir_consultas(ids_por_ubs[centro], 30, centro))
@@ -324,14 +385,19 @@ def main():
                        help="Alterna novos acolhimentos entre duas UBS e lê as duas filas. Com 60, verifica a cota comum.")
     modos.add_argument("--carga-mista", action="store_true",
                        help="Parte de 1.000 casos em duas UBS e mede novos acolhimentos, filas e painéis simultâneos.")
+    cli.add_argument("--detalhar-painel", action="store_true",
+                     help="Mede as etapas internas das leituras do painel em --carga-mista.")
     args = cli.parse_args()
+    if args.detalhar_painel and not args.carga_mista:
+        cli.error("--detalhar-painel exige --carga-mista.")
     if not (args.fila_painel or args.multi_ubs) and not 1 <= args.concorrencia <= args.acolhimentos <= 60:
         cli.error("Use 1 <= concorrência <= acolhimentos <= 60.")
     if (args.entradas_multi_ubs or args.carga_mista) and args.concorrencia < 2:
         cli.error("O ensaio de entradas em duas UBS exige ao menos 2 envios simultâneos.")
     try:
         resultado = executar(args.acolhimentos, args.concorrencia, args.fila_painel, args.multi_ubs,
-                             args.entradas_multi_ubs, carga_mista=args.carga_mista)
+                             args.entradas_multi_ubs, carga_mista=args.carga_mista,
+                             detalhar_painel=args.detalhar_painel)
     except (OSError, RuntimeError, ValueError, httpx.HTTPError) as erro:
         cli.exit(1, f"Ensaio interrompido ({type(erro).__name__}). Confira se a porta {PORTA} está livre.\n")
     print(json.dumps(resultado, ensure_ascii=False, indent=2))
@@ -341,6 +407,10 @@ def main():
                        for ubs in consultas for rota in ("fila", "painel")))
     if args.carga_mista:
         leituras = [ubs[rota] for ubs in resultado["por_ubs"].values() for rota in ("fila", "painel")]
+        if args.detalhar_painel:
+            paineis_lidos = sum(ubs["painel"]["sucessos"] for ubs in resultado["por_ubs"].values())
+            if any(etapa["sucessos"] != paineis_lidos for etapa in resultado["etapas_painel"].values()):
+                return 1
     elif args.entradas_multi_ubs:
         leituras = [ubs["fila"] for ubs in resultado["por_ubs"].values()]
     else:

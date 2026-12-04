@@ -114,6 +114,7 @@ def pontuar(tc: dict, rascunho: dict) -> tuple[dict, dict]:
     }
     detalhe = {
         "id": tc["id"], "omitidos": omitidos, "itens_ok": oks,
+        "pares_cobertos": [{"gabarito": gabarito[i], "item": oks[pares[i]]} for i in sorted(pares)],
         "sem_par": [(item["segmento"], item["texto_paciente"]) for item in sem_par],
         "bloqueados": [(item["segmento"], item["problemas"], item["texto_paciente"]) for item in itens if item["status"] != "ok"],
         "pendencias": [p["descricao"] for p in rascunho["pendencias"]], "armadilhas": tc.get("armadilhas", []),
