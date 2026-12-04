@@ -308,7 +308,7 @@ def barreira_acesso(regras: dict, decisao: dict, motivo: str, dias_presencial: i
     else:
         nova["local"] = "presencial_ubs"
         nova["tarefas"].append({"para": "ACS", "tarefa": "Combinar visita domiciliar ou horário alternativo",
-                                "detalhe": f"{rotulo}. Presencial obrigatória (>{lim} dias ou data desconhecida)."})
+                                "detalhe": f"{rotulo}. Presencial obrigatória: gestante não entra em teleconsulta."})
         nova["motivos"].append({"nivel": prio, "regra": "barreira_presencial_180d",
                                 "detalhe": "Não consegue ir à UBS, mas a consulta presencial é obrigatória",
                                 "fonte": "Res. CFM 2.314/2022 art. 6º"})

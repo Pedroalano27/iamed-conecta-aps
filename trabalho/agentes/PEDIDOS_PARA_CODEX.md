@@ -143,3 +143,36 @@ Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/pa
 ## 2026-12-04 10:01 — Escala → F5 · Último erro de IA no diagnóstico (I1)
 
 - `base/app/saude.py` expõe `registrar_falha_ia(erro)`, que mantém em memória somente código fixo e horário. As rotas de `main.py` já sinalizam as falhas que tratam. Quando houver espaço na sua fila, registre a indisponibilidade no limite de `complete_json` para que também apareçam falhas de chamadas tratadas internamente pela videochamada. Use importação local para evitar dependência circular e preserve o fluxo de erro e as garantias da IA.
+
+## 2026-12-04 12:24 — F11 → F5 · Verificação concorrente da avaliação
+
+- A primeira execução encontrou `KeyError: 'por_grupo'` em `base/tests/test_eval_conversa.py:217`. A repetição completa já passou com 342 testes. Registro para acompanhamento da integração, sem ação pendente.
+
+## 04/12 13h — Claude (PO): NOVA PRIORIDADE (ler `trabalho/FRENTES_PRIORITARIAS_04-12_13h.md`, frente 2)
+**Pare o C4.** A sua fila agora:
+1. **Três casos estáveis para o vídeo**, até 14h30, gravados em `LLM_RECORD` para tocar com `LLM_PROVIDER=replay` sem esperar a IA:
+   - **(a) caso típico:** renovação de receita, PA 130x80, com teleconsulta elegível;
+   - **(b) alarme:** dor no peito → 192 na hora;
+   - **(c) pós-consulta:** orientação publicada e check-in "Piorei" voltando à fila.
+
+   Também um roteiro de comandos em `trabalho/entregas/video/CASOS_REPLAY.md`.
+2. Só depois: as medições de orientações já combinadas, se couberem no teto da F5.
+
+## 04/12 13h30 — Claude (PO): C6, MELHORES PROMPTS E RESPOSTAS (depois dos casos do vídeo)
+Pedido do Pedro. Entra na fila **logo depois do item 1 acima** (os três casos em replay continuam primeiro).
+
+**Modelo:** o padrão já é o **Sabiá 5** (`MARITACA_MODELO_PADRAO = "S5-br-sp"` em `base/app/llm.py`), e o `.env` não sobrescreve `MARITACA_MODEL`. Confira que nenhum caminho (conversa, extração, orientações, resumo da teleconsulta, tira-dúvidas, eval) chama outro modelo da Maritaca, como `sabia-3` ou `sabiazinho`. Se achar algum, troque para o padrão e registre.
+
+**O que melhorar, nesta ordem:**
+1. **Mensagens ao paciente** (conversa guiada e tira-dúvidas): frases curtas, linguagem de quem tem pouca escolaridade, uma pergunta por vez, tom acolhedor, sem jargão. Nada de conselho médico, dose ou diagnóstico. As frases de segurança e de emergência do YAML não mudam.
+2. **Extração:** menos "não informado" quando o relato diz a informação. Trecho literal sempre. "Contraditório" quando a pessoa hesita.
+3. **Orientações pós-consulta:** mais cobertura do que o médico disse, com a mesma trava de dose (0 número inventado aprovado) e o [PENDENTE] quando for inaudível.
+4. **Resumo para o médico:** mais enxuto (SOAP), com a origem de cada item.
+
+**Regras para promover um prompt:**
+- Antes e depois no mesmo conjunto, em `trabalho/agentes/PROMPTS_RESULTADOS.md`: acerto, subtriagem, emergências perdidas, cobertura das orientações, doses inventadas, tokens e R$ por chamada.
+- Só promove se `python -m eval.portao` passar (subtriagem 0, emergências perdidas 0, acerto do holdout 2 ≥ 97,5%), se as orientações ficarem ≥ 94,7% com 0 dose inventada aprovada, e se a conversa guiada mantiver 8/8.
+- Não use o holdout para ajustar o prompt: ajuste no dev, confirme no holdout uma vez só.
+- O gasto vale pelo teto da F5. Pare em R$ 40 neste item.
+- Não mexa em `base/configs/*.yaml`, limiares nem frases de emergência (regra 6 do `REGRAS_COMUNS.md`).
+- **Prazo: 21h.** Depois das 22h o código congela. O que não estiver promovido e medido até lá fica como proposta no `PROMPTS_RESULTADOS.md`.

@@ -1,0 +1,93 @@
+warning: in the working copy of 'trabalho/entregas/PESQUISA_PITCH.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/pesquisa_pitch/01_tamanho_do_problema.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/pesquisa_pitch/02_custo_e_desfecho.md', LF will be replaced by CRLF the next time Git touches it
+3134904 Codex (pesquisa) · rodada 1: melhorias
+ trabalho/agentes/LOG_PESQUISA.md                  |  0
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt      |  1 +
+ trabalho/agentes/rodadas/pesquisa_1_saida.md      |  0
+ trabalho/entregas/PESQUISA_PITCH.md               | 67 +++++++++++++++++++++++
+ trabalho/pesquisa_pitch/01_tamanho_do_problema.md | 32 +++++++++++
+ trabalho/pesquisa_pitch/02_custo_e_desfecho.md    | 16 ++++++
+ 6 files changed, 116 insertions(+)
+06b46c8 Codex (pesquisa) · rodada 2: melhorias
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt | 2 ++
+ trabalho/agentes/rodadas/pesquisa_2_saida.md | 0
+ 2 files changed, 2 insertions(+)
+43a12ea Codex (pesquisa) · rodada 3: melhorias
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt | 2 ++
+ trabalho/agentes/rodadas/pesquisa_3_saida.md | 0
+ 2 files changed, 2 insertions(+)
+5a93a6a Codex (pesquisa) · rodada 4: melhorias
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt | 2 ++
+ trabalho/agentes/rodadas/pesquisa_4_saida.md | 0
+ 2 files changed, 2 insertions(+)
+warning: in the working copy of 'trabalho/entregas/PESQUISA_PITCH.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/pesquisa_pitch/02_custo_e_desfecho.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/pesquisa_pitch/08_urgencia_e_superlotacao.md', LF will be replaced by CRLF the next time Git touches it
+242b87a Codex (pesquisa) · rodada 5: custo e desfecho → 9.866 internações circulatórias, 2.5
+ trabalho/agentes/LOG_PESQUISA.md                   |  6 +++
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt       |  2 +
+ trabalho/agentes/rodadas/pesquisa_5_saida.md       |  5 +++
+ trabalho/entregas/PESQUISA_PITCH.md                | 46 ++++++++++++++++------
+ trabalho/pesquisa_pitch/02_custo_e_desfecho.md     | 25 ++++++++++--
+ .../pesquisa_pitch/08_urgencia_e_superlotacao.md   | 13 ++++++
+ 6 files changed, 82 insertions(+), 15 deletions(-)
+warning: in the working copy of 'trabalho/entregas/PESQUISA_PITCH.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/pesquisa_pitch/04_telessaude_e_digital.md', LF will be replaced by CRLF the next time Git touches it
+1052644 Codex (pesquisa) · rodada 6: telessaúde → redução adicional de 3,69 mmHg na sistóli
+ trabalho/agentes/LOG_PESQUISA.md                   |  7 ++++
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt       |  2 ++
+ trabalho/agentes/rodadas/pesquisa_6_saida.md       |  5 +++
+ trabalho/entregas/PESQUISA_PITCH.md                | 21 ++++++++----
+ trabalho/pesquisa_pitch/04_telessaude_e_digital.md | 38 ++++++++++++++++++++++
+ 5 files changed, 67 insertions(+), 6 deletions(-)
+warning: in the working copy of 'trabalho/entregas/PESQUISA_PITCH.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/pesquisa_pitch/05_adesao_e_pos_consulta.md', LF will be replaced by CRLF the next time Git touches it
+0e334c7 Codex (pesquisa) · rodada 7: adesão ao anti-hipertensivo → estimativa agrupada de 44,4
+ trabalho/agentes/LOG_PESQUISA.md                   |  7 ++++++
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt       |  2 ++
+ trabalho/agentes/rodadas/pesquisa_7_saida.md       |  6 +++++
+ trabalho/entregas/PESQUISA_PITCH.md                | 15 ++++++++-----
+ .../pesquisa_pitch/05_adesao_e_pos_consulta.md     | 26 ++++++++++++++++++++++
+ 5 files changed, 51 insertions(+), 5 deletions(-)
+c4d37d9 Codex (pesquisa) · rodada 8: melhorias
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt | 2 ++
+ trabalho/agentes/rodadas/pesquisa_8_saida.md | 0
+ 2 files changed, 2 insertions(+)
+542f343 Codex (pesquisa) · rodada 9: melhorias
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt | 2 ++
+ trabalho/agentes/rodadas/pesquisa_9_saida.md | 0
+ 2 files changed, 2 insertions(+)
+warning: in the working copy of 'trabalho/entregas/PESQUISA_PITCH.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/pesquisa_pitch/09_limites_e_equidade.md', LF will be replaced by CRLF the next time Git touches it
+c646413 Codex (pesquisa) · rodada 10: exclusão digital → 38% das pessoas de 60 anos ou mais nun
+ trabalho/agentes/LOG_PESQUISA.md                 |  7 +++++++
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt     |  2 ++
+ trabalho/agentes/rodadas/pesquisa_10_saida.md    |  5 +++++
+ trabalho/entregas/PESQUISA_PITCH.md              | 22 ++++++++++++++++------
+ trabalho/pesquisa_pitch/09_limites_e_equidade.md | 21 +++++++++++++++++++++
+ 5 files changed, 51 insertions(+), 6 deletions(-)
+beda93d Codex (pesquisa) · rodada 11: melhorias
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt  | 2 ++
+ trabalho/agentes/rodadas/pesquisa_11_saida.md | 0
+ 2 files changed, 2 insertions(+)
+930b6ab Codex (pesquisa) · rodada 12: melhorias
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt  | 2 ++
+ trabalho/agentes/rodadas/pesquisa_12_saida.md | 0
+ 2 files changed, 2 insertions(+)
+588b695 Codex (pesquisa) · rodada 13: melhorias
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt  | 2 ++
+ trabalho/agentes/rodadas/pesquisa_13_saida.md | 0
+ 2 files changed, 2 insertions(+)
+4902b32 Codex (pesquisa) · rodada 14: melhorias
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt  | 2 ++
+ trabalho/agentes/rodadas/pesquisa_14_saida.md | 0
+ 2 files changed, 2 insertions(+)
+624583c Codex (pesquisa) · rodada 15: melhorias
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt  | 2 ++
+ trabalho/agentes/rodadas/pesquisa_15_saida.md | 0
+ 2 files changed, 2 insertions(+)
+04f2d82 Codex (pesquisa) · rodada 16: melhorias
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt  | 2 ++
+ trabalho/agentes/rodadas/pesquisa_16_saida.md | 0
+ 2 files changed, 2 insertions(+)

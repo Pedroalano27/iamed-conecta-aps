@@ -91,3 +91,22 @@
 - Ambiente: a primeira execução do pytest falhou nas permissões dos diretórios temporários do Windows. A execução final usou uma pasta isolada com permissões padrão e ignorou três diretórios temporários preexistentes e inacessíveis durante a coleta. Removi a pasta e o script temporários da rodada.
 - Pedidos feitos ao outro / perguntas ao Godoy: registrei o contrato de `custo_ia` para a F4 em `PEDIDOS_PARA_USABILIDADE.md`. Resumos registrados sem a etapa própria entram em outras etapas. Nenhuma pergunta ao Godoy.
 - Próximo na fila: A2, avaliação de facilidade por momento no link do paciente e percentual de respostas fáceis no painel.
+
+## Rodada 47 — 2026-12-04 12:23
+
+- Feito: os fluxos podiam tentar o login antes de o servidor abrir a porta → o teste agora consulta `GET /api/saude` por até cerca de 20 s antes do primeiro login e informa o endereço quando o servidor continua indisponível → `base/web/acolhe/tests/fluxos.cjs:13`.
+- Feito: conferi o backend A2 que já estava na árvore. O teste da UBS Norte passou com o identificador cadastrado `UBS Demo Norte`, com verificação de autorização, agregação por unidade, resposta única por momento e persistência após reinício → `base/app/main.py:1145`, `base/tests/test_painel.py:73`, `base/tests/test_persistencia.py:26`.
+- Testes: pytest 341 passed em 26,90 s · contratos 5 OK · fluxos 12 grupos OK em 8800, com início do servidor três segundos após o cliente. Com o servidor ausente, o teste exibiu o diagnóstico e retornou código 1 dentro do limite verificado de 25 s. Servidor encerrado e porta livre. Usei dados sintéticos e IA simulada. A porta 8802 ficou para a verificação do orquestrador. Conferência visual e áudio real não testados.
+- Ambiente: executei a coleta a partir de `base/tests`, com temporários isolados e permissões padrão do Windows, para evitar os diretórios inacessíveis da árvore compartilhada. Removi os temporários da rodada.
+- Pedidos feitos ao outro / perguntas ao Godoy: repassei à F4 o formulário opcional e os campos do painel e à F3 a avaliação após a orientação publicada. Nenhuma pergunta ao Godoy.
+- Próximo na fila: M2, expor a versão da aplicação e registrar as mudanças do MVP no changelog.
+
+## Rodada 48 — 2026-12-04 12:26
+
+- Feito: faltava relacionar os ensaios da API e do ASR à VM de referência → documentei a estimativa mensal de 12 UBS com 300 pessoas acompanhadas por unidade ou 2 UBS com 1.600, reservando o equivalente a 2 vCPUs para o ASR em 20 dias de 8 h. A capacidade da pilha completa na VM segue como não medida → `trabalho/entregas/ESCALABILIDADE.md:66`.
+- Feito: o custo de IA e o servidor estavam separados → calculei R$ 31,36 de IA por UBS/mês para 1.600 acolhimentos e 320 teleconsultas e mostrei o rateio de VM e disco para 5, 20 e 60 UBS, com câmbio hipotético de R$ 5,50/US$. Os três rateios de uma VM são cenários contábeis com capacidade de serviço a validar → `trabalho/entregas/IMPLANTACAO_PILOTO_CUSTOS.md:68`.
+- Feito: faltava definir a operação do piloto → registrei os papéis de TI, mantenedor, responsável clínico e encarregado, a proposta de retenção alinhada ao RIPD e os critérios do portão de troca de modelo. Atualizei o texto da integração para refletir a exportação FHIR já disponível → `trabalho/entregas/IMPLANTACAO_PILOTO_CUSTOS.md:90`, `trabalho/entregas/IMPLANTACAO_PILOTO_CUSTOS.md:142`.
+- Testes: pytest 343 passed em 31,70 s · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado e porta livre. Recalculei os valores da projeção. Testes com dados sintéticos e IA simulada. Capacidade sustentada, desempenho na VM, conferência visual e áudio real não medidos nesta rodada.
+- Ambiente: pytest executado com temporários isolados e permissões padrão do Windows. A primeira execução dos fluxos passou os 12 grupos, mas a sonda imediata de encerramento ainda encontrou a porta respondendo. A execução final encerrou o Uvicorn pelo próprio processo e confirmou a porta livre. Temporários da rodada removidos.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum. A2 já está em `dev` e o pedido mais recente atribui M2 ao Eduardo.
+- Próximo na fila: medir e reduzir a latência do painel sob carga e rodar a carga sustentada de cinco minutos previstas na F6.

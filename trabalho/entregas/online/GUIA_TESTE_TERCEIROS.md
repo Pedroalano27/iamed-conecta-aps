@@ -10,7 +10,7 @@ Obrigado por testar! O AcolheAPS é o protótipo da nossa equipe para o **IA Med
 **Quem decide é sempre o profissional.** A IA só organiza o texto e aponta de onde tirou cada informação.
 
 ## Antes de começar (importante)
-- **Endereço:** https://repeat-formed-due-stocks.trycloudflare.com
+- **Endereço:** https://palestinian-cursor-completion-belly.trycloudflare.com
   - O endereço é temporário: se mudar, o Pedro manda o novo.
   - O sistema roda no computador do Pedro, então pode ficar fora do ar se ele desligar o computador.
 - **Use só dados inventados.** Não digite nome, CPF, telefone nem informação de um paciente de verdade. Invente tudo.

@@ -1,10 +1,12 @@
 const { expect, test } = require('@playwright/test');
 const { app, openQuestionnaire, postResponse } = require('../acolhimento');
-const { monitor } = require('../teleconsulta');
+const { loginStaff, monitor } = require('../teleconsulta');
 
 const chatPath = '/api/conversa/acolhimento';
 const report = 'Meu remédio acabou faz 4 dias.';
 const followUp = 'Desde ontem, estou tentando renovar a receita.';
+const north = 'UBS Demo Norte';
+const center = 'UBS Demo Centro';
 
 for (const mobile of [false, true]) {
   test.describe(mobile ? 'Celular 360×740' : 'Desktop', () => {
@@ -22,7 +24,8 @@ for (const mobile of [false, true]) {
       const press = selector => activate(page.locator(selector));
 
       const episode = await test.step('Preencher o formulário e conversar com o assistente', async () => {
-        const questions = await openQuestionnaire(page, press);
+        const questions = await openQuestionnaire(page, press, { ubs: mobile ? undefined : 'norte' });
+        if (!mobile) await expect(page.locator('#ubs-paciente')).toContainText(north);
         const greeting = postResponse(page, chatPath);
         for (const question of questions) {
           await expect(page.locator('#pergunta-titulo')).toHaveText(question.texto);
@@ -48,9 +51,14 @@ for (const mobile of [false, true]) {
           press('#enviar-entrada'),
         ]);
         expect(registration.ok()).toBe(true);
-        expect(registration.request().postDataJSON()).toMatchObject({ relato: `${report}\n${followUp}` });
+        expect(registration.request().postDataJSON()).toMatchObject({
+          relato: `${report}\n${followUp}`,
+          ...(mobile ? {} : { ubs: north }),
+        });
         const created = await registration.json();
-        expect(created).toMatchObject({ prioridade: 'no_dia', ligar_192: false, erro_ia: null });
+        expect(created).toMatchObject({
+          prioridade: 'no_dia', ligar_192: false, erro_ia: null, ubs: mobile ? center : north,
+        });
         return created;
       });
 
@@ -84,11 +92,7 @@ for (const mobile of [false, true]) {
         const staff = await staffContext.newPage();
         const staffLog = monitor(staff);
         await test.step('Revisar o relato na fila da enfermagem', async () => {
-          await staff.goto(`${app}/fila.html`);
-          await staff.locator('#login-ubs').selectOption(episode.ubs);
-          await staff.locator('#login-perfil').selectOption('enfermeiro');
-          await staff.locator('#login-pin').fill(process.env.E2E_PIN);
-          await staff.locator('#login-entrar').click();
+          await loginStaff(staff, 'enfermeiro', episode.ubs);
           const row = staff.locator(`[data-queue-link="${episode.id}"]`);
           await expect(row).toContainText('Aguardando revisão');
           await capture(staff, '04-caso-na-fila');
@@ -129,6 +133,24 @@ for (const mobile of [false, true]) {
         expect(staffLog.errors, 'Erros na revisão da enfermagem').toEqual([]);
       } finally {
         await staffContext.close();
+      }
+      if (!mobile) {
+        await test.step('Conferir que o caso da UBS Norte fica fora da fila do Centro', async () => {
+          const centerContext = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+          try {
+            const staff = await centerContext.newPage();
+            const log = monitor(staff);
+            const queue = await loginStaff(staff, 'enfermeiro', center);
+            const ids = (await queue.json()).map(row => row.id);
+            expect(ids).not.toContain(episode.id);
+            await expect(staff.locator('#fila-atualizada')).toContainText('Atualizado às');
+            await expect(staff.locator(`[data-queue-link="${episode.id}"]`)).toHaveCount(0);
+            await capture(staff, '08-fila-centro-sem-caso-da-norte');
+            expect(log.errors).toEqual([]);
+          } finally {
+            await centerContext.close();
+          }
+        });
       }
       expect(patientLog.errors, 'Erros no acolhimento do paciente').toEqual([]);
     });

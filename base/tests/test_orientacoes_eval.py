@@ -147,6 +147,46 @@ def test_avaliacao_parcial_so_exibe_cobertura_das_consultas_avaliadas(tmp_path, 
     assert resumo["gab"] == resumo["cobertos"] == 3
 
 
+@pytest.mark.parametrize("tem_referencia", [False, True])
+def test_avaliacao_exige_referencia_no_conjunto_selecionado(tmp_path, monkeypatch, capsys, tem_referencia):
+    texto = "Volte à UBS na próxima semana."
+    referencia = {"tipo": "retorno", "conteudo": texto}
+    ids_com_referencia = run_orientacoes.IDS_TESTE + (["tc04"] if tem_referencia else [])
+    consultas = [
+        {"id": cid, "segmentos": [{"id": cid, "falante": "medico", "texto": texto}],
+         "gabarito_itens": [referencia] if cid in ids_com_referencia else []}
+        for cid in run_orientacoes.IDS_DEV + run_orientacoes.IDS_TESTE
+    ]
+    fonte = tmp_path / "consultas.json"
+    fonte.write_text(json.dumps(consultas), encoding="utf-8")
+    saida = tmp_path / "saida.json"
+    monkeypatch.setattr(sys, "argv", ["run_orientacoes", str(fonte), "dev", "--gasto-anterior", "0", "--saida", str(saida)])
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+    chamadas = []
+
+    def gerar(segmentos):
+        cid = segmentos[0]["id"]
+        chamadas.append(cid)
+        itens = [{"segmento": cid, "tipo": "retorno", "texto_paciente": texto, "status": "ok"}] if cid == "tc04" else []
+        return {"itens": itens, "pendencias": []}
+
+    monkeypatch.setattr(run_orientacoes.orientacoes, "gerar", gerar)
+
+    if not tem_referencia:
+        with pytest.raises(SystemExit) as erro:
+            run_orientacoes.main()
+        assert erro.value.code == 2
+        assert "gabarito" in capsys.readouterr().err
+        assert chamadas == []
+        assert not saida.exists()
+    else:
+        assert run_orientacoes.main() == 0
+        resumo = json.loads(saida.read_text(encoding="utf-8"))["resumo"]
+        assert chamadas == run_orientacoes.IDS_DEV
+        assert resumo["gab_previstos"] == 1
+        assert resumo["recall_%"] == 100.0
+
+
 def test_travas_detectam_numero_inventado_e_item_de_fala_nao_profissional():
     consulta = {
         "id": "tc01", "gabarito_itens": [],

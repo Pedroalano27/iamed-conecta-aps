@@ -1,5 +1,6 @@
 """Painel da UBS: só números agregados, só para enfermagem/médico, e contagens que batem com o que aconteceu."""
 from datetime import datetime, timedelta, timezone
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -68,6 +69,31 @@ def test_indicadores_ia_subiu_e_espera():
     assert d["equipe"]["espera_por_prioridade"]["imediato"] == {"casos": 1, "mais_antigo_min": 90.0}
     assert d["continuidade"]["checkins"]["piorou"] == 1 and d["continuidade"]["checkins"]["sem_resposta"] == 1
     assert d["seguranca"]["pergunta_de_alarme_refeita_na_conversa"] == 1
+
+
+def test_painel_le_a_cadeia_uma_vez_e_detecta_alteracao_em_outra_ubs(monkeypatch, tmp_path):
+    cliente = _cliente(monkeypatch, tmp_path)
+    centro = _login(cliente, "enfermeiro")
+    _login(cliente, "enfermeiro", ubs="UBS Demo Norte")
+    registros = audit.listar()
+    registros[-1]["dados"]["perfil"] = "acs"
+    audit.LOG.write_text("".join(json.dumps(registro) + "\n" for registro in registros), encoding="utf-8")
+
+    leituras = []
+    listar = audit.listar
+
+    def contar_leitura(n):
+        leituras.append(n)
+        return listar(n)
+
+    monkeypatch.setattr(audit, "listar", contar_leitura)
+    painel_ubs = cliente.get("/api/painel", headers=centro).json()
+    assert painel_ubs["seguranca"]["auditoria_integra"] is False
+    assert len(leituras) == 1
+
+    resultado = cliente.get("/api/auditoria", headers=centro).json()
+    assert resultado == {"integro": False, "registros": registros[:1]}
+    assert len(leituras) == 2
 
 
 def test_facilidade_paciente_por_momento_e_ubs(monkeypatch, tmp_path):

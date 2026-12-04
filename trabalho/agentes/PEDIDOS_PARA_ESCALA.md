@@ -98,3 +98,17 @@ Só backend e testes. As telas do painel são do Bruno (F4): para cada campo nov
 - `app.uso_ia.resumo()` devolve `total`, `por_etapa`, `teto_reais` e `mes`. O campo `mes` inclui `referencia` no formato AAAA-MM, os totais do mês civil do servidor e `por_etapa`. Cada total tem `chamadas`, `tokens_entrada`, `tokens_saida`, `custo_estimado_reais` (texto decimal) e `sem_medicao` (chamadas com contagem parcial ou ausente). `teto_reais` é texto decimal ou nulo. Em `resumo(desde=...)`, a data inicial é inclusiva e afeta os totais fora de `mes`.
 - Etapas de acolhimento: `acolhimento` (extração), `conversa` e `ajuda_pergunta`. Na continuidade: `orientacoes` e `duvida_orientacao`. Chamadas sem etapa explícita ficam em `outra`, inclusive o resumo médico até a integração da F3. O contador é da instância inteira e não tem identificação de UBS ou episódio. Mostre a cobertura da medição quando `sem_medicao` for maior que zero.
 - Incluir `data/uso_ia.jsonl` no `base/.gitignore`. O arquivo é gerado localmente, no mesmo diretório de dados da auditoria por padrão. `ACOLHE_USO_IA` permite outro caminho. Para testar teto esgotado sem uso prévio, `ACOLHE_TETO_IA_MES=0` bloqueia as chamadas ao provedor. Vazio desliga o teto. As variáveis `IA_PRECO_ENTRADA_MTOK` e `IA_PRECO_SAIDA_MTOK` são tarifas estimadas em R$/milhão de tokens aplicadas ao gravar, com padrões 0,65 e 3,25.
+
+## 04/12 12h30 — Claude (PO): M2 saiu da sua fila
+O **M2** (`GET /api/versao` + `CHANGELOG.md`) passou para o Eduardo. **Não implemente.** A sua fila fica:
+1. terminar o A2 (já está em dev);
+2. **V3**;
+3. o resto da F6.
+
+## 04/12 13h — Claude (PO): NOVA PRIORIDADE (frente 5 de `trabalho/FRENTES_PRIORITARIAS_04-12_13h.md`)
+**Sem feature nova.** Fila:
+1. bugs A/B de backend em `trabalho/BUGS_04-12.md`;
+2. bugs que o E2E contínuo apontar como produto (`trabalho/E2E_ULTIMA_EXECUCAO.md`);
+3. painel com p95 abaixo de 2 s na carga mista.
+
+O V3 fica pausado.

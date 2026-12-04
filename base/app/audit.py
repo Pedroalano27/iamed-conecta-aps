@@ -48,15 +48,21 @@ def listar(n: int = 50) -> list[dict]:
     return [json.loads(linha) for linha in texto.split("\n")[-n:]] if texto else []
 
 
-def verificar_integridade() -> bool:
+def ler_cadeia() -> list[dict]:
     with _TRAVA:
-        registros = listar(10**9)
+        return listar(10**9)
+
+
+def verificar_integridade(registros: list[dict] | None = None) -> bool:
+    if registros is None:
+        registros = ler_cadeia()
     anterior = "0" * 64
     for reg in registros:
-        h = reg.pop("hash")
+        conteudo = reg.copy()
+        h = conteudo.pop("hash")
         if reg["hash_anterior"] != anterior:
             return False
-        if hashlib.sha256(json.dumps(reg, ensure_ascii=False, sort_keys=True).encode()).hexdigest() != h:
+        if hashlib.sha256(json.dumps(conteudo, ensure_ascii=False, sort_keys=True).encode()).hexdigest() != h:
             return False
         anterior = h
     return True

@@ -657,7 +657,7 @@
       const casoResumo = ({
         imediato: "Caso de 192: SAMU vai até a pessoa.",
         prioritario: "Enfermagem liga hoje e decide presencial ou teleconsulta.",
-        teleconsulta: "Teleconsulta permitida (≤ 180 dias).",
+        teleconsulta: "Teleconsulta permitida. Sem presencial há 180 dias ou mais, orientar a volta presencial.",
         presencial_necessario: "Presencial obrigatória: ACS combina visita ou horário."
       })[bBtn.caso] || "";
       barreiraList.push(`<li><span class="rpc-tag atencao">Não consegue ir à UBS</span> <strong>${esc(bBtn.rotulo || bBtn.motivo)}</strong>${casoResumo ? `<br><span class="small muted">${esc(casoResumo)}</span>` : ""}${rpcEvidenceHTML(`Registrado por ${roleLabel(bBtn.quem || "paciente")}${bBtn.quando ? ` em ${dateText(bBtn.quando)}` : ""}.`, "Origem")}</li>`);

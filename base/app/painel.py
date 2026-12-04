@@ -150,9 +150,12 @@ def _adesao(itens: list[dict], ids: set[str], registros: list[dict], quem: Count
     }
 
 
-def indicadores(fila: dict, registros: list[dict], agora: datetime | None = None) -> dict:
-    """Calcula os indicadores a partir dos casos (FILA) e da auditoria. Função pura: fácil de testar."""
+def indicadores(fila: dict, registros: list[dict], agora: datetime | None = None, *,
+                auditoria_integra: bool | None = None) -> dict:
+    """Calcula os indicadores a partir dos casos e da auditoria."""
     agora = agora or datetime.now(timezone.utc)
+    if auditoria_integra is None:
+        auditoria_integra = audit.verificar_integridade()
     itens = list(fila.values())
     ids = {x["id"] for x in itens}
     por_caso: dict[str, list[dict]] = {}
@@ -221,7 +224,7 @@ def indicadores(fila: dict, registros: list[dict], agora: datetime | None = None
             "orientados_192": prioridade.get("imediato", 0),
             "pergunta_de_alarme_refeita_na_conversa": globais.get("conversa_pergunta_fixa_refeita", 0),
             "respostas_da_ia_bloqueadas": globais.get("conversa_resposta_bloqueada", 0),
-            "auditoria_integra": audit.verificar_integridade(),
+            "auditoria_integra": auditoria_integra,
         },
         "ia": {
             "ia_subiu_prioridade": ia_subiu,

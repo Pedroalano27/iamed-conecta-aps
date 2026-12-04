@@ -18,7 +18,9 @@ case "$AG" in
   online)      NOME="Codex (online)"; LOG=$DIR/LOG_ONLINE.md
                DONO="base/Dockerfile base/Dockerfile.dockerignore base/infra trabalho/entregas/DEPLOY_ONLINE.md" ;;
   e2e)         NOME="Codex (e2e)"; LOG=$DIR/LOG_E2E.md
-               DONO="base/web/acolhe/tests/e2e trabalho/E2E_RESULTADOS.md" ;;
+               DONO="base/web/acolhe/tests/e2e trabalho/E2E_RESULTADOS.md trabalho/E2E_ULTIMA_EXECUCAO.md" ;;
+  pesquisa)    NOME="Codex (pesquisa)"; LOG=$DIR/LOG_PESQUISA.md
+               DONO="trabalho/pesquisa_pitch trabalho/entregas/PESQUISA_PITCH.md" ;;
   *) echo "agente inválido"; exit 1 ;;
 esac
 DONO=$(for p in $DONO; do if [ -e "$p" ]; then echo "$p"; fi; done)  # pathspec inexistente derrubaria o git add
