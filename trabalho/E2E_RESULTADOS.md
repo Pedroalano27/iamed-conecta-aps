@@ -10,6 +10,9 @@
 | 04/12 ~10:10 | 8830, Playwright, M4 teto | `bdca9c3` + alterações locais | 0/1 iniciado | `spawn EPERM` antes do cenário | 0,49 s | R$ 0 |
 | 04/12 ~10:10 | 8830, HTTP, M4 queda | `bdca9c3` + alterações locais | 1/1 checagem de API OK | — | 3,67 s | R$ 0 |
 | 04/12 ~10:11 | 8830, HTTP, M4 teto | `bdca9c3` + alterações locais | 1/1 checagem de API OK | — | 1,16 s | R$ 0 |
+| 04/12 ~12:16 | 8830, Playwright, suíte padrão | `8ae9815` + alterações locais | 0/11 iniciados | `spawn EPERM` ao iniciar o worker Playwright | 1,54 s | R$ 0 |
+| 04/12 ~12:16 | 8830, HTTP, checagem preliminar multi-UBS | `8ae9815` + alterações locais | 0/1 confirmado | A asserção no PowerShell interrompeu a checagem. A repetição com leitura direta do JSON confirmou o isolamento. | 0,89 s | R$ 0 |
+| 04/12 ~12:17 | 8830, HTTP, isolamento multi-UBS e painel | `8ae9815` + alterações locais | 2/2 checagens de API OK | — | 0,19 s | R$ 0 |
 
 `npm test -- --list` descobriu a teleconsulta completa e as duas medições V4. Em uma checagem separada por HTTP contra a 8830, a fixture criou um caso elegível, o login médico abriu a sala, o link pessoal abriu o atendimento e a orientação veio nula antes da publicação. O ensaio por HTTP não cobre mídia nem renderização. A abertura direta do Chromium chegou ao DevTools, mas a criação de outro contexto ou a navegação local não completaram sob as restrições do Windows.
 

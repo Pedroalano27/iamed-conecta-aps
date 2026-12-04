@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const { postResponse } = require('./acolhimento');
 
 const UBS = 'UBS Demo Centro';
 const app = '/static/acolhe';
@@ -117,8 +118,9 @@ async function teleconsultation({ doctor, patient, baseURL, capture, expectNoSmt
     if (response.ok() && url.pathname.endsWith('/consulta/audio')) trackUploads.add(url.searchParams.get('falante'));
   });
 
+  let caseId;
   await step('Abrir a sala, gerar link pessoal, esperar e admitir', async () => {
-    const caseId = await createCase(doctor.request);
+    caseId = await createCase(doctor.request);
     await loginDoctor(doctor, caseId);
     await openCall(doctor, patient, baseURL, capture);
   });
@@ -206,6 +208,33 @@ async function teleconsultation({ doctor, patient, baseURL, capture, expectNoSmt
     await expect(patient.locator('main')).not.toContainText(privateNote);
     await expect(patient.getByRole('heading', { name: /Resumo da consulta|Transcrição da consulta/i })).toHaveCount(0);
     await capture(patient, '10-orientacao-publicada');
+  });
+
+  await step('Check-in Piorei devolve o caso à fila ativa do médico', async () => {
+    const queueResponse = doctor.waitForResponse(response =>
+      response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/acolhe/fila');
+    await doctor.goto(`${app}/fila.html`);
+    const activeQueue = await queueResponse;
+    expect(activeQueue.ok()).toBe(true);
+    expect((await activeQueue.json()).some(item => item.id === caseId)).toBe(false);
+    await expect(doctor.locator('#fila-atualizada')).not.toBeEmpty();
+    const row = doctor.locator(`[data-queue-link="${caseId}"]`);
+    await expect(row).toHaveCount(0);
+
+    const worse = patient.getByRole('button', { name: 'Piorei', exact: true });
+    const [saved] = await Promise.all([postResponse(patient, '/api/paciente/checkin'), worse.click()]);
+    expect(saved.ok()).toBe(true);
+    expect(saved.request().postDataJSON()).toEqual({ resposta: 'piorou' });
+    await expect(worse).toHaveAttribute('aria-pressed', 'true');
+    await expect(patient.locator('#checkin-status')).toContainText('voltou para a fila');
+    await expect(patient.locator('#checkin-alerta-192 a')).toHaveAttribute('href', 'tel:192');
+    await capture(patient, '11-paciente-informa-piora');
+
+    await doctor.locator('#atualizar-fila').click();
+    await expect(row).toHaveClass(/\bprioritario\b/);
+    await expect(row).toContainText('Aguardando revisão');
+    await expect(row).toContainText('Check-in: piorou');
+    await capture(doctor, '12-piora-reabre-caso-na-fila');
   });
 
   expect(audioBeforeConsent).toEqual([]);

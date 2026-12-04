@@ -11,7 +11,7 @@ const resilience = process.env.E2E_RESILIENCIA;
 if (resilience && (!['queda', 'teto'].includes(resilience) || baseURL !== defaultUrl)) {
   throw new Error('Use E2E_RESILIENCIA=queda ou teto com o servidor F11 na porta 8830.');
 }
-if (['8765', '8766', '8767', '8769', '8001'].includes(port)) {
+if (['8765', '8766', '8767', '8769', '8790', '8001'].includes(port)) {
   throw new Error('Use um servidor de teste da F11 ou a URL de ensaio indicada pela F10.');
 }
 if (externalUrl && !process.env.E2E_PIN) {
@@ -51,7 +51,7 @@ const base = path.resolve(__dirname, '../../../..');
 const python = process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python';
 const server = resilience
   ? 'web/acolhe/tests/e2e/servidor_resiliencia.py'
-  : 'web/acolhe/tests/servidor.py 8830';
+  : 'web/acolhe/tests/e2e/servidor_e2e.py 8830';
 
 module.exports = defineConfig({
   testDir: './specs',
