@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>AcolheAPS · Resumo executivo</title>
+<style>
+@page{size:A4;margin:12mm 13mm}
+*{box-sizing:border-box}
+body{margin:0;font:10.6pt/1.36 "Atkinson Hyperlegible","Segoe UI",Arial,sans-serif;color:#13282c}
+h1{font:700 17pt/1.1 "Segoe UI",Arial,sans-serif;margin:0 0 3px;color:#0f5560}
+h2{font:700 11pt/1.2 "Segoe UI",Arial,sans-serif;margin:7px 0 3px;color:#0f5560;border-bottom:1.5px solid #0f5560;padding-bottom:1px}
+p{margin:0 0 4px}
+.meta{font-size:9.6pt;color:#3d5559;margin-bottom:4px}
+.aviso{background:#fff3dc;border-left:3px solid #9a6200;padding:3px 7px;font-size:9.6pt;margin:4px 0 2px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+ol,ul{margin:0 0 4px;padding-left:15px}li{margin:1.5px 0}
+table{width:100%;border-collapse:collapse;font-size:9.8pt;margin:2px 0 4px}
+th,td{border-bottom:1px solid #cfdcda;padding:2px 4px;text-align:left}th{background:#e3f0ee}
+td.n,th.n{text-align:right;white-space:nowrap}
+b.r{color:#b3261e}
+.foot{font-size:8.8pt;color:#4d6266;margin-top:4px}
+</style></head><body>
+<h1>AcolheAPS: acolhimento digital da pessoa com hipertensão. A IA organiza, o profissional decide.</h1>
+<div class="meta"><b>Trilha 1 · Desafio Conecta APS.</b> Pedro Alano Portela, Bruno Massahiro Watanabe e Eduardo Civitate P. Sigilião (Ciência da Computação, CEIA-UFG) · João Pedro de G. Pitaluga (Medicina, UFG)</div>
+<div class="aviso"><b>Protótipo não validado clinicamente.</b> Todos os casos, conversas e transcrições são sintéticos; nenhum dado real de paciente foi usado.</div>
+
+<div class="cols"><div>
+<h2>1. Problema</h2>
+<p>Em Goiânia, <b>24% dos adultos têm hipertensão</b> (Vigitel 2023). A pessoa liga ou vai à UBS sem saber se o caso é urgente, a equipe recebe relatos soltos, sem PA nem sinais de alarme, e as orientações se perdem depois da consulta. Em 2025 foram <b>4.969 internações cardiovasculares sensíveis à APS</b> de residentes em Goiânia, com custo de <b>R$ 18,2 mi</b> e 426 óbitos hospitalares (SIH/SUS; Portaria SAS/MS 221/2008).</p>
+
+<h2>2. Solução: a jornada em 5 passos</h2>
+<ol>
+<li><b>Acolhimento pelo celular</b>, sem app nem conta: sozinho, com familiar ou ACS, por texto ou voz. Qualquer sinal de alarme mostra <b class="r">"Ligue 192"</b> na hora, <b>sem passar pela IA</b>.</li>
+<li><b>Organização:</b> a IA extrai os fatos com o trecho que os comprova, e o paciente confirma os fatos (nunca a triagem).</li>
+<li><b>Prioridade por regra fixa</b> (CAB 37, CAB 28, SBC), com evidência grifada para a enfermagem. A teleconsulta só é oferecida se houve consulta presencial há até 180 dias (CFM 2.314/2022). <b>Só um humano baixa a prioridade</b>, e precisa justificar.</li>
+<li><b>Teleconsulta:</b> sala de espera, consentimento dos dois e transcrição local. Ao encerrar, saem o resumo para o médico e o rascunho de orientações, cada item ligado à fala do médico. Dose sem fonte e trecho [PENDENTE] bloqueiam a aprovação.</li>
+<li><b>Acompanhamento:</b> o paciente só vê a orientação depois de aprovada. Há lembretes e check-in: <b>"Piorei" volta à fila</b> como prioritário, e uma barreira vira tarefa do ACS.</li>
+</ol>
+
+<h2>3. Papel da IA</h2>
+<ul>
+<li><b>Maritaca Sabiá S5</b> (brasileira, processamento no Brasil) extrai os fatos e redige os rascunhos, com saída validada por schema e um verificador de evidência literal.</li>
+<li><b>Local, antes de qualquer envio:</b> um NER BERTimbau treinado pela equipe mascara os dados pessoais, e o faster-whisper transcreve a consulta (o áudio é descartado).</li>
+<li>O modelo se troca por configuração (Gemini ou Qwen 7B local). <b>A IA não decide prioridade, diagnóstico nem dose.</b></li>
+</ul>
+</div><div>
+<h2>4. Evidências (protótipo, casos sintéticos)</h2>
+<table><tr><th>40 casos nunca vistos (holdout 2)</th><th class="n">Formulário</th><th class="n">Palavras-chave</th><th class="n">AcolheAPS</th></tr>
+<tr><td>Prioridade e local corretos</td><td class="n">62,5%</td><td class="n">62,5%</td><td class="n"><b>97,5%</b></td></tr>
+<tr><td>Emergências perdidas</td><td class="n">7</td><td class="n">6</td><td class="n"><b>0</b></td></tr>
+<tr><td>Subtriagem</td><td class="n">14</td><td class="n">11</td><td class="n"><b>0</b></td></tr></table>
+<ul>
+<li><b>Orientações:</b> 94,7% do que o médico disse coberto, com <b>0</b> número inventado aprovado e 0 item tirado da fala do paciente.</li>
+<li><b>Privacidade:</b> o NER encontra 98,4% dos nomes, contra 0% da regex.</li>
+<li><b>Custo medido:</b> R$ 0,017 por acolhimento e R$ 0,013 por teleconsulta, cerca de <b>R$ 32 por mês por UBS</b>. Uma internação evitada (≈ R$ 3,7 mil) paga mais de 9 anos de IA de uma UBS.</li>
+<li><b>Teleconsulta validada ponta a ponta</b> em chamada real com fala sintética. Componentes e fontes: <code>base/docs/DECLARACAO_COMPONENTES.md</code>.</li>
+</ul>
+
+<h2>5. Viabilidade e segurança</h2>
+<ul>
+<li><b>Implantação:</b> roda no navegador do celular, num servidor do município (Docker), atendendo várias UBS isoladas entre si. Exporta SOAP e FHIR R4 para o PEC (cópia revisada, ainda sem integração homologada). Apoia o indicador C5 do cofinanciamento da APS (hipótese a medir).</li>
+<li><b>LGPD:</b> consentimento e aviso de IA, mascaramento antes do LLM, áudio descartado, auditoria com cadeia de hash, RIPD preliminar e teto mensal de gasto que cai para revisão manual. Quem não quer usar o app toca em "Prefiro que a equipe me ligue".</li>
+</ul>
+
+<h2>6. Próximos passos</h2>
+<ol>
+<li>Validação clínica das regras com médicos e enfermeiros da APS.</li>
+<li>Piloto em 3 UBS (modo sombra → uso assistido → expansão), com regra de parada; medir o tempo até o primeiro contato, o tempo da equipe e o C5.</li>
+<li>Avaliação regulatória (Anvisa, RDC 657/2022) e RIPD formal com o município.</li>
+<li>Novas linhas de cuidado (diabetes, gestação) trocando só a configuração.</li>
+</ol>
+</div></div>
+
+</body></html>
