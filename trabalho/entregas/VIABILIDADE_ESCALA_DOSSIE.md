@@ -226,3 +226,40 @@ O edital prevê "continuidade junto ao CEIA Saúde", então o **piloto com o CEI
 - [Portaria nº 2.983/2019 (Informatiza APS)](https://www.saude.sp.gov.br/resources/cve-centro-de-vigilancia-epidemiologica/areas-de-vigilancia/doencas-cronicas-nao-transmissiveis/observatorio-promocao-a-saude/legislacao/portarian2.983de11denovembrode2019.pdf)
 - [Portaria nº 3.193/2020](https://www.saude.mg.gov.br/wp-content/uploads/2025/01/PORTARIA-No-3.193-DE-27-DE-NOVEMBRO-DE-2020.pdf)
 - [Portaria GM/MS nº 1.355/2022 (UBS Digital)](https://ses.sp.bvs.br/wp-content/uploads/2022/06/U_PT-MS-GM-1355_030622.pdf)
+
+---
+
+## 11. Melhorias de produto que agregam a viabilidade (04/12, ~10h)
+
+Não basta medir e documentar: o produto precisa **mostrar** custo, facilidade e manutenção funcionando.
+
+**Regras para todos os itens:**
+- nenhuma regra clínica muda;
+- nada de conteúdo clínico em contadores e logs;
+- checagens de saúde não chamam a IA paga;
+- testes verdes e PRs pequenos;
+- o que aparece no vídeo entra até as **14h30**.
+
+**O que já existe e conta a favor:**
+- se a IA cai, o acolhimento segue com formulário + regras e vai para revisão manual (`LLMIndisponivel` → `ia_indisponivel_revisao_manual` no painel);
+- o painel já mede o tempo até a 1ª ação, os casos com ajuda, as orientações lidas e a piora que voltou à fila.
+
+| # | Ponto | Melhoria | Por que agrega | Dono | Pronto quando |
+|---|---|---|---|---|---|
+| **C1** | Custo | **Contador de uso da IA** (`app/uso_ia.py` + gancho em `llm.py`): etapa, provedor, modelo, tokens de entrada e saída e custo pela tabela de preço configurável. **Sem conteúdo.** Grava em `data/uso_ia.jsonl` | Troca o "R$ 32 projetado" por um "R$ X medido no uso" | Codex (F5) | Testes; acolhimento e teleconsulta registram as chamadas |
+| **C2** | Custo / segurança | **Teto mensal de IA** (`ACOLHE_TETO_IA_MES`, em R$): ao atingir, `llm.py` lança `LLMIndisponivel("teto mensal")` e o caso segue pelo caminho que já existe (formulário + regras + revisão manual) | O gestor controla o gasto, e a IA nunca vira ponto único de falha | Codex (F5) | Teste: com o teto atingido, alarme → 192 e prioridade por regra iguais |
+| **C3** | Custo | **Bloco "Custo de IA" no painel**: mês corrente, por acolhimento, por teleconsulta, projeção do mês e aviso de teto | O custo fica visível para quem paga | Escala (F6) na API; Bruno (F4) na tela | `GET /api/painel` com `custo_ia`; bloco no painel |
+| **C4** | Custo | **Acolhimento mais barato**: menos chamadas e tokens (hoje 4,4 chamadas e ~12,7 mil tokens). Meta −20% | Custo menor, provado | Codex (F5), depois das linhas de base | Só promove se o dev mantiver 8/8 e 0 subtriagem |
+| **I1** | Infra / manutenção | **`GET /api/saude/detalhe`** (equipe ou TI): banco, cadeia da auditoria, NER, ASR, LLM configurado e último erro (sem chamada paga), versão, há quanto tempo está no ar. `/api/saude` continua simples | A TI vê o estado sem abrir o servidor | Escala (F6); bloco "Status do sistema" no painel: Bruno (F4) | Testes; sem dado de paciente |
+| **I2** | Infra | **"Entrar só com áudio (gasta menos internet)"** | Pacote de dados do paciente | Eduardo (F3) | É o V5 |
+| **P1** | Adesão (profissionais) | **Indicadores de adesão** no painel: % de rascunhos de orientação aprovados **sem edição**; mediana de minutos entre rascunho pronto e aprovado; % de resumos da teleconsulta editados; acolhimentos por perfil | Mede, no próprio uso, se o rascunho poupa trabalho: é a métrica do piloto | Escala (F6) na API; Bruno (F4) na tela | `GET /api/painel` com `adesao` |
+| **P2** | Adesão (profissionais) | **"Como usar em 2 minutos"** por perfil (enfermagem, médico, ACS): página curta com prints, link no cabeçalho da equipe | Treinamento e autonomia | Bruno (F4) | Página + link |
+| **P3** | Adesão (profissionais) | **Guia rápido imprimível** (1 página por perfil) + **roteiro do treinamento de 2 h** | Viabilidade concreta para o piloto | Claude | `trabalho/entregas/TREINAMENTO.md` |
+| **A1** | Adesão (pacientes) | **Aviso contra golpe** nas páginas do paciente: "A UBS nunca pede senha, dinheiro ou dados de banco por aqui", com o nome da UBS visível | Confiança no link | Bruno (F4) em `paciente.html`; Eduardo (F3) em `cuidado.html` | Texto simples, sem alarmismo |
+| **A2** | Adesão (pacientes) | **"Foi fácil?"** no fim do acolhimento e no link (3 carinhas, sem texto livre) → % de "fácil" no painel | Dá número à adesão do paciente | Escala (F6): `POST /api/paciente/avaliacao` + painel; Bruno (F4): a interface | Testes; sem dado pessoal |
+| **A3** | Adesão (pacientes) | **Cartaz A4 da UBS** com QR para o acolhimento, aviso contra golpe e 192 | Entrada sem atrito; mostra a implantação real no vídeo e no pitch | Claude (depois da URL online da F10) | PDF ou HTML imprimível |
+| **M1** | Manutenção | **Portão automático para troca de modelo**: `python -m eval.portao` roda dev + holdout da triagem e falha se subtriagem > 0, emergência perdida > 0 ou acerto cair mais de 2 p.p. em relação à linha de base guardada | "Nenhuma troca de modelo vai para produção sem passar no portão" vira código | Codex (F5) | Comando + README; teste do portão com o mock |
+| **M2** | Manutenção | **`GET /api/versao`** (tag e commit), versão no rodapé da equipe e `CHANGELOG.md` | Suporte sabe o que está rodando | Escala (F6); rodapé: Bruno (F4) | Testes |
+| **M3** | Manutenção | Backup, restauração, atualização, reversão e monitoramento | Operação pela TI municipal | Online (F10) | É o V2 |
+| **M4** | Manutenção / segurança | **E2E de resiliência**: IA fora do ar e teto atingido (C2) → o acolhimento continua, o 192 funciona e o caso vai para revisão manual | Prova que a IA não é ponto único de falha | E2E (F11) | 2 cenários verdes |
+| **M5** | Sustentabilidade | `LICENSE` | Código aberto de fato | Pedro decide (Apache-2.0 ou AGPL-3.0) | Arquivo na raiz |

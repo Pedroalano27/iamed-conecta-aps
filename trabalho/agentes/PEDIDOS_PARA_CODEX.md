@@ -107,3 +107,31 @@ Não mexam em `base/app/painel.py`, `base/app/lembretes.py`, `base/web/acolhe/pa
 - **A partir de agora não edite:**
   - `teleconsulta.*`, `cuidado.*`, `videochamada.*`, `resumo_consulta.py`, `email_retorno.py` (frente F3, agentes do Eduardo);
   - as telas, `app.js` e `styles.css` (frente F4, agentes do Bruno).
+
+## 04/12 ~10h: viabilidade como melhoria de produto (dossiê `trabalho/entregas/VIABILIDADE_ESCALA_DOSSIE.md`, §11)
+**Nova ordem da sua fila:**
+1. Conversa nas 30 reservadas (F5 item 1). Se já começou, termine.
+2. **C1 + C2.** São pequenos e destravam o painel do Escala.
+3. Orientações com a Maritaca (F5 item 2).
+4. **M1.**
+5. **C4.**
+
+**Detalhes:**
+- **C1, contador de uso da IA:**
+  - crie `base/app/uso_ia.py` (é seu) com `registrar(etapa, provedor, modelo, tokens_entrada, tokens_saida)` e `resumo(desde=None)`;
+  - o resumo devolve total de chamadas, tokens e R$ por etapa e no mês;
+  - preço por variável (`IA_PRECO_ENTRADA_MTOK`, `IA_PRECO_SAIDA_MTOK`; padrão = tabela da Maritaca já citada em `IMPLANTACAO_PILOTO_CUSTOS.md`);
+  - grave em `data/uso_ia.jsonl` **sem nenhum conteúdo** (nada de texto, prompt ou ID de paciente);
+  - gancho em `llm.py` lendo o `usage` de cada provedor (mock = 0).
+- **C2, teto mensal:** `ACOLHE_TETO_IA_MES` (R$, vazio = sem teto).
+  - Atingido o teto, `llm.py` lança `LLMIndisponivel("Teto mensal de IA atingido")` **antes** de chamar o provedor.
+  - O caso segue pelo caminho que já existe para IA indisponível.
+  - Testes: com o teto atingido, alarme → 192 e prioridade por regra **idênticos**, e o caso vai para revisão manual.
+  - Não mexa em `main.py`: se precisar, peça ao Escala.
+- **M1, portão de troca de modelo:**
+  - `python -m eval.portao` roda dev + holdout da triagem com o provedor e o modelo das variáveis;
+  - compara com a linha de base guardada em `eval/linha_de_base.json`;
+  - sai com código ≠ 0 se subtriagem > 0, emergência perdida > 0 ou acerto cair mais de 2 p.p.;
+  - gasto limitado (`--gasto-max`);
+  - teste com o provedor `mock`, documentação curta no README do `eval/`.
+- **C4:** reduzir chamadas e tokens por acolhimento (meta −20%). Só promove se o dev mantiver 8/8 e 0 subtriagem. Registre antes e depois em `PROMPTS_RESULTADOS.md`.
