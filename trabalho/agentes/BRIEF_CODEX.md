@@ -84,3 +84,6 @@ A sua missão a noite toda é **melhorar as respostas do modelo (Sabiá/Maritaca
 **Sobra de tempo:** latência (prompt menor, `max_tokens`), robustez do JSON com o Sabiá e as mensagens de erro em português.
 
 Não precisam mandar nada para o Claude: o laço testa e **commita sozinho** cada rodada verde.
+
+## ATUALIZAÇÃO 04/12 02:00: agora são quatro agentes
+Veja a nova "Divisão de arquivos" em `REGRAS_COMUNS.md`. Você ficou com os arquivos de prompt (`conversa.py`, `orientacoes.py`, `llm.py`, `extract.py`), `eval/**`, `configs/propostas/**` e os testes deles. `main.py` e os outros testes passaram para o agente **Escala**. Se precisar mudar algo neles, faça um pedido em `PEDIDOS_PARA_ESCALA.md`.

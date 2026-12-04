@@ -53,3 +53,10 @@ Não mexam em `base/web/acolhe/painel.html`, `painel.js` nem `sw.js`: o orquestr
 - **Paciente (`paciente.html/js`):** passo novo `#passo-identificacao` entre "autor" e "perguntas" (ids `ident-*`; radios `ident-sexo-*`, `ident-canal-*`, `ident-quem-*`). Progresso com 6 passos. Mantenham os ids; podem refinar o visual.
 - **Equipe (`app.js`):** `identificacaoHTML(item.identificacao)` preenche `#rpc-identificacao` (caso e teleconsulta). Fila mostra `item.paciente` (nome, idade, sexo). Botões "Abrir WhatsApp" / "Escrever e-mail" só abrem o app com texto genérico, sem token: **não** escrevam que o sistema envia mensagens sozinho.
 - **Ideia (opcional):** mostrar o nome do paciente no cabeçalho de `acompanhamento.html` e de `teleconsulta.html` (usar `item.identificacao`, nunca mandar para a IA).
+
+## 2026-12-04 01:05 — Reenviar o acolhimento com a mesma chave após falha de rede
+
+- **O quê:** em `submit` de `base/web/acolhe/paciente.js`, montar o corpo antes de enviar e acrescentar o campo opcional `chave_idempotencia`. Gerar 32 bytes aleatórios com `crypto.getRandomValues` e convertê-los em 64 caracteres hexadecimais minúsculos. Reusar a chave em novas tentativas do mesmo corpo, inclusive após timeout ou perda da resposta. Usar uma chave nova para um corpo alterado ou um novo acolhimento. Quando a função criptográfica estiver indisponível, a API ainda aceita a entrada sem o campo.
+- **Por quê:** a API devolve o mesmo caso e link para o mesmo corpo e chave, mesmo após reinício do servidor. A chave permite recuperar o link e deve ficar apenas em memória na página, inclusive no modo assistido. Guardar fora de logs, URL e armazenamento do navegador.
+- **Contrato:** `POST /api/acolhe/entrada` continua com a resposta atual. O servidor devolve 409 se uma chave já registrada chegar com respostas diferentes e 410 se o link original tiver vencido. Os dois erros usam `detail` em português. O controle de cota e o alerta local de 192 seguem aplicáveis.
+- **Acompanhamento:** `GET /api/acolhe/fila` passou a incluir `lembrete_ativo` e `lembrete_enviado_em` para o consumo já preparado em `initFollowup`.

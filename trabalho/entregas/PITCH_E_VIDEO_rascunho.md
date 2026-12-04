@@ -30,6 +30,14 @@ Segue a estrutura do Guia das Equipes (ebook) e os critérios do edital. Número
    - o médico edita e aprova; o modal de confirmação reforçada aparece se ele não editar nada;
    - o envio fica registrado na **auditoria**.
 
+## ENSAIO: trabalhar muito a ESCALABILIDADE (pedido do Pedro, 04/12)
+Pergunta provável da banca: "por que só hipertensão? Isso escala?". A resposta tem que sair firme e com números:
+- **Foco é escolha, não limite:** HAS é a condição crônica mais comum na APS; começamos com profundidade e segurança validada (alarme → 192 sem IA, a prioridade só sobe, evidência literal, 0 subtriagem nos testes).
+- **A maior parte da plataforma já é genérica:** identificação, fila, multi-UBS, teleconsulta com transcrição, orientações aprovadas, check-in, lembretes, painel e mascaramento de dados. O que é de HAS: o questionário, os campos extraídos e as regras, que ficam em configuração e num módulo próprio. A próxima linha (diabetes, par do HIPERDIA) entra trocando a configuração e as regras **validadas por médico**, sem reescrever o sistema.
+- **Números para o slide** (o agente de escala produz em `trabalho/entregas/ESCALABILIDADE.md`): custo por acolhimento com a Maritaca, custo por UBS/mês, capacidade medida em teste de carga e o caminho de implantação (Docker, multi-UBS, PEC/e-SUS, FHIR/RNDS).
+- **Queixa fora da linha de cuidado:** pendente de revisão do Godoy (ver `PERGUNTAS_GODOY.md`). Até lá, a resposta é "os alarmes universais valem para todos; o resto, a equipe avalia".
+- Ensaiar esta resposta em voz alta até caber em 30 segundos.
+
 ## Perguntas difíceis (respostas curtas)
 1. **Por que IA e não um formulário?**
    - O formulário sozinho acertou 57,5% no holdout2 e perdeu 7 emergências. O que a pessoa conta com as próprias palavras ("tô vendo embaçado") não cabe em checkbox.

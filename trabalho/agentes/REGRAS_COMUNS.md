@@ -43,12 +43,16 @@ Vocês dois trabalham **ao mesmo tempo, na mesma pasta**, em rodadas contínuas 
 9. Não removam funcionalidades. Não prometam na tela nada que o app não faça: item 26 do edital, nada de "enviamos SMS", "o SAMU foi chamado", "consulta marcada".
 10. Nada de reescrita grande. Mudanças pequenas e verificáveis, uma de cada vez.
 
-## Divisão de arquivos (para não pisar um no outro)
+## Divisão de arquivos (desde 04/12 02:00, com QUATRO agentes; para não pisar um no outro)
 | Quem | É dono de (pode editar) |
 |---|---|
-| **Codex** | `base/app/**` (menos as regras clínicas da regra 6), `base/tests/**`, `base/web/acolhe/tests/**`, `base/eval/**`, `base/tools/**`, `ml/**/*.py` |
-| **Antigravity** | `base/web/acolhe/*.html`, `base/web/acolhe/styles.css`, `base/web/acolhe/*.js` (app, paciente, cuidado, teleconsulta, jitsi, videochamada). **Desde 04/12 01:35:** também `base/app/videochamada.py`, `base/app/resumo_consulta.py`, `base/tests/test_videochamada*.py`, `test_resumo_consulta*.py`, `test_teleconsulta*.py` e, em `main.py`, só o `include_router` e o campo `consulta` do episódio |
+| **Codex (prompts)** | `base/app/conversa.py`, `orientacoes.py`, `llm.py`, `extract.py`; `base/eval/**`; `base/configs/propostas/**`; `base/tools/smoke_maritaca.py`; os testes desses arquivos (`test_conversa*`, `test_orientacoes*`, `test_llm*`, `test_extract*`, `test_pipeline*`) |
+| **Antigravity (teleconsulta)** | `teleconsulta.html/js`, `cuidado.html/js`, `videochamada.js`, `jitsi.js`, o bloco `/* === teleconsulta e videochamada === */` no fim de `styles.css`; `base/app/videochamada.py`, `base/app/resumo_consulta.py` e os testes deles; em `main.py`, só o `include_router` e o campo `consulta` do episódio |
+| **Escala (Codex, 2ª instância)** | o resto de `base/app/**` (`main.py`, `triagem.py` sem regra clínica, persistência etc.), o resto de `base/tests/**`, `base/web/acolhe/tests/**` (`fluxos.cjs`, `contratos.py`, `servidor.py`), `base/tools/**`, `base/infra/**`, `base/docs/**`, Docker, `trabalho/entregas/ESCALABILIDADE.md` |
+| **Usabilidade (Antigravity, 2ª instância)** | `index.html`, `paciente.html/js`, `fila.html`, `caso.html`, `acompanhamento.html`, `painel.html/js`, `app.js`, `styles.css` (menos o bloco da teleconsulta) |
 
+- Cada um recebe pedidos em `PEDIDOS_PARA_<AGENTE>.md` (`CODEX`, `ANTIGRAVITY`, `ESCALA`, `USABILIDADE`). Ajustes em `fluxos.cjs`/`contratos.py` são pedidos ao **Escala**.
+- Arquivo compartilhado (`styles.css`, `main.py`): edição pequena e localizada, relendo o arquivo logo antes.
 - Precisa de mudança no arquivo do outro? Escreva o pedido em `trabalho/agentes/PEDIDOS_PARA_CODEX.md` ou `trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md` (data, o quê, por quê, onde) e siga com outra coisa. No começo de cada rodada, leia os pedidos para você e atenda primeiro.
 - **IDs de elemento, `data-*` e nomes de função** usados pelo JS ou pelos testes (`fluxos.cjs`, `contratos.py`) **não podem ser renomeados nem removidos**. Podem ser acrescentados.
   - Se o Antigravity precisar mudar um, faz o pedido ao Codex, que ajusta o teste.

@@ -77,3 +77,6 @@ O Codex passou a cuidar só dos prompts. Leia de novo a seção "Divisão" do `T
 - **Testes com pytest** e ASR/LLM falsos (monkeypatch), cobrindo o fluxo inteiro e as recusas (sem concordância, sala fechada, outro perfil, outra UBS, token errado).
 - O resumo para o médico usa `complete_json` com evidência literal e os mesmos verificadores de `orientacoes.py` (`_numeros_inventados`, `_remedios`): importem, não copiem.
 - Toda rodada termina com as três suítes verdes; o laço só commita assim.
+
+## ATUALIZAÇÃO 04/12 02:00: agora são quatro agentes
+Veja a nova "Divisão de arquivos" em `REGRAS_COMUNS.md`. Um **agente de Usabilidade** (outra instância sua) cuida de `app.js`, `paciente.*`, `fila`, `caso`, `acompanhamento`, `painel`, `index` e do resto de `styles.css`. **O seu CSS vai num bloco no fim de `styles.css` marcado `/* === teleconsulta e videochamada === */`.** Você não edita mais `app.js`: se precisar, faça um pedido em `PEDIDOS_PARA_USABILIDADE.md`. Mudanças em `fluxos.cjs` são pedidos ao agente **Escala** (`PEDIDOS_PARA_ESCALA.md`). A avaliação heurística das telas gerais ficou com a Usabilidade. Concentre-se na teleconsulta.
