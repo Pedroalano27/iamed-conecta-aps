@@ -17,6 +17,7 @@ case "$AG" in
   usabilidade) LOG=$DIR/LOG_USABILIDADE.md; BRIEF=$DIR/BRIEF_USABILIDADE.md; PORTA_CHECK=8812 ;;
   online)      LOG=$DIR/LOG_ONLINE.md;      BRIEF=$DIR/BRIEF_ONLINE.md;      PORTA_CHECK=8822 ;;
   e2e)         LOG=$DIR/LOG_E2E.md;         BRIEF=$DIR/BRIEF_E2E.md;         PORTA_CHECK=8832 ;;
+  pesquisa)    LOG=$DIR/LOG_PESQUISA.md;    BRIEF=$DIR/BRIEF_PESQUISA.md;    PORTA_CHECK=8842 ;;
   *) echo "agente inválido: $AG"; exit 1 ;;
 esac
 PEDIDOS="PEDIDOS_PARA_$(echo "$AG" | tr a-z A-Z).md"
@@ -64,7 +65,7 @@ $(tail -c 3500 "$LOG")
 Pedidos para você: veja trabalho/agentes/$PEDIDOS.
 Faça de 1 a 3 melhorias, rode os testes, acrescente a entrada 'Rodada $N' no seu log e termine."
   echo "$(date '+%F %T') rodada $N começou"
-  if [ "$AG" = codex ] || [ "$AG" = escala ] || [ "$AG" = online ] || [ "$AG" = e2e ]; then
+  if [ "$AG" = codex ] || [ "$AG" = escala ] || [ "$AG" = online ] || [ "$AG" = e2e ] || [ "$AG" = pesquisa ]; then
     printf '%s' "$PROMPT" | timeout 5400 codex exec -m "${CODEX_MODEL:-gpt-6.2-sol}" -c model_reasoning_effort=high \
       -s workspace-write -c sandbox_workspace_write.network_access=true --skip-git-repo-check -C . - > "$DIR/rodadas/${AG}_${N}_saida.md" 2> "$DIR/rodadas/${AG}_${N}_erro.log"
   else
