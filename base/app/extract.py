@@ -71,6 +71,7 @@ Regras inegociáveis:
 
 
 ELIPSE = re.compile(r"\s*(?:\[\s*(?:\.{2,}|…)\s*\]|\.{3,}|…)\s*")
+_NUM_RX = re.compile(r"\d+(?:[.,]\d+)?")
 
 
 def _fragmentos(evid: str) -> list[str]:
@@ -78,13 +79,21 @@ def _fragmentos(evid: str) -> list[str]:
     return [f for f in ELIPSE.split(evid) if len(f.strip()) >= 3]
 
 
+def _numeros_em(texto_norm: str) -> set[str]:
+    return {n.replace(",", ".") for n in _NUM_RX.findall(texto_norm)}
+
+
 def _verifica(evid: str, fonte_norm: str) -> int:
-    """Similaridade (0-100) da evidência com o texto; com elipses, vale a do PIOR fragmento."""
+    """Similaridade (0-100) da evidência com o texto; com elipses, vale a do PIOR fragmento.
+    Números citados na evidência precisam existir literalmente no texto (evita 180 <-> 108)."""
     if not evid:
         return 0
+    nums_fonte = _numeros_em(fonte_norm)
     notas = []
     for frag in _fragmentos(evid) or [evid]:
         e = _norm(frag)
+        if _numeros_em(e) - nums_fonte:
+            return 0
         notas.append(100 if e in fonte_norm else int(fuzz.partial_ratio(e, fonte_norm)))
     return min(notas)
 
@@ -124,6 +133,8 @@ def extrair(task: TaskConfig, texto: str, contexto: str = "") -> dict:
             valor = "nao_informado" if c.tipo == "estado" else None
         if status in ("encontrado", "incerto") and score < LIMIAR_EVIDENCIA:
             # O modelo afirmou algo que não conseguimos achar no texto: bloqueia.
+            # Negação NÃO bloqueia aqui: "não consigo mexer o braço" e "não tenho força" são sinais de AVC, e
+            # bloquear sintoma derruba a prioridade. Na dúvida, sobe (decisão clínica pendente com o Godoy).
             bloqueado = True
             status = "sem_evidencia"
         campos.append({

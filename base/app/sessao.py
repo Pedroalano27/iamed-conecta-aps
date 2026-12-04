@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import math
 import os
 import secrets
+import threading
 import time
 from typing import Literal, get_args
 
@@ -23,6 +25,50 @@ UNIDADES = get_args(UnidadeDemo)
 UBS_PADRAO = UNIDADES[0]
 DURACAO_S = 8 * 3600  # um turno
 SESSOES: dict[str, dict] = {}
+MAX_TENTATIVAS_PIN = 5
+JANELA_PIN_S = 300
+MAX_IPS_PIN = 4096
+_FALHAS_PIN: dict[str, list[float]] = {}
+_TRAVA_PIN = threading.Lock()
+
+
+def limpar_tentativas() -> None:
+    """Limpa o histórico de tentativas de PIN em memória (uso em testes)."""
+    with _TRAVA_PIN:
+        _FALHAS_PIN.clear()
+
+
+def _verificar_bloqueio_pin(ip: str | None) -> None:
+    if not ip:
+        return
+    agora = time.monotonic()
+    with _TRAVA_PIN:
+        falhas = [t for t in _FALHAS_PIN.get(ip, ()) if agora - t < JANELA_PIN_S]
+        if falhas:
+            _FALHAS_PIN[ip] = falhas
+        else:
+            _FALHAS_PIN.pop(ip, None)
+        if len(falhas) >= MAX_TENTATIVAS_PIN:
+            espera = max(1, math.ceil(JANELA_PIN_S - (agora - falhas[0])))
+            raise HTTPException(
+                429,
+                "Muitas tentativas de PIN incorreto. Aguarde alguns minutos e tente novamente.",
+                headers={"Retry-After": str(espera)},
+            )
+
+
+def _registrar_falha_pin(ip: str | None) -> None:
+    if not ip:
+        return
+    agora = time.monotonic()
+    with _TRAVA_PIN:
+        if ip not in _FALHAS_PIN and len(_FALHAS_PIN) >= MAX_IPS_PIN:
+            # Remove entradas expiradas primeiro para evitar crescimento ilimitado em memória.
+            for k in [k for k, ts in _FALHAS_PIN.items() if not any(agora - t < JANELA_PIN_S for t in ts)]:
+                del _FALHAS_PIN[k]
+        falhas = [t for t in _FALHAS_PIN.get(ip, ()) if agora - t < JANELA_PIN_S]
+        falhas.append(agora)
+        _FALHAS_PIN[ip] = falhas
 
 
 def _pin() -> str:
@@ -33,13 +79,18 @@ def _chave(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def entrar(perfil: str, pin: str, ubs: str = UBS_PADRAO) -> dict:
+def entrar(perfil: str, pin: str, ubs: str = UBS_PADRAO, *, ip: str | None = None) -> dict:
     if perfil not in PERFIS:
         raise HTTPException(400, "Perfil inválido.")
+    _verificar_bloqueio_pin(ip)
     if not hmac.compare_digest((pin or "").encode(), _pin().encode()):
+        _registrar_falha_pin(ip)
         raise HTTPException(401, "PIN incorreto.")
     if ubs not in UNIDADES:
         raise HTTPException(400, "Escolha uma UBS da demonstração.")
+    if ip:
+        with _TRAVA_PIN:
+            _FALHAS_PIN.pop(ip, None)
     token = secrets.token_urlsafe(24)
     agora = time.time()
     for chave in [chave for chave, sessao in SESSOES.items() if sessao["expira"] < agora]:

@@ -146,8 +146,9 @@ class Login(BaseModel):
 
 @app.post("/api/login")
 @_gravavel
-def login(l: Login):
-    r = sessao.entrar(l.perfil, l.pin, l.ubs)
+def login(l: Login, request: Request):
+    ip = request.client.host if request.client else ""
+    r = sessao.entrar(l.perfil, l.pin, l.ubs, ip=ip)
     audit.registrar("login", r["usuario"], {"perfil": r["perfil"], "ubs": r["ubs"]})
     return r
 
@@ -357,7 +358,10 @@ def _ler_relato(a: Acolhimento, linha: LinhaDeCuidado, regras: dict) -> tuple[di
     extr, erro_ia, relato_mascarado = None, None, None
     ner_contexto = None
     sem_id = partial(_ident.ocultar, t=_ident.termos(a.identificacao))  # nome/contato declarados nunca vão à IA
-    if a.relato.strip():
+    if a.relato.strip() and a.pedido_humano:
+        # "Prefiro que a equipe me ligue": o relato nunca vai à IA, mas fica mascarado localmente para a equipe.
+        relato_mascarado = mascarar(sem_id(a.relato), uso_local=True)[0]
+    elif a.relato.strip():
         try:
             ctx = f"quem preenche: {a.quem_preenche}"
             contexto_guiado = conversa.contexto_conversa(a.conversa)
@@ -372,7 +376,7 @@ def _ler_relato(a: Acolhimento, linha: LinhaDeCuidado, regras: dict) -> tuple[di
             relato_mascarado = mascarar(sem_id(a.relato), uso_local=True)[0]  # o relato nunca se perde: fica mascarado para o profissional ler
     dec = linha.modulo.decidir(
         regras, a.alarmes, (extr or {}).get("campos"), a.pa_referida, a.dias_desde_presencial, a.gestante,
-        cobrar_alarmes=True, relato_nao_lido=bool(erro_ia),
+        cobrar_alarmes=True, relato_nao_lido=bool(erro_ia) or bool(a.pedido_humano and a.relato.strip()),
     )
     if (extr or {}).get("ner") == "falhou" or (extr is not None and ner_contexto == "falhou"):
         # NER fora do ar: o relato foi à IA só com a regex (nomes podem ter passado). Não é silencioso.
@@ -410,7 +414,7 @@ def _recuperar_leituras_interrompidas() -> None:
 def _tarefa_humano(a: Acolhimento, dec: dict) -> None:
     if a.pedido_humano:
         dec["tarefas"].append({"para": "Enfermagem", "tarefa": "Pediu atendimento humano: ligar e fazer o acolhimento",
-                               "detalhe": "Perguntar os sinais de alarme que ficaram sem resposta."})
+                               "detalhe": "Perguntar os sinais de alarme que ficaram sem resposta. Se escreveu um relato, a IA não o leu: leia hoje."})
 
 
 def _completar_relato(item_id: str, a: Acolhimento) -> None:
@@ -476,7 +480,7 @@ def acolhe_entrada(a: Acolhimento, tarefas: BackgroundTasks, request: Request = 
     else:
         token = secrets.token_urlsafe(32)
     sem_id = partial(_ident.ocultar, t=_ident.termos(a.identificacao))
-    agora_192 = pre["ligar_192"] and a.relato.strip()
+    agora_192 = pre["ligar_192"] and a.relato.strip() and not a.pedido_humano
     if agora_192:
         # "Ligue 192" volta na hora; a IA lê o relato depois, só para a equipe (o paciente já está na tela de emergência).
         extr, erro_ia, relato_mascarado, dec = None, None, mascarar(sem_id(a.relato), uso_local=True)[0], pre
@@ -573,11 +577,12 @@ def _verificar_silencio() -> None:
 
 @app.post("/api/acolhe/{item_id}/checkin/agendar")
 def checkin_agendar(item_id: str, a: AgendaCheckin, s: dict = Depends(sessao.equipe)):
-    _caso_da_ubs(item_id, s)
+    item = _caso_da_ubs(item_id, s)
     quando = a.quando if a.quando.tzinfo else a.quando.replace(tzinfo=timezone.utc)
     if quando <= datetime.now(timezone.utc):
         raise HTTPException(400, "Escolha data e horário futuros.")
-    nota, _ = mascarar(a.nota.strip(), uso_local=True) if a.nota.strip() else ("", [])  # fica no servidor da UBS
+    nota_limpa = _ident.ocultar(a.nota.strip(), _ident.termos(item.get("identificacao"))) if a.nota.strip() else ""
+    nota, _ = mascarar(nota_limpa, uso_local=True) if nota_limpa else ("", [])  # fica no servidor da UBS
     return _registrar_agenda(item_id, quando, nota, s)
 
 
@@ -659,8 +664,12 @@ def acolhe_exportar_fhir(item_id: str, s: dict = Depends(sessao.clinico)):
 
 @app.post("/api/acolhe/{item_id}/reclassificar")
 def acolhe_reclassificar(item_id: str, r: Reclassificacao, s: dict = Depends(sessao.equipe)):
-    _caso_da_ubs(item_id, s)
-    justificativa = mascarar(r.justificativa, uso_local=True)[0] if r.justificativa else r.justificativa
+    item = _caso_da_ubs(item_id, s)
+    if r.justificativa:
+        just_sem_id = _ident.ocultar(r.justificativa, _ident.termos(item.get("identificacao")))
+        justificativa = mascarar(just_sem_id, uso_local=True)[0]
+    else:
+        justificativa = r.justificativa
     return _registrar_reclassificacao(item_id, r, s, justificativa)
 
 
@@ -860,7 +869,7 @@ class Envio(BaseModel):
 
 @app.post("/api/acolhe/{item_id}/orientacoes")
 def orient_gerar(item_id: str, t: Transcricao, s: dict = Depends(sessao.medico)):
-    _caso_da_ubs(item_id, s)
+    item = _caso_da_ubs(item_id, s)
     audit.registrar("transcricao_" + ("consentida" if t.participantes_concordam else "recusada"), s["usuario"], {"id": item_id})
     if not t.participantes_concordam and t.segmentos:
         raise HTTPException(400, "Sem concordância dos participantes a transcrição não é usada; siga com notas manuais.")
@@ -870,13 +879,15 @@ def orient_gerar(item_id: str, t: Transcricao, s: dict = Depends(sessao.medico))
         raise HTTPException(422, "A transcrição veio incompleta ou inválida. Siga com notas manuais.") from e
     if len({seg.id for seg in segmentos}) != len(segmentos):
         raise HTTPException(422, "A transcrição tem trechos repetidos. Siga com notas manuais.")
-    segs = [seg.model_dump() for seg in segmentos]
-    if not segs and t.notas_medico:
-        segs = [{"id": "n1", "falante": "medico", "texto": t.notas_medico}]
+    termos_ident = _ident.termos(item.get("identificacao"))
+    segs = [{**seg.model_dump(), "texto": _ident.ocultar(seg.texto, termos_ident)} for seg in segmentos]
+    notas_seguras = _ident.ocultar(t.notas_medico, termos_ident) if t.notas_medico else ""
+    if not segs and notas_seguras:
+        segs = [{"id": "n1", "falante": "medico", "texto": notas_seguras}]
     if not segs:
         raise HTTPException(400, "Nada para organizar: envie a transcrição autorizada ou notas do profissional.")
     try:
-        r = RASC.preparar(item_id, segs, t.notas_medico if t.segmentos else "")
+        r = RASC.preparar(item_id, segs, notas_seguras if t.segmentos else "")
     except LLMIndisponivel as e:
         diagnostico.registrar_falha_ia(e)
         raise HTTPException(503, f"IA indisponível ({e}). Escreva as orientações manualmente.")
@@ -1009,6 +1020,51 @@ def orient_enviar(rid: str, e: Envio, s: dict = Depends(sessao.medico)):
 
 class EmailOrientacoes(BaseModel):
     versao: int = Field(ge=1)
+
+
+class EmailAviso(BaseModel):
+    tipo: Literal["auto", "atendimento", "teleconsulta"] = "auto"
+
+
+@app.post("/api/acolhe/{item_id}/email-aviso")
+def acolhe_email_aviso(item_id: str, e: EmailAviso | None = None, s: dict = Depends(sessao.equipe)):
+    """Envia por e-mail um aviso neutro de atendimento ou teleconsulta com link pessoal (7 dias), sem texto clínico."""
+    pedido = e or EmailAviso()
+    with _TRAVA_ESTADO:
+        item = _caso_da_ubs(item_id, s)
+        destino = (item.get("identificacao") or {}).get("email")
+        if not destino:
+            raise HTTPException(409, "Este atendimento ainda não tem e-mail cadastrado.")
+        sala_ativa = bool(item.get("sala_video") and not _sala_bloqueada(item))
+        if pedido.tipo == "teleconsulta":
+            eh_tele = not _sala_bloqueada(item)
+        elif pedido.tipo == "atendimento":
+            eh_tele = False
+        else:
+            eh_tele = sala_ativa
+        chave = ("aviso", item["id"])
+        if chave in _EMAILS_EM_ENVIO:
+            raise HTTPException(409, "O envio deste e-mail já está em andamento.")
+        _EMAILS_EM_ENVIO.add(chave)
+    try:
+        origem = email_retorno.origem_publica()
+        with _alterar_estado():
+            token = _emitir_link(item["id"])
+        email_retorno.enviar_aviso_atendimento(
+            destino, f"{origem}/static/acolhe/cuidado.html#{token}", teleconsulta=eh_tele,
+        )
+        agora = datetime.now(timezone.utc).isoformat()
+        tipo_enviado = "teleconsulta" if eh_tele else "atendimento"
+        with _alterar_estado():
+            if item["id"] in FILA:
+                FILA[item["id"]]["aviso_email_enviado_em"] = agora
+            audit.registrar("aviso_email_enviado", s["usuario"], {"id": item["id"], "tipo": tipo_enviado})
+        return {"enviado_em": agora, "tipo": tipo_enviado}
+    except email_retorno.EmailIndisponivel as erro:
+        raise HTTPException(503, str(erro)) from erro
+    finally:
+        with _TRAVA_ESTADO:
+            _EMAILS_EM_ENVIO.discard(chave)
 
 
 @app.post("/api/orientacoes/{rid}/email")
@@ -1173,7 +1229,16 @@ def paciente_checkin(c: CheckInPaciente, item: dict = Depends(episodio)):
 @app.post("/api/orientacoes/{rid}/descartar-trechos")
 @_gravavel
 def orient_descartar(rid: str, s: dict = Depends(sessao.medico)):
-    _caso_do_rascunho(rid, s)
+    item = _caso_do_rascunho(rid, s)
+    consulta = item.get("consulta")
+    if isinstance(consulta, dict) and consulta.get("orientacoes_id") == rid:
+        consulta["segmentos"] = []
+        resumo = consulta.get("resumo_medico")
+        if isinstance(resumo, dict):
+            for secao in ("motivo", "pontos", "decisoes", "pendencias"):
+                for entrada in resumo.get(secao) or []:
+                    if isinstance(entrada, dict) and "evidencia" in entrada:
+                        entrada["evidencia"] = None
     return RASC.descartar_trechos(rid, s["usuario"])
 
 
