@@ -1,0 +1,136 @@
+{
+  "municipio": "Goiânia",
+  "codigo_ibge": "520870",
+  "escopo": "Dados públicos agregados do município inteiro (DATASUS / Ministério da Saúde). Nenhum dado individual.",
+  "fontes": {
+    "vigitel": "Vigitel 2023 (autorreferido, peso pós-estratificação pesorake, n=800 entrevistas em Goiânia)",
+    "sih_icsap": "SIH/SUS residentes em Goiânia (munic_res=520870), grupos ICSAP ligados à HAS da Portaria SAS/MS 221/2008 (9, 10, 11 e 12), 2023–2026 (2026 parcial jan–set)",
+    "sim": "SIM óbitos de residentes em Goiânia (causa básica, 2023–2025; 2025 preliminar)"
+  },
+  "ressalvas": [
+    "ICSAP não significa 100% evitável; é indicador de efetividade da APS.",
+    "Os dados de vigilância, SIH/SUS e SIM são do município de Goiânia inteiro, não desagregados por UBS.",
+    "Angina (I20) inclui internações para procedimento (cateterismo/angioplastia), elevando o valor médio do grupo.",
+    "O ano de 2026 no SIH/SUS é parcial (competências jan–set) e o SIM 2025 é preliminar."
+  ],
+  "vigitel_2023": {
+    "n_entrevistas": 800,
+    "has_autorreferida_pct": 24.0,
+    "has_18_44_pct": 9.7,
+    "has_45_64_pct": 34.6,
+    "has_65_mais_pct": 68.6,
+    "hipertensos_usam_remedio_pct": 74.1,
+    "hipertensos_sem_remedio_pct": 25.9,
+    "capitais_has_autorreferida_pct": 27.9,
+    "capitais_usa_remedio_pct": 79.0
+  },
+  "icsap_has_por_ano": [
+    {
+      "ano": 2023,
+      "parcial": false,
+      "periodo": "jan-dez",
+      "total_internacoes_municipio": 82609,
+      "internacoes": 5273,
+      "pct_total_internacoes": 6.38,
+      "valor_sus_reais": 17340587.54,
+      "valor_sus_milhoes": 17.3,
+      "obitos_hospitalares": 489
+    },
+    {
+      "ano": 2024,
+      "parcial": false,
+      "periodo": "jan-dez",
+      "total_internacoes_municipio": 77186,
+      "internacoes": 4454,
+      "pct_total_internacoes": 5.77,
+      "valor_sus_reais": 15059595.03,
+      "valor_sus_milhoes": 15.1,
+      "obitos_hospitalares": 391
+    },
+    {
+      "ano": 2025,
+      "parcial": false,
+      "periodo": "jan-dez",
+      "total_internacoes_municipio": 80494,
+      "internacoes": 4969,
+      "pct_total_internacoes": 6.17,
+      "valor_sus_reais": 18232601.64,
+      "valor_sus_milhoes": 18.2,
+      "obitos_hospitalares": 426
+    },
+    {
+      "ano": 2026,
+      "parcial": true,
+      "periodo": "jan-set (parcial)",
+      "total_internacoes_municipio": 60703,
+      "internacoes": 3600,
+      "pct_total_internacoes": 5.93,
+      "valor_sus_reais": 17179248.22,
+      "valor_sus_milhoes": 17.2,
+      "obitos_hospitalares": 340
+    }
+  ],
+  "icsap_has_grupos_2025": [
+    {
+      "grupo": "angina_i20",
+      "rotulo": "Angina (I20)",
+      "cid": "I20",
+      "internacoes": 2641,
+      "valor_sus_reais": 10582418.05,
+      "valor_sus_milhoes": 10.6,
+      "obitos_hospitalares": 69
+    },
+    {
+      "grupo": "cerebrovascular_i63_i69_g45_g46",
+      "rotulo": "AVC / Cerebrovascular (I63–I67, I69, G45–G46)",
+      "cid": "I63-I67, I69, G45-G46",
+      "internacoes": 1200,
+      "valor_sus_reais": 3055281.19,
+      "valor_sus_milhoes": 3.1,
+      "obitos_hospitalares": 192
+    },
+    {
+      "grupo": "insuficiencia_cardiaca_i50_j81",
+      "rotulo": "Insuficiência cardíaca (I50, J81)",
+      "cid": "I50, J81",
+      "internacoes": 1098,
+      "valor_sus_reais": 4544144.18,
+      "valor_sus_milhoes": 4.5,
+      "obitos_hospitalares": 164
+    },
+    {
+      "grupo": "hipertensao_i10_i11",
+      "rotulo": "Hipertensão (I10–I11)",
+      "cid": "I10-I11",
+      "internacoes": 30,
+      "valor_sus_reais": 50758.22,
+      "valor_sus_milhoes": 0.05,
+      "obitos_hospitalares": 1
+    }
+  ],
+  "obitos_sim": {
+    "2023": {
+      "total_obitos": 9444,
+      "doencas_hipertensivas_i10_i15": 339,
+      "cerebrovasculares_i60_i69": 689,
+      "isquemicas_i20_i25": 930,
+      "aparelho_circulatorio_i00_i99": 2539
+    },
+    "2024": {
+      "total_obitos": 9866,
+      "doencas_hipertensivas_i10_i15": 386,
+      "cerebrovasculares_i60_i69": 657,
+      "isquemicas_i20_i25": 885,
+      "aparelho_circulatorio_i00_i99": 2535
+    },
+    "2025": {
+      "preliminar": true,
+      "total_obitos": 9790,
+      "doencas_hipertensivas_i10_i15": 435,
+      "cerebrovasculares_i60_i69": 654,
+      "isquemicas_i20_i25": 859,
+      "aparelho_circulatorio_i00_i99": 2594
+    },
+    "variacao_hipertensivas_2023_2025_pct": 28.3
+  }
+}

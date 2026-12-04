@@ -1,0 +1,31 @@
+{
+  "ubs": "UBS Demo Norte",
+  "slug": "ubs_demo_norte",
+  "dados_sinteticos": true,
+  "rotulo_sintetico": "dados de território sintéticos para demonstração",
+  "fonte_producao": "e-SUS APS (indicador C5 e cadastros) e IBGE (Censo/setores censitários)",
+  "tipo_bairro": "parcialmente_planejado",
+  "tipo_bairro_rotulo": "Bairro em expansão urbana (parcialmente planejado)",
+  "caracteristicas_territorio": [
+    "Região com crescimento recente, deslocamentos longos até o trabalho e horários comerciais rígidos.",
+    "Barreiras de transporte e horário dificultam a consulta presencial sem teleatendimento ou horário estendido.",
+    "Subcadastro de hipertensos adultos entre 45 e 64 anos e baixa aferição semestral de PA (C5)."
+  ],
+  "populacao_adscrita": 15800,
+  "adultos_18_mais": 11400,
+  "faixa_etaria_adulta_pct": {
+    "18_a_44": 54.0,
+    "45_a_64": 32.5,
+    "65_mais": 13.5
+  },
+  "hipertensos_estimados": 2736,
+  "hipertensos_cadastrados": 1614,
+  "pct_hipertensos_cadastrados": 59.0,
+  "pa_aferida_semestre_pct": 41.5,
+  "meta_pa_aferida_semestre_pct": 70.0,
+  "consulta_semestral_has_pct": 46.0,
+  "meta_consulta_semestral_has_pct": 70.0,
+  "cobertura_acs_pct": 68.0,
+  "equipes_esf": 4,
+  "vulnerabilidade_social": "moderada_a_alta"
+}

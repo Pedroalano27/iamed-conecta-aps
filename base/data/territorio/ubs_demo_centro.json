@@ -1,0 +1,31 @@
+{
+  "ubs": "UBS Demo Centro",
+  "slug": "ubs_demo_centro",
+  "dados_sinteticos": true,
+  "rotulo_sintetico": "dados de território sintéticos para demonstração",
+  "fonte_producao": "e-SUS APS (indicador C5 e cadastros) e IBGE (Censo/setores censitários)",
+  "tipo_bairro": "planejado",
+  "tipo_bairro_rotulo": "Bairro planejado (área urbana consolidada)",
+  "caracteristicas_territorio": [
+    "Malha viária regular, saneamento completo e transporte coletivo próximo à unidade.",
+    "Alta proporção de adultos idosos (65+ anos), muitos morando sozinhos ou com apoio de cuidador.",
+    "Presença de praças e parques públicos que favorecem grupos de caminhada e promoção da saúde."
+  ],
+  "populacao_adscrita": 12400,
+  "adultos_18_mais": 9600,
+  "faixa_etaria_adulta_pct": {
+    "18_a_44": 44.5,
+    "45_a_64": 33.0,
+    "65_mais": 22.5
+  },
+  "hipertensos_estimados": 2304,
+  "hipertensos_cadastrados": 1720,
+  "pct_hipertensos_cadastrados": 74.7,
+  "pa_aferida_semestre_pct": 58.0,
+  "meta_pa_aferida_semestre_pct": 70.0,
+  "consulta_semestral_has_pct": 61.5,
+  "meta_consulta_semestral_has_pct": 70.0,
+  "cobertura_acs_pct": 82.0,
+  "equipes_esf": 3,
+  "vulnerabilidade_social": "baixa_a_moderada"
+}
