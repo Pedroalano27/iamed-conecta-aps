@@ -15,7 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, FiniteFloat, TypeAdapter, ValidationError, field_validator
 
-from . import audit, fhir, painel, pec, sessao
+from . import audit, fhir, fora_da_linha, painel, pec, sessao
 from . import identificacao as _ident
 from .identificacao import Identificacao
 from .config import ROOT, env, load_task
@@ -578,6 +578,7 @@ def acolhe_fila(s: dict = Depends(sessao.equipe)):
                           if x.get("identificacao") else None),
              "barreira": (x.get("barreira") or {}).get("rotulo"), "risco_alto": x["decisao"].get("risco_alto", False),
              "alarme_contradito": any(a.get("tipo") == "alarme_contradito" for a in x["decisao"].get("avisos", [])),
+             **({"aviso_fora_da_linha": aviso} if (aviso := fora_da_linha.aviso_equipe(x)) else {}),
              "ia_indisponivel": bool(x.get("erro_ia")), "ia_em_andamento": bool(x.get("ia_em_andamento")), "pedido_humano": bool(x["entrada"].get("pedido_humano")),
              "checkin_agendado": _agenda_publica(x),
              "lembrete_ativo": bool((x.get("lembrete") or {}).get("inscricoes")),
@@ -591,6 +592,8 @@ def acolhe_fila(s: dict = Depends(sessao.equipe)):
 def acolhe_item(item_id: str, s: dict = Depends(sessao.equipe)):
     with _TRAVA_ESTADO:
         item = deepcopy(_caso_da_ubs(item_id, s))
+    if aviso := fora_da_linha.aviso_equipe(item):
+        item["decisao"].setdefault("avisos", []).append({"tipo": "fora_da_linha", "mensagem": aviso})
     item["remedios_citados"] = remedios_citados(item.get("relato_mascarado") or "")
     item["identificacao"] = _ident.para_equipe(item.get("identificacao"))  # com idade calculada hoje
     return item

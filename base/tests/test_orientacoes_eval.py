@@ -3,6 +3,7 @@ import sys
 from decimal import Decimal
 
 import httpx
+import pytest
 
 from app import pii
 from eval import run_orientacoes, uso_maritaca
@@ -69,3 +70,35 @@ def test_travas_detectam_numero_inventado_e_item_de_fala_nao_profissional():
 
     assert metricas["ok_numero_inventado"] == 1
     assert metricas["ok_fala_nao_prof"] == 1
+
+
+@pytest.mark.parametrize(("campo", "valor"), [
+    ("segmentos", [{"id": "s1", "falante": "medico", "texto": None}]),
+    ("segmentos", [{"id": "s1", "falante": "medico", "texto": "Volte amanhã."},
+                   {"id": "s1", "falante": "paciente", "texto": "Vou voltar."}]),
+    ("gabarito_itens", [{"tipo": "retorno"}]),
+])
+def test_avaliacao_rejeita_consulta_invalida_antes_de_chamar_ia(tmp_path, monkeypatch, capsys, campo, valor):
+    consultas = [
+        {"id": cid, "segmentos": [{"id": "s1", "falante": "medico", "texto": "Volte amanhã."}],
+         "gabarito_itens": [{"tipo": "retorno", "conteudo": "Volte amanhã."}]}
+        for cid in run_orientacoes.IDS_DEV
+    ]
+    consultas[-1][campo] = valor
+    fonte = tmp_path / "consultas.json"
+    fonte.write_text(json.dumps(consultas), encoding="utf-8")
+    saida = tmp_path / "saida.json"
+    monkeypatch.setattr(sys, "argv", ["run_orientacoes", str(fonte), "dev", "--gasto-anterior", "0", "--saida", str(saida)])
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+
+    def inesperado(*_):
+        pytest.fail("O conjunto inválido não deve iniciar a geração de rascunhos.")
+
+    monkeypatch.setattr(run_orientacoes.orientacoes, "gerar", inesperado)
+
+    with pytest.raises(SystemExit) as erro:
+        run_orientacoes.main()
+
+    assert erro.value.code == 2
+    assert f"tc04: {campo}" in capsys.readouterr().err
+    assert not saida.exists()

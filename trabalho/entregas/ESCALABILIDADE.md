@@ -8,6 +8,8 @@ O MVP separa casos por UBS e permite registrar linhas de cuidado pelo backend. A
 | Persistência, auditoria, pipeline de mascaramento e verificação de evidência (`persistencia.py`, `audit.py`, `pii.py`, `extract.py`) | Regras de prioridade e destino e interpretação de PA (`triagem.py`), perguntas e filtros do fluxo de HAS (`conversa.py`) |
 | Estrutura da fila, painel, check-in, vídeo e aprovação de orientações. A aplicação usa os resultados da linha para definir elegibilidade e exibir as ações correspondentes. | Conteúdo clínico, critérios de elegibilidade e códigos de hipertensão da exportação FHIR. Adaptar e testar telas e textos antes de ativar outra linha. |
 
+O aviso experimental de queixa fora da linha HAS fica desligado por padrão (`ACOLHE_FORA_DA_LINHA=0`), à espera da revisão clínica. Em teste, a API da equipe sinaliza menções explícitas a diarreia, dor nas costas, gripe ou ansiedade em relatos mascarados sem menções reconhecidas da linha. O aviso se restringe à revisão da equipe e a classificação segue as regras vigentes.
+
 ## Capacidade medida localmente
 
 Ensaio de 04/12/2026 às 04:49 BRT em Windows 11 com Intel Core i7-12650HX, uma instância da API em `127.0.0.1:8800`, SQLite e auditoria JSONL temporários. O ensaio prepara 1.000 acolhimentos sintéticos de uma UBS pelo fluxo do backend com LLM `mock` e NER desligado. Depois alterna 30 leituras HTTP sequenciais em cada rota, conferindo os IDs da fila, o total do painel e a integridade da auditoria. A preparação fica fora da janela medida. Reproduzir em `base` com `.venv/Scripts/python.exe -B tools/carga.py --fila-painel`. [Script de carga](../../base/tools/carga.py).
@@ -34,3 +36,7 @@ O ensaio com S5-br-sp registrou **R$ 0,017 por acolhimento** e **R$ 0,013 por te
 ## Interoperabilidade
 
 `GET /api/acolhe/fila/{id}/fhir` exporta um `Bundle` FHIR R4 com o paciente sem contato, o acolhimento, a PA referida quando disponível e a condição de hipertensão a confirmar para a linha HAS. Atribui o relato ao paciente quando há declaração explícita no texto preenchido por ele. O acesso é de enfermagem ou medicina da mesma UBS e o registro de auditoria leva o ID do caso. O SOAP permanece disponível para cópia manual no PEC. Em produção, buscar a identidade no e-SUS APS, preparar o envio ao PEC e validar o modelo aplicável e o credenciamento para a RNDS. A exportação atual foi testada localmente. A homologação RNDS segue pendente. [FHIR R4](https://hl7.org/fhir/R4/bundle.html) · [Guia oficial de integração da RNDS](https://fhir.saude.gov.br/pt-BR/integracao.html).
+
+## Implantação local
+
+O Docker Compose define uma instância da API, NER com o BERTimbau fornecido à parte e ASR opcional por CPU. SQLite e auditoria ficam em volume persistente. A configuração Compose foi validada com e sem o perfil de ASR. O endpoint `GET /api/saude` foi verificado localmente. Build das imagens, inicialização dos contêineres e tempo de instalação **não testados** nesta rodada por falta de acesso ao Docker. [Roteiro de instalação](../../base/infra/ubs/README.md).

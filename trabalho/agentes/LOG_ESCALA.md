@@ -13,3 +13,19 @@
 - Ambiente: a primeira execução do pytest encontrou uma ACL inacessível no diretório temporário. A segunda passou com o modo padrão de criação nos diretórios temporários do processo de teste. O diretório vazio `acolhe-r5-tests-6972sc0y`, na pasta temporária do Windows, continuou inacessível para remoção.
 - Pedidos feitos ao outro / perguntas ao Godoy: nenhum nesta rodada.
 - Próximo na fila: E3 (Docker, configuração e health check). Depois, atender o pedido da teleconsulta para simular ASR e resumo no servidor de testes e declarar `modo` na resposta de abertura de sala.
+
+## Rodada 6 — 2026-12-04 05:00
+- Feito: faltava um roteiro de implantação com configuração isolada → acrescentei Dockerfile e Compose para a API em modo replay, NER com modelo montado à parte e ASR opcional por CPU. SQLite e auditoria ficam em volume próprio. Documentei o ensaio com dados sintéticos e acrescentei `GET /api/saude` → `base/Dockerfile:1`, `base/docker-compose.yml:3`, `base/infra/ubs/README.md:1`, `base/app/main.py:319`.
+- Feito: o servidor de teste dependia de ASR vivo no fluxo de gravação → simulei as trilhas e o resumo médico e cobri em HTTP a concordância, o envio do áudio, o encerramento e os dois rascunhos ancorados → `base/web/acolhe/tests/servidor.py:55`, `base/web/acolhe/tests/fluxos.cjs:211`.
+- Feito: a abertura da sala dependia do valor padrão do front → explicitei `modo: webrtc` na resposta e conferi a reabertura idempotente → `base/app/main.py:989`.
+- Testes: pytest 266 passed · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado. O Compose validou a configuração com e sem o perfil ASR. Build e inicialização dos contêineres não testados. A tentativa de build foi bloqueada por permissão no arquivo de lock do Buildx e o Docker também negou acesso ao daemon. Inspeção visual, áudio real e LLM real não testados.
+- Pedidos feitos ao outro / perguntas ao Godoy: nenhum. Atendidos os dois pedidos de teleconsulta registrados para o Escala.
+- Próximo na fila: E5, aviso de queixa fora da linha com chave desligada por padrão.
+
+## Rodada 7 — 2026-12-04 05:06
+
+- Feito: queixas explicitamente fora da linha HAS precisavam de sinalização à equipe → adicionei um aviso experimental calculado localmente a partir do relato mascarado. O detalhe do caso já renderiza o aviso e a lista da API oferece o campo opcional `aviso_fora_da_linha`. A chave `ACOLHE_FORA_DA_LINHA` fica desligada por padrão e aguarda revisão do Godoy. Cobri o isolamento por UBS, a resposta ao paciente, relatos mistos e o 192 com falha da IA → `base/app/fora_da_linha.py:24`, `base/app/main.py:581`, `base/app/main.py:595`, `base/tests/test_fora_da_linha.py:37`. Registrei a configuração e o alcance da detecção → `base/infra/ubs/.env.example:5`, `trabalho/entregas/ESCALABILIDADE.md:11`.
+- Testes: pytest 280 passed · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado. Antes da mudança, 271 testes passaram e as cinco falhas da verificação anterior não se repetiram. Validei a configuração do Compose com a chave ligada e o perfil ASR. Build, inspeção visual, áudio real e IA real não testados.
+- Ambiente: na primeira tentativa, uma ACL local bloqueou a pasta temporária `tmpedpxnych` e sua remoção. Os dois resultados do pytest vieram de novas execuções com pasta temporária exclusiva e permissões padrão, removida ao fim de cada execução.
+- Pedidos feitos ao outro / perguntas ao Godoy: pedi à Usabilidade o selo opcional na lista da fila. Segue aberta a consulta de 02:00 ao Godoy sobre a sinalização.
+- Próximo na fila: medir o isolamento por UBS sob carga simultânea e revisar o alcance das cotas públicas.
