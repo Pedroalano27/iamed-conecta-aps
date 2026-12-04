@@ -24,3 +24,4 @@
 2026-12-04 12:02:59 rodada 12 NÃO commitada (testes não verdes)
 2026-12-04 12:19:09 rodada 13 terminou (saída 0) · pytest: 341 passed in 37.82s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 12:19:16 rodada 13 commitada
+2026-12-04 12:26:00 rodada 14 terminou (saída 0) · pytest: 342 passed in 29.53s | contratos: OK | fluxos: 12 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 

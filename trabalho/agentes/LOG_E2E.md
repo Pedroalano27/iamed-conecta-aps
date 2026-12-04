@@ -20,3 +20,10 @@
 - Bugs registrados: nenhum reproduzido no produto. O `ECONNREFUSED` da rodada anterior na 8832 não se repetiu com o servidor de verificação respondendo a `/api/saude`. O processo da 8832 já estava ativo quando tentei iniciá-lo e permaneceu sob controle do laço.
 - Testes do laço: pytest 340 aprovados em 55,45 s após isolar os temporários em `.browsers/` e ajustar, só no processo de teste, o modo de criação desses diretórios no Windows. A primeira tentativa teve erros `WinError 5` nas fixtures temporárias. Contratos 5 OK · fluxos 12 grupos OK na 8832.
 - Próximo na fila: rodar os 11 testes no Chromium, conferir as capturas e medir o consumo V4. TURN forçado aguarda a URL HTTPS e coordenação com a F10.
+
+## Rodada 14 — 2026-12-04 12:24
+- Feito: o coletor aceita um único `401` da sondagem anônima da fila antes do login e continua registrando os demais `401` e `5xx` inesperados → `base/web/acolhe/tests/e2e/teleconsulta.js:8`. A teleconsulta entra como médico pela fila e abre o caso com a sessão estabelecida → `teleconsulta.js:82`. O acolhimento encontra o botão pelo `data-action` dentro do card e continua conferindo `aria-pressed` → `specs/acolhimento.spec.js:63`.
+- Execuções: listagem Playwright encontrou 11 cenários (2,38 s, R$ 0). Sintaxe dos dois arquivos e cinco grupos de eventos simulados do coletor verificados localmente. Execução no Chromium encaminhada ao Claude fora do sandbox. Sem capturas, medição V4 ou execução na 8835 e online nesta rodada.
+- Bugs registrados: F11-01, F4, C. O marcador visual “✓” entra no nome acessível de “Confirmar”. Nota encaminhada ao Claude para repasse ao Bruno.
+- Testes do laço: pytest 342 aprovados em 31,02 s · contratos 5 OK · fluxos 12 grupos OK na 8832. A primeira execução teve uma falha em `test_eval_conversa.py:217` (`KeyError: 'por_grupo'`), registrada para F5 e resolvida na repetição completa. Servidor próprio da 8832 encerrado.
+- Próximo na fila: conferir o resultado da rodada Playwright do Claude e as capturas de teleconsulta e acolhimento. Medir V4 com os dois modos. TURN forçado aguarda URL HTTPS e coordenação com F10.
