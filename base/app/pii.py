@@ -16,9 +16,21 @@ PADROES: list[tuple[str, re.Pattern]] = [
     ("CPF", re.compile(r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b")),
     ("CNS", re.compile(r"\b[1-2789]\d{2}\s?\d{4}\s?\d{4}\s?\d{4}\b")),
     ("EMAIL", re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")),
-    ("TELEFONE", re.compile(r"(?:\(?\b\d{2}\)?\s?)?\b9?\d{4}-?\d{4}\b")),
+    ("TELEFONE", re.compile(r"(?:\+?55\s*)?(?:\(?\b\d{2}\)?\s*)?\b(?:9\s?)?\d{4}-?\d{4}\b")),
     ("CEP", re.compile(r"\b\d{5}-\d{3}\b")),
     ("RG", re.compile(r"\bRG[:\s]*[\d.\-xX]{5,}\b", re.IGNORECASE)),
+    ("DATA_NASCIMENTO", re.compile(
+        r"\b(?:nascid[oa]\s+em|data\s+de\s+nascimento|nascimento|nasc\.?|dn)\s*[:\-]?\s*\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}\b",
+        re.IGNORECASE,
+    )),
+    # Endereço só no formato formal (tipo de via e nomes com maiúscula + número). Escrito solto ("caí na rua e bati
+    # a cabeça") fica com o NER: um regex frouxo aqui engolia sintomas antes de a IA ler.
+    ("ENDERECO", re.compile(
+        r"\b(?:Rua|R\.|Avenida|Av\.|Travessa|Alameda|Rodovia|Estrada|Pra[çc]a)\s+"
+        r"(?:[A-ZÀ-Ý0-9][\wÀ-ÿ'.\-]*|d[aeo]s?)(?:\s+(?:[A-ZÀ-Ý0-9][\wÀ-ÿ'.\-]*|d[aeo]s?)){0,5}"
+        r",?\s*(?:n[º°o.]?\s*)?\d{1,5}\b"
+        r"(?:,?\s*(?:Qd\.?|Quadra|Lt\.?|Lote|Bl\.?|Bloco|Ap\.?|Apto\.?|Casa)\s*[\w.\-]{1,6})*"
+    )),
 ]
 
 

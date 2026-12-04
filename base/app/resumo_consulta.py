@@ -20,6 +20,7 @@ from typing import Any
 
 from .extract import LIMIAR_EVIDENCIA
 from .llm import LLMIndisponivel, complete_json
+from .uso_ia import etapa
 from .orientacoes import (
     FALANTE_PROFISSIONAL,
     _ancora,
@@ -149,7 +150,8 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
     user = f"TRANSCRIÇÃO (temporária):\n{transcr}" + (
         f"\n\nNOTAS DO PROFISSIONAL:\n{notas_seguras}" if notas_seguras else ""
     )
-    bruto, origem = complete_json(SISTEMA, user, ESQUEMA, gravar=False)
+    with etapa("resumo_consulta"):
+        bruto, origem = complete_json(SISTEMA, user, ESQUEMA, gravar=False)
     if not isinstance(bruto, dict):
         bruto = {}
 
