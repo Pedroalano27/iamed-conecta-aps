@@ -491,7 +491,9 @@
               : "Aviso de atendimento enviado por e-mail com o link pessoal.";
             if (msgEl) { msgEl.hidden = false; msgEl.className = "feedback small success"; msgEl.textContent = msg; }
           } catch (err) {
-            if (msgEl) { msgEl.hidden = false; msgEl.className = "feedback small error"; msgEl.textContent = `Não foi possível enviar o e-mail: ${err.message}`; }
+            if (msgEl) { msgEl.hidden = false; msgEl.className = "feedback small error"; msgEl.textContent = err.status === 503
+              ? "O envio automático de e-mail não está ligado neste servidor. Use o botão abaixo para escrever pelo seu aplicativo de e-mail."
+              : `Não foi possível enviar o e-mail: ${err.message}`; }
             const alternativo = $("rpc-email-alternativo");
             if (alternativo && err.status !== 409) alternativo.hidden = false;
           } finally {
@@ -638,8 +640,9 @@
     const dias = entrada.dias_desde_presencial;
     let presHTML = "";
     if (typeof dias === "number" && Number.isFinite(dias)) {
-      const ok180 = dias <= 180;
-      presHTML = `<p class="rpc-value rpc-big">${esc(dias)} ${dias === 1 ? "dia" : "dias"}</p><p class="small">${ok180 ? '<span class="rpc-tag positivo">≤ 180 dias · CFM 2.314/2022</span>' : '<span class="rpc-tag atencao">&gt; 180 dias · presencial necessária</span>'}</p>${rpcEvidenceHTML(`Informado no formulário de acolhimento: ${dias} dia(s).`, "Origem")}`;
+      // Mesma fronteira da regra (triagem.py, ≥ 180): teleconsulta segue permitida, com acompanhamento presencial depois.
+      const ok180 = dias < 180;
+      presHTML = `<p class="rpc-value rpc-big">${esc(dias)} ${dias === 1 ? "dia" : "dias"}</p><p class="small">${ok180 ? '<span class="rpc-tag positivo">&lt; 180 dias · CFM 2.314/2022</span>' : '<span class="rpc-tag atencao">≥ 180 dias · orientar acompanhamento presencial</span>'}</p>${rpcEvidenceHTML(`Informado no formulário de acolhimento: ${dias} dia(s).`, "Origem")}`;
     } else {
       presHTML = `<p class="rpc-value muted">Não informado</p><p class="small muted">Tratado como &gt; 180 dias · conferir no PEC.</p>${rpcEvidenceHTML("Campo de dias desde a última consulta presencial não informado no acolhimento.", "Origem")}`;
     }

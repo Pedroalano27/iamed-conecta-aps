@@ -1401,6 +1401,9 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     }
     if (concluido) {
       $("transcricao-conteudo").hidden = true;
+      // Já publicado: o editor do rascunho (itens bloqueados, pendências, Aprovar) só confundia. Fica a versão enviada.
+      $("rascunho-painel").hidden = true;
+      ["orient-enviar", "orient-email", "orient-email-dica"].forEach(idBotao => { if ($(idBotao)) $(idBotao).hidden = true; });
       if (item.orientacao_enviada?.texto && $("aprovadas-painel").hidden) {
         $("aprovadas-painel").hidden = false;
         $("aprovadas-texto").textContent = item.orientacao_enviada.texto;
