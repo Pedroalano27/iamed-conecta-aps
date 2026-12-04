@@ -117,3 +117,56 @@
   1. Verificar `trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md`.
   2. Avaliação heurística de Nielsen + WCAG 2.2 AA da Tela 3: `index.html` (e textos compartilhados do cabeçalho/login em `app.js`) e correções de gravidade 3–4.
   3. Seguir a ordem das telas (`fila.html`, `caso.html`, `teleconsulta.html` + fallback de `jitsi.js`, `acompanhamento.html`) e fechar pendências de gravidade 3 em `paciente.html` (indicador persistente do modo assistido/voz, foco em `#paciente-erro` e validação na correção de fatos).
+
+
+## Rodada 3 — 2026-12-04 00:19
+
+### Pedido do Codex atendido (`trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md` — 2026-12-04 00:09)
+- `apiOnce()` em `base/web/acolhe/app.js:215-233` passou a usar `data.mensagem` (quando string não vazia) depois de `detail.mensagem` e de `detail` string, antes da mensagem genérica por status HTTP, preservando o retorno de validação em português nas respostas 422 das rotas públicas (ex.: relato acima de 12.000 caracteres).
+
+### Avaliação heurística de Nielsen + WCAG 2.2 AA — Tela 3: `index.html` e componentes compartilhados em `app.js` (`header`, `entrar`, `initDemo`, `apiOnce`)
+
+1. **Visibilidade do estado do sistema**
+   - [Gravidade 3] Paciente que já concluiu um acolhimento no próprio aparelho (`localStorage`) e volta à tela inicial não via nenhum atalho indicando o atendimento salvo para abrir `cuidado.html` (**corrigido nesta rodada** com `#atalho-cuidado`, preservando privacidade no modo assistido que não grava em `localStorage`).
+   - [Gravidade 3] Durante o envio de login em `entrar()`, o botão "Entrar" não desabilitava nem mostrava estado "Entrando…"; ao clicar em `#carregar-demo`, o botão não mudava o rótulo nem marcava `aria-busy="true"`, e após criar os casos não havia atalho direto para abrir a fila (**corrigido nesta rodada**).
+   - [Gravidade 2] O link `.brand` no cabeçalho não marcava `aria-current="page"` na página inicial, e `#sair` não travava nem mostrava "Saindo…" durante `/api/logout` (**corrigido nesta rodada**).
+2. **Correspondência com o mundo real (linguagem simples)**
+   - [Gravidade 3] O subtítulo inicial ("A IA organiza o relato, regras fixas classificam, o profissional decide.") usava jargão técnico sem informar para quem é o serviço (adultos com pressão alta na UBS) nem que familiar ou agente de saúde pode responder pela pessoa (**corrigido nesta rodada**).
+   - [Gravidade 3] Em `apiOnce()`, o timeout (`AbortError`) e o 404 diziam "Confira a fila antes de reenviar" e "Este caso não foi encontrado" mesmo em telas do paciente (`patientPage`), onde não existe fila (**corrigido nesta rodada**).
+3. **Controle e liberdade do usuário**
+   - [Gravidade 4] O modal de login da equipe (`entrar()` em `app.js`) bloqueava a tecla `Esc` (`cancel` com `preventDefault()`) e não oferecia nenhum botão ou link para voltar ao início — um paciente ou idoso que tocasse por engano em "Sou da equipe" ficava preso no modal sem saída visível (**corrigido nesta rodada** com link "Voltar para o início" → `index.html` e `aria-modal="true"`/`aria-describedby`).
+4. **Consistência e padrões**
+   - [Gravidade 2] Links gerados em `#demo-resultados` tinham alvo de toque menor que 44px de altura; `dialog` não declarava `overflow: auto`, arriscando cortar ações em zoom 200% (**corrigido nesta rodada**).
+   - [Gravidade 2] Mensagens vazias em `fila.html` / `selectCase` (`app.js:363,413`) ainda citam "três exemplos" em vez de quatro (**na fila** para a rodada de `fila.html` / `caso.html`).
+5. **Prevenção de erros**
+   - [Gravidade 3] A página inicial não exibia orientação nem link `tel:192` de urgência para quem abre o aplicativo passando mal; a seção "Casos de demonstração" podia ser confundida por pacientes com uma etapa obrigatória (**corrigido nesta rodada** com aviso `.home-emergency` com link `tel:192` e rótulo "Área de teste: casos de demonstração").
+   - [Gravidade 3] O modal de login permitia reenvio duplicado e não validava PIN composto só de espaços (**corrigido nesta rodada**).
+6. **Reconhecer em vez de lembrar**
+   - [Gravidade 3] As portas "Sou paciente" e "Sou da equipe" não explicavam qual escolher quando um familiar ou ACS responde pela pessoa nem quais perfis entram na área da equipe (**corrigido nesta rodada** com `.door-title` + `.door-desc`).
+7. **Flexibilidade e eficiência de uso**
+   - [Gravidade 2] Após "Carregar demo", quem testa precisava rolar de volta ao topo para ir à fila (**corrigido nesta rodada** com botão `#demo-ir-fila` "Abrir fila da equipe").
+8. **Estética e design minimalista (e responsividade 375px / 200%)**
+   - [Gravidade 2] `.home-container` com `padding-top: clamp(2rem, 8vw, 6rem)` empurrava as ações para baixo em telas menores/zoom 200% (**corrigido nesta rodada** para `clamp(1.25rem, 5vw, 4rem)`). Todas as combinações de cor adicionadas respeitam WCAG AA ≥ 4,5:1.
+9. **Ajudar a reconhecer, diagnosticar e recuperar erros**
+   - [Gravidade 3] `apiOnce()` descartava `data.mensagem` em erros 422 com `detail` em lista (pedido do Codex), impedindo que o usuário visse como corrigir textos acima do limite; no login, erro de PIN mantinha o valor errado e não devolvia foco ao campo `#login-pin`; falhas parciais na demo não tinham destaque visual nem texto claro de erro (**corrigido nesta rodada**).
+10. **Ajuda e documentação**
+    - [Gravidade 2] Sem indicação direta na tela inicial de que o paciente pode responder com familiar ou agente de saúde e de que a seção inferior é apenas para teste (**corrigido nesta rodada**).
+
+### Mudanças aplicadas
+
+- **Feito:**
+  1. **Pedido do Codex + erros contextuais em `apiOnce()` (`base/web/acolhe/app.js`):**
+     - `apiOnce()` ignorava `data.mensagem` quando `detail` era lista (HTTP 422) e mostrava "Confira a fila" / "Este caso" mesmo em telas do paciente → adicionada leitura de `data.mensagem` (depois de `detail.mensagem` e `detail` string, antes do fallback por status) e mensagens de 404/fallback/timeout diferenciadas para `patientPage` (`base/web/acolhe/app.js:215-241`).
+  2. **Tela inicial em linguagem simples, atalho 192, retorno ao "Meu atendimento" e demo (`base/web/acolhe/index.html`, `app.js`, `styles.css`):**
+     - Subtítulo técnico, portas sem descrição de quem entra, ausência de atalho 192 e ausência de retorno para atendimento salvo no aparelho → texto simples nível 5º ano explicando público-alvo e participação de familiar/ACS, aviso `.home-emergency` com link `tel:192` (≥ 44px), portas `.home-door` com `.door-title`/`.door-desc`, seção condicional `#atalho-cuidado` revelada apenas quando há token salvo em `localStorage` (`episodio()`), aviso claro "Área de teste: casos de demonstração", estado de carregamento com `aria-busy` em `#carregar-demo`, botão `#demo-ir-fila` após criação, erro parcial estilizado (`.demo-result-error`) e links `.demo-results a` com `min-height: 44px` (`base/web/acolhe/index.html:14-43`; `base/web/acolhe/app.js:266-315`; `base/web/acolhe/styles.css:233-295`).
+  3. **Saída segura e acessibilidade do login da equipe (`entrar()`), cabeçalho (`header()`) e `<dialog>` (`base/web/acolhe/app.js`, `styles.css`):**
+     - Modal de login prendia quem clicou em "Sou da equipe" por engano, sem `aria-modal`, sem trava de reenvio e sem foco no erro; `dialog` sem `overflow: auto` → adicionado link `Voltar para o início` (`href="index.html"`), `aria-modal="true"`, `aria-describedby="login-descricao"`, validação de PIN vazio, trava de campos/botão ("Entrando…") e limpeza + foco em `#login-pin` ao falhar; em `header()`, adicionado `aria-current="page"` em `.brand` na home (preservando o item `painel.html` incluído pelo orquestrador) e trava/rótulo em `#sair`; adicionado `overflow: auto` em `dialog` e `min-width: 44px` em `.session-chip button` (`base/web/acolhe/app.js:139-186,244-264`; `base/web/acolhe/styles.css:196-197,640-657`).
+- **Testes:** `pytest 145 passed` · `contratos OK (5/5)` · `fluxos 10 grupos OK` (servidor de teste na porta 8790 encerrado ao final) · `node --check base/web/acolhe/app.js` OK.
+  - Verificação adicional local em script temporário (fora do repositório) exercitando `app.js`: 4/4 grupos OK (`apiOnce` prioridade `detail.mensagem > detail string > data.mensagem > fallback` + mensagens de `patientPage` e `AbortError`; `#atalho-cuidado` condicional a `localStorage` + `aria-current` na home; `initDemo` com `#demo-ir-fila`, `aria-busy` e falha parcial 422; `entrar()` com link de saída, `aria-modal`, PIN vazio, erro com foco em `#login-pin`, login e `#sair`).
+  - **Nota sobre rodada paralela do Codex:** durante a execução intermediária de `pytest` e `fluxos.cjs`, houve falhas transitórias em `base/app/main.py:681` (`'Rascunhos' object has no attribute 'preparar'`) e `tests/test_persistencia.py` enquanto o Codex finalizava P1; na reexecução logo após, todas as suítes passaram integralmente (`145 passed`, `contratos 5/5 OK`, `fluxos 10/10 OK`). Nenhum arquivo do Codex foi tocado.
+  - **Não testado / a conferir visualmente (sem navegador real):** conferência visual em 375px e zoom 200% em `index.html` (`.home-emergency`, `.home-door` com `.door-title`/`.door-desc`, `#atalho-cuidado`, `.demo-actions` e `.demo-results a`), aparência do modal `.login-dialog` com dois botões em `.modal-actions` em 375px e zoom 200%, e leitura real em leitor de tela (NVDA/TalkBack) do cabeçalho com 5 links da equipe (incluindo `Painel`) e do modal de login.
+- **Pedidos feitos ao outro / perguntas ao Godoy:** nenhum nesta rodada.
+- **Próximo na fila:**
+  1. Verificar `trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md` (incluindo eventuais pedidos do Codex para P2 `#login-ubs` ou P3 botão "Copiar para o PEC").
+  2. Avaliação heurística de Nielsen + WCAG 2.2 AA da Tela 4: `fila.html` (incluindo corrigir texto desatualizado "três exemplos" → "quatro exemplos" em `app.js`) e correções de gravidade 3–4.
+  3. Seguir a ordem das telas (`caso.html`, `teleconsulta.html` + fallback de `jitsi.js`, `acompanhamento.html`) e fechar pendências de gravidade 3 em `paciente.html` (indicador persistente do modo assistido/voz, foco em `#paciente-erro` e validação na correção de fatos).

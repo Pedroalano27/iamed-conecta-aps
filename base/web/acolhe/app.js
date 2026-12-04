@@ -140,18 +140,45 @@
     return new Promise((resolve) => {
       const d = document.createElement("dialog");
       d.className = "login-dialog";
+      d.setAttribute("aria-modal", "true");
       d.setAttribute("aria-labelledby", "login-titulo");
+      d.setAttribute("aria-describedby", "login-descricao");
       const padrao = page === "teleconsulta" ? "medico" : "enfermeiro";
-      d.innerHTML = `<form class="login-form"><h2 id="login-titulo">Entrar como equipe</h2><p class="small">${esc(mensagem || "Esta tela é só para a equipe da UBS.")}</p><p class="small muted">Demonstração: perfis fictícios e PIN de teste. Num piloto, o login é o do município.</p><label for="login-perfil">Perfil</label><select id="login-perfil">${[["enfermeiro", "Enfermagem"], ["medico", "Médico(a)"], ["acs", "ACS"]].map(([v, l]) => `<option value="${v}"${v === padrao ? " selected" : ""}>${l}</option>`).join("")}</select><label for="login-pin">PIN</label><input id="login-pin" type="password" inputmode="numeric" autocomplete="off" required><p class="small login-erro" role="alert"></p><button type="submit" class="button">Entrar</button></form>`;
+      d.innerHTML = `<form class="login-form"><h2 id="login-titulo">Entrar como equipe</h2><p id="login-descricao" class="small">${esc(mensagem || "Esta tela é só para a equipe da UBS. Se você é paciente, volte para o início.")}</p><p class="small muted">Demonstração: perfis fictícios e PIN de teste. Num piloto, o login é o do município.</p><label for="login-perfil">Perfil</label><select id="login-perfil">${[["enfermeiro", "Enfermagem"], ["medico", "Médico(a)"], ["acs", "ACS"]].map(([v, l]) => `<option value="${v}"${v === padrao ? " selected" : ""}>${l}</option>`).join("")}</select><label for="login-pin">PIN</label><input id="login-pin" type="password" inputmode="numeric" autocomplete="off" required><p class="small login-erro" role="alert"></p><div class="modal-actions"><button type="submit" id="login-entrar" class="button">Entrar</button><a class="button secondary" href="index.html">Voltar para o início</a></div></form>`;
       document.body.append(d);
       d.addEventListener("cancel", (ev) => ev.preventDefault());
+      let sending = false;
       d.querySelector("form").addEventListener("submit", async (ev) => {
         ev.preventDefault();
+        if (sending) return;
+        const perfil = d.querySelector("#login-perfil");
+        const pin = d.querySelector("#login-pin");
+        const submit = d.querySelector("#login-entrar");
+        const err = d.querySelector(".login-erro");
+        if (!pin.value.trim()) {
+          err.textContent = "Digite o PIN para entrar.";
+          pin.focus();
+          return;
+        }
+        sending = true;
+        err.textContent = "";
+        perfil.disabled = true;
+        pin.disabled = true;
+        submit.disabled = true;
+        submit.textContent = "Entrando…";
         try {
-          const s = await apiOnce("/api/login", { perfil: d.querySelector("#login-perfil").value, pin: d.querySelector("#login-pin").value });
+          const s = await apiOnce("/api/login", { perfil: perfil.value, pin: pin.value });
           sessionStorage.setItem(SESSAO_KEY, JSON.stringify(s));
           d.close(); d.remove(); header(); resolve(s);
-        } catch (error) { d.querySelector(".login-erro").textContent = error.message; }
+        } catch (error) {
+          err.textContent = error.message;
+          perfil.disabled = false;
+          pin.disabled = false;
+          submit.disabled = false;
+          submit.textContent = "Entrar";
+          pin.value = "";
+          pin.focus();
+        } finally { sending = false; }
       });
       d.showModal();
       d.querySelector("#login-pin").focus();
@@ -186,13 +213,29 @@
       try { data = await response.json(); }
       catch { throw new Error("O serviço retornou uma resposta inesperada. Tente novamente em instantes."); }
       if (!response.ok) {
-        const detail = data.detail;
-        const error = new Error(typeof detail === "object" && detail?.mensagem ? detail.mensagem : typeof detail === "string" ? detail : response.status === 404 ? "Este caso não foi encontrado. Ele pode ter sido removido ao reiniciar o protótipo." : `Não foi possível concluir a solicitação (HTTP ${response.status}). Confira os dados e tente novamente.`);
+        const detail = data?.detail;
+        const apiMessage = typeof detail === "object" && detail?.mensagem
+          ? detail.mensagem
+          : typeof detail === "string"
+            ? detail
+            : typeof data?.mensagem === "string" && data.mensagem.trim()
+              ? data.mensagem
+              : "";
+        const fallback = response.status === 404
+          ? (patientPage
+            ? "Este atendimento não foi encontrado ou o link venceu. Comece um novo acolhimento ou procure a UBS."
+            : "Este caso não foi encontrado. Ele pode ter sido removido ao reiniciar o protótipo.")
+          : (patientPage
+            ? "Não foi possível enviar agora. Confira o que você escreveu e tente de novo."
+            : `Não foi possível concluir a solicitação (HTTP ${response.status}). Confira os dados e tente novamente.`);
+        const error = new Error(apiMessage || fallback);
         error.status = response.status; error.detail = detail; throw error;
       }
       return data;
     } catch (error) {
-      if (error.name === "AbortError") throw new Error("O serviço demorou para responder. Confira a fila antes de reenviar: o registro pode ter sido recebido. Se houver urgência, ligue 192.");
+      if (error.name === "AbortError") throw new Error(patientPage
+        ? "Demorou demais para responder. Tente de novo em instantes. Se houver urgência, ligue 192."
+        : "O serviço demorou para responder. Confira a fila antes de reenviar: o registro pode ter sido recebido. Se houver urgência, ligue 192.");
       if (!response) throw new Error("Não conseguimos acessar o serviço. Confira sua conexão e tente novamente. Se houver urgência, ligue 192.");
       throw error;
     } finally { clearTimeout(timeout); }
@@ -203,15 +246,17 @@
     const session = patientPage ? null : sessaoAtual();
     $("cabecalho").innerHTML = `<header class="site-header">
       <div class="header-inner">
-        <a class="brand" href="index.html" aria-label="AcolheAPS · Início">AcolheAPS</a>
+        <a class="brand" href="index.html" aria-label="AcolheAPS · Início"${page === "inicio" ? ' aria-current="page"' : ""}>AcolheAPS</a>
         ${nav.some(([key]) => key === page) ? `<nav class="site-nav" aria-label="Navegação da equipe">${nav.map(([key, href, label]) => `<a href="${href}"${page === key ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>` : ""}
         ${patientPage ? '<a class="patient-samu" href="tel:192">SAMU 192</a>' : ""}
-        ${session ? `<span class="session-chip">${esc(session.nome)} <button type="button" id="sair" class="text-button">Sair</button></span>` : ""}
+        ${session ? `<span class="session-chip">${esc(session.nome)} <button type="button" id="sair" class="text-button" aria-label="Sair da sessão da equipe">Sair</button></span>` : ""}
       </div>
       <div class="prototype-banner" role="note">Protótipo – dados sintéticos – decisão final é do profissional</div>
     </header>`;
     const sair = document.getElementById("sair");
     if (sair && sessaoAtual()) sair.onclick = async () => {
+      sair.disabled = true;
+      sair.textContent = "Saindo…";
       try { await apiOnce("/api/logout", {}); } catch { /* sessão já expirada */ }
       sessionStorage.setItem(SESSAO_KEY, "");
       window.location.reload?.();
@@ -219,9 +264,15 @@
   }
 
   async function initDemo() {
+    const shortcut = $("atalho-cuidado");
+    if (shortcut) shortcut.hidden = !episodio();
     $("carregar-demo").addEventListener("click", async () => {
       const button = $("carregar-demo");
+      const goQueue = $("demo-ir-fila");
       button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      button.textContent = "Carregando exemplos…";
+      if (goQueue) goQueue.hidden = true;
       $("demo-resultados").replaceChildren();
       let success = 0;
       let failures = 0;
@@ -245,12 +296,21 @@
             const result = await api("/api/acolhe/entrada", { consentimento: true, quem_preenche: "paciente", alarmes: { ...negative }, pa_referida: null, dias_desde_presencial: null, ...sample });
             success++;
             li.innerHTML = `<a href="${esc(caseURL("caso", result.id))}">${esc(title)} · #${esc(result.id)}</a> — ${esc(priorityName(result.prioridade))}${result.erro_ia ? " (revisão manual: IA indisponível)" : ""}`;
-          } catch (error) { failures++; li.textContent = `${title}: ${error.message}`; }
+          } catch (error) {
+            failures++;
+            li.className = "demo-result-error";
+            li.textContent = `Não foi possível criar ${title}: ${error.message}`;
+          }
           $("demo-resultados").append(li);
         }
+        if (goQueue && success > 0) goQueue.hidden = false;
         feedback("demo-mensagem", `${success} de ${samples.length} casos criados.${failures ? ` ${failures} envio(s) sem confirmação; confira a fila antes de carregar novamente.` : " A fila está pronta para revisão."}`, failures ? "error" : "success");
       } catch (error) { feedback("demo-mensagem", error.message, "error"); }
-      finally { button.disabled = false; }
+      finally {
+        button.disabled = false;
+        button.removeAttribute("aria-busy");
+        button.textContent = "Carregar demo";
+      }
     });
   }
 
