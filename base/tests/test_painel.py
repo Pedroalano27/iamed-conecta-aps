@@ -1,9 +1,11 @@
 """Painel da UBS: só números agregados, só para enfermagem/médico, e contagens que batem com o que aconteceu."""
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
 
-from app import audit, main, painel, sessao
+from app import audit, main, painel, sessao, uso_ia
 
 
 def _cliente(monkeypatch, tmp_path):
@@ -14,8 +16,8 @@ def _cliente(monkeypatch, tmp_path):
     return TestClient(main.app)
 
 
-def _login(c, perfil):
-    r = c.post("/api/login", json={"perfil": perfil, "pin": sessao._pin()})
+def _login(c, perfil, **campos):
+    r = c.post("/api/login", json={"perfil": perfil, "pin": sessao._pin(), **campos})
     return {"Authorization": f"Bearer {r.json()['token']}"}
 
 
@@ -105,3 +107,84 @@ def test_adesao_usa_primeira_aprovacao_e_so_resumos_gerados(monkeypatch):
         "pct_resumos_editados": 50.0,
         "acolhimentos_por_perfil": {"paciente": 2, "familiar": 1, "acs": 1},
     }
+
+
+@pytest.fixture
+def uso_sintetico(monkeypatch, tmp_path):
+    arquivo = tmp_path / "uso.jsonl"
+    quando = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+    monkeypatch.setenv("ACOLHE_USO_IA", str(arquivo))
+    monkeypatch.setenv("ACOLHE_TETO_IA_MES", "")
+    monkeypatch.setenv("IA_PRECO_ENTRADA_MTOK", "1")
+    monkeypatch.setenv("IA_PRECO_SAIDA_MTOK", "2")
+    monkeypatch.setattr(uso_ia, "_agora", lambda: quando)
+    monkeypatch.setattr(painel, "date", SimpleNamespace(today=quando.date))
+    return arquivo, quando
+
+
+def test_painel_custo_mensal_por_caminho_projecao_e_teto(monkeypatch, tmp_path, uso_sintetico):
+    _, quando = uso_sintetico
+    c = _cliente(monkeypatch, tmp_path)
+    monkeypatch.setattr(uso_ia, "_agora", lambda: quando.replace(month=11))
+    uso_ia.registrar("acolhimento", "provedor-sintetico", "modelo-sintetico", 1_000_000, 0)
+    monkeypatch.setattr(uso_ia, "_agora", lambda: quando)
+    for etapa in ("acolhimento", "conversa", "ajuda_pergunta"):
+        uso_ia.registrar(etapa, "provedor-sintetico", "modelo-sintetico", 1_000_000, 0)
+    for etapa in ("orientacoes", "resumo_consulta"):
+        uso_ia.registrar(etapa, "provedor-sintetico", "modelo-sintetico", 0, 1_000_000)
+    uso_ia.registrar("duvida_orientacao", "provedor-sintetico", "modelo-sintetico", 1_000_000, 1_000_000)
+    monkeypatch.setenv("ACOLHE_TETO_IA_MES", "10.00")
+
+    centro = _login(c, "enfermeiro")
+    norte = _login(c, "medico", ubs="UBS Demo Norte")
+    esperado = {
+        "escopo": "instancia",
+        "estado": "disponivel",
+        "mes": {"referencia": "2026-12", "chamadas": 6, "tokens_entrada": 4_000_000,
+                "tokens_saida": 3_000_000, "custo_estimado_reais": "10", "sem_medicao": 0},
+        "acolhimento": {"chamadas": 3, "custo_estimado_reais": "3", "sem_medicao": 0},
+        "teleconsulta": {"chamadas": 2, "custo_estimado_reais": "4", "sem_medicao": 0},
+        "outras_etapas": {"chamadas": 1, "custo_estimado_reais": "3", "sem_medicao": 0},
+        "projecao_mes_reais": "31.00",
+        "teto_reais": "10.00",
+        "teto_atingido": True,
+    }
+    for equipe in (centro, norte):
+        resposta = c.get("/api/painel", headers=equipe)
+        assert resposta.status_code == 200
+        assert resposta.json()["custo_ia"] == esperado
+        assert "provedor-sintetico" not in resposta.text and "modelo-sintetico" not in resposta.text
+
+
+def test_painel_custo_distingue_mes_vazio_medicao_parcial_e_teto_zero(monkeypatch, tmp_path, uso_sintetico):
+    c = _cliente(monkeypatch, tmp_path)
+    equipe = _login(c, "enfermeiro")
+    custo = c.get("/api/painel", headers=equipe).json()["custo_ia"]
+    assert custo["mes"]["chamadas"] == 0
+    assert custo["projecao_mes_reais"] is None
+    assert custo["teto_reais"] is None and not custo["teto_atingido"]
+
+    uso_ia.registrar("conversa", "provedor-sintetico", "modelo-sintetico", 500_000, None)
+    monkeypatch.setenv("ACOLHE_TETO_IA_MES", "0")
+    custo = c.get("/api/painel", headers=equipe).json()["custo_ia"]
+    assert custo["mes"]["sem_medicao"] == 1
+    assert custo["acolhimento"] == {"chamadas": 1, "custo_estimado_reais": "0.5", "sem_medicao": 1}
+    assert custo["projecao_mes_reais"] is None
+    assert custo["teto_reais"] == "0" and custo["teto_atingido"]
+
+
+def test_painel_funciona_com_medicao_danificada_ou_desativada(monkeypatch, tmp_path, uso_sintetico):
+    arquivo, _ = uso_sintetico
+    arquivo.write_text("linha sintética inválida", encoding="utf-8")
+    c = _cliente(monkeypatch, tmp_path)
+    equipe = _login(c, "enfermeiro")
+    resposta = c.get("/api/painel", headers=equipe)
+    assert resposta.status_code == 200
+    assert resposta.json()["acesso"]["acolhimentos"] == 0
+    assert resposta.json()["custo_ia"] == {"escopo": "instancia", "estado": "indisponivel"}
+    assert "linha sintética" not in resposta.text
+
+    monkeypatch.setenv("ACOLHE_USO_IA", "0")
+    resposta = c.get("/api/painel", headers=equipe)
+    assert resposta.status_code == 200
+    assert resposta.json()["custo_ia"] == {"escopo": "instancia", "estado": "desativado"}

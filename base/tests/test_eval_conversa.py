@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from app import llm
-from eval import run_conversa, uso_maritaca
+from eval import run_conversa, run_orientacoes, uso_maritaca
 
 
 def test_conjunto_dev_tem_personas_proprias_e_varia_as_prioridades():
@@ -287,3 +287,41 @@ def test_cli_valida_ultima_persona_antes_de_avaliar(tmp_path, monkeypatch, capsy
     assert erro.value.code == 2
     assert f"ultima: {campo} " in capsys.readouterr().err
     assert not saida.exists()
+
+
+@pytest.mark.parametrize("avaliador", [run_conversa, run_orientacoes], ids=["conversa", "orientacoes"])
+@pytest.mark.parametrize("anterior", ["29.11", "30.01"])
+def test_avaliadores_aplicam_teto_f5_antes_do_http(tmp_path, monkeypatch, capsys, avaliador, anterior):
+    saida = tmp_path / "saida.json"
+    argv = [avaliador.__name__]
+
+    def chamar_http(*_):
+        httpx.post("https://provedor.example")
+
+    if avaliador is run_conversa:
+        argv += ["--parte", "teste"]
+        monkeypatch.setattr(run_conversa, "avaliar", chamar_http)
+    else:
+        argv += [str(llm.ROOT.parent / "trabalho" / "teleconsultas_sinteticas.json"), "dev"]
+        monkeypatch.setattr(run_orientacoes.orientacoes, "gerar", chamar_http)
+
+    def http_indevido(*_, **__):
+        pytest.fail("A avaliação tentou chamar HTTP acima do teto da F5.")
+
+    monkeypatch.setattr(httpx, "post", http_indevido)
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+    monkeypatch.setattr(sys, "argv", argv + ["--gasto-anterior", anterior, "--saida", str(saida)])
+
+    if anterior == "30.01":
+        with pytest.raises(SystemExit) as erro:
+            avaliador.main()
+        assert erro.value.code == 2
+        assert "entre 0 e 30" in capsys.readouterr().err
+        assert not saida.exists()
+    else:
+        assert avaliador.main() == 1
+        relatorio = json.loads(saida.read_text(encoding="utf-8"))
+        assert not relatorio["completa"]
+        assert "Saldo insuficiente" in relatorio["interrupcao"]
+        assert relatorio["uso"]["chamadas_http"] == 0
+        assert relatorio["uso"]["gasto_acumulado_com_reserva_reais"] == anterior

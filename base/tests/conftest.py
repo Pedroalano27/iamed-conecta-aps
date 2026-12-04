@@ -8,6 +8,7 @@ os.environ["ACOLHE_DB"] = ":memory:"
 os.environ["PII_NER_URL"] = ""
 os.environ["PII_EXIGIR_NER"] = "0"
 os.environ["LLM_PROVIDER"] = "mock"
+os.environ["ACOLHE_USO_IA"] = "0"
 
 
 @pytest.fixture(autouse=True)

@@ -1266,7 +1266,9 @@ def painel_ubs(s: dict = Depends(sessao.clinico)):
     _verificar_silencio()
     ubs = s.get("ubs", sessao.UBS_PADRAO)
     casos = _copiar_fila(ubs)
-    return painel.indicadores(casos, _registros_da_ubs(ubs, casos))
+    indicadores = painel.indicadores(casos, _registros_da_ubs(ubs, casos))
+    indicadores["custo_ia"] = painel.custos_ia()
+    return indicadores
 
 
 app.include_router(rotas_publicas)

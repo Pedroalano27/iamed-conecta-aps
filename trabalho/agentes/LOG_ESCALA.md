@@ -82,3 +82,12 @@
 - Ambiente: a coleta intermediária ocorreu antes de a F5 concluir `eval/portao.py` e a execução final incluiu seus testes. O Windows negou acesso a um temporário vazio da primeira tentativa (`.escala-r35-eteagkx4`), que ficou na raiz do workspace. Na execução final, usei permissões padrão em uma pasta isolada e removida ao fim.
 - Pedidos feitos ao outro / perguntas ao Godoy: repassei o contrato de status à F4, pedi o `GET /saude` do NER à F10 e o registro central de falha da IA à F5 para abranger os erros tratados internamente pela videochamada. Nenhuma pergunta ao Godoy.
 - Próximo na fila: C3, integrar `uso_ia.resumo()` ao painel e informar que a medição é da instância.
+
+## Rodada 36 — 2026-12-04 10:10
+
+- Feito: faltava mostrar o custo de IA no painel → `GET /api/painel` agrega o mês civil da instância inteira, com totais de acolhimento, teleconsulta e outras etapas, cobertura da medição e aviso quando o teto configurado foi atingido. A projeção linear só é calculada quando há chamadas no mês e todas têm contagem completa de tokens. O painel continua disponível quando a medição está desativada ou o arquivo de uso não pode ser processado → `base/app/painel.py:34`, `base/app/main.py:1265`.
+- Feito: cobri o total comum a duas UBS, o mês anterior fora da soma, a projeção, o teto zero, a medição parcial e o arquivo inválido. O pytest e o servidor de fluxos desativam a medição real por padrão. Os testes de custo usam um arquivo temporário com registros sintéticos → `base/tests/test_painel.py:110`, `base/tests/conftest.py:11`, `base/web/acolhe/tests/servidor.py:12`.
+- Testes: pytest 335 passed em 27,60 s · contratos 5 OK · fluxos 12 grupos OK em 8800, servidor encerrado e porta livre. Usei dados sintéticos e IA simulada. Conferência visual, áudio real e nova medição sob carga não testados.
+- Ambiente: a primeira execução do pytest falhou nas permissões dos diretórios temporários do Windows. A execução final usou uma pasta isolada com permissões padrão e ignorou três diretórios temporários preexistentes e inacessíveis durante a coleta. Removi a pasta e o script temporários da rodada.
+- Pedidos feitos ao outro / perguntas ao Godoy: registrei o contrato de `custo_ia` para a F4 em `PEDIDOS_PARA_USABILIDADE.md`. Resumos registrados sem a etapa própria entram em outras etapas. Nenhuma pergunta ao Godoy.
+- Próximo na fila: A2, avaliação de facilidade por momento no link do paciente e percentual de respostas fáceis no painel.

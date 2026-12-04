@@ -8,16 +8,69 @@ os indicadores do Previne Brasil e o acompanhamento das ICSAP (Portaria SAS/MS 2
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime, timezone
+from calendar import monthrange
+from datetime import date, datetime, timezone
+from decimal import Decimal, DecimalException
 from statistics import median
 from typing import Callable
 
 from fastapi import APIRouter, Depends
 
-from . import audit, sessao, triagem
+from . import audit, sessao, triagem, uso_ia
+from .config import env
 
 # Ações que contam como "a equipe respondeu" ao caso (qualquer perfil logado).
 ACOES_EQUIPE = {"reclassificacao", "sala_video_aberta", "checkin_agendado", "orientacao_publicada", "transcricao_local"}
+
+_CUSTO_POR_ETAPA = {
+    "acolhimento": "acolhimento",
+    "conversa": "acolhimento",
+    "ajuda_pergunta": "acolhimento",
+    "orientacoes": "teleconsulta",
+    "resumo_consulta": "teleconsulta",
+}
+
+
+def custos_ia() -> dict:
+    """Resume o mês civil da instância, com projeção linear quando há medição completa."""
+    escopo = {"escopo": "instancia"}
+    if env("ACOLHE_USO_IA") == "0":
+        return {**escopo, "estado": "desativado"}
+    try:
+        hoje = date.today()
+        resumo = uso_ia.resumo(desde=hoje.replace(day=1))
+        mes = resumo["mes"]
+        custo = Decimal(mes["custo_estimado_reais"])
+        teto = resumo["teto_reais"]
+        teto_atingido = teto is not None and custo >= Decimal(teto)
+        categorias = {
+            nome: {"chamadas": 0, "sem_medicao": 0, "custo_estimado_reais": Decimal(0)}
+            for nome in ("acolhimento", "teleconsulta", "outras_etapas")
+        }
+        for etapa, totais in mes["por_etapa"].items():
+            grupo = categorias[_CUSTO_POR_ETAPA.get(etapa, "outras_etapas")]
+            grupo["chamadas"] += totais["chamadas"]
+            grupo["sem_medicao"] += totais["sem_medicao"]
+            grupo["custo_estimado_reais"] += Decimal(totais["custo_estimado_reais"])
+        for grupo in categorias.values():
+            grupo["custo_estimado_reais"] = str(grupo["custo_estimado_reais"])
+
+        projecao = None
+        if mes["chamadas"] and not mes["sem_medicao"] and mes["referencia"] == hoje.isoformat()[:7]:
+            dias_no_mes = monthrange(hoje.year, hoje.month)[1]
+            projecao = str(round(custo * dias_no_mes / hoje.day, 2))
+    except (OSError, ValueError, KeyError, TypeError, DecimalException):
+        return {**escopo, "estado": "indisponivel"}
+
+    return {
+        **escopo,
+        "estado": "disponivel",
+        "mes": {chave: valor for chave, valor in mes.items() if chave != "por_etapa"},
+        **categorias,
+        "projecao_mes_reais": projecao,
+        "teto_reais": teto,
+        "teto_atingido": teto_atingido,
+    }
 
 
 def _quando(texto: str | None) -> datetime | None:

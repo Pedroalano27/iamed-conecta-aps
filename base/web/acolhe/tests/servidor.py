@@ -10,7 +10,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 os.environ.update(ACOLHE_DB=":memory:", PYTHON_DOTENV_DISABLED="1", LLM_PROVIDER="mock",
-                  PII_NER_URL="", PII_EXIGIR_NER="0", ACOLHE_LEMBRETES_AUTO="0")
+                  PII_NER_URL="", PII_EXIGIR_NER="0", ACOLHE_LEMBRETES_AUTO="0", ACOLHE_USO_IA="0")
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from app import audit, conversa, main, orientacoes, resumo_consulta, videochamada
 from app.llm import LLMIndisponivel

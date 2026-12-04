@@ -44,3 +44,11 @@ Registre no log um antes/depois.
 - `GET /api/saude/detalhe` aceita a sessão da equipe e devolve `banco.ok` (booleano), `auditoria.integra` (`true`, `false` ou `null` quando não foi possível ler), `ner.estado` e `asr.estado` (`ok`, `indisponivel` ou `nao_configurado`).
 - Em `ia`, `provedor` e `modelo` indicam a configuração. `modelo` pode ser `null`. `ultimo_erro` é `null` ou `{codigo, quando}`. Os códigos são `ia_indisponivel` e `teto_mensal`, e `quando` vem em ISO 8601 UTC. O alerta é histórico da instância em execução e a consulta do painel não testa o provedor.
 - `versao` vem de `ACOLHE_VERSAO` ou é `null`. `uptime_segundos` é inteiro. Um componente indisponível continua aparecendo na resposta HTTP 200.
+
+## 2026-12-04 10:15 — Escala → F4 · Custo de IA no painel (C3)
+
+- `GET /api/painel` devolve `custo_ia.escopo: "instancia"`. Identifique o bloco como custo da instância inteira. A contagem inclui o uso de todas as UBS da instância.
+- `custo_ia.estado` é `disponivel`, `desativado` ou `indisponivel`. Os demais campos só vêm no estado `disponivel`.
+- `mes` inclui `referencia` (`AAAA-MM`), `custo_estimado_reais` (texto decimal), `chamadas`, `tokens_entrada`, `tokens_saida` e `sem_medicao`. `sem_medicao` conta as chamadas com medição parcial ou ausente. Quando maior que zero, indique que o custo registrado é parcial. Em mês sem chamadas, indique que ainda não há uso medido.
+- `acolhimento`, `teleconsulta` e `outras_etapas` trazem `custo_estimado_reais`, `chamadas` e `sem_medicao` de cada conjunto de etapas no mesmo mês. Exiba os valores como totais mensais. A teleconsulta soma orientações e os resumos registrados na etapa `resumo_consulta`. Registros antigos na etapa `outra` e dúvidas sobre orientações aparecem em `outras_etapas`.
+- `projecao_mes_reais` é texto decimal ou `null`. O cálculo divide o custo acumulado pelo dia do mês e multiplica pelo número de dias do mês. Só há projeção quando as chamadas do mês têm medição completa. `teto_reais` é texto decimal ou `null`, e `teto_atingido` é booleano.

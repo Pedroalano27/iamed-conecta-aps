@@ -17,20 +17,20 @@ Estimativa pela tarifa padrão do S5-br-sp, sem aplicar descontos de cache ou ho
 1. Medir a v1 nos dois conjuntos com a credencial da Maritaca já presente no ambiente do processo e com o NER local na porta 8766. Reservar as saídas detalhadas de teste para a conferência final, após escolher a versão com o dev.
 2. Rodar a candidata só no dev e revisar exemplos sintéticos, uma mudança no prompt por vez. Comparar a v1 e a candidata no teste após encerrar os ajustes. As 30 personas de teste já existiam e o novo conjunto dev tem oito personas inéditas.
 3. Conferir se todos os casos foram avaliados, com zero subtriagens e zero imediatos perdidos, e manter os filtros de saída. Registrar também supertriagens, perguntas fixas refeitas, respostas bloqueadas e a latência. A simulação usa o próprio Sabiá para as falas sintéticas e as regras atuais como gabarito de prioridade.
-4. Após cada execução, registrar aqui o consumo e levar `gasto_acumulado_com_reserva_reais` à próxima chamada como `--gasto-anterior`. O avaliador usa a tarifa padrão e interrompe antes de iniciar uma chamada que possa exceder o teto de R$ 150.
+4. Após cada execução, registrar aqui o consumo e levar `gasto_acumulado_com_reserva_reais` à próxima execução como `--gasto-anterior`. Conversa, orientações e portão de modelo reservam verba antes de cada chamada, inclusive nas novas tentativas, dentro do teto acumulado de R$ 30 da F5.
 
 Desde a rodada 13, o simulador registra o 192 do formulário e o 192 da conversa em contagens próprias. A avaliação de prioridade da conversa termina no momento do alerta, antes de qualquer extração posterior para a equipe. Nos demais casos, as perguntas fixas fazem parte do contexto da extração e o relato contém as falas livres, com uma fala por linha. A latência de turno inclui a chamada que retoma a conversa após a confirmação. A latência HTTP conta separadamente as chamadas à Maritaca.
 
 Desde a rodada 14, a mediana de turno é a média dos dois valores centrais quando há um número par de medições. O p90 é o primeiro valor que cobre pelo menos 90% dos turnos.
 
-Comandos independentes a partir de `base`, com a credencial já presente no ambiente. Em cada execução, usar como `VALOR` o `gasto_acumulado_com_reserva_reais` mais recente. O dev v1 da conversa já foi medido.
+Comandos na ordem da fila, a partir de `base`, com a credencial já presente no ambiente. Em cada execução, usar como `VALOR` o `gasto_acumulado_com_reserva_reais` mais recente. O dev v1 da conversa já foi medido.
 
 ```powershell
 $env:EVAL_INTERVALO = '1.5'
-& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte dev --versao v2 --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/conversa_maritaca_dev_v2.json'
-& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte teste --versao v1 --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/conversa_maritaca_teste_v1.json'
+& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte teste --versao v1 --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/conversa_maritaca_reservadas_v1.json'
 & './.venv/Scripts/python.exe' -B -m eval.run_orientacoes '../trabalho/teleconsultas_sinteticas.json' dev --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/orientacoes_maritaca_dev_v1.json'
 & './.venv/Scripts/python.exe' -B -m eval.run_orientacoes '../trabalho/teleconsultas_sinteticas.json' teste --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/orientacoes_maritaca_teste_v1.json'
+& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte dev --versao v2 --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/conversa_maritaca_dev_v2.json'
 ```
 
 O novo cálculo de cobertura das orientações exige o mesmo tipo e similaridade lexical. A conferência humana dos itens continua necessária para avaliar fidelidade de sentido, negação e conteúdo completo. Os resultados históricos calculados com a regra anterior usam outro critério de cobertura. Os exemplos de antes e depois ficam pendentes até haver duas versões medidas no dev. A avaliação ao vivo das orientações e o teste da conversa aguardam credencial no ambiente do processo.
