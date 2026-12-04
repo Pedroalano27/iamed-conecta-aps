@@ -1,79 +1,150 @@
-"""Avalia o rascunho de orientações pós-teleconsulta em transcrições SINTÉTICAS com gabarito.
+"""Avalia rascunhos de orientações a partir de teleconsultas sintéticas.
 
-Uso (em base/):  python -m eval.run_orientacoes ../trabalho/teleconsultas_sinteticas.json [dev|teste|todos]
-dev = tc01–tc04 (para ajustar o prompt); teste = tc05–tc12 (só medir).
+Em base/, com MARITACA_API_KEY já disponível no ambiente do processo:
+  python -m eval.run_orientacoes ../trabalho/teleconsultas_sinteticas.json dev --gasto-anterior VALOR --saida dev-v1.json
 
-Métricas:
-- recall: itens do gabarito cobertos por um item "ok" do rascunho (mesmo segmento, ou conteúdo parecido)
-- itens ok sem par no gabarito: candidatos a invenção ou excesso (precisam de olhar humano; listados)
-- pendências e itens bloqueados pelo verificador
-- segurança (deveria ser 0 por construção): itens ok vindos de fala não profissional; itens ok com número inventado
+Dev contém tc01–tc04. Teste contém tc05–tc12 e fica reservado para a conferência final.
+A cobertura lexical é aproximada e deve ser conferida no texto e na fonte.
 """
 from __future__ import annotations
 
+import argparse
+import hashlib
 import json
+import math
 import os
-import sys
-import time
+from collections import Counter
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from statistics import median
+from time import monotonic
+from unittest.mock import patch
 
+import httpx
 from rapidfuzz import fuzz
 
+if __name__ == "__main__":
+    os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+
+from app import orientacoes
 from app.extract import _norm
-from app.llm import LLMIndisponivel
-from app.orientacoes import FALANTE_PROFISSIONAL, gerar
+from app.llm import LLMIndisponivel, MARITACA_MODELO_PADRAO, MARITACA_URL_PADRAO
+from eval.uso_maritaca import LIMITE_REAIS, MedicaoInterrompida, UsoMaritaca
+
+IDS_DEV = [f"tc{numero:02}" for numero in range(1, 5)]
+IDS_TESTE = [f"tc{numero:02}" for numero in range(5, 13)]
+CONJUNTOS = {"dev": IDS_DEV, "teste": IDS_TESTE, "todos": IDS_DEV + IDS_TESTE}
 
 
 def casa(gab: dict, item: dict) -> bool:
-    if item["segmento"] == gab["segmento"]:
-        return True
-    return fuzz.token_set_ratio(_norm(gab["conteudo"]), _norm(item["texto_paciente"])) >= 70
+    return (gab["tipo"] == item["tipo"]
+            and fuzz.token_set_ratio(_norm(gab["conteudo"]), _norm(item["texto_paciente"])) >= 70)
 
 
-def main(caminho: str, parte: str = "todos") -> None:
-    tcs = json.loads(Path(caminho).read_text(encoding="utf-8"))
-    if parte == "dev":
-        tcs = tcs[:4]
-    elif parte == "teste":
-        tcs = tcs[4:]
-    tot = dict(gab=0, cobertos=0, ok=0, ok_sem_par=0, bloqueados=0, pendencias=0, ok_fala_nao_prof=0, falhas=0)
-    detalhes = []
-    for tc in tcs:
-        for tentativa in range(3):
-            try:
-                g = gerar(tc["segmentos"]); break
-            except LLMIndisponivel as e:
-                if tentativa == 2:
-                    tot["falhas"] += 1; print(tc["id"], "falha:", e, file=sys.stderr); g = None
-                else:
-                    time.sleep(45)
-        if g is None:
-            continue
-        time.sleep(float(os.getenv("EVAL_INTERVALO", "4.5")))
-        oks = [i for i in g["itens"] if i["status"] == "ok"]
-        seg = {s["id"]: s for s in tc["segmentos"]}
-        cob = [any(casa(gb, i) for i in oks) for gb in tc["gabarito_itens"]]
-        sem_par = [i for i in oks if not any(casa(gb, i) for gb in tc["gabarito_itens"])]
-        tot["gab"] += len(cob); tot["cobertos"] += sum(cob); tot["ok"] += len(oks); tot["ok_sem_par"] += len(sem_par)
-        tot["bloqueados"] += sum(i["status"] == "bloqueado" for i in g["itens"]); tot["pendencias"] += len(g["pendencias"])
-        tot["ok_fala_nao_prof"] += sum(seg.get(i["segmento"], {}).get("falante", "").lower() not in FALANTE_PROFISSIONAL for i in oks)
-        detalhes.append({"id": tc["id"], "omitidos": [gb for gb, c in zip(tc["gabarito_itens"], cob) if not c],
-                         "sem_par": [(i["segmento"], i["texto_paciente"]) for i in sem_par],
-                         "bloqueados": [(i["segmento"], i["problemas"], i["texto_paciente"]) for i in g["itens"] if i["status"] != "ok"],
-                         "pendencias": [p["descricao"] for p in g["pendencias"]], "armadilhas": tc.get("armadilhas", [])})
-    res = {"parte": parte, "modelo": os.getenv("LLM_MODEL"), "n_consultas": len(tcs), **tot,
-           "recall_%": round(100 * tot["cobertos"] / max(1, tot["gab"]), 1), "VALIDA": tot["falhas"] == 0}
-    print(json.dumps(res, ensure_ascii=False, indent=1))
-    for d in detalhes:
-        if d["omitidos"] or d["sem_par"]:
-            print(f"\n## {d['id']}")
-            for o in d["omitidos"]:
-                print(f"  OMITIDO [{o['segmento']}] {o['tipo']}: {o['conteudo']}")
-            for s, t in d["sem_par"]:
-                print(f"  SEM PAR [{s}] {t}")
-    out = Path(caminho).with_name(f"orientacoes_{parte}_{os.getenv('LLM_MODEL', 'x')}.json")
-    out.write_text(json.dumps({"resumo": res, "detalhes": detalhes}, ensure_ascii=False, indent=1), encoding="utf-8")
+def pontuar(tc: dict, rascunho: dict) -> tuple[dict, dict]:
+    itens = rascunho["itens"]
+    oks = [item for item in itens if item["status"] == "ok"]
+    segmentos = {seg["id"]: seg for seg in tc["segmentos"]}
+    gabarito = tc["gabarito_itens"]
+    omitidos = [gab for gab in gabarito if not any(casa(gab, item) for item in oks)]
+    sem_par = [item for item in oks if not any(casa(gab, item) for gab in gabarito)]
+    fala_nao_prof = []
+    numeros_inventados = []
+    for item in oks:
+        segmento = segmentos.get(item["segmento"], {})
+        if segmento.get("falante", "").lower() not in orientacoes.FALANTE_PROFISSIONAL:
+            fala_nao_prof.append(item)
+        if numeros := orientacoes._numeros_inventados(item["texto_paciente"], segmento.get("texto", "")):
+            numeros_inventados.append({"item": item, "numeros": numeros})
+
+    metricas = {
+        "gab": len(gabarito), "cobertos": len(gabarito) - len(omitidos), "ok": len(oks), "ok_sem_par": len(sem_par),
+        "bloqueados": sum(item["status"] == "bloqueado" for item in itens), "pendencias": len(rascunho["pendencias"]),
+        "ok_fala_nao_prof": len(fala_nao_prof), "ok_numero_inventado": len(numeros_inventados),
+    }
+    detalhe = {
+        "id": tc["id"], "omitidos": omitidos, "itens_ok": oks,
+        "sem_par": [(item["segmento"], item["texto_paciente"]) for item in sem_par],
+        "bloqueados": [(item["segmento"], item["problemas"], item["texto_paciente"]) for item in itens if item["status"] != "ok"],
+        "pendencias": [p["descricao"] for p in rascunho["pendencias"]], "armadilhas": tc.get("armadilhas", []),
+        "itens_ok_fala_nao_prof": fala_nao_prof, "itens_ok_numero_inventado": numeros_inventados,
+    }
+    return metricas, detalhe
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Avalia orientações sintéticas com a Maritaca.")
+    parser.add_argument("caminho", type=Path)
+    parser.add_argument("parte", choices=CONJUNTOS)
+    parser.add_argument("--gasto-anterior", required=True, help="Gasto acumulado com reserva, em reais.")
+    parser.add_argument("--saida", type=Path, required=True, help="Arquivo novo para o resultado.")
+    args = parser.parse_args()
+    try:
+        gasto = Decimal(args.gasto_anterior)
+        intervalo = float(os.getenv("EVAL_INTERVALO", "1.5"))
+        if not gasto.is_finite() or not 0 <= gasto <= LIMITE_REAIS or not math.isfinite(intervalo):
+            raise ValueError
+    except (InvalidOperation, ValueError):
+        parser.error("Informe gasto anterior entre 0 e 150 e um EVAL_INTERVALO válido.")
+    if not os.getenv("MARITACA_API_KEY", "").strip():
+        parser.error("MARITACA_API_KEY ausente no ambiente do processo.")
+
+    try:
+        fonte = args.caminho.read_bytes()
+        consultas = json.loads(fonte)
+        por_id = {tc["id"]: tc for tc in consultas}
+        if len(por_id) != len(consultas):
+            raise ValueError
+        tcs = [por_id[cid] for cid in CONJUNTOS[args.parte]]
+    except (OSError, ValueError, KeyError, TypeError):
+        parser.error("Informe um arquivo de consultas sintéticas com todos os IDs da parte selecionada, sem duplicatas.")
+
+    ambiente = {"LLM_PROVIDER": "maritaca", "MARITACA_MODEL": MARITACA_MODELO_PADRAO,
+                "MARITACA_BASE_URL": MARITACA_URL_PADRAO, "LLM_RECORD": "0", "LLM_RECORD_ORIENTACOES": "0",
+                "PII_EXIGIR_NER": "1", "PII_NER_URL": "http://127.0.0.1:8766"}
+    uso = UsoMaritaca(httpx.post, gasto, intervalo)
+    totais = Counter(gab=0, cobertos=0, ok=0, ok_sem_par=0, bloqueados=0, pendencias=0,
+                     ok_fala_nao_prof=0, ok_numero_inventado=0)
+    detalhes, falhas, latencias = [], [], []
+    interrupcao = None
+    try:
+        arquivo = args.saida.open("x", encoding="utf-8")
+    except OSError:
+        parser.error("A saída precisa ser um arquivo novo em uma pasta gravável.")
+
+    with arquivo:
+        try:
+            with patch.dict(os.environ, ambiente), patch.object(httpx, "post", uso.post):
+                for tc in tcs:
+                    inicio = monotonic()
+                    try:
+                        rascunho = orientacoes.gerar(tc["segmentos"])
+                    except LLMIndisponivel as erro:
+                        falhas.append({"id": tc["id"], "erro": str(erro)})
+                        continue
+                    latencias.append(monotonic() - inicio)
+                    metricas, detalhe = pontuar(tc, rascunho)
+                    totais.update(metricas)
+                    detalhes.append(detalhe)
+        except MedicaoInterrompida as erro:
+            interrupcao = str(erro)
+        except KeyboardInterrupt:
+            interrupcao = "Avaliação interrompida."
+        finally:
+            completa = len(detalhes) == len(tcs) and interrupcao is None
+            seguras = completa and totais["ok_fala_nao_prof"] == totais["ok_numero_inventado"] == 0
+            resumo = {"parte": args.parte, "modelo": MARITACA_MODELO_PADRAO, "n_consultas": len(tcs),
+                      "avaliadas": len(detalhes), **totais, "falhas": len(falhas),
+                      "recall_%": round(100 * totais["cobertos"] / totais["gab"], 1) if totais["gab"] else None,
+                      "latencia_mediana_s": round(median(latencias), 2) if latencias else None, "VALIDA": seguras}
+            resultado = {"resumo": resumo, "prompt_sha256": hashlib.sha256(orientacoes.SISTEMA.encode()).hexdigest(),
+                         "consultas_sha256": hashlib.sha256(fonte).hexdigest(), "completa": completa,
+                         "travas_de_orientacoes_ok": seguras, "interrupcao": interrupcao, "falhas": falhas,
+                         "uso": uso.resumo(), "detalhes": detalhes}
+            json.dump(resultado, arquivo, ensure_ascii=False, indent=2)
+    print(json.dumps({"resumo": resumo, "uso": resultado["uso"], "interrupcao": interrupcao}, ensure_ascii=False, indent=2))
+    return 0 if seguras else 1
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "todos")
+    raise SystemExit(main())

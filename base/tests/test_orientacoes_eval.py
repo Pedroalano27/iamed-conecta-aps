@@ -1,0 +1,71 @@
+import json
+import sys
+from decimal import Decimal
+
+import httpx
+
+from app import pii
+from eval import run_orientacoes, uso_maritaca
+
+
+def test_mesmo_segmento_sem_conteudo_em_comum_nao_cobre_gabarito():
+    gabarito = {"segmento": "s1", "tipo": "retorno", "conteudo": "Volte à UBS na próxima semana."}
+    item = {"segmento": "s1", "tipo": "retorno", "texto_paciente": "Separe o cartão do SUS."}
+
+    assert not run_orientacoes.casa(gabarito, item)
+    item["texto_paciente"] = "Volte na próxima semana à UBS."
+    assert run_orientacoes.casa(gabarito, item)
+    item["tipo"] = "orientacao"
+    assert not run_orientacoes.casa(gabarito, item)
+
+
+def test_avaliacao_contabiliza_tentativas_e_seleciona_dev_por_id(tmp_path, monkeypatch):
+    segmentos = [{"id": "s1", "falante": "medico", "texto": "Volte em sete dias."}]
+    gabarito = [{"segmento": "s1", "tipo": "retorno", "conteudo": "Volte em sete dias."}]
+    consultas = [{"id": f"tc{n:02}", "segmentos": segmentos, "gabarito_itens": gabarito} for n in range(8, 0, -1)]
+    fonte = tmp_path / "consultas.json"
+    fonte.write_text(json.dumps(consultas), encoding="utf-8")
+    saida = tmp_path / "saida.json"
+    monkeypatch.setattr(sys, "argv", ["run_orientacoes", str(fonte), "dev", "--gasto-anterior",
+                                      "0.74672385", "--saida", str(saida)])
+    monkeypatch.setenv("MARITACA_API_KEY", "chave-ficticia")
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    monkeypatch.setattr(uso_maritaca, "sleep", lambda _: None)
+    monkeypatch.setattr(pii, "_ner", lambda _: ([], "ativo"))
+    chamadas = []
+
+    def post(url, **kwargs):
+        chamadas.append(url)
+        itens = [{"segmento": "s1", "tipo": "retorno", "texto_paciente": "Volte em sete dias.",
+                  "evidencia": "Volte em sete dias."}]
+        retorno = "JSON inválido" if len(chamadas) == 1 else json.dumps({"itens": itens, "pendencias": []})
+        return httpx.Response(200, json={"choices": [{"message": {"content": retorno}}],
+                                         "usage": {"prompt_tokens": 100, "completion_tokens": 20}})
+
+    monkeypatch.setattr(httpx, "post", post)
+    assert run_orientacoes.main() == 0
+    resultado = json.loads(saida.read_text(encoding="utf-8"))
+    assert [caso["id"] for caso in resultado["detalhes"]] == ["tc01", "tc02", "tc03", "tc04"]
+    assert resultado["resumo"]["modelo"] == "S5-br-sp"
+    assert resultado["resumo"]["cobertos"] == 4
+    assert resultado["travas_de_orientacoes_ok"]
+    assert len(resultado["prompt_sha256"]) == 64
+    assert chamadas == ["https://chat.maritaca.ai/api/chat/completions"] * 5
+    assert resultado["uso"]["tokens_entrada"] == 500
+    assert resultado["uso"]["tokens_saida"] == 100
+    assert Decimal(resultado["uso"]["gasto_acumulado_com_reserva_reais"]) == Decimal("0.74737385")
+
+
+def test_travas_detectam_numero_inventado_e_item_de_fala_nao_profissional():
+    consulta = {
+        "id": "tc01", "gabarito_itens": [],
+        "segmentos": [{"id": "s1", "falante": "medico", "texto": "Volte em sete dias."},
+                      {"id": "s2", "falante": "paciente", "texto": "Posso ir em oito dias?"}],
+    }
+    itens = [{"segmento": "s1", "tipo": "retorno", "texto_paciente": "Volte em oito dias.", "status": "ok"},
+             {"segmento": "s2", "tipo": "retorno", "texto_paciente": "Volte em 8 dias.", "status": "ok"}]
+
+    metricas, _ = run_orientacoes.pontuar(consulta, {"itens": itens, "pendencias": []})
+
+    assert metricas["ok_numero_inventado"] == 1
+    assert metricas["ok_fala_nao_prof"] == 1

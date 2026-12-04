@@ -1,4 +1,4 @@
-"""Mede submissões de acolhimento e leituras de fila em uma API local isolada."""
+"""Mede acolhimentos ou leituras de fila e painel em uma API local isolada."""
 from __future__ import annotations
 
 import argparse
@@ -88,6 +88,34 @@ def ids_fila(resposta):
     return [item["id"] for item in resposta]
 
 
+async def medir_consultas(ids_esperados, repeticoes):
+    fila, painel = Medidas(), Medidas()
+
+    def validar_fila(resposta):
+        ids = ids_fila(resposta)
+        if len(ids) != len(ids_esperados) or set(ids) != ids_esperados:
+            raise ValueError("Fila não confere com a carga sintética")
+
+    def validar_painel(resposta):
+        if resposta["acesso"]["acolhimentos"] != len(ids_esperados) or not resposta["seguranca"]["auditoria_integra"]:
+            raise ValueError("Painel não confere com a carga sintética")
+
+    async with httpx.AsyncClient(base_url=f"http://{ENDERECO}:{PORTA}", timeout=10, trust_env=False) as cliente:
+        sessao = await cliente.post("/api/login", json={"perfil": "enfermeiro", "pin": PIN_DE_TESTE})
+        equipe = {"Authorization": f"Bearer {sessao.raise_for_status().json()['token']}"}
+        for _ in range(repeticoes):
+            await fila.requisitar(cliente, "GET", "/api/acolhe/fila", validar_fila, headers=equipe)
+            await painel.requisitar(cliente, "GET", "/api/painel", validar_painel, headers=equipe)
+
+    return {
+        "quando": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "casos_na_ubs": len(ids_esperados),
+        "leituras_por_rota": repeticoes,
+        "fila": fila.resumo(),
+        "painel": painel.resumo(),
+    }
+
+
 async def medir(total, concorrencia):
     entradas, fila = Medidas(), Medidas()
     terminou = asyncio.Event()
@@ -133,7 +161,7 @@ async def medir(total, concorrencia):
     }
 
 
-def executar(total, concorrencia):
+def executar(total, concorrencia, medir_fila_painel):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         if sys.platform == "win32":
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -162,6 +190,20 @@ def executar(total, concorrencia):
                     if not thread.is_alive() or perf_counter() >= prazo:
                         raise RuntimeError("O servidor de teste não iniciou.")
                     sleep(0.025)
+                if medir_fila_painel:
+                    from fastapi import BackgroundTasks
+                    from app.main import Acolhimento, acolhe_entrada, acolhe_perguntas
+
+                    # Popula o banco e a auditoria pelo fluxo da aplicação, fora da janela medida.
+                    # A cota HTTP de entrada continua ativa para o ensaio de submissões.
+                    perguntas = acolhe_perguntas()["perguntas"]
+                    ids = set()
+                    for numero in range(1, 1001):
+                        caso = Acolhimento(**entrada_sintetica(numero, perguntas))
+                        ids.add(id_acolhimento(acolhe_entrada(caso, BackgroundTasks())))
+                    if len(ids) != 1000:
+                        raise RuntimeError("O banco de teste não recebeu 1.000 casos distintos.")
+                    return asyncio.run(medir_consultas(ids, repeticoes=30))
                 return asyncio.run(medir(total, concorrencia))
             finally:
                 servidor.should_exit = True
@@ -176,14 +218,18 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--acolhimentos", type=int, default=50, help="Total por rodada, de 1 a 60 (cota por IP).")
     cli.add_argument("--concorrencia", type=int, default=8, help="Número máximo de POSTs simultâneos.")
+    cli.add_argument("--fila-painel", action="store_true",
+                     help="Mede 30 leituras de cada rota com 1.000 casos sintéticos em uma UBS.")
     args = cli.parse_args()
-    if not 1 <= args.concorrencia <= args.acolhimentos <= 60:
+    if not args.fila_painel and not 1 <= args.concorrencia <= args.acolhimentos <= 60:
         cli.error("Use 1 <= concorrência <= acolhimentos <= 60.")
     try:
-        resultado = executar(args.acolhimentos, args.concorrencia)
+        resultado = executar(args.acolhimentos, args.concorrencia, args.fila_painel)
     except (OSError, RuntimeError, httpx.HTTPError) as erro:
         cli.exit(1, f"Ensaio interrompido ({type(erro).__name__}). Confira se a porta {PORTA} está livre.\n")
     print(json.dumps(resultado, ensure_ascii=False, indent=2))
+    if args.fila_painel:
+        return int(any(resultado[rota]["sucessos"] != resultado["leituras_por_rota"] for rota in ("fila", "painel")))
     return int(
         bool(resultado["entrada"]["erros"] or resultado["fila"]["erros"])
         or not resultado["fila"]["sucessos"]

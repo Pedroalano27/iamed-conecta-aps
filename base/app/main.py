@@ -15,7 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, FiniteFloat, TypeAdapter, ValidationError, field_validator
 
-from . import audit, painel, pec, sessao
+from . import audit, fhir, painel, pec, sessao
 from . import identificacao as _ident
 from .identificacao import Identificacao
 from .config import ROOT, env, load_task
@@ -601,6 +601,18 @@ def acolhe_exportar_pec(item_id: str, s: dict = Depends(sessao.clinico)):
     except (OSError, ValueError, KeyError) as erro:
         raise HTTPException(503, "Não foi possível registrar a exportação para o PEC. Tente novamente.") from erro
     return JSONResponse(conteudo, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/acolhe/fila/{item_id}/fhir")
+def acolhe_exportar_fhir(item_id: str, s: dict = Depends(sessao.clinico)):
+    with _TRAVA_ESTADO:
+        item = _caso_da_ubs(item_id, s)
+        conteudo = fhir.exportar(item, item.get("linha") or LINHA_PADRAO)
+    try:
+        audit.registrar("exportacao_fhir", s["usuario"], {"id": item_id})
+    except (OSError, ValueError, KeyError) as erro:
+        raise HTTPException(503, "Não foi possível registrar a exportação FHIR. Tente novamente.") from erro
+    return JSONResponse(conteudo, media_type="application/fhir+json")
 
 
 @app.post("/api/acolhe/{item_id}/reclassificar")

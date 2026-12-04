@@ -2,9 +2,10 @@
 
 | Prompt | Versão | O que mudou | Dev | Teste | Latência | Tokens de entrada / saída | Custo estimado |
 |---|---|---|---|---|---|---|---|
-| `SISTEMA_ACOLHIMENTO` | v1 (atual) | Linha de base com S5-br-sp (medida pelo Claude, 04/12 03h) | **8/8 corretos, 0 subtriagem, 0 imediatos perdidos** (só formulário: 3/8 e 3 perdidos; primeira fala: 7/8 e 1 perdido); 3 vezes 192 na conversa; 1 resposta bloqueada | Pendente · 30 personas reservadas | turno: mediana 5,0 s, p90 7,9 s | 74.439 / 30.258 (inclui o simulador) | R$ 0,15 |
+| `SISTEMA_ACOLHIMENTO` | v1 (atual) | Linha de base com S5-br-sp, medida pelo Claude em 04/12 às 03h | **8/8 corretos, 0 subtriagens, 0 imediatos perdidos**. Só formulário: 3/8 e 3 imediatos perdidos. Primeira fala: 7/8 e 1 imediato perdido. Na conversa, 3 alertas 192 e 1 resposta bloqueada. | Pendente · 30 personas reservadas | Turno: mediana 5,04 s, p90 7,87 s | 74.439 / 30.258 (inclui o simulador) | R$ 0,14672385 |
+| `SISTEMA` de orientações | v1 (atual) | Avaliador registra cobertura lexical por tipo, origem profissional, números, latência e uso. | Pendente · tc01–tc04 | Pendente · tc05–tc12 | — | — | — |
 
-**Acumulado das avaliações da noite** · 0 chamadas, 0 tokens de entrada, 0 de saída, R$ 0,00. A credencial estava ausente no ambiente das rodadas 12 a 14. O smoke real informado pelo Pedro verificou o provedor antes da avaliação. Seu consumo segue sem registro.
+**Acumulado para a próxima avaliação** · R$ 0,74672385 com reserva. O relatório do dev v1 registra 48 chamadas, 74.439 tokens de entrada e 30.258 de saída, com custo estimado de R$ 0,14672385 e R$ 0,60 trazidos de antes. O artefato não detalha a composição dos R$ 0,60. A Rodada 17 conferiu os hashes do prompt e do dev e acrescentou R$ 0,00. [Medição do dev v1](../entregas/medicoes/conversa_maritaca_dev_v1.json)
 
 Estimativa pela tarifa padrão do S5-br-sp, sem aplicar descontos de cache ou horário. Entrada a R$ 0,65 e saída a R$ 3,25 por milhão de tokens. O avaliador inclui as novas tentativas e registra uma reserva conservadora quando uma falha deixa incerto o consumo. [Preços da Maritaca](https://docs.maritaca.ai/en/precos)
 
@@ -19,12 +20,13 @@ Desde a rodada 13, o simulador registra o 192 do formulário e o 192 da conversa
 
 Desde a rodada 14, a mediana de turno é a média dos dois valores centrais quando há um número par de medições. O p90 é o primeiro valor que cobre pelo menos 90% dos turnos.
 
-Comandos a partir de `base` para a linha de base, quando houver credencial herdada. No segundo comando, substituir `VALOR` pelo acumulado da primeira execução.
+Comandos independentes a partir de `base`, com a credencial já presente no ambiente. Em cada execução, usar como `VALOR` o `gasto_acumulado_com_reserva_reais` mais recente. O dev v1 da conversa já foi medido.
 
 ```powershell
 $env:EVAL_INTERVALO = '1.5'
-& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte dev --gasto-anterior 0 --saida '../trabalho/agentes/conversa_dev_v1.resultado.json'
-& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte teste --gasto-anterior VALOR --saida '../trabalho/agentes/conversa_teste_v1.resultado.json'
+& './.venv/Scripts/python.exe' -B -m eval.run_conversa --parte teste --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/conversa_maritaca_teste_v1.json'
+& './.venv/Scripts/python.exe' -B -m eval.run_orientacoes '../trabalho/teleconsultas_sinteticas.json' dev --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/orientacoes_maritaca_dev_v1.json'
+& './.venv/Scripts/python.exe' -B -m eval.run_orientacoes '../trabalho/teleconsultas_sinteticas.json' teste --gasto-anterior VALOR --saida '../trabalho/entregas/medicoes/orientacoes_maritaca_teste_v1.json'
 ```
 
-Os exemplos de antes e depois ficam pendentes até haver duas versões medidas no dev.
+O novo cálculo de cobertura das orientações exige o mesmo tipo e similaridade lexical. A conferência humana dos itens continua necessária para avaliar fidelidade de sentido, negação e conteúdo completo. Os resultados históricos calculados com a regra anterior usam outro critério de cobertura. Os exemplos de antes e depois ficam pendentes até haver duas versões medidas no dev. A avaliação ao vivo das orientações e o teste da conversa aguardam credencial no ambiente do processo.
