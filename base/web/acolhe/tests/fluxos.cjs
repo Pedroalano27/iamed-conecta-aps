@@ -9,9 +9,10 @@ const base = process.env.ACOLHE_TEST_SERVER || 'http://127.0.0.1:8769';
 const requests = [], store = new Map(), checks = [];
 let token = '';
 const states = ['rascunho', 'em_revisao', 'aprovado', 'envio_pendente', 'enviado', 'falha_envio'];
-async function api(url, body) {
+async function api(url, body, extraHeaders = {}) {
   requests.push({url, body});
-  const r = await fetch(base + url, {method: body === undefined ? 'GET' : 'POST', headers: {'Content-Type':'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})}, ...(body === undefined ? {} : {body:JSON.stringify(body)})});
+  const auth = token && !extraHeaders['X-Episodio'] ? {Authorization: 'Bearer ' + token} : {};
+  const r = await fetch(base + url, {method: body === undefined ? 'GET' : 'POST', headers: {'Content-Type':'application/json', ...auth, ...extraHeaders}, ...(body === undefined ? {} : {body:JSON.stringify(body)})});
   const data = await r.json();
   if (!r.ok) { const e = new Error(typeof data.detail === 'string' ? data.detail : data.detail.mensagem); e.status = r.status; e.detail = data.detail; throw e; }
   return data;
@@ -42,10 +43,16 @@ function environment(file, script = file, search = "") {
     n.checked=/\bchecked\b/.test(match[0]);
     n.value=match[0].match(/\bvalue="([^"]*)"/)?.[1] || ''; elements.set(n.id,n);
   }
+  const ids = new Set(elements.keys());
   const $ = id => { if (!elements.has(id)) elements.set(id,new Element(id)); return elements.get(id); };
   const answers = ['sim','nao','nao_sei'].map(value => {const n=new Element();n.dataset.resposta=value;return n;});
   const modes = new Map(Array.from(html.matchAll(/<button[^>]*data-modo="([^"]+)"[^>]*>/g), ([, mode]) => {
     const button=new Element();button.dataset.modo=mode;return [mode,button];
+  }));
+  const checkin = new Map(Array.from(html.matchAll(/<button[^>]*data-checkin="([^"]+)"[^>]*>/g), ([, value]) => {
+    const button = new Element();
+    button.dataset.checkin = value;
+    return [value, button];
   }));
   $('autor-ajuda').value='acs';
   if (file === 'fila') {
@@ -67,6 +74,7 @@ function environment(file, script = file, search = "") {
   document={activeElement:null, body:{dataset:{page: file === "index" ? "inicio" : file}}, getElementById: $, querySelectorAll(selector) {
     if (selector === '[data-modo]') return Array.from(modes.values());
     if (selector === '[data-resposta]') return answers;
+    if (selector === '[data-checkin]') return Array.from(checkin.values());
     if (selector === '[data-tts]') return [$('ouvir-pergunta'),$('ouvir-final')];
     return selector.split(',').map(s => $(s.trim().replace(/^#/,'')));
   }, createElement(){return new Element()}};
@@ -80,7 +88,7 @@ function environment(file, script = file, search = "") {
   const esc = value => String(value ?? '').replace(/[<>]/g,'');
   const feedback = (id,text) => {$(id).textContent=text};
   vm.runInContext(fs.readFileSync(path.join(root,script+'.js'),'utf8'),context);
-  return {$,window,context,document,Element,answers,modes,feedback,esc,close(){timers.forEach(clearTimeout);window.events.pagehide?.()}};
+  return {$,window,context,document,Element,answers,modes,checkin,ids,feedback,esc,close(){timers.forEach(clearTimeout);window.events.pagehide?.()}};
 }
 async function entry(extra={}) {
   const q=await api('/api/acolhe/perguntas');
@@ -101,6 +109,98 @@ async function patient(voice=false) {
   await e.window.AcolhePatient({$:e.$,api,esc:e.esc,feedback:e.feedback,caseURL:(screen,id)=>screen+'.html?id='+id,warningsHTML:()=>'',iaWarning:()=>''});
   return e;
 }
+async function care(episodio = '', request = api) {
+  const e = environment('cuidado');
+  e.context.location = { hash: episodio ? '#' + encodeURIComponent(episodio) : '', pathname: '/cuidado.html' };
+  e.context.history = { replaceState() { e.context.location.hash = ''; } };
+  e.window.speechSynthesis = { cancel() { e.window.lastUtterance = null; }, speak(u) { e.window.lastUtterance = u; } };
+  e.context.SpeechSynthesisUtterance = e.window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  let tokenPaciente;
+  await e.window.AcolheCare({
+    $: e.$, esc: e.esc, feedback: e.feedback,
+    lembrarEpisodio(valor) { tokenPaciente = valor; },
+    api: (url, body) => request(url, body, { 'X-Episodio': tokenPaciente }),
+  });
+  return e;
+}
+
+async function fluxoCuidado() {
+  const antes = requests.length;
+  let e = await care();
+  assert.match(e.$('cuidado-erro').textContent, /Abra o link do seu atendimento/);
+  assert(e.$('cuidado-tentar').hidden);
+  assert.equal(requests.length, antes);
+  e.close();
+
+  const caso = await entry({ relato: 'Quero renovar a receita.', pa_referida: '130x80', dias_desde_presencial: 20 });
+  const url = '/api/acolhe/' + caso.id;
+  e = await care(caso.token_paciente);
+  let $ = e.$;
+  assert.equal($('estado-titulo').textContent, 'A equipe está conferindo');
+  assert($('cuidado-orientacao').hidden);
+  await $('cuidado-atualizar').onclick();
+  assert.match($('estado-status').textContent, /Ainda não chegaram orientações novas/);
+
+  await api(url + '/sala', {});
+  const rascunho = await api(url + '/orientacoes', { participantes_concordam: false, notas_medico: 'Notas de teste.' });
+  const orient = '/api/orientacoes/' + rascunho.id;
+  const texto = 'Retorno:\n- Passe na unidade em sete dias.\n\nSe piorar muito, ligue 192.';
+  await api(orient + '/aprovar', { texto, declaracao: true });
+  await api(orient + '/enviar', { chave_idempotencia: 'cuidado' });
+  await $('cuidado-atualizar').onclick();
+  assert(!$('cuidado-video').hidden);
+  assert(!$('cuidado-orientacao').hidden);
+  assert.match($('orientacao-texto').innerHTML, /Passe na unidade em sete dias/);
+  $('ouvir-orientacao').onclick();
+  assert.equal($('ouvir-orientacao').attrs['aria-pressed'], 'true');
+  assert.equal($('ouvir-orientacao-texto').textContent, 'Parar');
+  assert.equal(e.window.lastUtterance.text, texto);
+  $('ouvir-orientacao').onclick();
+  assert.equal($('ouvir-orientacao').attrs['aria-pressed'], 'false');
+  assert.equal($('ouvir-orientacao-texto').textContent, 'Ouvir');
+  assert.equal(e.window.lastUtterance, null);
+
+  const perguntar = texto => {
+    $('duvidas-texto').value = texto;
+    return $('duvidas-form').events.submit({ preventDefault() {} });
+  };
+  assert(e.ids.has('duvidas-anuncio'));
+  await perguntar('Quando devo voltar?');
+  assert.match($('duvidas-anuncio').textContent, /Está nas suas orientações: Passe na unidade em sete dias/);
+  await perguntar('FALHA_IA');
+  assert.equal($('duvidas-texto').value, 'FALHA_IA');
+  assert.equal($('duvidas-anuncio').textContent, '');
+  assert.match($('duvidas-status').textContent, /indisponível/);
+  assert.equal(e.document.activeElement, $('duvidas-texto'));
+  await perguntar('Estou com dor no peito agora.');
+  assert.match($('cuidado-alerta').innerHTML, /Ligue 192 agora/);
+  assert.equal(e.document.activeElement, $('cuidado-192'));
+
+  await e.checkin.get('igual').events.click();
+  e.close();
+  e = await care(caso.token_paciente, (endpoint, corpo, headers) => {
+    if (endpoint === '/api/paciente/checkin' && corpo.resposta === 'melhorou') {
+      return Promise.reject(new Error('Falha de teste ao enviar'));
+    }
+    return api(endpoint, corpo, headers);
+  });
+  $ = e.$;
+  assert.equal(e.checkin.get('igual').attrs['aria-pressed'], 'true');
+  await e.checkin.get('melhorou').events.click();
+  assert.equal(e.checkin.get('igual').attrs['aria-pressed'], 'true');
+  assert.equal(e.checkin.get('melhorou').attrs['aria-pressed'], 'false');
+  assert.equal($('checkin-status').textContent, 'Falha de teste ao enviar');
+  await e.checkin.get('piorou').events.click();
+  assert.equal(e.checkin.get('piorou').attrs['aria-pressed'], 'true');
+  assert($('cuidado-video').hidden);
+  assert(!$('checkin-alerta-192').hidden);
+  assert.match($('cuidado-alerta').innerHTML, /Se piorar muito, ligue 192/);
+  const depois = await api(url);
+  assert.equal(depois.decisao.prioridade, 'prioritario');
+  assert(!depois.sala_video);
+  e.close();
+}
+
 async function main() {
   // Telas da equipe exigem sessão (login de demonstração); o perfil médico cobre fila, revisão e teleconsulta.
   const sessao = await api('/api/login', {perfil: 'medico', pin: process.env.ACOLHE_DEMO_PIN || '2026'});
@@ -325,6 +425,8 @@ async function main() {
   for(let i=0;i<100&&!$('auditoria-registros').innerHTML;i++) await new Promise(r=>setTimeout(r,10));
   assert($('auditoria-registros').innerHTML.includes('Rascunho de orientações gerado'));e.close();
   pass('JS compartilhado: quatro demos v2, lacunas, fatos com autoria, cadeia de prioridade, fila com foco estável e auditoria amigável');
+  await fluxoCuidado();
+  pass('Link do paciente: espera, orientação e áudio simulado, dúvidas com foco no 192 e check-in com rollback');
   console.log(`\n${checks.length} grupos de testes de handlers aprovados. DOM mínimo: conferência visual e áudio real continuam manuais.`);
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

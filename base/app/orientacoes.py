@@ -42,9 +42,26 @@ def _sem_acento(t: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
 
 
+def _ocorrencias_remedios(normalizado: str):
+    for nome in MEDICAMENTOS:
+        if trecho := re.search(r"(?<![a-z])" + re.escape(nome) + r"(?![a-z])", normalizado):
+            yield nome, trecho
+
+
 def _remedios(t: str) -> set[str]:
-    n = _sem_acento(t)
-    return {m for m in MEDICAMENTOS if re.search(r"(?<![a-z])" + re.escape(m) + r"(?![a-z])", n)}
+    return {nome for nome, _ in _ocorrencias_remedios(_sem_acento(t))}
+
+
+def remedios_citados(relato_mascarado: str) -> list[dict[str, str]]:
+    """Localiza a primeira menção de cada remédio e preserva a grafia do relato."""
+    letras, posicoes = [], []
+    for posicao, caractere in enumerate(relato_mascarado):
+        normalizado = _sem_acento(caractere)
+        letras.append(normalizado)
+        posicoes.extend([posicao] * len(normalizado))
+    posicoes.append(len(relato_mascarado))
+    return [{"nome": nome, "evidencia": relato_mascarado[posicoes[m.start()]:posicoes[m.end()]]}
+            for nome, m in _ocorrencias_remedios("".join(letras))]
 
 ESQUEMA = {
     "type": "object",

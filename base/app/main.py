@@ -13,10 +13,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, FiniteFloat, ValidationError, field_validator
 
-from . import audit, painel, sessao
+from . import audit, painel, pec, sessao
 from .config import ROOT, env, load_task
 from .entrada_publica import MAX_RELATO, rotas_publicas
 from .extract import extrair
+from .orientacoes import remedios_citados
 from .persistencia import BANCO_PADRAO, Banco, BancoIndisponivel
 from .pii import mascarar
 from .llm import LLMIndisponivel
@@ -490,7 +491,21 @@ def acolhe_fila(s: dict = Depends(sessao.equipe)):
 @app.get("/api/acolhe/{item_id}")
 def acolhe_item(item_id: str, s: dict = Depends(sessao.equipe)):
     with _TRAVA_ESTADO:
-        return deepcopy(_caso_da_ubs(item_id, s))
+        item = deepcopy(_caso_da_ubs(item_id, s))
+    item["remedios_citados"] = remedios_citados(item.get("relato_mascarado") or "")
+    return item
+
+
+@app.get("/api/acolhe/fila/{item_id}/exportar")
+def acolhe_exportar_pec(item_id: str, s: dict = Depends(sessao.clinico)):
+    with _TRAVA_ESTADO:
+        item = _caso_da_ubs(item_id, s)
+        conteudo = deepcopy(pec.exportar(item, _regras_has(), RASC.db))
+    try:
+        audit.registrar("exportacao_pec", s["usuario"], {"id": item_id})
+    except (OSError, ValueError, KeyError) as erro:
+        raise HTTPException(503, "Não foi possível registrar a exportação para o PEC. Tente novamente.") from erro
+    return JSONResponse(conteudo, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/acolhe/{item_id}/reclassificar")

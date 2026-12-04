@@ -41,3 +41,10 @@ Não mexam em `base/web/acolhe/painel.html`, `painel.js` nem `sw.js`: o orquestr
 - **Demo:** se houver sessão da equipe, envie a `ubs` da sessão ao criar cada caso sintético em `POST /api/acolhe/entrada`. Sem sessão, a entrada continua usando "UBS Demo Centro". Pode usar o mesmo contrato para um link de entrada por unidade no futuro.
 - **Por quê:** casos e fila passam a ter unidade. A equipe só pode abrir casos da UBS associada ao token. O login sem o novo campo e as entradas de pacientes sem unidade continuam no Centro.
 - **Onde:** diálogo `entrar`, cabeçalho da equipe e `initDemo` de `base/web/acolhe/app.js`. Contrato do backend em implementação na Rodada 5 do Codex.
+
+## 2026-12-04 00:36 — P3: copiar SOAP para registro manual no PEC
+
+- **O quê:** na tela do caso, mostrar o botão “Copiar para o PEC” para enfermagem e médico. Ao acioná-lo, fazer `GET /api/acolhe/fila/{id}/exportar` com a sessão atual e copiar `soap` como texto. Se o navegador recusar a área de transferência, oferecer o texto para seleção manual. Mostrar sucesso apenas quando a cópia ocorrer. O evento `exportacao_pec` registra a geração da exportação pela API.
+- **Contrato:** HTTP 200 com `{ "soap": string, "dados": { "subjetivo": {...}, "objetivo": {...}, "avaliacao": {...}, "plano": {...} } }`. HTTP 401 para sessão ausente ou vencida, 403 para ACS, 404 para caso fora da UBS ou inexistente, e 503 com mensagem em português se a auditoria estiver indisponível. K86 aparece como sugestão condicionada à confirmação da equipe. O registro no PEC é feito manualmente pela equipe.
+- **Onde:** `base/web/acolhe/caso.html` e `initReview` em `base/web/acolhe/app.js`. Sugestão de rótulo do evento em Acompanhamento: “Exportação gerada para o PEC”.
+- **A1:** `GET /api/acolhe/{id}` agora inclui `remedios_citados` no formato que o resumo já lê, com a primeira menção literal de cada remédio no relato mascarado.
