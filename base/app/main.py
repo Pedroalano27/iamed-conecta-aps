@@ -1022,6 +1022,51 @@ class EmailOrientacoes(BaseModel):
     versao: int = Field(ge=1)
 
 
+class EmailAviso(BaseModel):
+    tipo: Literal["auto", "atendimento", "teleconsulta"] = "auto"
+
+
+@app.post("/api/acolhe/{item_id}/email-aviso")
+def acolhe_email_aviso(item_id: str, e: EmailAviso | None = None, s: dict = Depends(sessao.equipe)):
+    """Envia por e-mail um aviso neutro de atendimento ou teleconsulta com link pessoal (7 dias), sem texto clínico."""
+    pedido = e or EmailAviso()
+    with _TRAVA_ESTADO:
+        item = _caso_da_ubs(item_id, s)
+        destino = (item.get("identificacao") or {}).get("email")
+        if not destino:
+            raise HTTPException(409, "Este atendimento ainda não tem e-mail cadastrado.")
+        sala_ativa = bool(item.get("sala_video") and not _sala_bloqueada(item))
+        if pedido.tipo == "teleconsulta":
+            eh_tele = not _sala_bloqueada(item)
+        elif pedido.tipo == "atendimento":
+            eh_tele = False
+        else:
+            eh_tele = sala_ativa
+        chave = ("aviso", item["id"])
+        if chave in _EMAILS_EM_ENVIO:
+            raise HTTPException(409, "O envio deste e-mail já está em andamento.")
+        _EMAILS_EM_ENVIO.add(chave)
+    try:
+        origem = email_retorno.origem_publica()
+        with _alterar_estado():
+            token = _emitir_link(item["id"])
+        email_retorno.enviar_aviso_atendimento(
+            destino, f"{origem}/static/acolhe/cuidado.html#{token}", teleconsulta=eh_tele,
+        )
+        agora = datetime.now(timezone.utc).isoformat()
+        tipo_enviado = "teleconsulta" if eh_tele else "atendimento"
+        with _alterar_estado():
+            if item["id"] in FILA:
+                FILA[item["id"]]["aviso_email_enviado_em"] = agora
+            audit.registrar("aviso_email_enviado", s["usuario"], {"id": item["id"], "tipo": tipo_enviado})
+        return {"enviado_em": agora, "tipo": tipo_enviado}
+    except email_retorno.EmailIndisponivel as erro:
+        raise HTTPException(503, str(erro)) from erro
+    finally:
+        with _TRAVA_ESTADO:
+            _EMAILS_EM_ENVIO.discard(chave)
+
+
 @app.post("/api/orientacoes/{rid}/email")
 def orient_email(rid: str, e: EmailOrientacoes, s: dict = Depends(sessao.medico)):
     """Envia por e-mail um link pessoal novo (7 dias) para a versão publicada. A mensagem não leva texto clínico."""

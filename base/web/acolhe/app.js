@@ -423,8 +423,8 @@
     return found;
   }
   // Identificação do episódio: só a equipe vê (a IA nunca recebe nome, idade ou contato).
-  // Os botões só ABREM o WhatsApp/e-mail do profissional com um texto genérico: nada é enviado sozinho, e o link não leva token.
-  function identificacaoHTML(id) {
+  // O aviso por e-mail envia pelo servidor apenas o link pessoal (sem texto clínico); o WhatsApp abre o app local.
+  function identificacaoHTML(id, item) {
     if (!id) return '<p class="small muted">Sem cadastro de identificação neste caso (demonstração ou preenchimento sem identificação).</p>';
     const nascDate = id.nascimento ? new Date(`${id.nascimento}T12:00:00`) : null;
     const nasc = nascDate && !Number.isNaN(nascDate.getTime()) ? nascDate.toLocaleDateString("pt-BR") : "";
@@ -433,11 +433,13 @@
     const prefZap = id.canal === "whatsapp";
     const prefMail = id.canal === "email";
     const nomeAria = id.nome ? ` para ${id.nome}` : "";
+    const salaAtiva = Boolean(item?.sala_video && item?.decisao?.elegivel_teleconsulta && !item?.decisao?.ligar_192);
+    const rotuloEmailBase = salaAtiva ? "Enviar link da teleconsulta por e-mail" : "Enviar aviso por e-mail";
     const zap = celularDigitos
       ? `<a class="button ${prefZap ? "rpc-ident-preferred" : "secondary"}" target="_blank" rel="noopener noreferrer" aria-label="${esc(`Abrir WhatsApp${nomeAria}${prefZap ? " (canal preferido)" : ""} (abre em nova aba)`)}" href="https://wa.me/55${encodeURIComponent(celularDigitos)}?text=${encodeURIComponent(texto)}">${prefZap ? "Abrir WhatsApp (preferido)" : "Abrir WhatsApp"}<span class="sr-only"> (abre em nova aba)</span></a>`
       : "";
     const mail = id.email
-      ? `<a class="button ${prefMail ? "rpc-ident-preferred" : "secondary"}" aria-label="${esc(`Escrever e-mail${nomeAria}${prefMail ? " (canal preferido)" : ""}`)}" href="mailto:${encodeURIComponent(id.email)}?subject=${encodeURIComponent("Sua UBS · atendimento")}&body=${encodeURIComponent(texto)}">${prefMail ? "Escrever e-mail (preferido)" : "Escrever e-mail"}</a>`
+      ? `<button type="button" id="btn-enviar-email-aviso" class="button ${prefMail ? "rpc-ident-preferred" : "secondary"}" aria-label="${esc(`${rotuloEmailBase}${nomeAria}${prefMail ? " (canal preferido)" : ""}`)}">${prefMail ? `${rotuloEmailBase} (preferido)` : rotuloEmailBase}</button>`
       : "";
     const contato = [id.celular_formatado, id.email].filter(Boolean).join(" · ");
     const idadeText = id.idade != null ? `${id.idade} anos${nasc ? ` (nasc. ${nasc})` : ""}` : (nasc ? `Nasc. ${nasc}` : "");
@@ -445,7 +447,8 @@
       + (id.menor_de_idade ? '<p class="warning small"><strong>Menor de 18 anos.</strong> O fluxo foi pensado para adultos: a equipe confere a conduta.</p>' : "")
       + `<div class="rpc-ident-linha">${contato ? `<span>Contato: ${esc(contato)}</span>` : ""}${id.canal_rotulo ? `<span>Prefere: <strong>${esc(id.canal_rotulo)}</strong></span>` : ""}</div>`
       + (zap || mail ? `<div class="rpc-ident-acoes">${zap}${mail}</div>` : "")
-      + '<p class="small muted">Visível só para a equipe. Os botões abrem o seu aplicativo com um texto pronto; nada é enviado automaticamente.</p>';
+      + (mail ? '<p id="rpc-email-mensagem" class="feedback small" role="status" aria-live="polite" hidden></p>' : "")
+      + '<p class="small muted">Visível só para a equipe. O aviso por e-mail envia pelo servidor só o link pessoal (sem texto clínico); o WhatsApp abre o aplicativo com um texto pronto.</p>';
   }
 
   // Resumo pré-consulta de 1 tela (teleconsulta.html e caso.html): leitura clínica rápida com evidências, sem diagnóstico.
@@ -470,7 +473,29 @@
     if ($("rpc-identificacao")) {
       $("rpc-identificacao").hidden = false;
       $("rpc-identificacao").className = item.identificacao ? "rpc-ident" : "rpc-ident is-empty";
-      $("rpc-identificacao").innerHTML = identificacaoHTML(item.identificacao);
+      $("rpc-identificacao").innerHTML = identificacaoHTML(item.identificacao, item);
+      const btnEmail = $("btn-enviar-email-aviso");
+      if (btnEmail && item.identificacao?.email) {
+        btnEmail.onclick = async () => {
+          const msgEl = $("rpc-email-mensagem");
+          const textoOriginal = btnEmail.textContent;
+          btnEmail.disabled = true;
+          btnEmail.textContent = "Enviando e-mail…";
+          if (msgEl) { msgEl.hidden = false; msgEl.className = "feedback small"; msgEl.textContent = ""; }
+          try {
+            const r = await api(`/api/acolhe/${encodeURIComponent(item.id)}/email-aviso`, { tipo: "auto" });
+            const msg = r.tipo === "teleconsulta"
+              ? "Aviso de teleconsulta enviado por e-mail com o link pessoal do atendimento."
+              : "Aviso de atendimento enviado por e-mail com o link pessoal.";
+            if (msgEl) { msgEl.hidden = false; msgEl.className = "feedback small success"; msgEl.textContent = msg; }
+          } catch (err) {
+            if (msgEl) { msgEl.hidden = false; msgEl.className = "feedback small error"; msgEl.textContent = `Não foi possível enviar o e-mail: ${err.message}`; }
+          } finally {
+            btnEmail.disabled = false;
+            btnEmail.textContent = textoOriginal;
+          }
+        };
+      }
     }
 
     // 1) Prioridade + motivo principal + eventual reclassificação
