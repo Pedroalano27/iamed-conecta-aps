@@ -45,6 +45,7 @@
     sala_video_encerrada: "Sala de vídeo encerrada", transcricao_local: "Áudio transcrito no computador da UBS e descartado",
     lembrete_ativado: "Paciente ligou avisos no celular", lembrete_desativado: "Paciente desligou avisos no celular",
     lembrete_enviado: "Lembrete enviado ao celular do paciente",
+    exportacao_pec: "Exportação gerada para o PEC",
     acolhimento_relato_interrompido: "Leitura do relato interrompida (revisão manual necessária)"
   };
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -784,7 +785,10 @@
       try {
         const items = await api("/api/acolhe/fila");
         if (!items.length) { picker.innerHTML = '<div class="empty"><h2>Nenhum caso disponível</h2><p>Crie um acolhimento ou carregue os quatro exemplos.</p><a class="button" href="index.html">Ir para o início</a></div>'; return; }
-        picker.innerHTML = `<form class="case-picker panel"><div><label for="caso-selecionado">Escolha um caso sintético</label><select id="caso-selecionado">${items.map((item) => `<option value="${esc(item.id)}">#${esc(item.id)} · ${esc(priorityName(item.prioridade))} · ${esc(places[item.local] || item.local)} · ${item.status === "revisado" ? "Revisado" : "Aguardando"} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</option>`).join("")}</select></div><button type="submit">Abrir caso</button></form>`;
+        picker.innerHTML = `<form class="case-picker panel"><div><label for="caso-selecionado">Escolha um caso sintético</label><select id="caso-selecionado">${items.map((item) => {
+          const pessoa = item.paciente?.nome ? `${item.paciente.nome}${item.paciente.idade != null ? `, ${item.paciente.idade} anos` : ""} · ` : "";
+          return `<option value="${esc(item.id)}">${esc(pessoa)}#${esc(item.id)} · ${esc(priorityName(item.prioridade))} · ${esc(places[item.local] || item.local)} · ${item.status === "revisado" ? "Revisado" : "Aguardando"} · ${esc(authors[item.quem_preenche] || item.quem_preenche)}</option>`;
+        }).join("")}</select></div><button type="submit">Abrir caso</button></form>`;
         picker.querySelector("form").addEventListener("submit", (event) => { event.preventDefault(); window.location.href = caseURL(page, $("caso-selecionado").value); });
       } catch (error) {
         feedback(messageId, error.message, "error");
@@ -837,6 +841,32 @@
     let current;
     let selected = null;
     let changing = false;
+    let exporting = false;
+    function updateJustificationHelp() {
+      const help = $("reclassificar-ajuda");
+      const field = $("justificativa");
+      if (!help || !field) return;
+      if (!selected || !current) {
+        help.textContent = "Selecione a nova prioridade e confira o sentido da mudança antes de confirmar.";
+        field.removeAttribute("aria-invalid");
+        return;
+      }
+      const lowering = priorities.indexOf(selected) > priorities.indexOf(current.decisao.prioridade);
+      if (lowering) {
+        const len = field.value.trim().length;
+        if (len < 10) {
+          help.textContent = `Faltam ${10 - len} caractere(s) na justificativa (mínimo 10 para baixar a prioridade).`;
+        } else {
+          help.textContent = `Justificativa preenchida (${len} caracteres). Confira a mudança antes de confirmar.`;
+          field.removeAttribute("aria-invalid");
+        }
+      } else {
+        help.textContent = selected === current.decisao.prioridade
+          ? "A prioridade selecionada já é a atual."
+          : "Justificativa opcional ao elevar a prioridade. Confira o sentido da mudança antes de confirmar.";
+        field.removeAttribute("aria-invalid");
+      }
+    }
     function render(item) {
       current = item;
       selected = null;
@@ -854,14 +884,19 @@
       $("pii-chips").innerHTML = masks.length ? masks.map((mask) => `<span class="chip">Mascarado: ${esc(mask)}</span>`).join("") : `<span class="small muted">${count ? `${count} registro(s) de mascaramento; valores originais ocultos.` : "Nenhum dado pessoal mascarado informado."}</span>`;
       const conversa = item.conversa || [];
       $("conversa-caso").innerHTML = conversa.length ? `<details class="case-chat"><summary>Conversa guiada com o assistente (${conversa.filter((m) => m.papel === "pessoa").length} respostas)</summary><p class="small muted">As perguntas são do assistente de IA; as respostas são da pessoa, mascaradas. Só as respostas da pessoa servem de evidência.</p><ol class="chat-transcript">${conversa.map((m) => `<li class="${m.papel === "pessoa" ? "chat-pessoa" : "chat-assistente"}"><strong>${m.papel === "pessoa" ? "Pessoa" : "Assistente"}:</strong> ${esc(m.texto)}</li>`).join("")}</ol></details>` : "";
-      $("extracao-origem").textContent = extraction ? `Origem: ${display(extraction.origem_llm)} · Bloqueados: ${display(extraction.bloqueados ?? 0)}` : "Extração indisponível";
+      $("extracao-origem").textContent = extraction ? `Leitura por IA (${display(extraction.origem_llm)}) · Afirmações sem trecho literal barradas: ${display(extraction.bloqueados ?? 0)}` : "Leitura por IA indisponível";
       $("campos-extraidos").innerHTML = iaWarning(item) + (fields.length ? fields.map((field, index) => `<article class="field-card${field.status === "sem_evidencia" ? " blocked" : ""}" id="campo-${index}"><h3>${esc(field.rotulo || field.id)}</h3><span class="field-status ${["encontrado", "ausente", "incerto", "sem_evidencia"].includes(field.status) ? field.status : "incerto"}">${esc(statuses[field.status] || field.status || "Status não informado")}</span><p class="field-value">${states[field.valor] ? `Estado: ${esc(states[field.valor])}` : `Valor: ${esc(display(field.valor))}`}</p>${field.status === "sem_evidencia" ? `<p class="small">Proposta do modelo: ${esc(display(field.valor_proposto_pelo_modelo))}. Não aceita como evidência.</p>` : field.evidencia ? `<button type="button" class="text-button" data-evidence-index="${index}">Ver evidência: “${esc(field.evidencia)}”</button>` : '<p class="small muted">Sem evidência literal disponível.</p>'}</article>`).join("") : '<p class="muted">Nenhum campo extraído. A revisão segue com as respostas do formulário.</p>');
       document.querySelectorAll("[data-evidence-index]").forEach((button) => button.addEventListener("click", () => {
         const field = fields[Number(button.dataset.evidenceIndex)];
         let first;
         $("relato-mascarado").querySelectorAll("mark").forEach((mark) => { const active = JSON.parse(mark.dataset.fields).includes(String(field.id)); mark.classList.toggle("active", active); if (active && !first) first = mark; });
-        if (first) { first.scrollIntoView({ block: "center", behavior: "auto" }); $("relato-mascarado").focus({ preventScroll: true }); }
-        else feedback("caso-mensagem", "Este campo não tem posição válida no relato mascarado. Confira o texto manualmente.");
+        if (first) {
+          first.scrollIntoView({ block: "center", behavior: "auto" });
+          $("relato-mascarado").focus({ preventScroll: true });
+          feedback("caso-mensagem", `Trecho de “${field.rotulo || field.id}” destacado no relato mascarado.`);
+        } else {
+          feedback("caso-mensagem", "Este campo não tem posição válida no relato mascarado. Confira o texto manualmente.");
+        }
       }));
       const original = item.entrada || {};
       $("formulario-original").innerHTML = `<details><summary>Respostas do formulário</summary><dl class="data-list"><div><dt>PA referida</dt><dd>${esc(display(original.pa_referida))}</dd></div><div><dt>Dias sem presencial</dt><dd>${esc(display(original.dias_desde_presencial))}</dd></div>${Object.entries(original.alarmes || {}).map(([key, value]) => `<div><dt>${esc(fields.find((field) => field.id === key)?.rotulo || key.replaceAll("_", " "))}</dt><dd>${esc({ sim: "Sim", nao: "Não", nao_sei: "Não sei" }[value] || value)}</dd></div>`).join("")}</dl></details>`;
@@ -874,19 +909,30 @@
       const updated = (item.historico || []).some((entry) => entry.de || entry.checkin === "piorou");
       $("comparacao").innerHTML = `<div><p>Só formulário</p>${badge(formPriority)}</div><div><p>${extraction ? "Com IA" : "Sem extração de IA"}${updated ? " · decisão atual" : ""}</p>${badge(decision.prioridade)}</div>${updated ? '<p class="comparison-note small muted">A decisão atual inclui as mudanças registradas no histórico.</p>' : ""}`;
       const tasks = decision.tarefas || [];
-      $("tarefas-acs").innerHTML = `<h3>Tarefas da equipe</h3>${tasks.length ? `<ul class="reasons">${tasks.map((task) => `<li><strong>${esc(task.tarefa)}</strong>${task.detalhe ? `<br>${esc(task.detalhe)}` : ""}<span class="source">Para: ${esc(task.para || "ACS")}</span></li>`).join("")}</ul>` : '<p class="small muted">Nenhuma tarefa indicada pela API.</p>'}<a class="button secondary" href="${esc(caseURL("teleconsulta", item.id))}">Abrir painel de teleconsulta</a>`;
+      const teleHint = decision.ligar_192
+        ? "Caso com sinal de alarme (192): teleconsulta não se aplica."
+        : decision.elegivel_teleconsulta
+          ? "Elegível para teleconsulta pela regra atual."
+          : "Não elegível para teleconsulta pela regra atual (atendimento presencial).";
+      $("tarefas-acs").innerHTML = `<h3>Tarefas da equipe</h3>${tasks.length ? `<ul class="reasons">${tasks.map((task) => `<li><strong>${esc(task.tarefa)}</strong>${task.detalhe ? `<br>${esc(task.detalhe)}` : ""}<span class="source">Para: ${esc(task.para || "ACS")}</span></li>`).join("")}</ul>` : '<p class="small muted">Nenhuma tarefa indicada pela API.</p>'}<div class="case-tele-action"><a class="button ${decision.elegivel_teleconsulta ? "" : "secondary"}" href="${esc(caseURL("teleconsulta", item.id))}">${decision.elegivel_teleconsulta ? "Abrir teleconsulta e orientações" : "Abrir painel de teleconsulta"}</a><p class="small muted">${esc(teleHint)}</p></div>`;
       const session = sessaoAtual();
       const mayLower = ["enfermeiro", "medico"].includes(session?.perfil);
+      if ($("pec-painel")) $("pec-painel").hidden = !mayLower;
+      if ($("pec-copia-manual")) $("pec-copia-manual").hidden = true;
+      if ($("pec-texto")) $("pec-texto").value = "";
+      feedback("pec-mensagem", "");
       const currentRank = priorities.indexOf(decision.prioridade);
       const options = priorities.filter((_, rank) => mayLower || rank <= currentRank);
       $("reclassificar-perfil").textContent = session?.perfil === "acs"
         ? "Perfil da sessão: ACS. Você pode elevar a prioridade."
         : `Perfil da sessão: ${session?.nome || "equipe"}.`;
-      $("prioridade-botoes").innerHTML = options.map((key) => `<button type="button" data-priority="${key}" aria-pressed="false">${esc(priorityName(key))}${key === decision.prioridade ? " (atual)" : ""}</button>`).join("");
+      $("prioridade-botoes").innerHTML = options.map((key) => `<button type="button" class="${key}" data-priority="${key}" aria-pressed="false">${esc(priorityName(key))}${key === decision.prioridade ? " (atual)" : ""}</button>`).join("");
       $("confirmar-prioridade").disabled = true;
       $("justificativa").required = false;
       $("justificativa").minLength = 0;
+      $("justificativa").removeAttribute("aria-invalid");
       $("justificativa-exigencia").textContent = "(obrigatória ao baixar)";
+      updateJustificationHelp();
       feedback("mudanca-prevista", "");
       $("historico").innerHTML = historyHTML(item.historico);
       document.querySelectorAll("[data-priority]").forEach((button) => button.addEventListener("click", () => {
@@ -899,7 +945,8 @@
         $("justificativa").minLength = lowering ? 10 : 0;
         $("justificativa-exigencia").textContent = lowering ? "(obrigatória · mínimo 10 caracteres)" : "(opcional nesta mudança)";
         $("confirmar-prioridade").disabled = selected === current.decisao.prioridade;
-        feedback("mudanca-prevista", `${priorityName(current.decisao.prioridade)} → ${priorityName(selected)}. ${lowering ? "Você está baixando a prioridade. Informe a justificativa." : selected === current.decisao.prioridade ? "A prioridade já é esta." : "Você está elevando a prioridade."}`);
+        updateJustificationHelp();
+        feedback("mudanca-prevista", `${priorityName(current.decisao.prioridade)} → ${priorityName(selected)}. ${lowering ? "Você está baixando a prioridade. Informe a justificativa." : selected === current.decisao.prioridade ? "A prioridade já é esta." : "Você está elevando a prioridade."}`, lowering ? "caution" : "");
       }));
       // "Sim" no formulário que o relato nega: o 192 foi mostrado por segurança; o profissional confirma e rebaixa (Godoy 03/12).
       const contra = (decision.avisos || []).find((a) => a.tipo === "alarme_contradito");
@@ -912,18 +959,78 @@
         });
       }
     }
+    $("justificativa").addEventListener("input", updateJustificationHelp);
+    $("caso-copiar-pec")?.addEventListener("click", async () => {
+      if (exporting || !current) return;
+      if (!["enfermeiro", "medico"].includes(sessaoAtual()?.perfil)) {
+        feedback("pec-mensagem", "Só enfermagem ou médico(a) podem gerar a exportação para o PEC.", "error");
+        return;
+      }
+      const btn = $("caso-copiar-pec");
+      exporting = true;
+      btn.disabled = true;
+      btn.setAttribute("aria-busy", "true");
+      btn.textContent = "Gerando texto SOAP…";
+      if ($("pec-copia-manual")) $("pec-copia-manual").hidden = true;
+      if ($("pec-texto")) $("pec-texto").value = "";
+      feedback("pec-mensagem", "Gerando texto SOAP para registro manual no PEC…");
+      try {
+        const exported = await api(`/api/acolhe/fila/${encodeURIComponent(current.id)}/exportar`);
+        const soap = typeof exported?.soap === "string" ? exported.soap : "";
+        if (!soap.trim()) throw new Error("O serviço retornou um texto SOAP vazio. Tente novamente.");
+        const ciap = exported.dados?.avaliacao?.ciap2;
+        const ciapNote = ciap?.codigo
+          ? ` O código CIAP-2 ${ciap.codigo} aparece apenas como sugestão condicionada à confirmação da equipe.`
+          : "";
+        let copied = false;
+        if (navigator.clipboard?.writeText) {
+          try {
+            await navigator.clipboard.writeText(soap);
+            copied = true;
+          } catch { copied = false; }
+        }
+        if (copied) {
+          if ($("pec-copia-manual")) $("pec-copia-manual").hidden = true;
+          if ($("pec-texto")) $("pec-texto").value = "";
+          feedback("pec-mensagem", `Texto SOAP copiado para a área de transferência. Cole e registre manualmente no PEC.${ciapNote}`, "success");
+        } else {
+          if ($("pec-texto")) $("pec-texto").value = soap;
+          if ($("pec-copia-manual")) $("pec-copia-manual").hidden = false;
+          $("pec-texto")?.focus();
+          $("pec-texto")?.select();
+          feedback("pec-mensagem", `A cópia automática não ocorreu neste navegador. Selecione o texto SOAP abaixo e copie com Ctrl+C (ou toque e segure no celular) para registrar manualmente no PEC.${ciapNote}`);
+        }
+      } catch (error) {
+        feedback("pec-mensagem", error.message, "error");
+        $("pec-mensagem")?.focus();
+      } finally {
+        exporting = false;
+        btn.disabled = false;
+        btn.removeAttribute("aria-busy");
+        btn.textContent = "Copiar para o PEC";
+      }
+    });
     $("form-reclassificar").addEventListener("submit", async (event) => {
       event.preventDefault();
       if (!selected || changing || !current) return;
       const justification = $("justificativa").value.trim();
       const lowering = priorities.indexOf(selected) > priorities.indexOf(current.decisao.prioridade);
-      if (lowering && justification.length < 10) { feedback("reclassificar-mensagem", "Para baixar a prioridade, escreva uma justificativa com pelo menos 10 caracteres.", "error"); $("justificativa").focus(); return; }
+      if (lowering && justification.length < 10) {
+        $("justificativa").setAttribute("aria-invalid", "true");
+        updateJustificationHelp();
+        feedback("reclassificar-mensagem", "Para baixar a prioridade, escreva uma justificativa com pelo menos 10 caracteres.", "error");
+        $("justificativa").focus();
+        return;
+      }
       if (lowering && !["enfermeiro", "medico"].includes(sessaoAtual()?.perfil)) {
         feedback("reclassificar-mensagem", "Só enfermagem ou o médico podem baixar a prioridade.", "error");
         return;
       }
       changing = true;
+      $("justificativa").removeAttribute("aria-invalid");
       $("confirmar-prioridade").disabled = true;
+      $("confirmar-prioridade").setAttribute("aria-busy", "true");
+      $("confirmar-prioridade").textContent = "Salvando…";
       document.querySelectorAll("[data-priority]").forEach((button) => { button.disabled = true; });
       feedback("reclassificar-mensagem", "Registrando reclassificação…");
       try {
@@ -936,11 +1043,18 @@
         current.historico = [...(current.historico || []), { de: result.de, para: result.para, baixou: result.baixou, papel: result.papel, justificativa: justification }];
         render(current);
         $("justificativa").value = "";
+        updateJustificationHelp();
         feedback("reclassificar-mensagem", `Prioridade atualizada: ${priorityName(result.de)} → ${priorityName(result.para)}. Registro #${result.registro}.`, "success");
       } catch (error) {
         feedback("reclassificar-mensagem", error.message, "error");
         $("confirmar-prioridade").disabled = false;
-      } finally { changing = false; document.querySelectorAll("[data-priority]").forEach((button) => { button.disabled = false; }); }
+        $("reclassificar-mensagem")?.focus();
+      } finally {
+        changing = false;
+        $("confirmar-prioridade").removeAttribute("aria-busy");
+        $("confirmar-prioridade").textContent = "Confirmar reclassificação";
+        document.querySelectorAll("[data-priority]").forEach((button) => { button.disabled = false; });
+      }
     });
     await selectCase("caso-mensagem", render);
   }
@@ -1061,7 +1175,9 @@
         listNode.innerHTML = items.length ? items.map((item, index) => {
           const rem = reminderState.get(item.id) || { known: false, ativo: false, enviadoEm: null };
           const remRes = reminderResults.get(item.id);
-          return `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a href="${esc(caseURL("caso", item.id))}">Caso #${esc(item.id)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local)} · ${esc(authors[item.quem_preenche] || item.quem_preenche)} · ${item.status === "revisado" ? "Revisado" : "Aguardando revisão"}</p>${followupMarkersHTML(item)}${agendaHTML(item)}<div class="followup-reminder"><div class="followup-reminder-status" data-reminder-info>${reminderBadgeHTML(rem)}</div><button type="button" class="secondary" data-send-reminder="true">Enviar lembrete ao celular</button></div><p class="feedback${remRes?.type ? ` ${remRes.type}` : ""}" data-reminder-result role="status" aria-live="polite">${esc(remRes?.text || "")}</p>${(item.tarefas || []).length ? `<details class="follow-tasks"><summary>Últimas tarefas (${item.tarefas.length})</summary><ul class="reasons">${item.tarefas.map(t => `<li><strong>${esc(t.tarefa)}</strong><span class="source">Para: ${esc(t.para || "equipe")}</span></li>`).join("")}</ul></details>` : ""}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do retorno (opcional)</label><input id="detalhe-${index}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Registrar retorno por telefone ou visita do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`;
+          const pessoa = item.paciente || {};
+          const identity = [pessoa.nome ? `${pessoa.nome} · #${item.id}` : `Caso #${item.id}`, pessoa.idade == null ? "" : `${pessoa.idade} anos`, pessoa.sexo_rotulo || ""].filter(Boolean).join(", ");
+          return `<article class="queue-card ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-case-index="${index}"><div class="queue-card-top"><h3><a href="${esc(caseURL("caso", item.id))}">${esc(identity)}</a></h3>${badge(item.prioridade)}</div><p class="small muted">${esc(places[item.local] || item.local)} · ${esc(authors[item.quem_preenche] || item.quem_preenche)} · ${item.status === "revisado" ? "Revisado" : "Aguardando revisão"}</p>${followupMarkersHTML(item)}${agendaHTML(item)}<div class="followup-reminder"><div class="followup-reminder-status" data-reminder-info>${reminderBadgeHTML(rem)}</div><button type="button" class="secondary" data-send-reminder="true">Enviar lembrete ao celular</button></div><p class="feedback${remRes?.type ? ` ${remRes.type}` : ""}" data-reminder-result role="status" aria-live="polite">${esc(remRes?.text || "")}</p>${(item.tarefas || []).length ? `<details class="follow-tasks"><summary>Últimas tarefas (${item.tarefas.length})</summary><ul class="reasons">${item.tarefas.map(t => `<li><strong>${esc(t.tarefa)}</strong><span class="source">Para: ${esc(t.para || "equipe")}</span></li>`).join("")}</ul></details>` : ""}<div class="follow-detail"><label for="detalhe-${index}">Detalhe do retorno (opcional)</label><input id="detalhe-${index}" maxlength="500" placeholder="Ex.: dificuldade de transporte"></div><div class="checkin-actions" role="group" aria-label="Registrar retorno por telefone ou visita do caso ${esc(item.id)}">${Object.entries(checkins).map(([key, label]) => `<button type="button" class="secondary" data-checkin="${key}">${esc(label)}</button>`).join("")}</div><p class="feedback${results.has(item.id) ? " success" : ""}" data-checkin-result role="status" aria-live="polite">${esc(results.get(item.id) || "")}</p></article>`;
         }).join("") : '<div class="empty"><h3>Nenhum caso para acompanhar</h3><p>Crie um acolhimento ou carregue os quatro exemplos na página inicial.</p><a class="button secondary" href="index.html">Ir para o início</a></div>';
         feedback("acompanhar-mensagem", `${items.length} caso(s). Atualizado às ${new Date().toLocaleTimeString("pt-BR")}. As respostas do paciente pelo link entram sozinhas; use os botões para enviar lembrete ou registrar retorno.`);
       } catch (error) {

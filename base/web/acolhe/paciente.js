@@ -24,7 +24,9 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   let questions = [], index = 0, pending = false, submitted = false, emergencyShown = false, currentStep = "consentimento";
   let mode = "texto", result, recognition, recording = false;
   let alarmMessage = "Não espere pela unidade. Ligue para o SAMU 192 agora.";
-  let ajudaSeq = 0, ultimaAjudaFalada = "";
+  let ajudaSeq = 0, ultimaAjudaFalada = "", ajudaCarregando = false, ajudaFalhou = false, conversaErroVazio = false;
+  // Chave de idempotência fica apenas em memória nesta página (nunca em storage, URL ou logs).
+  let idempotencyAttempt = null;
   const chat = { msgs: [], sugestoes: [], perguntados: [], ativo: true, iniciado: false, pendente: false, confirmar: null };
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   // Voz neural pré-gerada para as frases FIXAS (perguntas e mensagens das regras): sem custo por uso,
@@ -73,6 +75,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     $("passo-texto").textContent = `Passo ${step} de ${panels.length}`;
     $("passo-visivel").textContent = `Passo ${step} de ${panels.length} · ${stepNames[name] || ""}`;
     $("trocar-modo").hidden = false;
+    updateModeIndicator();
     $("humano").hidden = step === 1 || submitted;
     showModes(name === "autor");
     $(name === "perguntas" ? "pergunta-titulo" : `${name}-titulo`).focus();
@@ -97,9 +100,13 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     $("pergunta-titulo").textContent = text;
     document.querySelectorAll("[data-resposta]").forEach(b => b.setAttribute("aria-pressed", String(data.alarmes[id] === b.dataset.resposta)));
     ajudaSeq++; ultimaAjudaFalada = "";
+    ajudaCarregando = false; ajudaFalhou = false;
     $("ajuda-pergunta").hidden = true; $("ajuda-ouvir").hidden = true;
     $("nao-entendi").setAttribute("aria-expanded", "false");
     $("ajuda-texto").textContent = ""; $("ajuda-lembrete").textContent = ""; $("ajuda-duvida").value = "";
+    $("ajuda-duvida").disabled = false; $("ajuda-duvida").removeAttribute("aria-invalid");
+    feedback("ajuda-duvida-erro", "");
+    $("ajuda-enviar").disabled = false; $("ajuda-enviar").removeAttribute("aria-busy"); $("ajuda-enviar").textContent = "Perguntar";
     showStep("perguntas");
     speak(text);
   }
@@ -110,6 +117,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (stop) {
       panels.forEach(key => { $(`passo-${key}`).hidden = true; });
       $("trocar-modo").hidden = true;
+      $("modo-ativo").hidden = true;
       showModes(false);
       $("enviar-alarme").addEventListener("click", () => submit(null, true));
       $("continuar-alarme").addEventListener("click", () => { emergency(false); question(); });
@@ -121,7 +129,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   function who() { return data.quem_preenche === "familiar" ? "acompanhante" : data.quem_preenche; }
   const valueText = value => ({ presente: "Sim, está acontecendo", negado: "Não está acontecendo", contraditorio: "Há informações diferentes; precisamos conferir", nao_informado: "Não informado" }[value] || value);
   function renderFacts() {
-    $("fatos-lista").innerHTML = (result.fatos_para_confirmar || []).map((fact, i) => `<article class="fact-card" data-fact="${i}"><h3>${esc(fact.rotulo)}</h3><p>${esc(valueText(fact.valor))}</p>${fact.status === "incerto" ? '<p class="warning">A informação ficou incerta. Confira com atenção.</p>' : ""}<div class="fact-actions"><button type="button" data-action="confirmar">Confirmar</button><button type="button" class="secondary" data-action="corrigir">Corrigir</button><button type="button" class="secondary" data-action="nao_sei">Não sei</button><button type="button" class="secondary" data-action="pendente">Deixar pendente</button></div><form data-correction hidden><label for="correcao-${i}">Como deve ficar esta informação?</label><input id="correcao-${i}" required maxlength="500"><button type="submit">Salvar correção</button><button type="button" data-cancel class="text-button">Cancelar correção</button></form><p data-fact-status class="feedback" role="status" aria-live="polite"></p></article>`).join("") || '<p>Não há outros pontos para confirmar agora. A equipe vai conferir suas respostas com você.</p>';
+    $("fatos-lista").innerHTML = (result.fatos_para_confirmar || []).map((fact, i) => `<article class="fact-card" data-fact="${i}"><h3>${esc(fact.rotulo)}</h3><p>${esc(valueText(fact.valor))}</p>${fact.status === "incerto" ? '<p class="warning">A informação ficou incerta. Confira com atenção.</p>' : ""}<div class="fact-actions"><button type="button" data-action="confirmar">Confirmar</button><button type="button" class="secondary" data-action="corrigir">Corrigir</button><button type="button" class="secondary" data-action="nao_sei">Não sei</button><button type="button" class="secondary" data-action="pendente">Deixar pendente</button></div><form data-correction hidden novalidate><label for="correcao-${i}">Como deve ficar esta informação?</label><input id="correcao-${i}" required maxlength="500"><button type="submit">Salvar correção</button><button type="button" data-cancel class="text-button">Cancelar correção</button></form><p data-fact-status class="feedback" role="status" aria-live="polite"></p></article>`).join("") || '<p>Não há outros pontos para confirmar agora. A equipe vai conferir suas respostas com você.</p>';
     const gaps = result.lacunas || [];
     const list = $("lacunas-paciente");
     list.hidden = !gaps.length;
@@ -131,49 +139,99 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (card.dataset.pending) return;
     const fact = result.fatos_para_confirmar[Number(card.dataset.fact)];
     const alarm = questions.some(([id]) => id === fact.campo);
+    const status = card.querySelector("[data-fact-status]");
+    const input = card.querySelector("input");
     if (action === "nao_sei") value = "nao_sei";
     if (alarm && value != null) {
       const normalized = String(value).trim().toLocaleLowerCase("pt-BR");
       const options = { sim: "sim", presente: "sim", nao: "nao", "não": "nao", negado: "nao", nao_sei: "nao_sei", "não sei": "nao_sei", "nao sei": "nao_sei" };
       if (action === "corrigir" && !options[normalized]) {
-        card.querySelector("[data-fact-status]").textContent = "Para corrigir este sinal de alarme, escreva Sim, Não ou Não sei. A equipe pode esclarecer outras informações na consulta.";
-        card.querySelector("input").focus(); return;
+        status.className = "feedback error";
+        status.textContent = "Para corrigir este sinal de alarme, escreva Sim, Não ou Não sei. A equipe pode esclarecer outras informações na consulta.";
+        input?.setAttribute("aria-invalid", "true");
+        input?.focus(); return;
       }
       value = options[normalized] || value;
     }
+    input?.removeAttribute("aria-invalid");
     card.dataset.pending = "true";
     card.querySelectorAll("button").forEach(b => { b.disabled = true; });
-    const status = card.querySelector("[data-fact-status]");
+    status.className = "feedback";
     status.textContent = "Registrando…";
     try {
       const response = await api(`/api/acolhe/${encodeURIComponent(result.id)}/fatos`, { campo: fact.campo, acao: action, valor: value, quem: who() });
+      status.className = "feedback success";
       status.textContent = `${({ confirmar: "Fato confirmado", corrigir: "Correção registrada", nao_sei: "Registrado: não sei", pendente: "Deixado pendente" })[action]}. ${response.aviso}`;
       if (action === "corrigir") { fact.valor = value; card.querySelector("h3 + p").textContent = valueText(value); }
       card.querySelector("[data-correction]").hidden = true;
       if (response.subiu_prioridade) {
-        feedback("paciente-erro", "A equipe recebeu a mudança e vai olhar o seu caso mais rápido.");
+        feedback("paciente-erro", "A equipe recebeu a mudança e vai olhar o seu caso mais rápido.", "caution");
         const lead = document.querySelector("#resposta-conteudo .lead");
         if (lead && response.mensagem_paciente) lead.textContent = response.mensagem_paciente;
         if (response.prioridade === "imediato") emergency(false);
+        else $("paciente-erro").focus();
       }
-    } catch (error) { status.textContent = error.message; }
+    } catch (error) { status.className = "feedback error"; status.textContent = error.message; }
     finally { delete card.dataset.pending; card.querySelectorAll("button").forEach(b => { b.disabled = false; }); }
   }
   $("fatos-lista").addEventListener("click", event => {
     const card = event.target.closest("[data-fact]");
     if (!card) return;
     const button = event.target.closest("[data-action]");
-    if (event.target.closest("[data-cancel]")) { card.querySelector("[data-correction]").hidden = true; card.querySelector('[data-action="corrigir"]').focus(); }
+    if (event.target.closest("[data-cancel]")) {
+      card.querySelector("input")?.removeAttribute("aria-invalid");
+      const status = card.querySelector("[data-fact-status]");
+      if (status && status.className === "feedback error") { status.className = "feedback"; status.textContent = ""; }
+      card.querySelector("[data-correction]").hidden = true;
+      card.querySelector('[data-action="corrigir"]')?.focus();
+    }
     if (!button) return;
-    if (button.dataset.action === "corrigir") { card.querySelector("[data-correction]").hidden = false; card.querySelector("input").focus(); return; }
+    if (button.dataset.action === "corrigir") {
+      card.querySelector("input")?.removeAttribute("aria-invalid");
+      card.querySelector("[data-correction]").hidden = false;
+      card.querySelector("input").focus();
+      return;
+    }
     saveFact(card, button.dataset.action, button.dataset.action === "confirmar" ? String(result.fatos_para_confirmar[Number(card.dataset.fact)].valor) : null);
   });
   $("fatos-lista").addEventListener("submit", event => {
     event.preventDefault();
     const card = event.target.closest("[data-fact]");
-    const value = card.querySelector("input").value.trim();
-    if (value) saveFact(card, "corrigir", value);
+    if (!card) return;
+    const input = card.querySelector("input");
+    const value = input.value.trim();
+    if (!value) {
+      const status = card.querySelector("[data-fact-status]");
+      status.className = "feedback error";
+      status.textContent = "Escreva como deve ficar esta informação antes de salvar.";
+      input.setAttribute("aria-invalid", "true");
+      input.focus();
+      return;
+    }
+    input.removeAttribute("aria-invalid");
+    saveFact(card, "corrigir", value);
   });
+  function generateIdempotencyKey() {
+    const cryptoApi = window.crypto || globalThis.crypto;
+    if (!cryptoApi || typeof cryptoApi.getRandomValues !== "function") return null;
+    try {
+      const bytes = new Uint8Array(32);
+      cryptoApi.getRandomValues(bytes);
+      return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+    } catch { return null; }
+  }
+  function idempotencyKeyFor(payload) {
+    const signature = JSON.stringify(payload);
+    if (idempotencyAttempt && idempotencyAttempt.signature === signature) return idempotencyAttempt.key;
+    const key = generateIdempotencyKey();
+    idempotencyAttempt = key ? { signature, key } : null;
+    return key;
+  }
+  function clearDaysError() {
+    feedback("dias-erro", "");
+    $("dias").removeAttribute("aria-invalid");
+  }
+  $("dias").addEventListener("input", clearDaysError);
   async function submit(event, onlyAlarm = false, human = false) {
     event?.preventDefault();
     if (pending || submitted) return;
@@ -182,6 +240,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       consentError("Leia e marque a concordância para enviar suas informações.");
       return;
     }
+    clearDaysError();
     // A via humana envia só o formulário: relato vazio evita a extração por IA no backend.
     // "Enviar estas respostas agora" (alarme) leva também o que já foi contado na conversa; a via humana não leva relato.
     const minimal = human || (onlyAlarm && !falasPessoa().length && !$("relato").value.trim());
@@ -190,17 +249,39 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       if (pendente) { chat.msgs.push({ papel: "pessoa", texto: pendente }); $("conversa-texto").value = ""; sincronizarRelato(); renderChat(); }
     }
     const days = minimal ? "" : $("dias").value.trim();
-    if (!minimal && !$("dias").checkValidity()) { $("dias").reportValidity(); return; }
-    if (days && (!Number.isSafeInteger(Number(days)) || Number(days) < 0)) { feedback("paciente-erro", "Informe dias inteiros ou deixe vazio.", "error"); return; }
+    if (!minimal && (!$("dias").checkValidity() || (days && (!Number.isSafeInteger(Number(days)) || Number(days) < 0)))) {
+      feedback("dias-erro", "Escreva só números inteiros (ex.: 30) ou deixe em branco.", "error");
+      $("dias").setAttribute("aria-invalid", "true");
+      $("dias").focus();
+      return;
+    }
+    const conversa = !minimal && chat.ativo && falasPessoa().length ? chat.msgs.map(({ papel, texto }) => ({ papel, texto })) : [];
+    const payload = {
+      ...data,
+      alarmes: { ...data.alarmes },
+      identificacao: data.identificacao ? { ...data.identificacao, quem_preenche: data.quem_preenche } : null,
+      conversa,
+      relato: minimal ? "" : $("relato").value.trim(),
+      pa_referida: minimal ? null : $("pa").value.trim() || null,
+      dias_desde_presencial: days ? Number(days) : null,
+      pedido_humano: human
+    };
+    const idempotencyKey = idempotencyKeyFor(payload);
+    const body = idempotencyKey ? { ...payload, chave_idempotencia: idempotencyKey } : payload;
     stopVoice();
     pending = true;
+    const sendBtn = $("enviar-entrada");
     document.querySelectorAll("#enviar-entrada, #humano, #enviar-alarme, #continuar-alarme").forEach(b => { b.disabled = true; });
-    feedback("paciente-erro", "Enviando suas respostas… Se precisar de socorro, ligue 192 sem esperar.");
+    sendBtn.setAttribute("aria-busy", "true");
+    sendBtn.textContent = "Enviando…";
+    feedback("paciente-erro", "");
+    feedback("envio-status", "Enviando suas respostas… Se precisar de socorro, ligue 192 sem esperar.");
     try {
-      const conversa = !minimal && chat.ativo && falasPessoa().length ? chat.msgs.map(({ papel, texto }) => ({ papel, texto })) : [];
-      result = await api("/api/acolhe/entrada", { ...data, identificacao: data.identificacao && { ...data.identificacao, quem_preenche: data.quem_preenche }, conversa, relato: minimal ? "" : $("relato").value.trim(), pa_referida: minimal ? null : $("pa").value.trim() || null, dias_desde_presencial: days ? Number(days) : null, pedido_humano: human });
+      result = await api("/api/acolhe/entrada", body);
+      idempotencyAttempt = null;
       submitted = true;
       feedback("paciente-erro", "");
+      feedback("envio-status", "");
       $("conversa-form").hidden = true; $("conversa-sugestoes").innerHTML = ""; $("conversa-confirmar").hidden = true;
       const finalText = human ? "Seu pedido de atendimento humano foi registrado. A equipe fará contato para ouvir você e confirmar as informações." : result.mensagem_paciente;
       showStep("resposta");
@@ -260,11 +341,40 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
           }
         } catch (error) { feedback("barreira-status", error.message, "error"); $("barreira-opcoes").querySelectorAll("button").forEach(x => { x.disabled = false; }); }
       };
-    } catch (error) { feedback("paciente-erro", error.message, "error"); }
-    finally { pending = false; document.querySelectorAll("#enviar-entrada, #humano, #enviar-alarme, #continuar-alarme").forEach(b => { b.disabled = submitted; }); }
+    } catch (error) {
+      if (error?.status === 409 || error?.status === 410) idempotencyAttempt = null;
+      feedback("envio-status", "");
+      feedback("paciente-erro", error.message, "error");
+      $("paciente-erro").focus();
+      $("paciente-erro").scrollIntoView?.({ block: "nearest" });
+    }
+    finally {
+      pending = false;
+      sendBtn.removeAttribute("aria-busy");
+      sendBtn.textContent = "Enviar para a equipe";
+      document.querySelectorAll("#enviar-entrada, #humano, #enviar-alarme, #continuar-alarme").forEach(b => { b.disabled = submitted; });
+    }
+  }
+  function updateModeIndicator() {
+    const indicator = $("modo-ativo");
+    if (!indicator) return;
+    if (mode === "voz") {
+      indicator.textContent = "Modo ativo: Falar (leitura em voz alta e ditado)";
+      indicator.hidden = false;
+    } else if (mode === "assistido") {
+      const helper = data.quem_preenche === "acs" ? "Agente de saúde (ACS)" : "Familiar ou acompanhante";
+      indicator.textContent = `Respondendo com ajuda: ${helper}`;
+      indicator.hidden = false;
+    } else {
+      indicator.textContent = "";
+      indicator.hidden = true;
+    }
   }
   function updateAuthor() {
     data.quem_preenche = mode === "assistido" ? $("autor-ajuda").value : "paciente";
+    syncQuemRadios(data.quem_preenche);
+    textosIdentificacao();
+    updateModeIndicator();
     if (!$("passo-perguntas").hidden) updateQuestionHint();
   }
   function changeMode(next) {
@@ -332,7 +442,52 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   };
   // Identificação do episódio (sem conta nem senha). Fica com a equipe; a IA não recebe nome, nascimento nem contato.
   const SEXOS = ["feminino", "masculino", "outro", "nao_informado"], CANAIS = ["whatsapp", "email"], QUEM = ["paciente", "familiar", "acs"];
+  const IDENT_FIELDS = [
+    "ident-nome", "ident-nascimento", "ident-celular", "ident-email",
+    ...SEXOS.map(v => `ident-sexo-${v}`),
+    ...CANAIS.map(v => `ident-canal-${v}`),
+    ...QUEM.map(v => `ident-quem-${v}`)
+  ];
+  const IDENT_ERRORS = [
+    "ident-quem-erro", "ident-nome-erro", "ident-nascimento-erro",
+    "ident-sexo-erro", "ident-celular-erro", "ident-email-erro", "ident-canal-erro"
+  ];
   const marcado = (grupo, valores) => valores.find(v => $(`ident-${grupo}-${v}`).checked) || "";
+  function syncQuemRadios(valor) {
+    QUEM.forEach(v => { $(`ident-quem-${v}`).checked = v === valor; });
+  }
+  function marcarCanal(valor) {
+    CANAIS.forEach(v => { $(`ident-canal-${v}`).checked = v === valor; });
+  }
+  function clearIdentErrors() {
+    IDENT_FIELDS.forEach(id => $(id)?.removeAttribute("aria-invalid"));
+    IDENT_ERRORS.forEach(id => feedback(id, ""));
+    feedback("ident-erro", "");
+  }
+  function formatarNascimento(valor) {
+    const bruto = String(valor || "");
+    const limpo = bruto.trim();
+    if (/^\d{3,8}$/.test(limpo)) {
+      if (limpo.length <= 4) return `${limpo.slice(0, 2)}/${limpo.slice(2)}`;
+      return `${limpo.slice(0, 2)}/${limpo.slice(2, 4)}/${limpo.slice(4)}`;
+    }
+    if (/^\d{2}\/\d{3,6}$/.test(bruto)) {
+      const resto = bruto.slice(3);
+      return `${bruto.slice(0, 2)}/${resto.slice(0, 2)}/${resto.slice(2)}`;
+    }
+    return bruto;
+  }
+  function hojeISO() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  }
+  function idadeAnos(iso) {
+    const [a, m, d] = iso.split("-").map(Number);
+    const now = new Date();
+    let anos = now.getFullYear() - a;
+    if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) anos--;
+    return anos;
+  }
   function nascimentoISO(texto) {
     const t = String(texto || "").trim();
     let m = t.match(/^(\d{1,2})\D(\d{1,2})\D(\d{4})$/), d, mo, a;
@@ -344,54 +499,107 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   }
   function lerIdentificacao() {
     const nome = $("ident-nome").value.replace(/\s+/g, " ").trim();
-    const nascimento = nascimentoISO($("ident-nascimento").value);
+    const nascBruto = $("ident-nascimento").value.trim();
+    const nascimento = nascimentoISO(nascBruto);
     const celular = $("ident-celular").value.trim(), email = $("ident-email").value.trim();
     const digitos = celular.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
     const sexo = marcado("sexo", SEXOS), canal = marcado("canal", CANAIS), quem = marcado("quem", QUEM);
     const sobreOutro = quem && quem !== "paciente";
-    if (nome.length < 2) return { erro: sobreOutro ? "Escreva o nome da pessoa atendida." : "Escreva seu nome.", campo: "ident-nome" };
-    if (!nascimento) return { erro: "Escreva a data de nascimento assim: dia/mês/ano, por exemplo 14/08/1958.", campo: "ident-nascimento" };
-    if (nascimento > new Date().toISOString().slice(0, 10)) return { erro: "A data de nascimento não pode ser no futuro.", campo: "ident-nascimento" };
-    if (!sexo) return { erro: "Escolha uma opção em Sexo. Pode ser \"Prefiro não informar\".", campo: "ident-sexo-feminino" };
-    if (!celular && !email) return { erro: "Informe um celular ou um e-mail para a equipe falar com você.", campo: "ident-celular" };
-    if (celular && ![10, 11].includes(digitos.length)) return { erro: "Confira o celular: DDD e número, por exemplo (62) 99999-9999.", campo: "ident-celular" };
-    if (email && !/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(email)) return { erro: "Confira o e-mail, por exemplo maria@email.com.", campo: "ident-email" };
-    if (!canal) return { erro: "Escolha o canal preferido: WhatsApp ou e-mail.", campo: "ident-canal-whatsapp" };
-    if (canal === "whatsapp" && !celular) return { erro: "Para receber pelo WhatsApp, informe o celular.", campo: "ident-celular" };
-    if (canal === "email" && !email) return { erro: "Para receber por e-mail, informe o e-mail.", campo: "ident-email" };
-    if (!quem) return { erro: "Diga quem está preenchendo.", campo: "ident-quem-paciente" };
+    if (!quem) return { erro: "Diga quem está preenchendo.", campo: "ident-quem-paciente", erroId: "ident-quem-erro", grupo: QUEM.map(v => `ident-quem-${v}`) };
+    if (nome.length < 2 || !/[A-Za-zÀ-ÿ]/.test(nome)) return { erro: sobreOutro ? "Escreva o nome da pessoa atendida (use letras)." : "Escreva seu nome (use letras).", campo: "ident-nome", erroId: "ident-nome-erro" };
+    if (!nascimento) {
+      const pareceCompleta = /^\d{1,2}\D\d{1,2}\D\d{4}$/.test(nascBruto) || /^\d{4}-\d{2}-\d{2}$/.test(nascBruto) || /^\d{8}$/.test(nascBruto);
+      return {
+        erro: pareceCompleta
+          ? "Essa data não existe. Confira o dia e o mês, por exemplo 14/08/1958."
+          : "Escreva a data completa: dia, mês e ano, por exemplo 14/08/1958.",
+        campo: "ident-nascimento",
+        erroId: "ident-nascimento-erro"
+      };
+    }
+    if (nascimento > hojeISO()) return { erro: "A data de nascimento não pode ser no futuro.", campo: "ident-nascimento", erroId: "ident-nascimento-erro" };
+    if (idadeAnos(nascimento) > 120) return { erro: "Confira o ano de nascimento.", campo: "ident-nascimento", erroId: "ident-nascimento-erro" };
+    if (!sexo) return { erro: "Escolha uma opção em Sexo. Pode ser \"Prefiro não informar\".", campo: "ident-sexo-feminino", erroId: "ident-sexo-erro", grupo: SEXOS.map(v => `ident-sexo-${v}`) };
+    if (!celular && !email) return { erro: sobreOutro ? "Informe um celular ou um e-mail para a equipe falar com a pessoa ou com quem ajuda." : "Informe um celular ou um e-mail para a equipe falar com você.", campo: "ident-celular", erroId: "ident-celular-erro" };
+    if (celular && ![10, 11].includes(digitos.length)) return { erro: "Confira o celular: DDD e número, por exemplo (62) 99999-9999.", campo: "ident-celular", erroId: "ident-celular-erro" };
+    if (email && !/^[^@\s]{1,64}@[^@\s]+\.[A-Za-z]{2,}$/.test(email)) return { erro: "Confira o e-mail, por exemplo maria@email.com.", campo: "ident-email", erroId: "ident-email-erro" };
+    if (!canal) return { erro: "Escolha por onde prefere que a equipe fale: WhatsApp ou e-mail.", campo: "ident-canal-whatsapp", erroId: "ident-canal-erro", grupo: CANAIS.map(v => `ident-canal-${v}`) };
+    if (canal === "whatsapp" && !celular) return { erro: "Se preferir que a equipe fale pelo WhatsApp, informe o celular.", campo: "ident-celular", erroId: "ident-celular-erro" };
+    if (canal === "email" && !email) return { erro: "Se preferir que a equipe fale por e-mail, informe o e-mail.", campo: "ident-email", erroId: "ident-email-erro" };
     return { valor: { nome, nascimento, sexo, celular: celular || null, email: email || null, canal, quem_preenche: quem } };
   }
   function textosIdentificacao() {
-    const sobreOutro = marcado("quem", QUEM) && marcado("quem", QUEM) !== "paciente";
+    const quem = marcado("quem", QUEM) || data.quem_preenche;
+    const sobreOutro = quem && quem !== "paciente";
+    $("ident-intro").textContent = sobreOutro
+      ? "Use dados inventados nesta demonstração. Escreva os dados da pessoa que precisa de atendimento. Não pedimos CPF, endereço nem senha."
+      : "Use dados inventados nesta demonstração. A equipe precisa saber quem será atendido e como falar com você. Não pedimos CPF, endereço nem senha.";
     $("ident-nome-rotulo").textContent = sobreOutro ? "Nome da pessoa atendida" : "Nome";
+    $("ident-nascimento-rotulo").textContent = sobreOutro ? "Data de nascimento da pessoa" : "Data de nascimento";
+    $("ident-contato-legenda").textContent = sobreOutro ? "Como a equipe fala com a pessoa ou com quem ajuda" : "Como a equipe fala com você";
+    $("conversa-texto-rotulo").textContent = sobreOutro ? "Resposta sobre a pessoa" : "Sua resposta";
+    $("relato-rotulo").textContent = sobreOutro ? "Como a pessoa está?" : "Como você está?";
+    $("pa-rotulo").textContent = sobreOutro ? "Quanto deu a pressão da pessoa? (opcional)" : "Quanto deu a sua pressão? (opcional)";
+    $("dias-rotulo").textContent = sobreOutro ? "Faz quantos dias que a pessoa foi a uma consulta presencial no posto? (opcional)" : "Faz quantos dias que você foi a uma consulta presencial no posto? (opcional)";
   }
   function abrirIdentificacao() {
-    if (!marcado("quem", QUEM)) $(`ident-quem-${data.quem_preenche}`).checked = true;  // vem de "Como prefere responder"
+    syncQuemRadios(data.quem_preenche);
     textosIdentificacao();
-    feedback("ident-erro", "");
+    clearIdentErrors();
     showStep("identificacao");
   }
   QUEM.forEach(v => $(`ident-quem-${v}`).addEventListener("change", () => {
+    clearIdentErrors();
+    syncQuemRadios(v);
     // Mantém "Responder com ajuda" e quem preenche em sincronia com a escolha feita aqui.
-    if (v === "paciente") { if (mode === "assistido") changeMode("texto"); else data.quem_preenche = "paciente"; }
+    if (v === "paciente") { if (mode === "assistido") changeMode("texto"); else { data.quem_preenche = "paciente"; updateModeIndicator(); } }
     else { $("autor-ajuda").value = v; if (mode !== "assistido") changeMode("assistido"); else updateAuthor(); }
     textosIdentificacao();
   }));
-  $("ident-celular").addEventListener("input", () => { if ($("ident-celular").value.trim() && !$("ident-email").value.trim()) $("ident-canal-whatsapp").checked = true; });
+  $("ident-nascimento").addEventListener("input", () => {
+    clearIdentErrors();
+    const el = $("ident-nascimento");
+    const valor = el.value;
+    const noFim = el.selectionStart == null || el.selectionStart === valor.length;
+    if (noFim || /^\d{3,8}$/.test(valor.trim())) {
+      const formatado = formatarNascimento(valor);
+      if (formatado !== valor) el.value = formatado;
+    }
+  });
+  $("ident-nascimento").addEventListener("blur", () => {
+    const el = $("ident-nascimento");
+    const formatado = formatarNascimento(el.value);
+    if (formatado !== el.value) el.value = formatado;
+  });
+  $("ident-celular").addEventListener("input", () => {
+    clearIdentErrors();
+    const temCel = !!$("ident-celular").value.trim(), temEmail = !!$("ident-email").value.trim();
+    if (temCel && !temEmail) marcarCanal("whatsapp");
+    else if (!temCel && temEmail && marcado("canal", CANAIS) === "whatsapp") marcarCanal("email");
+  });
+  $("ident-email").addEventListener("input", () => {
+    clearIdentErrors();
+    const temCel = !!$("ident-celular").value.trim(), temEmail = !!$("ident-email").value.trim();
+    if (temEmail && !temCel) marcarCanal("email");
+    else if (!temEmail && temCel && marcado("canal", CANAIS) === "email") marcarCanal("whatsapp");
+  });
+  $("ident-form").addEventListener("input", clearIdentErrors);
+  $("ident-form").addEventListener("change", clearIdentErrors);
   $("ident-form").addEventListener("submit", event => {
     event.preventDefault();
+    clearIdentErrors();
     const r = lerIdentificacao();
     if (r.erro) {
+      if (r.erroId) feedback(r.erroId, r.erro, "error");
       feedback("ident-erro", r.erro, "error");
-      $(r.campo).setAttribute("aria-invalid", "true");
+      (r.grupo || [r.campo]).forEach(id => $(id)?.setAttribute("aria-invalid", "true"));
       $(r.campo).focus();
+      $(r.campo).scrollIntoView?.({ block: "center" });
       return;
     }
-    ["ident-nome", "ident-nascimento", "ident-celular", "ident-email"].forEach(id => $(id).removeAttribute("aria-invalid"));
-    feedback("ident-erro", "");
     data.identificacao = r.valor;
     data.quem_preenche = r.valor.quem_preenche;
+    updateModeIndicator();
     question();
   });
   $("ident-voltar").onclick = () => showStep("autor");
@@ -422,14 +630,32 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   window.addEventListener("pagehide", () => { stopVoice(); stopSpeech(); });
 
   // ---------- "Não entendi a pergunta": a IA explica com outras palavras; o lembrete do botão é fixo ----------
+  function clearAjudaErro() {
+    feedback("ajuda-duvida-erro", "");
+    $("ajuda-duvida").removeAttribute("aria-invalid");
+  }
+  function fecharAjuda(focar = true) {
+    ajudaSeq++;
+    ajudaCarregando = false; ajudaFalhou = false;
+    clearAjudaErro();
+    $("ajuda-duvida").disabled = false;
+    $("ajuda-enviar").disabled = false; $("ajuda-enviar").removeAttribute("aria-busy"); $("ajuda-enviar").textContent = "Perguntar";
+    $("ajuda-pergunta").hidden = true;
+    $("nao-entendi").setAttribute("aria-expanded", "false");
+    if (focar) $("nao-entendi").focus();
+  }
   async function ajuda(duvida = "") {
     const id = questions[index]?.[0];
     if (!id) return;
     const seq = ++ajudaSeq;
+    ajudaCarregando = true; ajudaFalhou = false;
+    clearAjudaErro();
     $("ajuda-pergunta").hidden = false;
     $("nao-entendi").setAttribute("aria-expanded", "true");
+    $("ajuda-pergunta").scrollIntoView?.({ block: "nearest" });
     $("ajuda-ouvir").hidden = true;
-    $("ajuda-enviar").disabled = true;
+    $("ajuda-duvida").disabled = true;
+    $("ajuda-enviar").disabled = true; $("ajuda-enviar").setAttribute("aria-busy", "true"); $("ajuda-enviar").textContent = "Enviando…";
     $("ajuda-texto").textContent = "Explicando…"; $("ajuda-lembrete").textContent = "";
     try {
       const r = await api("/api/conversa/pergunta", { pergunta_id: id, duvida });
@@ -439,25 +665,39 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       $("ajuda-ouvir").hidden = !ultimaAjudaFalada || (!window.speechSynthesis && !window.Audio);
       speak(ultimaAjudaFalada);
     } catch {
-      if (seq === ajudaSeq) $("ajuda-texto").textContent = "Não consegui explicar agora. Se não tiver certeza, toque em Não sei.";
+      if (seq === ajudaSeq) {
+        ajudaFalhou = true;
+        $("ajuda-texto").textContent = "Não consegui explicar agora. Se não tiver certeza, toque em Não sei.";
+        if (duvida && !$("ajuda-duvida").value.trim()) $("ajuda-duvida").value = duvida;
+      }
     } finally {
-      if (seq === ajudaSeq) $("ajuda-enviar").disabled = false;
+      if (seq === ajudaSeq) {
+        ajudaCarregando = false;
+        $("ajuda-duvida").disabled = false;
+        $("ajuda-enviar").disabled = false; $("ajuda-enviar").removeAttribute("aria-busy"); $("ajuda-enviar").textContent = "Perguntar";
+      }
     }
   }
-  $("nao-entendi").onclick = () => ajuda();
-  $("ajuda-ouvir").onclick = () => { if (ultimaAjudaFalada) speak(ultimaAjudaFalada, true); };
-  $("ajuda-fechar").onclick = () => {
-    ajudaSeq++;
-    $("ajuda-pergunta").hidden = true;
-    $("nao-entendi").setAttribute("aria-expanded", "false");
-    $("nao-entendi").focus();
+  $("nao-entendi").onclick = () => {
+    if (!$("ajuda-pergunta").hidden && !ajudaCarregando && !ajudaFalhou) { fecharAjuda(false); return; }
+    return ajuda();
   };
+  $("ajuda-ouvir").onclick = () => { if (ultimaAjudaFalada) speak(ultimaAjudaFalada, true); };
+  $("ajuda-fechar").onclick = () => fecharAjuda(true);
+  $("ajuda-duvida").addEventListener("input", clearAjudaErro);
   $("ajuda-form").addEventListener("submit", event => {
     event.preventDefault();
+    if (ajudaCarregando) return;
     const d = $("ajuda-duvida").value.trim();
-    if (!d) return;
+    if (!d) {
+      feedback("ajuda-duvida-erro", "Escreva sua dúvida antes de tocar em Perguntar.", "error");
+      $("ajuda-duvida").setAttribute("aria-invalid", "true");
+      $("ajuda-duvida").focus();
+      return;
+    }
+    clearAjudaErro();
     $("ajuda-duvida").value = "";
-    ajuda(d);
+    return ajuda(d);
   });
 
   // ---------- Acolhimento guiado: a IA conduz a conversa; alarme citado volta como pergunta FIXA (Sim = 192 sem IA) ----------
@@ -465,8 +705,13 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   function falasPessoa() { return chat.msgs.filter(m => m.papel === "pessoa" && !m.fixa).map(m => m.texto); }
   function sincronizarRelato() { if (chat.ativo) $("relato").value = falasPessoa().join("\n"); }
   function anunciarConversa(texto) { $("conversa-anuncio").textContent = texto || ""; }
+  function clearConversaErro() {
+    $("conversa-texto").removeAttribute("aria-invalid");
+    if (conversaErroVazio) { conversaErroVazio = false; feedback("conversa-status", ""); }
+  }
   function renderChat() {
-    $("conversa-log").innerHTML = chat.msgs.map((m, i) => `<div class="chat-msg ${m.papel === "pessoa" ? "chat-pessoa" : "chat-assistente"}"><p class="chat-quem">${m.papel === "pessoa" ? "Você" : "Assistente da UBS"}</p><p>${esc(m.texto)}</p>${m.papel === "assistente" ? `<button type="button" class="text-button chat-ouvir" data-ouvir="${i}" aria-label="Ouvir fala do assistente">Ouvir</button>` : ""}</div>`).join("")
+    const podeOuvir = Boolean(window.speechSynthesis || window.Audio);
+    $("conversa-log").innerHTML = chat.msgs.map((m, i) => `<div class="chat-msg ${m.papel === "pessoa" ? "chat-pessoa" : "chat-assistente"}"><p class="chat-quem">${m.papel === "pessoa" ? "Você" : "Assistente da UBS"}</p><p>${esc(m.texto)}</p>${m.papel === "assistente" && podeOuvir ? `<button type="button" class="text-button chat-ouvir" data-ouvir="${i}" aria-label="Ouvir fala do assistente">Ouvir</button>` : ""}</div>`).join("")
       + (chat.pendente ? '<p class="chat-digitando">O assistente está escrevendo…</p>' : "");
     $("conversa-log").scrollTop = $("conversa-log").scrollHeight || 0;
   }
@@ -476,14 +721,24 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       : "";
   }
   function travarConversa(sim) {
-    $("conversa-texto").disabled = sim; $("conversa-enviar").disabled = sim;
+    $("conversa-texto").disabled = sim;
+    $("conversa-enviar").disabled = sim;
+    if (sim) {
+      $("conversa-enviar").setAttribute("aria-busy", "true");
+      $("conversa-enviar").textContent = "Enviando…";
+    } else {
+      $("conversa-enviar").removeAttribute("aria-busy");
+      $("conversa-enviar").textContent = "Responder";
+    }
   }
-  function modoLivre(mensagem) {
+  function modoLivre(mensagem, manual = false) {
     chat.ativo = false; chat.pendente = false;
+    clearConversaErro();
     anunciarConversa("");
     $("form-entrada").dataset.pronto = "false";
     $("relato").value = falasPessoa().join("\n");
     $("conversa-bloco").hidden = true; $("relato-livre").hidden = false;
+    $("voltar-conversa").hidden = !manual;
     $("relato-dica").textContent = mensagem;
     $("relato").focus();
   }
@@ -501,6 +756,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       renderChat(); renderSugestoes();
       anunciarConversa(`Assistente da UBS: ${r.resposta}`);
       $("form-entrada").dataset.pronto = r.pronto ? "true" : "false";
+      conversaErroVazio = false;
       feedback("conversa-status", r.pronto ? "Quando quiser, toque em \"Enviar para a equipe\". Você ainda pode contar mais." : "");
       speak(r.resposta);
       $("conversa-texto").focus();
@@ -511,12 +767,15 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   }
   function confirmar(pergunta, intro) {
     chat.confirmar = pergunta;
+    clearConversaErro();
     chat.msgs.push({ papel: "assistente", texto: `${intro} ${pergunta.texto}`, fixa: true });
     renderChat();
     $("conversa-form").hidden = true;
+    $("conversa-escrever").hidden = true;
     $("conversa-confirmar-texto").textContent = pergunta.texto;
     $("conversa-confirmar").hidden = false;
     $("conversa-confirmar-texto").focus();
+    $("conversa-confirmar").scrollIntoView?.({ block: "center" });
     speak(pergunta.texto);
   }
   $("conversa-confirmar").addEventListener("click", event => {
@@ -525,7 +784,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (!b || !p || submitted) return;
     const valor = b.dataset.confirmar;
     chat.confirmar = null;
-    $("conversa-confirmar").hidden = true; $("conversa-form").hidden = false;
+    $("conversa-confirmar").hidden = true; $("conversa-form").hidden = false; $("conversa-escrever").hidden = false;
     // A resposta nova só SOBE a gravidade do que já foi marcado no formulário (nunca apaga um "Sim").
     if (GRAVIDADE[valor] >= GRAVIDADE[data.alarmes[p.id] || ""]) data.alarmes[p.id] = valor;
     chat.perguntados.push(p.id);
@@ -537,24 +796,54 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   async function enviarFala(texto) {
     texto = String(texto || "").trim();
     if (!texto || chat.pendente || chat.confirmar || submitted) return;
+    clearConversaErro();
     chat.msgs.push({ papel: "pessoa", texto });
     $("conversa-texto").value = "";
     sincronizarRelato(); renderChat();
     await turno();
   }
-  $("conversa-form").addEventListener("submit", event => { event.preventDefault(); return enviarFala($("conversa-texto").value); });
+  function submeterFala() {
+    if (chat.pendente || chat.confirmar || submitted) return;
+    const texto = $("conversa-texto").value.trim();
+    if (!texto) {
+      conversaErroVazio = true;
+      feedback("conversa-status", "Escreva sua resposta acima ou escolha uma das opções prontas.", "error");
+      $("conversa-texto").setAttribute("aria-invalid", "true");
+      $("conversa-texto").focus();
+      return;
+    }
+    return enviarFala(texto);
+  }
+  $("conversa-form").addEventListener("submit", event => { event.preventDefault(); return submeterFala(); });
+  $("conversa-texto").addEventListener("input", clearConversaErro);
   $("conversa-texto").addEventListener("keydown", event => {
-    if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); enviarFala($("conversa-texto").value); }
+    if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); submeterFala(); }
   });
   $("conversa-sugestoes").addEventListener("click", event => {
     const b = event.target.closest("[data-sugestao]");
-    if (b) enviarFala(chat.sugestoes[Number(b.dataset.sugestao)]);
+    if (b) { clearConversaErro(); enviarFala(chat.sugestoes[Number(b.dataset.sugestao)]); }
   });
   $("conversa-log").addEventListener("click", event => {
     const b = event.target.closest("[data-ouvir]");
     if (b) speak(chat.msgs[Number(b.dataset.ouvir)]?.texto || "", true);
   });
-  $("conversa-escrever").onclick = () => modoLivre("Escreva do seu jeito. O que você já contou na conversa está aqui.");
+  $("conversa-escrever").onclick = () => modoLivre("Escreva do seu jeito. O que você já contou na conversa está aqui.", true);
+  $("voltar-conversa").onclick = () => {
+    if (submitted) return;
+    const baseText = falasPessoa().join("\n").trim();
+    const livre = $("relato").value.trim();
+    if (livre && livre !== baseText) {
+      const extra = baseText && livre.startsWith(baseText) ? livre.slice(baseText.length).trim() : livre;
+      if (extra && !$("conversa-texto").value.trim()) $("conversa-texto").value = extra;
+    }
+    chat.ativo = true;
+    $("voltar-conversa").hidden = true;
+    $("relato-livre").hidden = true;
+    $("conversa-bloco").hidden = false;
+    if (!chat.iniciado) { chat.iniciado = true; turno(); }
+    else $("conversa-texto").focus();
+  };
+  updateModeIndicator();
   async function load() {
     $("iniciar-perguntas").disabled = true;
     try {

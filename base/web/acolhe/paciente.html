@@ -20,6 +20,7 @@
         Opções e ajuda
       </button>
     </div>
+    <p id="modo-ativo" class="mode-indicator small" hidden></p>
     <div class="patient-progress">
       <p id="passo-visivel" class="step-caption" aria-hidden="true">Passo 1 de 6 · Antes de começar</p>
       <span id="passo-texto" class="sr-only">Passo 1 de 6</span>
@@ -27,7 +28,7 @@
     </div>
     <!-- A região existe antes do clique para anunciar o alarme imediatamente. -->
     <div id="alarme-live" role="alert" aria-live="assertive" aria-atomic="true"></div>
-    <div id="paciente-erro" class="feedback" role="alert"></div>
+    <div id="paciente-erro" class="feedback" role="alert" tabindex="-1"></div>
     <section id="modos-persistentes" class="panel" hidden aria-labelledby="autor-titulo">
       <h2 id="autor-titulo" tabindex="-1" aria-describedby="passo-texto">Como prefere responder?</h2>
       <div id="modo-opcoes" class="mode-options" role="group" aria-labelledby="autor-titulo">
@@ -40,7 +41,7 @@
       <button id="humano" type="button" class="secondary full" hidden>Pedir atendimento humano</button>
       <button id="fechar-modos" type="button" class="text-button" hidden>Fechar opções</button>
     </section>
-    <div id="passo-autor" hidden><p>Responda sobre a pessoa que precisa de atendimento.</p><button type="button" id="iniciar-perguntas" class="full">Começar as perguntas</button><button type="button" id="voltar-consentimento" class="text-button">Voltar</button></div>
+    <div id="passo-autor" hidden><p>Responda sobre a pessoa que precisa de atendimento.</p><button type="button" id="iniciar-perguntas" class="full">Continuar</button><button type="button" id="voltar-consentimento" class="text-button">Voltar</button></div>
     <section id="passo-consentimento" class="panel patient-step" aria-labelledby="consentimento-titulo">
       <h2 id="consentimento-titulo" tabindex="-1" aria-describedby="passo-texto">Antes de começar</h2>
       <p>Use apenas informações inventadas nesta demonstração.</p>
@@ -55,38 +56,46 @@
     </section>
     <section id="passo-identificacao" class="panel patient-step" hidden aria-labelledby="identificacao-titulo">
       <h2 id="identificacao-titulo" tabindex="-1" aria-describedby="passo-texto">Identificação para o atendimento</h2>
-      <p id="ident-intro">Para a equipe saber quem está sendo atendido e como falar com você. Não pedimos CPF, endereço nem senha.</p>
+      <p id="ident-intro">Use dados inventados nesta demonstração. A equipe precisa saber quem será atendido e como falar com você. Não pedimos CPF, endereço nem senha.</p>
       <form id="ident-form" class="ident-form" novalidate>
-        <label for="ident-nome" id="ident-nome-rotulo">Nome</label>
-        <input id="ident-nome" autocomplete="name" maxlength="120" required>
-        <label for="ident-nascimento">Data de nascimento</label>
-        <input id="ident-nascimento" inputmode="numeric" autocomplete="bday" placeholder="dd/mm/aaaa" maxlength="10" aria-describedby="ident-nascimento-dica" required>
-        <p id="ident-nascimento-dica" class="small muted">Dia, mês e ano. Exemplo: 14/08/1958</p>
-        <fieldset class="ident-opcoes">
-          <legend>Sexo</legend>
-          <label class="check-row"><input type="radio" name="ident-sexo" id="ident-sexo-feminino" value="feminino"><span>Feminino</span></label>
-          <label class="check-row"><input type="radio" name="ident-sexo" id="ident-sexo-masculino" value="masculino"><span>Masculino</span></label>
-          <label class="check-row"><input type="radio" name="ident-sexo" id="ident-sexo-outro" value="outro"><span>Outro</span></label>
-          <label class="check-row"><input type="radio" name="ident-sexo" id="ident-sexo-nao_informado" value="nao_informado"><span>Prefiro não informar</span></label>
-        </fieldset>
-        <fieldset class="ident-opcoes">
-          <legend>Como a equipe fala com você</legend>
-          <p class="small muted">Informe pelo menos um dos dois.</p>
-          <label for="ident-celular">Celular (com DDD)</label>
-          <input id="ident-celular" type="tel" inputmode="tel" autocomplete="tel" placeholder="(62) 99999-9999" maxlength="20">
-          <label for="ident-email">E-mail</label>
-          <input id="ident-email" type="email" autocomplete="email" placeholder="maria@email.com" maxlength="200">
-        </fieldset>
-        <fieldset class="ident-opcoes">
-          <legend>Canal preferido</legend>
-          <label class="check-row"><input type="radio" name="ident-canal" id="ident-canal-whatsapp" value="whatsapp"><span>WhatsApp</span></label>
-          <label class="check-row"><input type="radio" name="ident-canal" id="ident-canal-email" value="email"><span>E-mail</span></label>
-        </fieldset>
         <fieldset class="ident-opcoes">
           <legend>Quem está preenchendo?</legend>
-          <label class="check-row"><input type="radio" name="ident-quem" id="ident-quem-paciente" value="paciente"><span>O próprio paciente</span></label>
-          <label class="check-row"><input type="radio" name="ident-quem" id="ident-quem-familiar" value="familiar"><span>Familiar ou acompanhante</span></label>
-          <label class="check-row"><input type="radio" name="ident-quem" id="ident-quem-acs" value="acs"><span>Agente comunitário de saúde (ACS)</span></label>
+          <label class="check-row"><input type="radio" name="ident-quem" id="ident-quem-paciente" value="paciente" aria-describedby="ident-quem-erro"><span>Eu mesmo(a) (a pessoa atendida)</span></label>
+          <label class="check-row"><input type="radio" name="ident-quem" id="ident-quem-familiar" value="familiar" aria-describedby="ident-quem-erro"><span>Familiar ou acompanhante</span></label>
+          <label class="check-row"><input type="radio" name="ident-quem" id="ident-quem-acs" value="acs" aria-describedby="ident-quem-erro"><span>Agente comunitário de saúde (ACS)</span></label>
+          <p id="ident-quem-erro" class="feedback" data-inline-feedback data-field-error></p>
+        </fieldset>
+        <label for="ident-nome" id="ident-nome-rotulo">Nome</label>
+        <input id="ident-nome" autocomplete="name" maxlength="120" aria-describedby="ident-nome-erro" required>
+        <p id="ident-nome-erro" class="feedback" data-inline-feedback data-field-error></p>
+        <label for="ident-nascimento" id="ident-nascimento-rotulo">Data de nascimento</label>
+        <input id="ident-nascimento" inputmode="numeric" autocomplete="bday" placeholder="dd/mm/aaaa" maxlength="10" aria-describedby="ident-nascimento-dica ident-nascimento-erro" required>
+        <p id="ident-nascimento-dica" class="small muted">Digite os 8 números (ex.: 14081958) — as barras aparecem sozinhas. Também aceita 14/08/1958.</p>
+        <p id="ident-nascimento-erro" class="feedback" data-inline-feedback data-field-error></p>
+        <fieldset class="ident-opcoes">
+          <legend>Sexo</legend>
+          <label class="check-row"><input type="radio" name="ident-sexo" id="ident-sexo-feminino" value="feminino" aria-describedby="ident-sexo-erro"><span>Feminino</span></label>
+          <label class="check-row"><input type="radio" name="ident-sexo" id="ident-sexo-masculino" value="masculino" aria-describedby="ident-sexo-erro"><span>Masculino</span></label>
+          <label class="check-row"><input type="radio" name="ident-sexo" id="ident-sexo-outro" value="outro" aria-describedby="ident-sexo-erro"><span>Outro</span></label>
+          <label class="check-row"><input type="radio" name="ident-sexo" id="ident-sexo-nao_informado" value="nao_informado" aria-describedby="ident-sexo-erro"><span>Prefiro não informar</span></label>
+          <p id="ident-sexo-erro" class="feedback" data-inline-feedback data-field-error></p>
+        </fieldset>
+        <fieldset class="ident-opcoes">
+          <legend id="ident-contato-legenda">Como a equipe fala com você</legend>
+          <p id="ident-contato-dica" class="small muted">Informe celular (com DDD), e-mail ou os dois. No celular, pode digitar só os números.</p>
+          <label for="ident-celular">Celular (com DDD)</label>
+          <input id="ident-celular" type="tel" inputmode="tel" autocomplete="tel" placeholder="(62) 99999-9999" maxlength="20" aria-describedby="ident-contato-dica ident-celular-erro">
+          <p id="ident-celular-erro" class="feedback" data-inline-feedback data-field-error></p>
+          <label for="ident-email">E-mail</label>
+          <input id="ident-email" type="email" autocomplete="email" placeholder="maria@email.com" maxlength="200" aria-describedby="ident-contato-dica ident-email-erro">
+          <p id="ident-email-erro" class="feedback" data-inline-feedback data-field-error></p>
+        </fieldset>
+        <fieldset class="ident-opcoes">
+          <legend id="ident-canal-legenda">Por onde prefere que a equipe fale?</legend>
+          <p id="ident-canal-dica" class="small muted">A equipe usa esse contato para falar sobre o atendimento.</p>
+          <label class="check-row"><input type="radio" name="ident-canal" id="ident-canal-whatsapp" value="whatsapp" aria-describedby="ident-canal-dica ident-canal-erro"><span>WhatsApp</span></label>
+          <label class="check-row"><input type="radio" name="ident-canal" id="ident-canal-email" value="email" aria-describedby="ident-canal-dica ident-canal-erro"><span>E-mail</span></label>
+          <p id="ident-canal-erro" class="feedback" data-inline-feedback data-field-error></p>
         </fieldset>
         <p class="small muted">A equipe da UBS vê estes dados. O assistente (IA) não recebe nome, data de nascimento nem contato.</p>
         <p id="ident-erro" class="feedback" data-inline-feedback role="alert"></p>
@@ -119,13 +128,14 @@
           <button id="ajuda-ouvir" data-tts type="button" class="secondary" hidden>Ouvir explicação</button>
           <button id="ajuda-fechar" type="button" class="text-button">Fechar explicação</button>
         </div>
-        <form id="ajuda-form" class="chat-form"><label for="ajuda-duvida">Ainda com dúvida? Escreva aqui</label><input id="ajuda-duvida" maxlength="300" autocomplete="off"><button id="ajuda-enviar" type="submit" class="secondary">Perguntar</button></form>
+        <form id="ajuda-form" class="chat-form" novalidate><label for="ajuda-duvida">Ainda com dúvida? Escreva aqui</label><input id="ajuda-duvida" maxlength="300" autocomplete="off" aria-describedby="ajuda-duvida-erro"><button id="ajuda-enviar" type="submit" class="secondary">Perguntar</button></form>
+        <p id="ajuda-duvida-erro" class="feedback" data-inline-feedback data-field-error></p>
       </div>
       <button id="voltar-pergunta" type="button" class="text-button">Voltar</button>
     </section>
     <section id="passo-relato" class="panel patient-step" hidden aria-labelledby="relato-titulo">
       <h2 id="relato-titulo" tabindex="-1" aria-describedby="passo-texto">Conte o que aconteceu</h2>
-      <div id="voz-controles" hidden><p class="small">O navegador pode usar um serviço de voz para o ditado. Use só dados inventados.</p><button id="voz-iniciar" type="button">Iniciar ditado</button> <button id="voz-parar" type="button" class="secondary" disabled>Parar ditado</button></div>
+      <div id="voz-controles" class="voice-controls" hidden><p class="small">O navegador pode usar um serviço de voz para o ditado. Use só dados inventados.</p><div class="voice-actions"><button id="voz-iniciar" type="button">Iniciar ditado</button><button id="voz-parar" type="button" class="secondary" disabled>Parar ditado</button></div></div>
       <p id="voz-status" role="status" aria-live="polite"></p>
       <div id="conversa-bloco">
         <p class="small muted">Converse com o assistente da UBS. Ele faz perguntas para a equipe entender o seu caso, mas não decide nada: quem decide é a equipe. Em emergência, ligue 192.</p>
@@ -141,16 +151,18 @@
           </div>
         </div>
         <div id="conversa-sugestoes" class="chat-suggestions" role="group" aria-label="Respostas rápidas sugeridas"></div>
-        <form id="conversa-form" class="chat-form"><label for="conversa-texto" class="sr-only">Sua resposta</label><textarea id="conversa-texto" rows="2" maxlength="600" placeholder="Escreva sua resposta aqui…"></textarea><button type="submit" id="conversa-enviar">Responder</button></form>
-        <p id="conversa-status" class="small" role="status" aria-live="polite"></p>
+        <form id="conversa-form" class="chat-form" novalidate><label for="conversa-texto" id="conversa-texto-rotulo">Sua resposta</label><textarea id="conversa-texto" rows="2" maxlength="600" placeholder="Escreva sua resposta aqui…" aria-describedby="conversa-status"></textarea><button type="submit" id="conversa-enviar">Responder</button></form>
+        <p id="conversa-status" class="feedback small" data-inline-feedback role="status" aria-live="polite"></p>
         <button type="button" id="conversa-escrever" class="text-button">Prefiro escrever tudo de uma vez</button>
       </div>
-      <form id="form-entrada" class="send-section">
-        <div id="relato-livre" hidden><label for="relato">Como você está?</label><p id="relato-dica" class="muted">Escreva do seu jeito, se quiser.</p><textarea id="relato" rows="6" aria-describedby="relato-dica" placeholder="Hoje eu…"></textarea></div>
+      <form id="form-entrada" class="send-section" novalidate>
+        <div id="relato-livre" hidden><label for="relato" id="relato-rotulo">Como você está?</label><p id="relato-dica" class="muted">Escreva do seu jeito, se quiser.</p><textarea id="relato" rows="6" aria-describedby="relato-dica" placeholder="Hoje eu…"></textarea><button type="button" id="voltar-conversa" class="text-button" hidden>Voltar para a conversa com o assistente</button></div>
         <h3 id="envio-titulo" class="send-heading">Quando terminar, envie para a equipe</h3>
         <p class="small muted">Os campos abaixo são opcionais. Se não souber, pode deixar em branco.</p>
-        <label for="pa">Quanto deu a sua pressão? (opcional)</label><input id="pa" type="text" placeholder="Ex.: 120 por 80" maxlength="80">
-        <label for="dias">Faz quantos dias que você foi a uma consulta presencial no posto? (opcional)</label><input id="dias" type="number" min="0" step="1" inputmode="numeric" placeholder="Se não souber, deixe vazio">
+        <label for="pa" id="pa-rotulo">Quanto deu a sua pressão? (opcional)</label><input id="pa" type="text" placeholder="Ex.: 120 por 80" maxlength="80">
+        <label for="dias" id="dias-rotulo">Faz quantos dias que você foi a uma consulta presencial no posto? (opcional)</label><input id="dias" type="number" min="0" step="1" inputmode="numeric" placeholder="Se não souber, deixe vazio" aria-describedby="dias-erro">
+        <p id="dias-erro" class="feedback" data-inline-feedback role="alert"></p>
+        <p id="envio-status" class="feedback small" data-inline-feedback role="status" aria-live="polite"></p>
         <button id="enviar-entrada" class="full" type="submit">Enviar para a equipe</button><button id="voltar-relato" class="text-button" type="button">Rever respostas</button>
       </form>
     </section>

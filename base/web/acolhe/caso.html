@@ -26,17 +26,28 @@
       </section>
       <div class="review-grid">
         <div class="review-decision">
-          <section class="panel"><h2>Decisão sugerida</h2><div id="decisao-conteudo"></div><h3>Comparar fontes</h3><div id="comparacao" class="comparison"></div><div id="tarefas-acs"></div></section>
-          <section class="panel" aria-labelledby="reclassificar-titulo"><h2 id="reclassificar-titulo">Reclassificar prioridade</h2><p>A redução de prioridade exige enfermeiro(a) ou médico(a) e justificativa com pelo menos 10 caracteres.</p><p id="reclassificar-perfil" class="muted"></p><form id="form-reclassificar"><label for="justificativa">Justificativa <span id="justificativa-exigencia">(obrigatória ao baixar)</span></label><textarea id="justificativa" rows="3" aria-describedby="reclassificar-ajuda"></textarea><p id="reclassificar-ajuda" class="small muted">Selecione a nova prioridade e confira o sentido da mudança antes de confirmar.</p><div id="prioridade-botoes" class="priority-actions"></div><p id="mudanca-prevista" class="feedback" aria-live="polite"></p><button type="submit" id="confirmar-prioridade" disabled>Confirmar reclassificação</button><p id="reclassificar-mensagem" class="feedback" role="status" aria-live="polite"></p></form></section>
+          <section class="panel" aria-labelledby="decisao-titulo"><h2 id="decisao-titulo">Decisão sugerida</h2><div id="decisao-conteudo"></div><h3>Comparar fontes</h3><div id="comparacao" class="comparison"></div><div id="tarefas-acs"></div></section>
+          <section id="pec-painel" class="panel pec-panel" aria-labelledby="pec-titulo" hidden>
+            <h2 id="pec-titulo">Registro manual no e-SUS PEC</h2>
+            <p class="small muted">Gera o texto SOAP deste caso para colar no prontuário. O AcolheAPS não grava no PEC: o registro é manual. O código CIAP-2 (K86) aparece apenas como sugestão sujeita à confirmação clínica.</p>
+            <div class="fact-actions"><button type="button" id="caso-copiar-pec" class="secondary">Copiar para o PEC</button></div>
+            <p id="pec-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p>
+            <div id="pec-copia-manual" hidden>
+              <label for="pec-texto">Texto SOAP para cópia manual</label>
+              <p class="small muted">Selecione o texto abaixo e copie (Ctrl+C no computador ou toque e segure no celular) para colar no PEC.</p>
+              <textarea id="pec-texto" rows="12" readonly></textarea>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="reclassificar-titulo"><h2 id="reclassificar-titulo">Reclassificar prioridade</h2><p>A redução de prioridade exige enfermeiro(a) ou médico(a) e justificativa com pelo menos 10 caracteres.</p><p id="reclassificar-perfil" class="muted"></p><form id="form-reclassificar"><label for="justificativa">Justificativa <span id="justificativa-exigencia">(obrigatória ao baixar)</span></label><textarea id="justificativa" rows="3" aria-describedby="reclassificar-ajuda"></textarea><p id="reclassificar-ajuda" class="small muted">Selecione a nova prioridade e confira o sentido da mudança antes de confirmar.</p><div id="prioridade-botoes" class="priority-actions" role="group" aria-label="Escolher nova prioridade"></div><p id="mudanca-prevista" class="feedback" role="status" aria-live="polite"></p><button type="submit" id="confirmar-prioridade" disabled>Confirmar reclassificação</button><p id="reclassificar-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p></form></section>
           <details class="panel"><summary>Lacunas a confirmar <span id="lacunas-total"></span></summary><div id="caso-lacunas"></div></details>
         </div>
         <div class="review-source">
-          <section class="panel"><h2>Relato mascarado</h2><p class="small muted">Selecione a evidência de um campo para localizar o trecho no relato.</p><div id="relato-mascarado" class="source-text" tabindex="0" aria-label="Relato com evidências grifadas"></div><div id="pii-chips" class="chips" aria-label="Dados pessoais mascarados"></div><div id="conversa-caso"></div><div id="formulario-original"></div></section>
-          <section class="panel"><div class="section-heading"><h2>Campos extraídos</h2><span id="extracao-origem" class="small muted"></span></div><div id="campos-extraidos" class="field-list"></div></section>
+          <section class="panel" aria-labelledby="relato-titulo"><h2 id="relato-titulo">Relato mascarado</h2><p class="small muted">Selecione a evidência de um campo para localizar o trecho no relato.</p><div id="relato-mascarado" class="source-text" tabindex="0" aria-label="Relato com evidências grifadas"></div><div id="pii-chips" class="chips" aria-label="Dados pessoais mascarados"></div><div id="conversa-caso"></div><div id="formulario-original"></div></section>
+          <section class="panel" aria-labelledby="campos-titulo"><div class="section-heading"><h2 id="campos-titulo">Campos extraídos</h2><span id="extracao-origem" class="small muted"></span></div><div id="campos-extraidos" class="field-list"></div></section>
         </div>
       </div>
-      <section class="panel"><h2>Fatos confirmados</h2><p class="small muted">Histórico de confirmações e correções factuais; não é validação clínica nem classificação de risco.</p><div id="caso-fatos"></div></section>
-      <section class="panel"><h2>Histórico do caso</h2><div id="historico"></div></section>
+      <section class="panel" aria-labelledby="fatos-titulo"><h2 id="fatos-titulo">Fatos confirmados</h2><p class="small muted">Histórico de confirmações e correções factuais; não é validação clínica nem classificação de risco.</p><div id="caso-fatos"></div></section>
+      <section class="panel" aria-labelledby="historico-titulo"><h2 id="historico-titulo">Histórico do caso</h2><div id="historico"></div></section>
     </div>
   </main>
 </body>
