@@ -80,9 +80,12 @@ O script sobe o NER e o ASR, espera os dois responderem e depois sobe o app. Abr
 
 | Variável | Uso | Valor hoje |
 |---|---|---|
-| `LLM_PROVIDER` | `gemini`, `ollama`, `anthropic`, `replay` (só cache gravado) ou `mock` | — |
-| `LLM_MODEL` | Modelo do LLM | — |
+| `LLM_PROVIDER` | `gemini`, `maritaca`, `ollama`, `anthropic`, `replay` (só cache gravado) ou `mock` | — |
+| `LLM_MODEL` | Modelo de Gemini, Ollama ou Anthropic | — |
 | `GEMINI_API_KEY` | Chave do Gemini | — |
+| `MARITACA_API_KEY` | Chave da Maritaca | — |
+| `MARITACA_MODEL` | Modelo Sabiá | Padrão `S5-br-sp` |
+| `MARITACA_BASE_URL` | URL base para `/chat/completions` | Padrão `https://chat.maritaca.ai/api` |
 | `LLM_RECORD` | Grava respostas em `data/cache` | `0` |
 | `LLM_RECORD_ORIENTACOES` | Grava também as orientações da teleconsulta | `0` |
 | `PII_NER_URL` | Endereço do NER local | — |
@@ -91,6 +94,8 @@ O script sobe o NER e o ASR, espera os dois responderem e depois sobe o app. Abr
 | `ASR_URL` | Endereço do ASR | Padrão `http://127.0.0.1:8767` |
 
 Nos testes, `tests/conftest.py` força `PII_EXIGIR_NER=0`. Os testes que precisam da exigência ligam a variável um por um.
+
+Para usar a Maritaca, Pedro configura `MARITACA_API_KEY` e `LLM_PROVIDER=maritaca` em `base/.env` antes da próxima inicialização do app. Em `base`, `& ".venv/Scripts/python.exe" -B tools/smoke_maritaca.py` verifica a API com uma chamada sintética e mostra o modelo e a latência. O `S5-br-sp` mantém a capacidade do S5 e processa no Brasil, segundo a [documentação da Maritaca](https://docs.maritaca.ai/pt/modelos).
 
 ---
 
@@ -265,7 +270,7 @@ Prioridades, da maior para a menor:
 ## 6. IA e privacidade
 
 **Extração do relato (`app/extract.py` + `configs/acolhe_has.yaml`)**
-- O LLM (Gemini via `app/llm.py`; há também Ollama e Anthropic) devolve JSON com esquema fixo: cada campo traz valor, status e **evidência literal**.
+- O LLM (Gemini, Maritaca, Ollama ou Anthropic via `app/llm.py`) devolve JSON com esquema fixo: cada campo traz valor, status e **evidência literal**.
 - O verificador exige que a evidência apareça no texto, com similaridade mínima de 88/100. Afirmação sem evidência vira dúvida (`sem_evidencia`) e nunca "presente".
 - `status="ausente"` nunca vira negado nem presente.
 
@@ -426,7 +431,7 @@ IA MED/
 │  │  ├─ orientacoes.py   rascunho pós-teleconsulta, verificador, aprovação, envio
 │  │  ├─ conversa.py      conversa guiada, "Não entendi", dúvidas sobre a orientação (filtros fora da IA)
 │  │  ├─ pii.py           mascaramento (regex + NER local)
-│  │  ├─ llm.py           provedores (gemini/ollama/anthropic/replay/mock) e cache
+│  │  ├─ llm.py           provedores (gemini/maritaca/ollama/anthropic/replay/mock) e cache
 │  │  ├─ sessao.py        login de demonstração por perfil
 │  │  ├─ audit.py         auditoria com cadeia de hash
 │  │  ├─ config.py, extract_regex.py

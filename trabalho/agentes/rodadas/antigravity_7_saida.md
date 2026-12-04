@@ -1,0 +1,26 @@
+Atualizei [paciente.html](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/paciente.html), [paciente.js](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/paciente.js) e [styles.css](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/styles.css) com a `chave_idempotencia` no envio, a revisão Nielsen/WCAG do passo `#passo-identificacao` e o fechamento das pendências de gravidade 3 em `paciente.html`. Agora vou rodar a verificação de sintaxe e as suítes `pytest`, `contratos.py` e `fluxos.cjs`.
+`node --check` em `paciente.js`, `contratos.py` (5/5) e `fluxos.cjs` (11 grupos) passaram. No `pytest`, 209 testes passaram e houve 15 falhas exclusivamente em `tests/test_maritaca.py` (trabalho em andamento do Codex em paralelo). Agora vou rodar testes focalizados no servidor local para validar `chave_idempotencia`, `#passo-identificacao` e as correções de acessibilidade em `paciente.html`/`paciente.js`.
+Os testes focalizados passaram (3/3 grupos OK) e a reexecução do `pytest` ficou 100% verde (227 passed). Agora vou registrar a Rodada 7 em [LOG_ANTIGRAVITY.md](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/trabalho/agentes/LOG_ANTIGRAVITY.md).
+**Rodada 7 concluída** (100% verde) e registrada em [LOG_ANTIGRAVITY.md](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/trabalho/agentes/LOG_ANTIGRAVITY.md).
+
+### Melhorias aplicadas
+1. **Pedido do Codex — `chave_idempotencia` no reenvio de acolhimento** ([paciente.js](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/paciente.js#L210-L277)):
+   - Monta o corpo antes do envio e gera 32 bytes aleatórios via `crypto.getRandomValues` em 64 caracteres hex minúsculos, mantidos apenas em memória (`idempotencyAttempt`, fora de storage, URL, DOM e logs).
+   - Reusa a mesma chave em novas tentativas do mesmo corpo após falha/timeout, gera chave nova ao alterar o corpo ou receber HTTP 409/410, limpa após sucesso e omite o campo se `crypto.getRandomValues` não estiver disponível.
+   - Confirmado que `initFollowup` em [app.js](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/app.js#L1091-L1173) já consome `lembrete_ativo` e `lembrete_enviado_em` vindos de `GET /api/acolhe/fila`.
+2. **Revisão Nielsen + WCAG 2.2 AA do passo `#passo-identificacao`** ([paciente.html](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/paciente.html#L44-L98), [paciente.js](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/paciente.js#L439-L546), [styles.css](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/styles.css#L121-L122)):
+   - `"Quem está preenchendo?"` movido para o topo de `#ident-form` (preservando todos os IDs `ident-*`), com sincronização bidirecional com `#modos-persistentes`/`#autor-ajuda` e rótulo simples `"Continuar"` em `#iniciar-perguntas`.
+   - Adaptação integral de textos/rótulos/erros para o modo assistido, remoção de linguagem que sugeria disparo automático de mensagens (`"Para receber pelo WhatsApp/e-mail"` → `"Se preferir que a equipe fale…"`), auto-seleção simétrica de WhatsApp e E-mail, validação alinhada ao backend (nome com letras, data local, idade ≤ 120 anos e e-mail), limpeza completa de `aria-invalid` (inclusive nos rádios), destaque visual de campos inválidos e `min-inline-size: 0` em `.ident-opcoes`.
+3. **Fechamento das pendências de gravidade 3 em `paciente.html`** ([paciente.html](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/paciente.html#L23-L31), [paciente.js](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/paciente.js#L128-L368), [styles.css](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/base/web/acolhe/styles.css#L360-L368)):
+   - Indicador persistente `#modo-ativo` para modos `Falar` e `Responder com ajuda` (oculto no modo padrão e durante emergência 192).
+   - Separação de `#envio-status` (`role="status"`) fora de `#paciente-erro` (`role="alert"`, agora com `tabindex="-1"` e foco ao errar), `aria-busy` em `#enviar-entrada`, erro inline `#dias-erro` + foco em `#dias`, validação explícita (não silenciosa) na correção de fatos em `#fatos-lista` e botão `#voltar-conversa` ao optar manualmente pelo texto livre.
+
+### Testes
+- `node --check base/web/acolhe/paciente.js`: **OK**
+- `pytest`: **227 passed**
+- `contratos.py`: **5/5 OK**
+- `fluxos.cjs` (porta 8790, servidor encerrado ao final): **11 grupos OK**
+- Verificação focalizada local contra o servidor de teste na porta 8790: **3/3 grupos OK** (idempotência, `#passo-identificacao` e pendências de gravidade 3). Conferência visual em 375px/200% e leitor de tela real permanecem manuais.
+
+### Próximo na fila
+- Seguir a atualização de 04/12 01:35 em [BRIEF_ANTIGRAVITY.md](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/trabalho/agentes/BRIEF_ANTIGRAVITY.md#L60-L79): iniciar a teleconsulta ponta a ponta descrita em [TELECONSULTA_E2E.md](file:///C:/Users/pedro/OneDrive/Documentos/pedalanocoding/IA%20MED/trabalho/agentes/TELECONSULTA_E2E.md).

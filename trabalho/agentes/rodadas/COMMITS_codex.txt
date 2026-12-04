@@ -1,0 +1,57 @@
+warning: in the working copy of 'base/app/pec.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_exportacao_pec.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_identificacao.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_multi_ubs.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_entrada_idempotente.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_maritaca.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tools/smoke_maritaca.py', LF will be replaced by CRLF the next time Git touches it
+8453585 Codex · rodada 11: melhorias
+ base/app/audit.py                      |  10 +--
+ base/app/conversa.py                   |   8 +-
+ base/app/identificacao.py              |  21 ++++-
+ base/app/llm.py                        | 100 ++++++++++++++++++++-
+ base/app/main.py                       | 123 ++++++++++++++++++++------
+ base/app/pec.py                        |   9 ++
+ base/tests/test_entrada_idempotente.py | 105 ++++++++++++++++++++++
+ base/tests/test_exportacao_pec.py      |  18 ++++
+ base/tests/test_identificacao.py       |  81 ++++++++++++++++-
+ base/tests/test_maritaca.py            | 155 +++++++++++++++++++++++++++++++++
+ base/tests/test_multi_ubs.py           |  21 +++++
+ base/tests/test_robustez.py            |  10 +++
+ base/tests/test_transcricao.py         |  28 ++++++
+ base/tools/smoke_maritaca.py           |  31 +++++++
+ 14 files changed, 676 insertions(+), 44 deletions(-)
+warning: in the working copy of 'base/app/videochamada.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/eval/conversa_personas_dev.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/eval/uso_maritaca.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_eval_conversa.py', LF will be replaced by CRLF the next time Git touches it
+b5d3103 Codex · rodada 12: melhorias
+ base/app/main.py                     |   6 +
+ base/app/videochamada.py             | 359 +++++++++++++++++++++++++++++++++++
+ base/eval/conversa_personas_dev.json |  45 +++++
+ base/eval/run_conversa.py            | 119 ++++++++----
+ base/eval/uso_maritaca.py            |  83 ++++++++
+ base/tests/test_eval_conversa.py     |  69 +++++++
+ 6 files changed, 645 insertions(+), 36 deletions(-)
+warning: in the working copy of 'base/app/config.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_eval_conversa.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/app/linhas.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/fixtures/linha_exemplo/acolhe_exemplo.yaml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/fixtures/linha_exemplo/regras.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/fixtures/linha_exemplo/triagem_exemplo.yaml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_linhas.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tests/test_videochamada.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'base/tools/carga.py', LF will be replaced by CRLF the next time Git touches it
+2528681 Codex · rodada 14: melhorias
+ base/app/config.py                                 |   7 +-
+ base/app/linhas.py                                 |  40 +++
+ base/app/main.py                                   |  92 +++--
+ base/eval/run_conversa.py                          |  57 +--
+ .../fixtures/linha_exemplo/acolhe_exemplo.yaml     |  10 +
+ base/tests/fixtures/linha_exemplo/regras.py        |  31 ++
+ .../fixtures/linha_exemplo/triagem_exemplo.yaml    |  12 +
+ base/tests/test_eval_conversa.py                   |  91 +++++
+ base/tests/test_linhas.py                          |  82 +++++
+ base/tests/test_videochamada.py                    | 396 +++++++++++++++++++++
+ base/tools/carga.py                                | 195 ++++++++++
+ 11 files changed, 953 insertions(+), 60 deletions(-)
