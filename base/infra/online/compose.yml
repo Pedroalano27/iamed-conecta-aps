@@ -34,6 +34,7 @@ services:
       TZ: America/Sao_Paulo
       ACOLHE_DB: /state/acolhe.db
       ACOLHE_AUDIT: /state/audit.jsonl
+      ACOLHE_USO_IA: /state/uso_ia.jsonl
       ACOLHE_VERSAO: ${ACOLHE_VERSAO:-ensaio}
       ACOLHE_DEMO_PIN: ${ACOLHE_DEMO_PIN:?Defina um PIN de demonstração próprio}
       ACOLHE_PUBLIC_URL: ${ACOLHE_PUBLIC_URL:-https://localhost:9443}

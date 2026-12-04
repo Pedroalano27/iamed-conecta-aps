@@ -1,6 +1,6 @@
 # AcolheAPS online · checklist F10
 
-Rodada 1, 04/12/2026. A VM de destino aguarda escolha. O [guia da pilha](../../base/infra/online/README.md) cobre ensaio local, VM Linux, monitoramento, backup, restauração, atualização e reversão.
+Atualizado na rodada 2, em 04/12/2026. A VM de destino aguarda escolha. O [guia da pilha](../../base/infra/online/README.md) cobre ensaio local, VM Linux, monitoramento, backup, restauração, atualização e reversão.
 
 O Compose CLI resolveu as configurações de ensaio e VM. O Caddy 2.11.9 adaptou o Caddyfile nos dois modos. O sandbox devolveu `permission denied` ao acessar o Docker Engine do Desktop. Nenhum contêiner desta pilha subiu. O ensaio isolado na máquina usou Caddy nativo e o servidor de testes com IA simulada.
 
@@ -12,12 +12,12 @@ O Compose CLI resolveu as configurações de ensaio e VM. O Caddy 2.11.9 adaptou
 | Proxy e cota por IP | Configuração conferida | Uvicorn confia apenas em `172.30.94.2`, IP do Caddy. A regra de cota usa `request.client.host`. No ensaio, comparar o limite entre dois clientes e conferir que um cabeçalho encaminhado fornecido pelo cliente não muda a cota. |
 | ASR em CPU | Modelos medidos isoladamente | `small` levou 20,70 s e `base` levou 7,28 s em CPU no notebook. Mantido `small` por padrão com volume de modelos. O tempo de “encerrar → pronto” inclui a teleconsulta, o transporte e o processamento do app e segue pendente no Docker. Se ultrapassar cerca de 60 s, ensaiar `base` e conferir a qualidade. |
 | NER obrigatório | Configuração e serviço local conferidos | `PII_EXIGIR_NER=1` e bind somente leitura do modelo. O NER já ligado em 8766 identificou `NOME` e `ENDERECO` numa frase inventada. Isso mede o serviço existente. Ainda falta validar o NER do Compose e simular sua indisponibilidade na pilha. |
-| Persistência | Configuração conferida | SQLite e auditoria compartilham o volume `estado`. Conferir caso, link e auditoria após `restart` e depois de restaurar em volume novo. |
+| Persistência | Ensaio local parcial | SQLite, auditoria e medição de uso da IA compartilham o volume `estado`. Em processos nativos com estado temporário, o reinício em `replay` preservou caso, link e auditoria. O arquivo de backup restaurou SQLite, cadeia da auditoria e medição sintética. Falta repetir com os volumes do Compose. |
 | Instância única | Configuração conferida | Um worker Uvicorn. A sinalização e o áudio temporário ficam em memória. |
 | Cache do service worker | Código conferido | O `sw.js` só trata Push e clique na notificação. A API entrega os estáticos com `Cache-Control: no-cache`. Falta validar atualização do JS num navegador com cache prévio após trocar a tag. |
 | Fuso horário | Configuração conferida | `TZ=America/Sao_Paulo` no app. Conferir a apresentação de data e hora no painel e no lembrete. |
 | Exposição | Ensaio local parcial | O Caddy nativo devolveu `noindex, nofollow` e 404 na rota de teste do Jitsi. O Compose desativa o log de acesso do Uvicorn, recusa o PIN padrão e mantém NER e ASR sem portas públicas. A F4 recebeu o pedido de aviso na entrada principal (F10-01). |
-| Custo | Preço de referência conferido | Ensaio F10 em `replay`, sem chamadas à Maritaca. Pedro define o limite da chave e registra o gasto da demo após escolher o alvo. |
+| Custo | Preço de referência e caminho de persistência conferidos | O Compose grava a medição em `/state/uso_ia.jsonl`, no volume gravável que sustenta o teto mensal. Ensaio F10 em `replay`, sem chamadas à Maritaca. Pedro define o limite da chave e registra o gasto da demo após escolher o alvo. |
 | Jitsi | Configuração conferida | O Compose online usa a chamada WebRTC do próprio AcolheAPS. Jitsi segue como alternativa local. |
 
 ## Custo do servidor
@@ -36,5 +36,6 @@ Benchmark ASR de 04/12 executado diretamente no Windows, Intel Core i7-12650HX, 
 
 ## Operação e aceite
 
-- As instruções de monitoramento e manutenção estão no guia. Backup e restauração no Docker, troca e reversão de tags e verificação HTTPS no celular aguardam um Docker Engine acessível.
+- A sonda de monitoramento passou com o servidor de teste da API, o NER local e o ASR `small` em CPU, rodado numa porta da F10. Com endereços de teste indisponíveis para NER e ASR, reportou as duas falhas e retornou código 1. A API em `replay` também informou a versão ativa e a integridade do banco e da auditoria em `/api/saude/detalhe`.
+- O ensaio de arquivos usou `tar` nativo do Windows. A validação rejeitou um gzip truncado e a restauração preservou uma amostra sintética dos três arquivos de estado. O Compose resolveu as imagens de app, NER e ASR para duas tags. A troca de imagens, a restauração em volume Docker e a verificação HTTPS no celular seguem pendentes.
 - Para concluir o aceite, escolher o alvo, publicar a URL HTTPS fixa, executar a jornada e a chamada em 4G, reiniciar sem perder dados e obter três rodadas consecutivas da F11 contra a URL.

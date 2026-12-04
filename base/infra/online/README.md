@@ -25,6 +25,7 @@ docker compose -p acolhe-online --env-file .env.example up -d --build --wait --w
 ```powershell
 docker compose -p acolhe-online --env-file .env.example cp caddy:/data/caddy/pki/authorities/local/root.crt ./acolhe-online-ca.crt
 curl.exe --cacert ./acolhe-online-ca.crt -fsSi https://localhost:9443/api/saude
+Get-Content -LiteralPath ./monitorar.py -Encoding UTF8 -Raw | docker compose -p acolhe-online --env-file .env.example exec -T app python -
 ```
 
 Espere `{"ok":true}` e `X-Robots-Tag: noindex, nofollow`. O endereço de loopback do TURN serve para ensaio local de configuração. Para medir mídia por relay use dois dispositivos, em Wi-Fi e 4G, com o servidor acessível por um IPv4 público.
@@ -54,58 +55,39 @@ Abra o domínio a partir do celular, confirme que é um contexto seguro e verifi
 
 ## Monitoramento
 
-A verificação abaixo roda a partir do contêiner do app e usa uma frase inventada para checar o NER. No Compose, o NER usa uma sonda TCP porque o serviço atual só implementa `POST /entidades`. Configure o monitor HTTPS externo para `GET /api/saude`.
+A sonda roda a partir do contêiner do app e confere a API, se o NER encontra nome e endereço numa frase inventada e se o ASR está pronto em CPU. Exibe `OK` ou `FALHA` por serviço e retorna código 1 se alguma checagem falhar.
 
 ```sh
-dc exec -T app python - <<'PY'
-import json
-from urllib.request import Request, urlopen
-
-ner = Request(
-    "http://127.0.0.1:8766/entidades",
-    data=json.dumps({"texto": "Meu nome é Maria da Silva e moro na Rua das Flores."}).encode(),
-    headers={"Content-Type": "application/json"},
-)
-checks = [
-    ("API", "http://127.0.0.1:8080/api/saude", lambda r: r.get("ok") is True),
-    ("NER", ner, lambda r: any(e.get("tipo") == "NOME" for e in r.get("entidades", []))),
-    ("ASR", "http://127.0.0.1:8767/saude", lambda r: r.get("ok") is True and r.get("dispositivo") == "cpu"),
-]
-failed = False
-for name, request, check in checks:
-    try:
-        with urlopen(request, timeout=10) as response:
-            ok = check(json.load(response))
-    except (OSError, ValueError):
-        ok = False
-    print(name, "OK" if ok else "FALHA")
-    failed |= not ok
-raise SystemExit(int(failed))
-PY
+dc exec -T app python - < monitorar.py
 ```
+
+Use `GET /api/saude` como monitor HTTPS externo. Com a sessão da equipe, `GET /api/saude/detalhe` também informa o estado do SQLite, da cadeia de auditoria, do NER e do ASR, o último erro de IA e a tag em `versao`. Consulte a rota depois da atualização ou reversão para confirmar a tag em execução.
 
 ## Backup e restauração
 
-Faça o backup em uma janela sem atendimentos. Pare o app e os dois serviços que compartilham sua rede. O arquivo compactado contém todo o volume de estado, inclusive SQLite, os eventuais arquivos auxiliares do SQLite e a auditoria. Restrinja o acesso ao backup.
+Faça o backup em uma janela sem atendimentos. O arquivo compactado contém o volume de estado, inclusive SQLite, seus arquivos auxiliares, a auditoria e a medição de uso de IA quando houver registros. Restrinja o acesso ao backup.
 
 ```sh
 umask 077
 backup="estado-$(date +%Y%m%d-%H%M%S).tar.gz"
-dc stop ner asr app
-if dc run --rm -T --no-deps --entrypoint tar app -C /state -czf - . > "$backup"; then
-  tar -tzf "$backup"
+if dc stop ner asr app &&
+   dc run --rm -T --no-deps --entrypoint tar app -C /state -czf - . > "$backup.parcial" &&
+   gzip -t "$backup.parcial" &&
+   tar -tzf "$backup.parcial" ./acolhe.db >/dev/null &&
+   mv -- "$backup.parcial" "$backup"; then
+  printf 'Backup salvo em %s\n' "$backup"
 else
-  echo 'Falha ao criar backup'
+  printf 'Falha no backup. Não use arquivos .parcial.\n' >&2
 fi
-dc up -d --wait --wait-timeout 900
+dc up -d --no-build --pull never --wait --wait-timeout 900
 ```
 
-Restaure em um volume com nome novo para preservar o anterior. Use somente um backup produzido pela própria pilha. Confirme que a listagem contém `acolhe.db` e, depois de gerar eventos, `audit.jsonl`.
+Restaure em um volume com nome novo para preservar o anterior. Use somente um backup validado, produzido pela própria pilha. Depois de gerar eventos, a listagem deve incluir `audit.jsonl`.
 
 ```sh
-tar -tzf "$backup"
 volume_novo="acolhe-online-recuperacao-$(date +%Y%m%d-%H%M%S)"
-ACOLHE_STATE_VOLUME="$volume_novo" dc run --rm -T --no-deps --entrypoint tar app -C /state -xzf - < "$backup"
+gzip -t "$backup" && tar -tzf "$backup" ./acolhe.db &&
+  ACOLHE_STATE_VOLUME="$volume_novo" dc run --rm -T --no-deps --entrypoint tar app -C /state -xzf - < "$backup"
 ```
 
 Após a extração bem-sucedida, coloque o nome do volume em `ACOLHE_STATE_VOLUME` no arquivo de configuração e recrie os serviços com `dc up -d --force-recreate --no-build --wait --wait-timeout 900`. Verifique um caso, um link e a cadeia de auditoria. Para voltar ao volume anterior, volte a configuração do volume e recrie os serviços. As salas abertas e o áudio em memória precisam ser encerrados antes da manutenção.
