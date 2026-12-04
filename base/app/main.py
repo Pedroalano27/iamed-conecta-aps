@@ -15,7 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, TypeAdapter, ValidationError, field_validator
 
-from . import audit, email_retorno, fhir, fora_da_linha, painel, pec, saude as diagnostico, sessao
+from . import audit, diagnostico_territorio, email_retorno, fhir, fora_da_linha, painel, pec, saude as diagnostico, sessao
 from . import identificacao as _ident
 from .identificacao import Identificacao
 from .config import ROOT, env, load_task
@@ -33,7 +33,13 @@ _EMAILS_EM_ENVIO: set[tuple[str, str, int]] = set()
 
 
 def _colecoes():
-    return {"fila": FILA, "episodios": EPISODIOS, "rascunhos": RASC.db, "sessoes": sessao.SESSOES}
+    return {
+        "fila": FILA,
+        "episodios": EPISODIOS,
+        "rascunhos": RASC.db,
+        "sessoes": sessao.SESSOES,
+        "diagnosticos_territorio": DIAGNOSTICOS.db,
+    }
 
 
 def _restaurar_estado(registros):
@@ -1283,6 +1289,36 @@ def api_auditoria(s: dict = Depends(sessao.clinico)):
     return {"integro": audit.verificar_integridade(), "registros": registros[-30:]}
 
 
+DIAGNOSTICOS = diagnostico_territorio.DiagnosticosTerritorio(lambda ev, u, d: audit.registrar(ev, u, d))
+
+
+class AcaoDiagnosticoIn(BaseModel):
+    id: str | None = None
+    eixo: str
+    titulo: str = Field("", max_length=200)
+    descricao: str = Field("", max_length=1000)
+    indicador_origem: str = Field("", max_length=160)
+    evidencia_indicador: str = Field("", max_length=400)
+    publico_alvo: str = Field("", max_length=300)
+
+
+class DiagnosticoSalvarIn(BaseModel):
+    diagnostico_situacional: str = Field("", max_length=4000)
+    destaques_chave: list[str] = Field(default_factory=list, max_length=12)
+    acoes_sugeridas: list[AcaoDiagnosticoIn] = Field(default_factory=list, max_length=16)
+    limitacoes: str = Field("", max_length=1500)
+
+
+class DiagnosticoAprovarIn(DiagnosticoSalvarIn):
+    declaracao: bool = False
+
+
+def _agregados_territorio_ubs(ubs: str) -> dict:
+    _verificar_silencio()
+    casos = _copiar_fila(ubs)
+    return diagnostico_territorio.montar_agregados(ubs, casos, _registros_da_ubs(ubs, casos))
+
+
 @app.get("/api/painel")
 def painel_ubs(s: dict = Depends(sessao.clinico)):
     _verificar_silencio()
@@ -1291,6 +1327,113 @@ def painel_ubs(s: dict = Depends(sessao.clinico)):
     indicadores = painel.indicadores(casos, _registros_da_ubs(ubs, casos))
     indicadores["custo_ia"] = painel.custos_ia()
     return indicadores
+
+
+@app.get("/api/painel/diagnostico")
+def painel_diagnostico_obter(s: dict = Depends(sessao.clinico)):
+    ubs = s.get("ubs", sessao.UBS_PADRAO)
+    agregados = _agregados_territorio_ubs(ubs)
+    graficos = diagnostico_territorio.dados_graficos(agregados)
+    teto_atingido, custo_ia = diagnostico_territorio.teto_ia_atingido()
+    if teto_atingido:
+        return {
+            "ubs": ubs,
+            "agregados": agregados,
+            "graficos": graficos,
+            "indicadores_rotulos": diagnostico_territorio.INDICADORES_ROTULOS,
+            "eixos_rotulos": diagnostico_territorio.ROTULOS_EIXO,
+            "custo_ia": custo_ia,
+            "ia_disponivel": False,
+            "modo_somente_numeros": True,
+            "motivo_ia_indisponivel": "Teto mensal de IA atingido. O painel exibe apenas os números e gráficos.",
+            "rascunho": None,
+            "publicado": None,
+        }
+    with _TRAVA_ESTADO:
+        estado = DIAGNOSTICOS.obter(ubs)
+    return {
+        "ubs": ubs,
+        "agregados": agregados,
+        "graficos": graficos,
+        "indicadores_rotulos": diagnostico_territorio.INDICADORES_ROTULOS,
+        "eixos_rotulos": diagnostico_territorio.ROTULOS_EIXO,
+        "custo_ia": custo_ia,
+        "ia_disponivel": True,
+        "modo_somente_numeros": False,
+        "motivo_ia_indisponivel": None,
+        "rascunho": estado["rascunho"],
+        "publicado": estado["publicado"],
+    }
+
+
+@app.post("/api/painel/diagnostico/gerar")
+def painel_diagnostico_gerar(s: dict = Depends(sessao.clinico)):
+    ubs = s.get("ubs", sessao.UBS_PADRAO)
+    agregados = _agregados_territorio_ubs(ubs)
+    try:
+        rascunho = DIAGNOSTICOS.preparar(agregados)
+    except LLMIndisponivel as erro:
+        diagnostico.registrar_falha_ia(erro)
+        raise HTTPException(
+            503,
+            f"IA indisponível ({erro}). O painel continua exibindo os números e gráficos do território.",
+        ) from erro
+    return _registrar_diagnostico_gerado(ubs, rascunho, s)
+
+
+@_gravavel
+def _registrar_diagnostico_gerado(ubs: str, rascunho: dict, s: dict):
+    return DIAGNOSTICOS.registrar_rascunho(ubs, rascunho, s["usuario"])
+
+
+@app.post("/api/painel/diagnostico/salvar")
+@_gravavel
+def painel_diagnostico_salvar(body: DiagnosticoSalvarIn, s: dict = Depends(sessao.clinico)):
+    ubs = s.get("ubs", sessao.UBS_PADRAO)
+    agregados = _agregados_territorio_ubs(ubs)
+    return DIAGNOSTICOS.salvar(
+        ubs,
+        agregados,
+        body.diagnostico_situacional,
+        body.destaques_chave,
+        [a.model_dump() for a in body.acoes_sugeridas],
+        body.limitacoes,
+        s["usuario"],
+    )
+
+
+@app.post("/api/painel/diagnostico/aprovar")
+@_gravavel
+def painel_diagnostico_aprovar(body: DiagnosticoAprovarIn, s: dict = Depends(sessao.clinico)):
+    ubs = s.get("ubs", sessao.UBS_PADRAO)
+    agregados = _agregados_territorio_ubs(ubs)
+    try:
+        return DIAGNOSTICOS.aprovar(
+            ubs,
+            agregados,
+            body.diagnostico_situacional,
+            body.destaques_chave,
+            [a.model_dump() for a in body.acoes_sugeridas],
+            body.limitacoes,
+            body.declaracao,
+            s["usuario"],
+            s["perfil"],
+        )
+    except ValueError as erro:
+        raise HTTPException(400, str(erro)) from erro
+
+
+@app.post("/api/painel/diagnostico/publicar")
+@_gravavel
+def painel_diagnostico_publicar(s: dict = Depends(sessao.clinico)):
+    ubs = s.get("ubs", sessao.UBS_PADRAO)
+    agregados = _agregados_territorio_ubs(ubs)
+    try:
+        return DIAGNOSTICOS.publicar(ubs, agregados, s["usuario"], s["perfil"])
+    except PermissionError as erro:
+        raise HTTPException(409, str(erro)) from erro
+    except ValueError as erro:
+        raise HTTPException(400, str(erro)) from erro
 
 
 app.include_router(rotas_publicas)
