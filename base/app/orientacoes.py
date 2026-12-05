@@ -79,16 +79,27 @@ def _remedios_falados(t: str) -> set[str]:
     """
     achados = _remedios(t)
     toks = re.findall(r"[a-z]+", _sem_acento(t))
+
+    def parecido(cand: str) -> str | None:
+        if len(cand) < 6:
+            return None
+        notas = sorted(((fuzz.ratio(cand, nome), nome) for nome in MEDICAMENTOS if len(nome) >= 6), reverse=True)
+        (melhor, nome), (segundo, _) = notas[0], notas[1]
+        return nome if melhor >= SIMILARIDADE_REMEDIO and melhor - segundo >= FOLGA_REMEDIO else None
+
+    # 1º palavra a palavra; a palavra que já lembra um remédio não entra em junção (senão "a lausartana" vira
+    # "alausartana" e sustenta valsartana). Junção só de pedaços com 3+ letras: "hidrochlorote azida", nunca artigo.
+    usados = set()
+    for i, tok in enumerate(toks):
+        if nome := (_remedios(tok) or {None}).pop() or parecido(tok):
+            achados.add(nome)
+            usados.add(i)
     for i in range(len(toks)):
-        for n in (1, 2, 3):
-            if i + n > len(toks):
+        for n in (2, 3):
+            janela = range(i, i + n)
+            if i + n > len(toks) or any(k in usados or len(toks[k]) < 3 for k in janela):
                 break
-            cand = "".join(toks[i:i + n])
-            if len(cand) < 6:
-                continue
-            notas = sorted(((fuzz.ratio(cand, nome), nome) for nome in MEDICAMENTOS if len(nome) >= 6), reverse=True)
-            (melhor, nome), (segundo, _) = notas[0], notas[1]
-            if melhor >= SIMILARIDADE_REMEDIO and melhor - segundo >= FOLGA_REMEDIO:
+            if nome := parecido("".join(toks[k] for k in janela)):
                 achados.add(nome)
     return achados
 
