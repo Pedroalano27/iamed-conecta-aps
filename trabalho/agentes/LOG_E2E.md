@@ -217,3 +217,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 40,44 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A primeira tentativa do pytest falhou por permissões na pasta temporária do Windows. A repetição usou auditoria e temporários isolados em `e2e/estado/`, com permissões herdadas e coleta em `tests/`. O servidor de teste foi encerrado e a porta 8832 ficou livre.
 - Próximo na fila: conferir a correção da teleconsulta e as mudanças desta rodada no Chromium externo. Os cliques em “Foi fácil?” e o cartão de custo de IA aguardam os controles na interface. Perfil M4 teto, V4 e TURN seguem pendentes de ensaio externo.
+
+## Rodada 58 — 2026-12-05 01:51
+
+- Feito: o cenário de teleconsulta salva o rascunho com `[PENDENTE]`, confirma que a API recusa a aprovação com HTTP 400 mesmo com a declaração de revisão e espera a próxima versão ser salva antes de aprová-la → `base/web/acolhe/tests/e2e/teleconsulta.js:287`.
+- Execuções: Chromium externo na 8838 às 01h52, no commit `cfffdd8` anterior a este ajuste → 25 aprovados, 0 falhas inesperadas e 4 pulados (78 s, R$ 0). Playwright → 29 testes listados (2,01 s, R$ 0). TestClient com IA falsa → 4/4 checagens de gravação, recusa, nova versão e aprovação (1,27 s, R$ 0). A repetição do TestClient preservou os acentos na entrada do PowerShell.
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 45,27 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest coletou `tests/` com auditoria e temporários isolados. A repetição dos fluxos confirmou o encerramento do servidor e a liberação da porta 8832.
+- Próximo na fila: confirmar o novo passo da teleconsulta no Chromium externo. “Foi fácil?” e o cartão de custo de IA aguardam os controles na interface. Perfil M4 teto, V4 e TURN ainda aguardam ensaio externo.

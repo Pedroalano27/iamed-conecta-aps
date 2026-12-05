@@ -275,21 +275,44 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
 
   const initialApproval = await step('Bloquear aprovação com [PENDENTE] e aprovar a versão revisada', async () => {
     const approve = doctor.locator('#orient-aprovar');
+    const save = doctor.locator('#orient-salvar');
     const original = await draft.inputValue();
-    await draft.fill(`${original}\n[PENDENTE] Conferir a redação.`);
+    const pendingText = `${original}\n[PENDENTE] Conferir a redação.`;
+    await draft.fill(pendingText);
     await doctor.locator('#declaracao').check();
     await expect(doctor.locator('#orient-restricao')).toBeVisible();
     await expect(approve).toBeDisabled();
     await capture(doctor, '07-aprovacao-bloqueada');
 
+    const pendingDraft = await step('Recusar a aprovação do rascunho com pendência também na API', async () => {
+      const [saved] = await Promise.all([
+        doctor.waitForResponse(response => response.request().method() === 'POST' &&
+          /^\/api\/orientacoes\/[^/]+\/salvar$/.test(new URL(response.url()).pathname)),
+        save.click(),
+      ]);
+      expect(saved.ok()).toBe(true);
+      const { id, versao, texto_atual, aprovacao } = await saved.json();
+      expect(texto_atual).toBe(pendingText);
+      expect(aprovacao).toBeNull();
+      const headers = { Authorization: await saved.request().headerValue('authorization') };
+      const blocked = await doctor.request.post(`/api/orientacoes/${id}/aprovar`, {
+        headers, data: { texto: pendingText, declaracao: true },
+      });
+      expect(blocked.status()).toBe(400);
+      expect(await blocked.json()).toMatchObject({ detail: expect.stringMatching(/ainda há pendências no texto/i) });
+      return { id, versao };
+    });
+
     approvedText = original.replace(/^.*\[PENDENTE\].*$/gmi, '').trim() + `\n${reviewedNote}`;
     await draft.fill(approvedText);
-    await doctor.locator('#orient-salvar').click();
+    const draftPath = `/api/orientacoes/${pendingDraft.id}`;
+    const [saved] = await Promise.all([postResponse(doctor, `${draftPath}/salvar`), save.click()]);
+    expect(saved.ok()).toBe(true);
+    expect(await saved.json()).toMatchObject({ versao: pendingDraft.versao + 1, texto_atual: approvedText });
     await expect(doctor.locator('#orient-estado')).toHaveText(/em revisão/i);
     await doctor.locator('#declaracao').check();
     const [approved] = await Promise.all([
-      doctor.waitForResponse(response => response.request().method() === 'POST' &&
-        /^\/api\/orientacoes\/[^/]+\/aprovar$/.test(new URL(response.url()).pathname)),
+      postResponse(doctor, `${draftPath}/aprovar`),
       approve.click(),
     ]);
     expect(approved.ok()).toBe(true);

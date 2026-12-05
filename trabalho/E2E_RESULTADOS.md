@@ -140,3 +140,6 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 05/12 01:48 | Playwright, listagem padrão | `86c9b3f` + alterações locais | 29 testes listados | Aguardando a próxima execução externa | 2,25 s | R$ 0 |
 | 05/12 01:48 | TestClient em memória, IA falsa | `86c9b3f` + alterações locais | 4/4 checagens OK | Fila autenticada e avaliação isolada por UBS e momento | 0,70 s | R$ 0 |
 | 05/12 01:48 | Verificação do login em Node | `86c9b3f` + alterações locais | 3/3 checagens OK | Respostas de fila e painel simuladas | 0,01 s | R$ 0 |
+| 05/12 01:52 | contínuo :8838 | cfffdd8 | 25 ok, 0 falhas, 4 pulados | 78 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 01:55 | Playwright, listagem padrão | `cfffdd8` + alterações locais | 29 testes listados | Recusa de aprovação com pendência aguarda Chromium externo | 2,01 s | R$ 0 |
+| 05/12 01:55 | TestClient em memória, IA falsa | `cfffdd8` + alterações locais | 4/4 checagens de aprovação | Nenhum bug novo | 1,27 s | R$ 0 |
