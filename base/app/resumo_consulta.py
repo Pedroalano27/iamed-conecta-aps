@@ -144,11 +144,15 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
     segs = [{**s, "texto": t} for s, t in zip(segmentos, mascaradas)]
     notas_seguras = mascaradas[-1]
     por_id = {s["id"]: s for s in segs if s.get("id")}
+    if notas_seguras and "n1" not in por_id:
+        por_id["n1"] = {"id": "n1", "falante": "medico", "texto": notas_seguras}
     ordem = {s["id"]: i for i, s in enumerate(segs) if s.get("id")}
+    if "n1" in por_id and "n1" not in ordem:
+        ordem["n1"] = len(segs)
 
     transcr = "\n".join(f'[{s["id"]}] ({s.get("falante", "incerto")}) {s["texto"]}' for s in segs)
     user = f"TRANSCRIÇÃO (temporária):\n{transcr}" + (
-        f"\n\nNOTAS DO PROFISSIONAL:\n{notas_seguras}" if notas_seguras else ""
+        f"\n\nNOTAS DO PROFISSIONAL (cite como segmento n1):\n[n1] (medico) {notas_seguras}" if notas_seguras else ""
     )
     with etapa("resumo_consulta"):
         bruto, origem = complete_json(SISTEMA, user, ESQUEMA, gravar=False)

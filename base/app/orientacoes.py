@@ -146,7 +146,10 @@ def _numeros(t: str) -> set[str]:
             i = j
         else:
             if toks[i] in ("meio", "meia"):
-                out.add("0.5")
+                prox = toks[i + 1] if i + 1 < len(toks) else ""
+                ant = toks[i - 1] if i > 0 else ""
+                if prox.startswith(UNIDADES_CLINICAS) or ant == "e":
+                    out.add("0.5")
             i += 1
     return out
 
@@ -181,9 +184,14 @@ def gerar(segmentos: list[dict], notas_medico: str = "", *, orientar_presencial:
     segmentos = [{**s, "texto": t} for s, t in zip(segmentos, mascaradas)]
     notas_medico = mascaradas[-1]
     por_id = {s["id"]: s for s in segmentos}
+    if notas_medico and "n1" not in por_id:
+        seg_nota = {"id": "n1", "falante": "medico", "texto": notas_medico}
+        por_id["n1"] = seg_nota
     ordem = {s["id"]: i for i, s in enumerate(segmentos)}
+    if "n1" in por_id and "n1" not in ordem:
+        ordem["n1"] = len(segmentos)
     transcr = "\n".join(f'[{s["id"]}] ({s.get("falante", "incerto")}) {s["texto"]}' for s in segmentos)
-    user = f"TRANSCRIÇÃO (temporária):\n{transcr}" + (f"\n\nNOTAS DO PROFISSIONAL:\n{notas_medico}" if notas_medico else "")
+    user = f"TRANSCRIÇÃO (temporária):\n{transcr}" + (f"\n\nNOTAS DO PROFISSIONAL (cite como segmento n1):\n[n1] (medico) {notas_medico}" if notas_medico else "")
     gravar = env("LLM_RECORD_ORIENTACOES", "0") == "1"  # só ao gravar a demo sintética
     with etapa("orientacoes"):
         bruto, origem = complete_json(SISTEMA, user, ESQUEMA, gravar=gravar)
@@ -327,11 +335,9 @@ class Rascunhos:
         if not re.search(r"(?<![\d/x×])192(?!\s*(?:\d|[x×/]|por))", texto):  # "PA 192x100" não conta como orientação de ligar 192
             raise ValueError("Falta a seção de sinais de alerta: diga ao paciente quando ligar 192.")
         inalterado = hash_texto(texto) == r["hash_gerado"]
-        if inalterado:
+        if inalterado and not confirmacao_reforcada:
             self.auditar("confirmacao_reforcada_apresentada", medico, {"rascunho": rid})
-            if not confirmacao_reforcada:
-                self.auditar("confirmacao_reforcada_cancelada", medico, {"rascunho": rid})
-                raise PermissionError("REQUER_CONFIRMACAO_REFORCADA")
+            raise PermissionError("REQUER_CONFIRMACAO_REFORCADA")
         r["aprovacao"] = {"medico": medico, "quando": datetime.now(timezone.utc).isoformat(), "versao": r["versao"],
                           "hash": hash_texto(texto), "tipo": "reforcada_sem_alteracao" if inalterado else "normal_com_edicao",
                           "editado": not inalterado}
