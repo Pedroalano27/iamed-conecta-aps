@@ -2251,7 +2251,55 @@
     await audit();
   }
 
+  function dispositivoComputador() {
+    const nav = typeof navigator !== "undefined" ? navigator : null;
+    if (!nav) return false;
+    if (typeof nav.userAgentData?.mobile === "boolean") return !nav.userAgentData.mobile;
+    const ua = String(nav.userAgent || "");
+    if (!ua) return false;
+    return !/Android|iPhone|iPod|Windows Phone|Mobile|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  }
+
+  function initSamu192DesktopGuard() {
+    if (typeof document === "undefined" || !document.addEventListener) return;
+    let trigger = null;
+    function obterDialogo() {
+      let dlg = document.getElementById("aviso-192-computador");
+      if (dlg) return dlg;
+      dlg = document.createElement("dialog");
+      dlg.id = "aviso-192-computador";
+      dlg.className = "login-dialog samu-desktop-dialog";
+      dlg.setAttribute("aria-labelledby", "aviso-192-titulo");
+      dlg.setAttribute("aria-describedby", "aviso-192-texto");
+      dlg.innerHTML = `<h2 id="aviso-192-titulo">Ligue 192 pelo celular</h2>
+        <p id="aviso-192-texto">Este botão não funciona para fazer ligações no computador. Pegue um <strong>celular</strong> ou <strong>telefone fixo</strong> e disque <strong>192</strong> (SAMU) agora.</p>
+        <p class="small muted">Se não puder ligar agora, peça ajuda a alguém próximo ou procure a UPA ou pronto-socorro mais próximo.</p>
+        <div class="modal-actions">
+          <button type="button" id="aviso-192-fechar">Entendi</button>
+        </div>`;
+      document.body.appendChild(dlg);
+      dlg.querySelector("#aviso-192-fechar")?.addEventListener("click", () => dlg.close?.());
+      dlg.addEventListener("close", () => { trigger?.focus?.(); trigger = null; });
+      dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close?.(); });
+      return dlg;
+    }
+    document.addEventListener("click", (event) => {
+      const link = event.target?.closest?.('a[href="tel:192"]');
+      if (!link || !dispositivoComputador()) return;
+      event.preventDefault();
+      trigger = link;
+      const dlg = obterDialogo();
+      if (typeof dlg.showModal === "function") {
+        if (!dlg.open) dlg.showModal();
+      } else {
+        dlg.setAttribute("open", "");
+      }
+      dlg.querySelector("#aviso-192-fechar")?.focus?.();
+    });
+  }
+
   header();
+  initSamu192DesktopGuard();
   const initialize = { inicio: initHome, equipe: initTeam, paciente: initPatient, cuidado: initCare, fila: initQueue, caso: initReview, teleconsulta: initTeleconsultation, acompanhamento: initFollowup, painel: () => window.AcolhePainel({ $, api, esc, feedback, priorityName, badge, sessaoAtual, entrar, dateText }) }[page];
   if (initialize) initialize().catch((error) => {
     // Última proteção para falhas inesperadas sem apagar o restante da navegação.
