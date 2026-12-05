@@ -36,3 +36,41 @@ def test_dois_como_dose_continua_contando():
 def test_reescrita_com_numero_nao_dito_continua_bloqueada():
     texto = "O losartana deve ser tomado duas vezes ao dia: uma vez de manhã e uma vez de noite."
     assert _numeros_inventados(texto, "o losartano você toma duas vezes ao dia, de manhã e de noite") == ["1"]
+
+
+# Casos reais (sintéticos) dos resumos bloqueados na VM em 05/12: erro de transcrição no nome do remédio.
+from app.orientacoes import _ancora_vizinhas, _remedios_falados  # noqa: E402
+
+
+def test_nome_com_erro_de_transcricao_sustenta_o_remedio():
+    assert "losartana" in _remedios_falados("a lausartana é de 50,")
+    assert "losartana" in _remedios_falados("e alosartana de 50 miligramas.")
+    assert "anlodipino" in _remedios_falados("Hoje eu tomo alodipino e")
+    assert "hidroclorotiazida" in _remedios_falados("usa mais algum, hidrochlorote azida.")
+
+
+def test_parecido_com_dois_remedios_ou_longe_de_todos_nao_sustenta():
+    assert _remedios_falados("valsartana de 80") == {"valsartana"}  # não vira losartana
+    assert "anlodipino" not in _remedios_falados("e o alo de pina apenas uma vez de manhã")
+    assert _remedios_falados("tome depois do café, uma semana, pressão boa") == set()
+
+
+def test_frase_cortada_entre_duas_falas_do_medico_ancora():
+    segs = [{"id": "s1", "falante": "medico", "texto": "se a dor persistir pode"},
+            {"id": "s2", "falante": "medico", "texto": "procurar a upa mais próxima, tudo certo?"},
+            {"id": "s3", "falante": "paciente", "texto": "tudo certo, doutor"}]
+    evid = "se a dor persistir pode procurar a upa mais próxima"
+    assert _ancora_vizinhas(evid, segs, 1, segs[1]["texto"]) >= 88
+    # fala de outro falante não completa a frase do médico
+    segs[0]["falante"] = "paciente"
+    assert _ancora_vizinhas(evid, segs, 1, segs[1]["texto"]) < 88
+
+
+def test_remedio_na_fala_colada_do_mesmo_falante():
+    from app.orientacoes import _fala_seguinte
+    segs = [{"id": "s1", "falante": "paciente", "texto": "Hoje eu tomo alodipino e"},
+            {"id": "s2", "falante": "paciente", "texto": "losartana."},
+            {"id": "s3", "falante": "medico", "texto": "e o atenolol?"}]
+    assert _fala_seguinte(segs, 0) == ["losartana."]
+    assert _fala_seguinte(segs, 1) == []  # outro falante não conta
+    assert _fala_seguinte(segs, 2) == []

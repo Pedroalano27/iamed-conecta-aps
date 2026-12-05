@@ -66,6 +66,58 @@ def _remedios(t: str) -> set[str]:
     return {nome for nome, _ in _ocorrencias_remedios(_sem_acento(t))}
 
 
+SIMILARIDADE_REMEDIO = 82  # nota mínima (0-100) entre a palavra transcrita e o nome da lista
+FOLGA_REMEDIO = 4  # o nome tem de ganhar do 2º mais parecido por essa margem ("lausartana": losartana 84 x valsartana 80)
+
+
+def _remedios_falados(t: str) -> set[str]:
+    """Remédios que a FALA sustenta, tolerando erro de transcrição: "lausartana", "alodipino", "hidrochlorote azida".
+
+    Só para o lado da fonte (transcrição/notas). Junta até 3 palavras seguidas e aceita o nome da lista mais parecido
+    quando ele é claramente o mais próximo; palavra que lembra dois remédios ("losartana"/"valsartana") ou que está
+    longe de todos ("alo de pina") não sustenta nada e o item segue bloqueado para o profissional conferir.
+    """
+    achados = _remedios(t)
+    toks = re.findall(r"[a-z]+", _sem_acento(t))
+    for i in range(len(toks)):
+        for n in (1, 2, 3):
+            if i + n > len(toks):
+                break
+            cand = "".join(toks[i:i + n])
+            if len(cand) < 6:
+                continue
+            notas = sorted(((fuzz.ratio(cand, nome), nome) for nome in MEDICAMENTOS if len(nome) >= 6), reverse=True)
+            (melhor, nome), (segundo, _) = notas[0], notas[1]
+            if melhor >= SIMILARIDADE_REMEDIO and melhor - segundo >= FOLGA_REMEDIO:
+                achados.add(nome)
+    return achados
+
+
+def _fala_seguinte(segmentos: list[dict], pos: int) -> list[str]:
+    """A fala colada logo depois, se for do MESMO falante (frase cortada: "tomo alodipino e" | "losartana")."""
+    if 0 <= pos < len(segmentos) - 1:
+        a, b = segmentos[pos], segmentos[pos + 1]
+        if str(a.get("falante") or "").lower() == str(b.get("falante") or "").lower():
+            return [b["texto"]]
+    return []
+
+
+def _ancora_vizinhas(evid: str, segmentos: list[dict], pos: int, seg_txt: str) -> int:
+    """Âncora no segmento citado; se a frase continua na fala colada do MESMO falante, aceita a junção.
+
+    A transcrição corta frases ("se a dor persistir pode" | "procurar a UPA mais próxima"). A evidência continua tendo
+    de estar literalmente na transcrição, só sem a quebra artificial entre dois trechos seguidos.
+    """
+    score = _ancora(evid, seg_txt)
+    if score >= LIMIAR_EVIDENCIA or not (0 <= pos < len(segmentos)):
+        return score
+    falante = str(segmentos[pos].get("falante") or "").lower()
+    for a, b in ((pos - 1, pos), (pos, pos + 1)):
+        if 0 <= a and b < len(segmentos) and all(str(segmentos[k].get("falante") or "").lower() == falante for k in (a, b)):
+            score = max(score, _ancora(evid, f'{segmentos[a]["texto"]} {segmentos[b]["texto"]}'))
+    return score
+
+
 def remedios_citados(relato_mascarado: str) -> list[dict[str, str]]:
     """Localiza a primeira menção de cada remédio e preserva a grafia do relato."""
     letras, posicoes = [], []
@@ -223,7 +275,8 @@ def gerar(segmentos: list[dict], notas_medico: str = "", *, orientar_presencial:
     for i, it in enumerate(bruto.get("itens", [])):
         seg = por_id.get(it.get("segmento"))
         problemas = []
-        score = _ancora(it.get("evidencia", ""), seg["texto"]) if seg else 0
+        pos = ordem.get(it.get("segmento"), -1)
+        score = _ancora_vizinhas(it.get("evidencia", ""), segmentos, pos, seg["texto"]) if seg else 0
         if not seg:
             problemas.append("segmento citado não existe")
         elif score < LIMIAR_EVIDENCIA:
@@ -240,10 +293,9 @@ def gerar(segmentos: list[dict], notas_medico: str = "", *, orientar_presencial:
         # Remédio: dito pelo profissional na fala citada, nas notas ou nas 3 falas anteriores (o nome costuma vir antes
         # da posologia: "renovo a losartana" ... "um por dia"). Fala distante não sustenta: "suspender o atenolol" em s2
         # não autoriza "tome atenolol" citando s8 (revisão cruzada final 03/12).
-        pos = ordem.get(it.get("segmento"), -1)
         vizinhas = [x["texto"] for x in segmentos[max(0, pos - 3):pos]
-                    if pos >= 0 and x.get("falante", "").lower() in FALANTE_PROFISSIONAL]
-        remedios = sorted(_remedios(it["texto_paciente"]) - _remedios(" | ".join([fontes_num] + vizinhas)))
+                    if pos >= 0 and x.get("falante", "").lower() in FALANTE_PROFISSIONAL] + _fala_seguinte(segmentos, pos)
+        remedios = sorted(_remedios(it["texto_paciente"]) - _remedios_falados(" | ".join([fontes_num] + vizinhas)))
         if remedios:
             problemas.append(f"remédio(s) {', '.join(remedios)} não citado(s) pelo profissional")
         item = {"id": f"i{i + 1}", "tipo": it["tipo"], "texto_paciente": it["texto_paciente"], "segmento": it.get("segmento"),

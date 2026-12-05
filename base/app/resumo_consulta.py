@@ -24,9 +24,12 @@ from .uso_ia import etapa
 from .orientacoes import (
     FALANTE_PROFISSIONAL,
     _ancora,
+    _ancora_vizinhas,
+    _fala_seguinte,
     _norm_txt,
     _numeros_inventados,
     _remedios,
+    _remedios_falados,
 )
 from .pii import NerIndisponivel, mascarar_com_status
 
@@ -204,7 +207,7 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
             seg = por_id.get(seg_id) if seg_id else None
             problemas: list[str] = []
 
-            score = _ancora(evid, seg["texto"]) if seg else 0
+            score = _ancora_vizinhas(evid, segs, ordem.get(seg_id, -1), seg["texto"]) if seg else 0
             if not seg:
                 problemas.append("segmento citado não existe")
             elif score < LIMIAR_EVIDENCIA:
@@ -230,7 +233,8 @@ def gerar(segmentos: list[dict[str, Any]], notas_medico: str = "") -> dict[str, 
                 ]
             else:
                 vizinhas = [x["texto"] for x in segs[max(0, pos - 3):pos] if pos >= 0]
-            remedios_inv = sorted(_remedios(texto) - _remedios(" | ".join([fontes_num] + vizinhas)))
+            vizinhas += _fala_seguinte(segs, pos)
+            remedios_inv = sorted(_remedios(texto) - _remedios_falados(" | ".join([fontes_num] + vizinhas)))
             if remedios_inv:
                 if secao == "decisoes":
                     problemas.append(f"remédio(s) {', '.join(remedios_inv)} não citado(s) pelo profissional")
