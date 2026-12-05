@@ -1,12 +1,12 @@
-# IA Med Challenge 2026 · Trilha 1 · Conecta APS
+# AcolheAPS · versão 0.1 · IA Med Challenge 2026 · Trilha 1 · Conecta APS
 
-Acolhimento digital da pessoa adulta com hipertensão: **a IA organiza o relato, regras fixas classificam, o profissional decide.**
-Nome do produto provisório (AcolheAPS); o repositório será renomeado quando a equipe decidir.
+**A IA organiza. O profissional decide. O cuidado continua.** Jornada integrada da pessoa com hipertensão na APS: acolhimento digital, triagem explicável por regras, teleconsulta com documentação assistida, plano de cuidado, acompanhamento longitudinal e gestão do território.
 
 > Protótipo **não validado clinicamente**. Todos os casos são **sintéticos**. Nunca coloque dado real de paciente aqui.
 
-Equipe: Pedro (IA/back), Bruno (UX/acessibilidade), Eduardo (negócio), João Pedro Godoy (Medicina).
-Entrega: **05/12, 11h**. Congelamento do MVP: **05/12, 9h**.
+- **Entregáveis do edital (item 16):** veja [`ENTREGA.md`](ENTREGA.md): acesso ao MVP, resumo executivo de uma página, declaração de componentes e checklist das regras.
+- **Demonstração online:** https://35.247.246.81.sslip.io (o PIN da equipe é entregue à organização; não fica no repositório).
+- Equipe: Pedro (IA/back), Bruno (UX/acessibilidade), Eduardo (negócio), João Pedro Godoy (Medicina).
 
 ## Rodar (Windows, PowerShell, na raiz do repo)
 
@@ -24,7 +24,7 @@ powershell -ExecutionPolicy Bypass -File base\rodar_demo.ps1 -Replay
 
 Abra `http://localhost:8765/static/acolhe/index.html` e clique em **Carregar demo**.
 No modo replay funcionam os 3 casos do botão "Carregar demo" e a transcrição de demonstração da teleconsulta. As respostas ficam versionadas em `base/data/demo_cache/`. Para regravar depois de mudar prompts ou casos, suba o NER e rode `base\.venv\Scripts\python base\tools\gravar_demo.py` (precisa da chave). Textos novos digitados na hora não funcionam em replay.
-Com chave Gemini: crie `base/.env` (veja `base/.env.example`) e rode sem `-Replay`. **Nunca commite o `.env`.**
+Com chave Maritaca (provedor principal) ou Gemini: crie `base/.env` (veja `base/.env.example`) e rode sem `-Replay`. **Nunca commite o `.env`.**
 `-Rede` libera o acesso para colegas na mesma rede Wi-Fi.
 
 ## Depois da teleconsulta: e-mail e link do paciente
@@ -48,10 +48,11 @@ cd base; .venv\Scripts\python -m pytest -q tests
 | --- | --- |
 | `base/app/` | Backend FastAPI: extração com evidência, triagem por regras, PII, orientações, auditoria |
 | `base/web/acolhe/` | Telas (HTML/CSS/JS puros): paciente, fila, caso, teleconsulta, acompanhamento |
-| `base/eval/` | Casos sintéticos e avaliação (holdout2: 90%, 0 emergências perdidas) |
+| `base/eval/` | Casos sintéticos e avaliação (holdout2 com Maritaca S5: 97,5%, 0 emergências perdidas) |
 | `ml/` | NER de dados pessoais (BERTimbau), ASR; modelos treinados não versionados |
 | `pesquisa/` | Pesquisa do desafio, protocolos, documento de produto |
-| `trabalho/entregas/` | Resumo executivo, pitch, RIPD, **revisão do Godoy**, **revisão de UX do Bruno** |
+| `entrega/` | **Versão oficial dos entregáveis** (resumo executivo em PDF) |
+| `trabalho/entregas/` | Rascunhos e dossiês: pitch, RIPD, arguição, escala, custos, **revisão do Godoy**, **revisão de UX do Bruno** |
 
 ## Como trabalhar
 

@@ -1215,15 +1215,21 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
   }
   if ($("consulta-usar-transcricao")) {
     $("consulta-usar-transcricao").onclick = () => {
-      if (!ultimosSegmentosConsulta.length) return;
-      const textoTransc = ultimosSegmentosConsulta
+      // As notas manuais contam como fala do PROFISSIONAL na verificação de dose/remédio: só falas dele entram.
+      const falasProf = ultimosSegmentosConsulta.filter(s => ["medico", "médico", "enfermeiro", "enfermeira", "profissional"]
+        .includes(String(s.falante || "").toLowerCase()));
+      if (!falasProf.length) {
+        feedback("orient-mensagem", "A transcrição não tem falas do profissional para copiar. Escreva as notas à mão.", "error");
+        return;
+      }
+      const textoTransc = falasProf
         .map(s => `[${speakerName(s.falante)}${Number.isFinite(s.inicio) ? ` ${tempoFala(s.inicio)}` : ""}] ${s.texto}`)
         .join("\n");
       const atual = $("notas-medico").value.trim();
       $("notas-medico").value = atual ? `${atual}\n\n${textoTransc}` : textoTransc;
       $("transcricao-conteudo").hidden = false;
       $("notas-medico").focus();
-      feedback("orient-mensagem", "Falas da transcrição copiadas para as notas manuais abaixo. Confira antes de gerar.", "success");
+      feedback("orient-mensagem", "Falas do profissional copiadas para as notas manuais abaixo (as do paciente ficam de fora). Confira antes de gerar.", "success");
     };
   }
   $("consulta-encerrar").onclick = async () => {

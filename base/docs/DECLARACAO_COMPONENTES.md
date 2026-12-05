@@ -14,7 +14,7 @@ Esqueleto genérico, sem relação com o desafio específico (que ainda não era
 | `web/index.html` (removida em 03/12) | Tela genérica de revisão lado a lado do esqueleto anterior | Equipe, antes do evento |
 | `eval/` | Script de métricas e gerador de casos sintéticos | Equipe, antes do evento |
 
-## Bibliotecas, serviços e modelos de terceiros (atualizado em 04/12, 13h)
+## Bibliotecas, serviços e modelos de terceiros (atualizado em 05/12, versão 0.1)
 
 ### Modelos de linguagem (LLM)
 | Modelo | Fornecedor | Uso | Situação |
@@ -83,6 +83,13 @@ Os agentes trabalham com dados 100% sintéticos, sem acesso a chaves (o `.env` n
 - Portão de troca de modelo: `eval/portao.py`
 - Pilha online (Docker, Caddy, coturn): `infra/online/`
 - Suíte Playwright: `web/acolhe/tests/e2e/`
+- Acompanhamento longitudinal (medições de PA com gráfico, plano de cuidado derivado das orientações aprovadas, resumo longitudinal pré-consulta e acompanhamento por exceção): `app/longitudinal.py`, `web/acolhe/acompanhamento.html`, `web/acolhe/cuidado.html`
+- Diagnóstico situacional do território (só agregados, supressão de células < 5, número inventado bloqueia, aprovação do gestor): `app/diagnostico_territorio.py`, aba no `web/acolhe/painel.html`
+- Registro de linhas de cuidado e sinalização "fora da linha" para a equipe: `app/linhas.py`, `app/fora_da_linha.py`
+- Validação e cotas por IP nas rotas públicas: `app/entrada_publica.py`
+- Verificador de remédio tolerante a erro de transcrição (variantes faladas e aproximação só no lado da fala): `app/orientacoes.py` (`_remedios_falados`)
+- Identidade visual oficial (logo, símbolo, ícones PWA e manifest), criada pela equipe: `web/acolhe/marca/`, `web/acolhe/manifest.webmanifest`
+- Resumo executivo de uma página: `../entrega/Resumo_Executivo_AcolheAPS.pdf` (fonte em `../entrega/resumo_executivo.html`)
 
 ## Fontes de dados
 - Documentos públicos: CAB 37 (Hipertensão, MS 2013), CAB 28 vol. I (Acolhimento, MS 2013), Portaria SAS/MS 221/2008 (ICSAP), Diretriz Brasileira de Hipertensão (SBC; limiar de 180/120).

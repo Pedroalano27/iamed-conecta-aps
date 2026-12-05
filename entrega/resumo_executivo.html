@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>AcolheAPS · Resumo executivo</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Atkinson Hyperlegible Next", "Segoe UI", Arial, sans-serif; color: #1c2b36; font-size: 8.95pt; line-height: 1.33; }
+  .pagina { width: 210mm; height: 297mm; padding: 0 11mm 7mm; display: flex; flex-direction: column; }
+  header { background: #033b61; color: #fff; margin: 0 -11mm; padding: 4.2mm 11mm 3.6mm; display: flex; align-items: center; gap: 6mm; }
+  header img { height: 13mm; }
+  header .tit { flex: 1; }
+  header h1 { margin: 0; font-size: 12.2pt; font-weight: 700; letter-spacing: .1px; }
+  header p { margin: .8mm 0 0; font-size: 8pt; color: #cfe6f5; }
+  .aviso { margin: 2.6mm 0 1.6mm; background: #fff4e5; border-left: 3px solid #c77700; padding: 1.4mm 2.6mm; font-size: 7.9pt; }
+  h2 { font-size: 9.4pt; margin: 2.3mm 0 .9mm; color: #033b61; border-bottom: 1.5px solid #08745c; padding-bottom: .5mm; }
+  h2 span { color: #08745c; margin-right: 1.5mm; }
+  p { margin: .6mm 0; }
+  ul, ol { margin: .5mm 0; padding-left: 4.4mm; }
+  li { margin: .35mm 0; }
+  b { color: #022c49; }
+  .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  table { border-collapse: collapse; width: 100%; font-size: 8.2pt; margin: .8mm 0; }
+  th, td { border: 1px solid #c8d6df; padding: .7mm 1.4mm; text-align: center; }
+  th { background: #e8f1f6; color: #033b61; }
+  td:first-child, th:first-child { text-align: left; }
+  .dest { background: #e6f4ef; font-weight: 700; color: #08745c; }
+  footer { margin-top: auto; font-size: 7.3pt; color: #4a5b66; border-top: 1px solid #c8d6df; padding-top: 1.4mm; display: flex; justify-content: space-between; gap: 4mm; }
+  .tag { display: inline-block; font-size: 6.9pt; font-weight: 700; padding: 0 1.3mm; border-radius: 2px; margin-right: .6mm; vertical-align: 1px; }
+  .ia { background: #dbeafe; color: #1e40af; } .regra { background: #fde8d7; color: #9a3412; } .humano { background: #dcfce7; color: #166534; }
+</style>
+</head>
+<body>
+<div class="pagina">
+<header>
+  <img src="../base/web/acolhe/marca/logo-horizontal-dark.svg" alt="AcolheAPS">
+  <div class="tit">
+    <h1>A IA organiza. O profissional decide. O cuidado continua.</h1>
+    <p>Trilha 1 · IA para Atenção Primária e Saúde Digital · Desafio Conecta APS · 1º IA Med Challenge 2026</p>
+    <p>Pedro Alano Portela (Computação, CEIA-UFG) · Bruno Massahiro Watanabe (Computação, CEIA-UFG) · Eduardo Civitate P. Sigilião (Computação, CEIA-UFG) · João Pedro de G. Pitaluga (Medicina, UFG)</p>
+  </div>
+</header>
+
+<div class="aviso"><b>Protótipo não validado clinicamente.</b> Todos os casos, falas e transcrições da demonstração são sintéticos. Nenhum dado real de paciente foi usado. Não é diagnóstico nem substitui o profissional.</div>
+
+<h2><span>01</span>Problema e público-alvo</h2>
+<p>Adultos com <b>hipertensão</b> acompanhados pela APS (em Goiânia, 24,0% dos adultos relatam o diagnóstico; Vigitel 2023) e as equipes de UBS que os recebem. Hoje a pessoa liga ou vai à UBS sem saber se o caso é urgente. A equipe recebe relatos soltos, sem PA e sem sinais de alarme, e a escolha entre teleconsulta e presencial depende de quem atende. Depois da consulta, o acompanhamento costuma se perder. Em 2025 houve <b>4.969 internações cardiovasculares sensíveis à APS</b> de residentes de Goiânia (SIH/SUS, soma de quatro grupos diagnósticos).</p>
+
+<h2><span>02</span>Solução e MVP: uma jornada integrada, pelo navegador do celular</h2>
+<ol>
+  <li><b>Acolhimento acessível</b> por texto, voz ou com apoio de familiar/ACS. Sinal de alarme mostra <b>“Ligue 192 agora”</b> antes de qualquer IA. Uma conversa guiada pergunta o que falta.</li>
+  <li><b>Organização e triagem explicável:</b> fatos extraídos com o trecho literal que os sustenta; o paciente confere os fatos. Prioridade e local seguem <b>regras fixas</b> do CAB 28/37, com fonte por limiar. A IA só sobe a prioridade; baixar exige profissional e justificativa.</li>
+  <li><b>Fila da enfermagem</b> com evidências grifadas, lacunas e encaminhamento para teleconsulta, UBS ou SAMU/UPA.</li>
+  <li><b>Teleconsulta</b> por vídeo na própria plataforma, com sala de espera e <b>consentimento dos dois</b> para transcrever. O ASR roda localmente e o áudio é descartado.</li>
+  <li><b>Documentação:</b> rascunhos automáticos do resumo para o médico e das orientações ao paciente, cada item ligado à fala que o sustenta. Dose ou remédio sem fonte fica bloqueado; dúvida vira pendência. O médico edita, aprova e exporta em SOAP para registrar no e-SUS PEC.</li>
+  <li><b>Continuidade:</b> plano de cuidado derivado das orientações aprovadas, lembretes, registro de PA com gráfico, check-in “Piorei” que devolve o caso à fila, assistente que tira dúvidas só com base no que o médico orientou, resumo longitudinal e <b>acompanhamento por exceção</b>.</li>
+  <li><b>Gestão:</b> painel da UBS e diagnóstico do território com dados agregados; a IA propõe ações ancoradas em indicadores e o gestor aprova. Várias UBS no mesmo servidor, cada equipe vê só os seus casos.</li>
+</ol>
+
+<div class="duas">
+<div>
+<h2><span>03</span>Inteligência artificial: papel e tecnologias</h2>
+<p><span class="tag ia">IA</span> conversa, extração, transcrição, rascunhos e sínteses. <span class="tag regra">REGRAS</span> alarme, prioridade, local e travas. <span class="tag humano">HUMANO</span> revisão, decisão e aprovação.</p>
+<ul>
+  <li><b>LLM:</b> Maritaca Sabiá S5 (processamento no Brasil), saída JSON validada; Gemini e Qwen 7B local (Ollama) como alternativas.</li>
+  <li><b>Verificador de evidência:</b> bloqueia fato, número ou remédio que não está na fala.</li>
+  <li><b>Privacidade:</b> NER BERTimbau treinado pela equipe (dados sintéticos AnonyMED-BR) + regex mascaram dados pessoais antes do LLM.</li>
+  <li><b>ASR local:</b> faster-whisper. Vídeo WebRTC próprio. Backend FastAPI + SQLite.</li>
+  <li><b>Fontes:</b> CAB 37, CAB 28, CFM 2.314/2022, Cofen 696/2022, Lei 14.510/2022, LGPD.</li>
+</ul>
+</div>
+<div>
+<h2><span>04</span>Impacto e evidências (casos sintéticos)</h2>
+<table>
+  <tr><th>Holdout de 40 casos nunca vistos</th><th>Só formulário</th><th>Palavras-chave</th><th>AcolheAPS</th></tr>
+  <tr><td>Prioridade e local corretos</td><td>62,5%</td><td>62,5%</td><td class="dest">97,5%</td></tr>
+  <tr><td>Emergências perdidas</td><td>7</td><td>6</td><td class="dest">0</td></tr>
+  <tr><td>Subtriagem</td><td>14</td><td>11</td><td class="dest">0</td></tr>
+</table>
+<ul>
+  <li>Segundo holdout: 92,5%, 0 emergências perdidas. Erros restantes são supertriagem (direção segura).</li>
+  <li>NER: 98,4% dos nomes encontrados (regex: 0%). Rascunho pós-consulta: 94,7% dos itens; 0 números inventados aprovados.</li>
+  <li>Custo medido de IA: <b>R$0,017 por acolhimento</b> e R$0,013 por teleconsulta.</li>
+</ul>
+<p style="font-size:7.6pt;color:#4a5b66">Evidência de protótipo, com gabarito revisado pelo integrante de Medicina; não é evidência de campo.</p>
+</div>
+</div>
+
+<div class="duas">
+<div>
+<h2><span>05</span>Viabilidade e segurança</h2>
+<ul>
+  <li>Funciona no navegador do celular, sem instalar app; servidor do município ou nuvem, em Docker. Uma instância atende várias UBS.</li>
+  <li>Hipótese de impacto no indicador C5 do cofinanciamento da APS (consulta e PA registrada), a medir no piloto.</li>
+  <li><b>LGPD:</b> consentimento e aviso de IA, mascaramento antes do LLM, ASR local, áudio descartado, auditoria com cadeia de hash, isolamento por UBS, teto mensal de gasto de IA, RIPD preliminar.</li>
+  <li><b>Risco ao paciente:</b> alarme vai ao 192 sem passar pela IA; toda saída mostra evidência e passa por um profissional antes de chegar ao paciente.</li>
+</ul>
+</div>
+<div>
+<h2><span>06</span>Próximos passos e acesso</h2>
+<ul>
+  <li>Validação clínica das regras e do gabarito com equipes da APS.</li>
+  <li>Piloto em fases (sombra → 3 UBS → expansão), medindo tempo até o primeiro contato, tempo da equipe e indicador C5.</li>
+  <li>Integração oficial com o e-SUS (LEDI/FHIR-RNDS), avaliação Anvisa (RDC 657/2022) e RIPD formal.</li>
+  <li>Novas linhas de cuidado (diabetes, gestação) trocando a configuração.</li>
+</ul>
+<p><b>Demonstração:</b> https://35.247.246.81.sslip.io (PIN da equipe entregue à organização).</p>
+</div>
+</div>
+
+<footer>
+  <span>AcolheAPS · versão 0.1 · 05/12/2026 · componentes e fontes declarados em <i>DECLARACAO_COMPONENTES.md</i></span>
+  <span>Dados sintéticos · Protótipo não validado clinicamente</span>
+</footer>
+</div>
+</body>
+</html>
