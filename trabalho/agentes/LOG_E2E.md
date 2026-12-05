@@ -107,3 +107,10 @@
 - Bugs registrados: nenhum novo.
 - Testes do laço: pytest 392 aprovados em 44,86 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A primeira tentativa do pytest encontrou WinError 5 nos temporários. A repetição isolou a auditoria e ajustou a criação de diretórios apenas no processo de testes. Servidor da 8832 encerrado e porta conferida.
 - Próximo na fila: conferir o novo rótulo “Agendar retorno” quando chegar. Consumo V4 e TURN continuam dependentes de ensaio externo específico.
+
+## Rodada 36 — 2026-12-04 22:42
+- Feito: o cenário “Agendar retorno” usa `#checkin-data` e `#agendar-enviar` para interagir com o formulário e verifica o título, os nomes acessíveis e a confirmação atualizados. Compara o instante escolhido com o horário enviado, gravado e retornado no link do paciente. Confere que a nota da equipe fica fora da página e da resposta da API do paciente → `base/web/acolhe/tests/e2e/specs/teleconsulta.spec.js:68`.
+- Execuções: última 8838 disponível, às 22h37 e anterior ao ajuste → 24 aprovados, 0 falhas e 4 pulados (63 s, R$ 0). TestClient em memória com IA falsa → 4/4 checagens de agendamento e privacidade (0,56 s, R$ 0). DOM mínimo → data correta exibida com a frase anterior (0,22 s, R$ 0). `playwright test --list` → 28 cenários listados (2,13 s). O cenário revisado aguarda o Chromium externo. Sem ensaio na 8835 ou na VM pública.
+- Bugs registrados: F11-02, F3, gravidade C. O link do paciente ainda usa a frase anterior para o retorno. Só essa asserção ficou marcada como falha esperada → `base/web/acolhe/tests/e2e/specs/teleconsulta.spec.js:134`. Pedido à F3 via Claude em `trabalho/agentes/PEDIDOS_PARA_ANTIGRAVITY.md:96`.
+- Testes do laço: pytest 399 aprovados em 44,50 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. Temporários e auditoria isolados para o pytest. A porta ainda respondeu na primeira verificação logo após encerrar o servidor. Na repetição, o servidor encerrou e a porta ficou livre.
+- Próximo na fila: confirmar o cenário de retorno na 8838 e remover a falha esperada depois que a F3 corrigir a frase. Consumo V4 e TURN continuam dependentes de ensaio externo específico.

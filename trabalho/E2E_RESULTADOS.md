@@ -95,3 +95,6 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 22:35 | Playwright, listagem local | 95f2a36 + alterações locais | 28 cenários listados | 2,60 s | R$ 0 | nenhum bug novo |
 | 04/12 22:36 | HTTP local na 8832, IA falsa + análise dos MP3 | 95f2a36 + alterações locais | 2/2 arquivos atuais abaixo de 0,02 nos últimos 100 ms e 2/2 arquivos antigos acima | 0,27 s | R$ 0 | nenhum bug novo |
 | 04/12 22:37 | contínuo :8838 | 95f2a36 | 24 ok, 0 falhas, 4 pulados | 63 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 22:45 | TestClient em memória, IA falsa | 579594f + alterações locais | 4/4 checagens de agendamento e privacidade aprovadas | 0,56 s | R$ 0 | sem falha na API |
+| 04/12 22:46 | DOM mínimo, episódio fictício | 579594f + alterações locais | data exibida no link e frase anterior reproduzida | 0,22 s | R$ 0 | F11-02, F3 (C) |
+| 04/12 22:47 | Playwright, listagem local | 579594f + alterações locais | 28 cenários listados. O cenário de retorno aguarda o Chromium externo | 2,13 s | R$ 0 | F11-02, falha esperada para a frase |

@@ -72,35 +72,57 @@ test('O retorno combinado na teleconsulta aparece no link do paciente', async ({
   await page.locator(`[data-queue-link="${caseId}"]`).click();
   await page.getByRole('link', { name: 'Abrir teleconsulta e orientações' }).click();
 
-  const { value, expectedDay } = await page.evaluate(() => {
+  const { value, expectedInstant, expectedDay } = await page.evaluate(() => {
     const date = new Date();
     date.setDate(date.getDate() + 1);
     date.setHours(14, 30, 0, 0);
     const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-    return { value: local.toISOString().slice(0, 16), expectedDay: date.toLocaleDateString('pt-BR') };
+    return {
+      value: local.toISOString().slice(0, 16),
+      expectedInstant: date.getTime(),
+      expectedDay: date.toLocaleDateString('pt-BR'),
+    };
   });
   const note = 'Nota reservada da equipe no ensaio F11.';
   const schedule = page.locator('#form-agendar');
-  await schedule.getByLabel('Data e horário').fill(value);
+  const dateInput = schedule.locator('#checkin-data');
+  const save = schedule.locator('#agendar-enviar');
+  await expect(page.locator('#agendar-titulo')).toHaveText('Agendar retorno');
+  await expect(dateInput).toHaveAccessibleName('Data e horário do retorno');
+  await expect(save).toHaveAccessibleName('Agendar retorno');
+  await dateInput.fill(value);
   await schedule.getByLabel('Nota para a equipe (opcional)').fill(note);
   const [scheduled] = await Promise.all([
     postResponse(page, `/api/acolhe/${caseId}/checkin/agendar`),
-    schedule.getByRole('button', { name: /Combinar check-in|Agendar retorno/ }).click(),
+    save.click(),
   ]);
   expect(scheduled.ok()).toBe(true);
+  expect(Date.parse(scheduled.request().postDataJSON().quando)).toBe(expectedInstant);
   const { checkin_agendado: { quando: scheduledAt } } = await scheduled.json();
-  expect(Date.parse(scheduledAt)).toBe(Date.parse(scheduled.request().postDataJSON().quando));
-  await expect(page.locator('#agenda-mensagem')).toContainText(expectedDay);
+  expect(Date.parse(scheduledAt)).toBe(expectedInstant);
+  const confirmation = page.locator('#agenda-mensagem');
+  await expect(confirmation).toContainText(/^Retorno agendado para /);
+  await expect(confirmation).toContainText(expectedDay);
+  await expect(confirmation).toContainText('14:30');
   await page.screenshot({ path: info.outputPath('retorno-confirmado-pela-equipe.png') });
 
   const patientContext = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  let patientMessage;
   try {
     const patient = await patientContext.newPage();
     const patientLog = monitor(patient);
-    await patient.goto(`${app}/cuidado.html#${token}`);
+    const [response] = await Promise.all([
+      patient.waitForResponse(response => new URL(response.url()).pathname === '/api/paciente/episodio'),
+      patient.goto(`${app}/cuidado.html#${token}`),
+    ]);
+    expect(response.ok()).toBe(true);
+    const episode = await response.json();
+    expect(Date.parse(episode.proximo_checkin)).toBe(expectedInstant);
+    expect(JSON.stringify(episode)).not.toContain(note);
     const state = patient.locator('#estado-texto');
     await expect(state).toBeVisible();
     await expect(state).toContainText(expectedDay);
+    patientMessage = await state.innerText();
     await expect(patient.locator('main')).not.toContainText(note);
     await patient.screenshot({ path: info.outputPath('retorno-no-link-do-paciente.png') });
     expect(patientLog.errors).toEqual([]);
@@ -108,6 +130,9 @@ test('O retorno combinado na teleconsulta aparece no link do paciente', async ({
     await patientContext.close();
   }
   expect(log.errors).toEqual([]);
+
+  test.fail(true, 'F11-02: o link do paciente ainda exibe a frase anterior para o retorno.');
+  expect(patientMessage).toContain(`Seu retorno com a equipe está marcado para ${expectedDay}`);
 });
 
 test('O paciente registra a pressão e a medida crítica devolve o caso à fila prioritária', async ({ browser, page, baseURL }, info) => {
