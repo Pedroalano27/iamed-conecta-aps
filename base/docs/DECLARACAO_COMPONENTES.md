@@ -77,7 +77,7 @@ Os agentes trabalham com dados 100% sintéticos, sem acesso a chaves (o `.env` n
 - Serviço local de ASR (só 127.0.0.1, áudio descartado em memória): `../ml/asr/servico.py`; avaliação com áudio sintético: `../ml/asr/sintetizar.ps1` e `../ml/asr/avaliar_asr.py`
 - Conversa guiada de acolhimento, explicação de perguntas ("Não entendi") e tira-dúvidas ancorado nas orientações aprovadas: `app/conversa.py`
 - Identificação mínima do episódio e ocultamento determinístico de nome, nascimento, celular e e-mail antes do LLM e da auditoria: `app/identificacao.py`
-- Casos sintéticos: `../trabalho/casos_codex.json` (desenvolvimento) e `../trabalho/casos_teste_gemini.json` (teste). Os gabaritos foram PROPOSTOS por modelo e revisados por João Pedro Godoy, integrante de Medicina da equipe (revisão clínica de 03/12). Protótipo não validado clinicamente
+- Casos sintéticos: `../trabalho/casos_codex.json` (desenvolvimento) e `../trabalho/casos_teste_gemini.json` (teste). Os gabaritos foram PROPOSTOS por modelo (Codex). João Pedro Godoy, integrante de Medicina da equipe, revisou as regras e os casos em que sistema e gabarito discordaram (revisão clínica de 03/12, `../trabalho/entregas/REVISAO_CLINICA_GODOY.md`); os demais casos não tiveram revisão individual. Protótipo não validado clinicamente
 - Sala de vídeo própria (WebRTC) com sala de espera, dois consentimentos, transcrição local e resumo da consulta: `app/videochamada.py`, `app/resumo_consulta.py`
 - Persistência em SQLite e multi-UBS (isolamento por unidade): `app/persistencia.py`, `app/sessao.py`
 - Painel da gestão (fila, adesão, custo de IA do mês, avaliação "Foi fácil?"): `app/painel.py`, `web/acolhe/painel.html`
