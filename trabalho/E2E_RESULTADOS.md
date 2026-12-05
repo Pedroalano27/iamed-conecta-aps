@@ -131,3 +131,6 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 05/12 01:29 | Playwright, listagem padrão | `19dde31` + alterações locais | 29 testes listados | Novos passos aguardam a 8838 | 3,66 s | R$ 0 |
 | 05/12 01:29 | TestClient, IA falsa, primeira tentativa | `19dde31` + alterações locais | 2/4 checagens concluídas | A codificação da entrada do PowerShell alterou a frase usada na asserção | 1,94 s | R$ 0 |
 | 05/12 01:29 | TestClient, IA falsa, repetição | `19dde31` + alterações locais | 4/4 checagens de avaliação, painel e publicação | Nenhum bug novo | 0,58 s | R$ 0 |
+| 05/12 01:35 | TestClient em memória, IA falsa | `088263b` + alterações locais | 9/9 checagens de acesso à fila e ao painel | Nenhum bug novo | 0,54 s | R$ 0 |
+| 05/12 01:35 | Playwright, primeira listagem | `088263b` + alterações locais | 0/29 listados | O PowerShell bloqueou o lançador npx.ps1 antes de iniciar | 0,29 s | R$ 0 |
+| 05/12 01:35 | Playwright, listagem com npx.cmd | `088263b` + alterações locais | 29 testes listados | Novas checagens de teclado aguardam o Chromium externo | 3,04 s | R$ 0 |

@@ -193,3 +193,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 41,79 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest usou temporários com permissões herdadas e isolou a auditoria. O servidor de teste foi encerrado e a porta ficou livre.
 - Próximo na fila: conferir os novos passos no Chromium externo. Os testes de clique em “Foi fácil?” e do cartão de custo de IA aguardam os controles na interface. V4 e TURN seguem pendentes de ensaio externo. Sem execução na 8835 ou na VM pública.
+
+## Rodada 55 — 2026-12-05 01:32
+
+- Feito: o teste de acesso à fila e ao painel verifica que visitante e paciente recebem 401 nos dois endpoints com custos de IA, e que o ACS recebe 403 mesmo com sessão válida para a fila → `base/web/acolhe/tests/e2e/specs/equipe.spec.js:76`. O pedido de ligação verifica foco inicial em “Voltar”, cancelamento por Esc com retorno do foco e sem envio, permanência na pergunta seguinte e confirmação por Tab e Enter → `base/web/acolhe/tests/e2e/specs/equipe.spec.js:264`.
+- Execuções: último Chromium externo disponível na 8838, às 01h19 → 25 aprovados, 0 falhas inesperadas e 4 pulados (81 s, R$ 0). TestClient com IA falsa → 9/9 checagens de acesso (0,54 s, R$ 0). Playwright → 29 testes listados com npx.cmd (3,04 s, R$ 0) após o PowerShell bloquear npx.ps1. O teclado no navegador aguarda a próxima execução externa.
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 44,22 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A auditoria e os temporários do pytest foram isolados com permissões herdadas no Windows. O servidor de teste foi encerrado e a porta 8832 ficou livre.
+- Próximo na fila: conferir os novos passos no Chromium externo. A avaliação pelo paciente e o cartão de custo de IA ainda aguardam os controles correspondentes na interface. V4 e TURN seguem pendentes de ensaio externo. Sem execução na 8835 ou na VM pública.

@@ -64,7 +64,7 @@ test('5. A fila e a revisão respeitam a UBS da sessão', async ({ page }, info)
   expect(log.errors).toEqual([]);
 });
 
-test('O link do paciente acessa apenas seu episódio e a fila exige sessão de equipe', async ({ request }) => {
+test('O link abre apenas o próprio episódio e os perfis restringem o acesso à fila e ao painel', async ({ request }) => {
   const first = await createQueueCase(request, center);
   const second = await createQueueCase(request, center, { alarm: 'dor_peito' });
   const patientHeaders = episode => ({ 'X-Episodio': episode.token_paciente });
@@ -72,6 +72,22 @@ test('O link do paciente acessa apenas seu episódio e a fila exige sessão de e
 
   expect((await request.get(queuePath)).status()).toBe(401);
   expect((await request.get(queuePath, { headers: patientHeaders(first) })).status()).toBe(401);
+
+  await test.step('Restringir os indicadores e os custos de IA aos perfis clínicos', async () => {
+    const login = await request.post('/api/login', {
+      data: { perfil: 'acs', ubs: center, pin: process.env.E2E_PIN },
+    });
+    await expect(login).toBeOK();
+    const { token } = await login.json();
+    const acsHeaders = { Authorization: `Bearer ${token}` };
+    await expect(await request.get(queuePath, { headers: acsHeaders })).toBeOK();
+    for (const path of ['/api/painel', '/api/painel/diagnostico']) {
+      expect((await request.get(path)).status()).toBe(401);
+      expect((await request.get(path, { headers: patientHeaders(first) })).status()).toBe(401);
+      expect((await request.get(path, { headers: acsHeaders })).status()).toBe(403);
+    }
+  });
+
   const checkIn = await request.post('/api/paciente/checkin', {
     headers: patientHeaders(first), data: { resposta: 'igual' },
   });
@@ -249,7 +265,7 @@ test('O pedido de ligação chega à enfermagem sem passar pela conversa com IA'
   const log = monitor(page);
   const writes = recordApiWrites(page);
   const phone = '00900000000';
-  const [firstQuestion] = await openQuestionnaire(page, undefined, { phone });
+  const [firstQuestion, nextQuestion] = await openQuestionnaire(page, undefined, { phone });
   await expect(page.locator('#pergunta-titulo')).toHaveText(firstQuestion.texto);
   await page.locator('[data-resposta="nao"]').click();
   await page.getByRole('button', { name: 'Opções e ajuda' }).click();
@@ -257,16 +273,23 @@ test('O pedido de ligação chega à enfermagem sem passar pela conversa com IA'
   const dialog = page.getByRole('dialog', { name: 'Prefere que a equipe ligue para você?' });
   await callback.click();
   await expect(dialog).toBeVisible();
+  const cancel = dialog.getByRole('button', { name: 'Voltar', exact: true });
+  const confirm = dialog.getByRole('button', { name: 'Sim, quero que me liguem' });
+  await expect(cancel).toBeFocused();
   await page.screenshot({ path: info.outputPath('01-confirmar-pedido-de-ligacao.png') });
-  await dialog.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await cancel.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(callback).toBeFocused();
+  await expect(page.locator('#pergunta-titulo')).toHaveText(nextQuestion.texto);
   expect(writes).toEqual([]);
 
-  await callback.click();
+  await callback.press('Enter');
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(confirm).toBeFocused();
   const [saved] = await Promise.all([
     postResponse(page, '/api/acolhe/entrada'),
-    dialog.getByRole('button', { name: 'Sim, quero que me liguem' }).click(),
+    page.keyboard.press('Enter'),
   ]);
   expect(saved.ok()).toBe(true);
   const payload = saved.request().postDataJSON();
