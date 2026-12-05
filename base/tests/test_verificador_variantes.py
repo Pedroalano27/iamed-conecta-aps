@@ -74,3 +74,9 @@ def test_remedio_na_fala_colada_do_mesmo_falante():
     assert _fala_seguinte(segs, 0) == ["losartana."]
     assert _fala_seguinte(segs, 1) == []  # outro falante não conta
     assert _fala_seguinte(segs, 2) == []
+
+
+def test_juncao_com_artigo_nao_cria_outro_remedio():
+    assert _remedios_falados("a lausartana de 50 e alodipino") == {"losartana", "anlodipino"}
+    assert _remedios_falados("o losartano e a losartana") == {"losartana"}
+    assert "valsartana" not in _remedios_falados("e a lausartana, e o alosartana")
