@@ -69,4 +69,4 @@
 | Controlador (Secretaria Municipal de Saúde) | [A preencher no piloto] | ____/____/2026 |
 | Encarregado pelo Tratamento de Dados (DPO) | [A preencher no piloto] | ____/____/2026 |
 | Operador (Responsável técnico AcolheAPS) | Equipe AcolheAPS | ____/____/2026 |
-| Revisão Clínica (Protótipo sintético) | João Pedro de Godoy Pitaluga (Medicina, UFG) | 04/12/2026 |
+| Revisão Clínica (Protótipo sintético) | João Pedro de Godoy Pitaluga (Medicina, UNIFIMES — Campus Trindade) | 04/12/2026 |

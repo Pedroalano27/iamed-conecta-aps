@@ -146,6 +146,6 @@ Se algo parecer clinicamente perigoso, anote com a palavra **URGENTE**.
 
 **Assinatura da revisão** (vai para a Declaração de Componentes do edital):
 
-Revisado por: João Pedro de Godoy Pitaluga, estudante de Medicina, UFG. Data: ____/12/2026
+Revisado por: João Pedro de Godoy Pitaluga, estudante de Medicina, UNIFIMES — Campus Trindade. Data: ____/12/2026
 
 Ressalva que vai junto: revisão feita por estudante de Medicina, em casos sintéticos; protótipo não validado clinicamente.

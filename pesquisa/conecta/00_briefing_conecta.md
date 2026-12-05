@@ -78,7 +78,7 @@ Desempate: impacto > MVP > viabilidade > segurança/ética > decisão colegiada.
 - Pedro Alano Portela (Ciência da Computação; pesquisador CEIA-UFG; pico low-code/no-code; coordenação e integração)
 - Bruno Massahiro Watanabe (CC; CEIA; pico UX/UI)
 - Eduardo Civitate Peuvrie Sigilião (CC; CEIA; pico negócios/empreendedorismo)
-- João Pedro de Godoy Pitaluga (Medicina UFG; conteúdo clínico, SUS)
+- João Pedro de Godoy Pitaluga (Medicina, UNIFIMES — Campus Trindade; conteúdo clínico, SUS)
 Os 3 de CC são avançados em programação, web/apps, LLMs/APIs/agentes, ML, RAG, pesquisa em detecção de alucinação de LLM. Um integrante é do interior da Bahia (vivência com unidades de saúde precárias, distância, falta de profissionais) — justificativa secundária.
 
 ## O que já existe (esqueleto genérico preparado antes, declarado conforme item 12)

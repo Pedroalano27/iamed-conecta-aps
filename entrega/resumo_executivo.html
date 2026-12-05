@@ -6,29 +6,39 @@
 <style>
   @page { size: A4; margin: 0; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Atkinson Hyperlegible Next", "Segoe UI", Arial, sans-serif; color: #1c2b36; font-size: 8.95pt; line-height: 1.33; }
-  .pagina { width: 210mm; height: 297mm; padding: 0 11mm 7mm; display: flex; flex-direction: column; }
-  header { background: #033b61; color: #fff; margin: 0 -11mm; padding: 4.2mm 11mm 3.6mm; display: flex; align-items: center; gap: 6mm; }
-  header img { height: 13mm; }
+  body { margin: 0; font-family: "Atkinson Hyperlegible Next", "Segoe UI", Arial, sans-serif; color: #1c2b36; font-size: 8.3pt; line-height: 1.25; }
+  .pagina { width: 210mm; height: 297mm; padding: 0 10mm 6mm; display: flex; flex-direction: column; }
+  header { background: #033b61; color: #fff; margin: 0 -10mm; padding: 3.6mm 10mm 3.2mm; display: flex; align-items: center; gap: 5mm; }
+  header img { height: 12mm; }
   header .tit { flex: 1; }
-  header h1 { margin: 0; font-size: 12.2pt; font-weight: 700; letter-spacing: .1px; }
-  header p { margin: .8mm 0 0; font-size: 8pt; color: #cfe6f5; }
-  .aviso { margin: 2.6mm 0 1.6mm; background: #fff4e5; border-left: 3px solid #c77700; padding: 1.4mm 2.6mm; font-size: 7.9pt; }
-  h2 { font-size: 9.4pt; margin: 2.3mm 0 .9mm; color: #033b61; border-bottom: 1.5px solid #08745c; padding-bottom: .5mm; }
+  header h1 { margin: 0; font-size: 11.6pt; font-weight: 700; }
+  header p { margin: .6mm 0 0; font-size: 7.6pt; color: #cfe6f5; }
+  .aviso { margin: 2mm 0 .6mm; background: #fff4e5; border-left: 3px solid #c77700; padding: 1.1mm 2.4mm; font-size: 7.7pt; }
+  h2 { font-size: 9pt; margin: 1.45mm 0 .6mm; color: #033b61; border-bottom: 1.5px solid #08745c; padding-bottom: .4mm; }
   h2 span { color: #08745c; margin-right: 1.5mm; }
-  p { margin: .6mm 0; }
-  ul, ol { margin: .5mm 0; padding-left: 4.4mm; }
-  li { margin: .35mm 0; }
+  p { margin: .5mm 0; }
+  ul { margin: .4mm 0; padding-left: 4mm; }
+  li { margin: .25mm 0; }
   b { color: #022c49; }
-  .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
-  table { border-collapse: collapse; width: 100%; font-size: 8.2pt; margin: .8mm 0; }
-  th, td { border: 1px solid #c8d6df; padding: .7mm 1.4mm; text-align: center; }
+  .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 4.5mm; }
+  .jornada { display: grid; grid-template-columns: 1fr 1fr .9fr 1.1fr; gap: 2mm; margin: .6mm 0; }
+  .etapa { background: #f2f7fa; border-top: 2.5px solid #08745c; padding: 1mm 1.6mm 1.2mm; font-size: 7.9pt; line-height: 1.25; }
+  .etapa h3 { margin: 0 0 .5mm; font-size: 8.1pt; color: #033b61; }
+  .etapa ul { padding-left: 3.4mm; }
+  table { border-collapse: collapse; width: 100%; font-size: 7.9pt; margin: .6mm 0; }
+  th, td { border: 1px solid #c8d6df; padding: .5mm 1.2mm; text-align: center; }
   th { background: #e8f1f6; color: #033b61; }
   td:first-child, th:first-child { text-align: left; }
   .dest { background: #e6f4ef; font-weight: 700; color: #08745c; }
-  footer { margin-top: auto; font-size: 7.3pt; color: #4a5b66; border-top: 1px solid #c8d6df; padding-top: 1.4mm; display: flex; justify-content: space-between; gap: 4mm; }
-  .tag { display: inline-block; font-size: 6.9pt; font-weight: 700; padding: 0 1.3mm; border-radius: 2px; margin-right: .6mm; vertical-align: 1px; }
+  .nota { font-size: 7.4pt; color: #4a5b66; }
+  .tag { display: inline-block; font-size: 6.8pt; font-weight: 700; padding: 0 1.2mm; border-radius: 2px; margin-right: .5mm; vertical-align: 1px; }
   .ia { background: #dbeafe; color: #1e40af; } .regra { background: #fde8d7; color: #9a3412; } .humano { background: #dcfce7; color: #166534; }
+  .st { font-size: 6.6pt; font-weight: 700; padding: 0 1mm; border-radius: 2px; vertical-align: 1px; }
+  .feito { background: #dcfce7; color: #166534; } .medido { background: #dbeafe; color: #1e40af; } .plano { background: #eceff1; color: #455a64; }
+  .dim h3 { margin: .2mm 0 .3mm; font-size: 8.5pt; color: #08745c; }
+  .valor { margin: .8mm 0 0; background: #f2f7fa; border-left: 3px solid #08745c; padding: .8mm 2.2mm; }
+  footer { margin-top: auto; font-size: 6.9pt; color: #4a5b66; border-top: 1px solid #c8d6df; padding-top: 1.1mm; line-height: 1.3; }
+  footer .lin { display: flex; justify-content: space-between; gap: 4mm; margin-top: .5mm; }
 </style>
 </head>
 <body>
@@ -36,82 +46,98 @@
 <header>
   <img src="../base/web/acolhe/marca/logo-horizontal-dark.svg" alt="AcolheAPS">
   <div class="tit">
-    <h1>A IA organiza. O profissional decide. O cuidado continua.</h1>
-    <p>Trilha 1 · IA para Atenção Primária e Saúde Digital · Desafio Conecta APS · 1º IA Med Challenge 2026</p>
-    <p>Pedro Alano Portela (Computação, CEIA-UFG) · Bruno Massahiro Watanabe (Computação, CEIA-UFG) · Eduardo Civitate P. Sigilião (Computação, CEIA-UFG) · João Pedro de G. Pitaluga (Medicina, UFG)</p>
+    <h1>Plataforma modular de acolhimento, teleconsulta e continuidade na APS</h1>
+    <p>A IA organiza, regras explícitas definem a prioridade, o profissional decide. Primeira linha de cuidado: hipertensão.</p>
+    <p>Trilha 1 · Desafio Conecta APS · 1º IA Med Challenge 2026 · Pedro Alano Portela, Bruno Massahiro Watanabe, Eduardo Civitate P. Sigilião (Computação, CEIA-UFG) · João Pedro de G. Pitaluga (Medicina, UNIFIMES — Campus Trindade)</p>
   </div>
 </header>
 
-<div class="aviso"><b>Protótipo não validado clinicamente.</b> Todos os casos, falas e transcrições da demonstração são sintéticos. Nenhum dado real de paciente foi usado. Não é diagnóstico nem substitui o profissional.</div>
+<div class="aviso"><b>Protótipo não validado clinicamente.</b> Casos, falas e transcrições da demonstração são sintéticos; nenhum dado real de paciente foi usado. Não faz diagnóstico nem substitui o profissional.</div>
 
-<h2><span>01</span>Problema e público-alvo</h2>
-<p>Adultos com <b>hipertensão</b> acompanhados pela APS (em Goiânia, 24,0% dos adultos relatam o diagnóstico; Vigitel 2023) e as equipes de UBS que os recebem. Hoje a pessoa liga ou vai à UBS sem saber se o caso é urgente. A equipe recebe relatos soltos, sem PA e sem sinais de alarme, e a escolha entre teleconsulta e presencial depende de quem atende. Depois da consulta, o acompanhamento costuma se perder. Em 2025 houve <b>4.969 internações cardiovasculares sensíveis à APS</b> de residentes de Goiânia (SIH/SUS, soma de quatro grupos diagnósticos).</p>
+<h2><span>01</span>Problema, impacto e público</h2>
+<div class="duas dim">
+<div><h3>Impacto assistencial e social</h3>
+<p>No Brasil, <b>34,5 milhões</b> de pessoas de 30 a 79 anos com hipertensão não têm a pressão controlada; só <b>38%</b> estão controladas (OMS, Global Report on Hypertension 2025, estimativas de 2024). Em Goiânia, <b>24,0%</b> dos adultos relatam o diagnóstico (Vigitel 2023). Hoje a pessoa procura a UBS sem saber se é urgente e o acompanhamento se perde após a consulta. Seguir importa: na <b>literatura</b>, o telemonitoramento teve redução adicional média de 3,69 mmHg na sistólica frente ao cuidado habitual (metanálise, 2025). <b>Equidade:</b> pensado para idosos, áreas rurais e pouca familiaridade digital (38% das pessoas com 60+ nunca usaram a internet; TIC 2025), com celular sem app, voz e apoio de familiar ou ACS. Exige conexão; uso remoto não validado.</p></div>
+<div><h3>Impacto profissional</h3>
+<p>Médicos ambulatoriais nos EUA dedicaram <b>49,2%</b> do tempo a prontuário eletrônico e tarefas de escritório, contra <b>27%</b> de contato clínico direto (Sinsky et al., 2016). Em ensaio randomizado com 238 médicos de 14 especialidades, uma ferramenta de documentação assistida por IA reduziu em <b>9,5%</b> o tempo de redação de registros frente ao controle; a outra não teve redução significativa (NEJM AI, 2025). O AcolheAPS soma consulta preparada, documentação assistida e resumo longitudinal, com potencial de reduzir a carga administrativa e cognitiva. <b>São números da literatura, não medidos pelo AcolheAPS</b>; o tempo de trabalho por atendimento é a métrica prioritária do piloto.</p></div>
+</div>
+<p class="valor"><b>Proposta de valor.</b> <b>Paciente:</b> acesso, resolutividade e continuidade. <b>Médico:</b> consulta preparada e potencial redução da carga administrativa. <b>Enfermagem:</b> organização, priorização e acompanhamento por exceção, que apoia sem substituir o seguimento regular. <b>Gestor:</b> planejamento territorial e organização dos recursos. <b>Público inicial do MVP:</b> pessoas com hipertensão e suas equipes de UBS.</p>
 
-<h2><span>02</span>Solução e MVP: uma jornada integrada, pelo navegador do celular</h2>
-<ol>
-  <li><b>Acolhimento acessível</b> por texto, voz ou com apoio de familiar/ACS. Sinal de alarme mostra <b>“Ligue 192 agora”</b> antes de qualquer IA. Uma conversa guiada pergunta o que falta.</li>
-  <li><b>Organização e triagem explicável:</b> fatos extraídos com o trecho literal que os sustenta; o paciente confere os fatos. Prioridade e local seguem <b>regras fixas</b> do CAB 28/37, com fonte por limiar. A IA só sobe a prioridade; baixar exige profissional e justificativa.</li>
-  <li><b>Fila da enfermagem</b> com evidências grifadas, lacunas e encaminhamento para teleconsulta, UBS ou SAMU/UPA.</li>
-  <li><b>Teleconsulta</b> por vídeo na própria plataforma, com sala de espera e <b>consentimento dos dois</b> para transcrever. O ASR roda localmente e o áudio é descartado.</li>
-  <li><b>Documentação:</b> rascunhos automáticos do resumo para o médico e das orientações ao paciente, cada item ligado à fala que o sustenta. Dose ou remédio sem fonte fica bloqueado; dúvida vira pendência. O médico edita, aprova e exporta em SOAP para registrar no e-SUS PEC.</li>
-  <li><b>Continuidade:</b> plano de cuidado derivado das orientações aprovadas, lembretes, registro de PA com gráfico, check-in “Piorei” que devolve o caso à fila, assistente que tira dúvidas só com base no que o médico orientou, resumo longitudinal e <b>acompanhamento por exceção</b>.</li>
-  <li><b>Gestão:</b> painel da UBS e diagnóstico do território com dados agregados; a IA propõe ações ancoradas em indicadores e o gestor aprova. Várias UBS no mesmo servidor, cada equipe vê só os seus casos.</li>
-</ol>
+<h2><span>02</span>Jornada integrada: os 7 componentes do desafio</h2>
+<div class="jornada">
+  <div class="etapa"><h3>Antes da consulta</h3><ul>
+    <li><b>1 · Acolhimento digital</b> por texto, voz ou com apoio; a conversa guiada completa o que falta.</li>
+    <li>Alarme mostra <b>“Ligue 192 agora”</b> antes de qualquer IA.</li>
+    <li><b>2 · Organização</b>: fatos com o trecho literal de origem; o paciente confere.</li></ul></div>
+  <div class="etapa"><h3>Triagem e preparo</h3><ul>
+    <li><b>3 · Triagem e encaminhamento</b>: prioridade e destino (teleconsulta, UBS, SAMU/UPA) por regras com fonte.</li>
+    <li><b>4 · Resumo clínico pré-consulta</b>: queixa, PA, alarmes, lacunas e evidências grifadas.</li></ul></div>
+  <div class="etapa"><h3>Durante e depois</h3><ul>
+    <li><b>5 · Teleconsulta</b> por vídeo, sala de espera e consentimento dos dois para transcrever; áudio descartado.</li>
+    <li><b>6 · Documentação</b>: resumo e orientações ligados à fala; o médico edita, aprova e exporta em SOAP.</li></ul></div>
+  <div class="etapa"><h3>Continuidade e gestão</h3><ul>
+    <li><b>7 · Acompanhamento</b>: plano de cuidado, lembretes, PA em gráfico, sinais de alerta e “Piorei”, que devolve à fila.</li>
+    <li>Assistente de IA sobre orientações aprovadas, resumo longitudinal e <b>acompanhamento por exceção</b>.</li>
+    <li><b>Diagnóstico territorial</b> assistido por IA sobre dados agregados, com aprovação do gestor.</li></ul></div>
+</div>
 
-<div class="duas">
+<div class="duas" style="grid-template-columns: .9fr 1.1fr">
 <div>
-<h2><span>03</span>Inteligência artificial: papel e tecnologias</h2>
-<p><span class="tag ia">IA</span> conversa, extração, transcrição, rascunhos e sínteses. <span class="tag regra">REGRAS</span> alarme, prioridade, local e travas. <span class="tag humano">HUMANO</span> revisão, decisão e aprovação.</p>
+<h2><span>03</span>IA e arquitetura híbrida</h2>
+<p><span class="tag ia">IA</span> conversa, extrai, transcreve e rascunha · <span class="tag regra">REGRAS</span> alarme, prioridade e destino · <span class="tag humano">HUMANO</span> revisa e decide.</p>
 <ul>
-  <li><b>LLM:</b> Maritaca Sabiá S5 (processamento no Brasil), saída JSON validada; Gemini e Qwen 7B local (Ollama) como alternativas.</li>
-  <li><b>Verificador de evidência:</b> bloqueia fato, número ou remédio que não está na fala.</li>
-  <li><b>Privacidade:</b> NER BERTimbau treinado pela equipe (dados sintéticos AnonyMED-BR) + regex mascaram dados pessoais antes do LLM.</li>
-  <li><b>ASR local:</b> faster-whisper. Vídeo WebRTC próprio. Backend FastAPI + SQLite.</li>
-  <li><b>Fontes:</b> CAB 37, CAB 28, CFM 2.314/2022, Cofen 696/2022, Lei 14.510/2022, LGPD.</li>
+  <li><b>O LLM não decide a prioridade.</b> Prioridade definida por regras próprias fundamentadas no CAB 28/37; informações extraídas pela IA podem elevar o risco; reduzir exige profissional e justificativa.</li>
+  <li><b>LLM:</b> Maritaca Sabiá S5 (no Brasil), JSON validado; provedores intercambiáveis (Gemini, Qwen local).</li>
+  <li><b>Verificador de evidência:</b> número, dose ou remédio sem fala de origem fica bloqueado; dúvida vira pendência para o médico.</li>
+  <li><b>Privacidade:</b> BERTimbau especializado por fine-tuning para dados pessoais (AnonyMED-BR, sintético) + regras mascaram o texto antes do LLM.</li>
+  <li>ASR local faster-whisper · vídeo WebRTC próprio · FastAPI · SQLite · Docker.</li>
 </ul>
 </div>
 <div>
-<h2><span>04</span>Impacto e evidências (casos sintéticos)</h2>
+<h2><span>04</span>Evidências do protótipo (casos sintéticos)</h2>
 <table>
-  <tr><th>Holdout de 40 casos nunca vistos</th><th>Só formulário</th><th>Palavras-chave</th><th>AcolheAPS</th></tr>
-  <tr><td>Prioridade e local corretos</td><td>62,5%</td><td>62,5%</td><td class="dest">97,5%</td></tr>
-  <tr><td>Emergências perdidas</td><td>7</td><td>6</td><td class="dest">0</td></tr>
-  <tr><td>Subtriagem</td><td>14</td><td>11</td><td class="dest">0</td></tr>
+  <tr><th style="width:44%">40 casos nunca vistos (holdout)</th><th>Formulário</th><th>Palavras-chave</th><th>AcolheAPS</th></tr>
+  <tr><td>Concordância de prioridade e grupo de encaminhamento</td><td>25/40 · 62,5%</td><td>25/40 · 62,5%</td><td class="dest">39/40 · 97,5%</td></tr>
+  <tr><td>Emergências perdidas / subtriagem</td><td>7 / 14</td><td>6 / 11</td><td class="dest">0 / 0</td></tr>
 </table>
 <ul>
-  <li>Segundo holdout: 92,5%, 0 emergências perdidas. Erros restantes são supertriagem (direção segura).</li>
-  <li>NER: 98,4% dos nomes encontrados (regex: 0%). Rascunho pós-consulta: 94,7% dos itens; 0 números inventados aprovados.</li>
-  <li>Custo medido de IA: <b>R$0,017 por acolhimento</b> e R$0,013 por teleconsulta.</li>
+  <li><b>+35 p.p.</b> sobre as linhas de base; destino exato concordou em <b>85%</b>. A única divergência de prioridade foi uma supertriagem.</li>
+  <li><b>Conversa guiada:</b> 8/8 prioridades corretas contra 3/8 com formulário, em avaliação exploratória.</li>
+  <li><b>Privacidade:</b> BERTimbau com F1 de 95,1% e <b>98,5%</b> dos nomes encontrados (299 documentos; regex sozinho: 0%).</li>
+  <li><b>Orientações:</b> recall de 94,7% dos itens esperados em 8 consultas sintéticas (Gemini); 0 números inventados aprovados.</li>
 </ul>
-<p style="font-size:7.6pt;color:#4a5b66">Evidência de protótipo, com gabarito revisado pelo integrante de Medicina; não é evidência de campo.</p>
+<p class="nota">Gabarito da triagem revisado pelo integrante de Medicina; não é evidência de campo.</p>
 </div>
 </div>
 
 <div class="duas">
 <div>
-<h2><span>05</span>Viabilidade e segurança</h2>
+<h2><span>05</span>Segurança, privacidade e governança</h2>
 <ul>
-  <li>Funciona no navegador do celular, sem instalar app; servidor do município ou nuvem, em Docker. Uma instância atende várias UBS.</li>
-  <li>Hipótese de impacto no indicador C5 do cofinanciamento da APS (consulta e PA registrada), a medir no piloto.</li>
-  <li><b>LGPD:</b> consentimento e aviso de IA, mascaramento antes do LLM, ASR local, áudio descartado, auditoria com cadeia de hash, isolamento por UBS, teto mensal de gasto de IA, RIPD preliminar.</li>
-  <li><b>Risco ao paciente:</b> alarme vai ao 192 sem passar pela IA; toda saída mostra evidência e passa por um profissional antes de chegar ao paciente.</li>
+  <li>Sinais de alarme orientam ligação ao 192 por regra fixa, sem IA; as orientações fixas de emergência não dependem de aprovação.</li>
+  <li><b>Orientações clínicas geradas pela IA só chegam ao paciente depois de aprovadas pelo médico.</b></li>
+  <li>Mascaramento com <b>falha fechada</b>: sem NER, o texto não vai ao provedor externo.</li>
+  <li>Consentimento, aviso de IA, auditoria com cadeia de hash, isolamento por UBS, RIPD preliminar.</li>
+  <li>Sem certificação nem adequação plena à LGPD declaradas. A autenticação atual é demonstrativa; a institucional entra no piloto.</li>
 </ul>
 </div>
 <div>
-<h2><span>06</span>Próximos passos e acesso</h2>
+<h2><span>06</span>Viabilidade e escala</h2>
 <ul>
-  <li>Validação clínica das regras e do gabarito com equipes da APS.</li>
-  <li>Piloto em fases (sombra → 3 UBS → expansão), medindo tempo até o primeiro contato, tempo da equipe e indicador C5.</li>
-  <li>Integração oficial com o e-SUS (LEDI/FHIR-RNDS), avaliação Anvisa (RDC 657/2022) e RIPD formal.</li>
-  <li>Novas linhas de cuidado (diabetes, gestação) trocando a configuração.</li>
+  <li><b>Custo medido de IA:</b> R$0,017/acolhimento e R$0,013/teleconsulta. Projeção só de IA: <b>R$31,36/mês por UBS</b> (1.600 acolhimentos + 320 teleconsultas), sem infraestrutura e manutenção.</li>
+  <li><b>Carga:</b> 120 pacientes simultâneos e 0 erros (IA simulada, sem vídeo).</li>
+  <li>Docker no município ou em nuvem; várias UBS numa instância; SOAP e FHIR R4.</li>
+  <li>Implantação por configuração; operação municipal com painel e teto de gasto; suporte técnico e manutenção com testes automatizados. Novas linhas mediante adaptação de questionários, regras, indicadores e validação clínica.</li>
 </ul>
-<p><b>Demonstração:</b> https://35.247.246.81.sslip.io (PIN da equipe entregue à organização).</p>
 </div>
 </div>
 
+<h2><span>07</span>Piloto e continuidade</h2>
+<p><span class="st feito">IMPLEMENTADO</span> jornada completa online · <span class="st medido">MEDIDO</span> holdouts, NER, custo e carga (sintéticos) · <span class="st plano">PLANEJADO</span> validação clínica com equipes da APS → operação em sombra → piloto em 3 UBS → expansão. <b>Métricas do piloto:</b> <b>tempo de trabalho do profissional por atendimento</b>, tempo até o primeiro contato, segurança (subtriagens e eventos), continuidade (PA registrada) e indicador C5 do cofinanciamento. Integração oficial com o e-SUS (LEDI/FHIR-RNDS), avaliação Anvisa (RDC 657/2022) e RIPD formal.</p>
+
 <footer>
-  <span>AcolheAPS · versão 0.1 · 05/12/2026 · componentes e fontes declarados em <i>DECLARACAO_COMPONENTES.md</i></span>
-  <span>Dados sintéticos · Protótipo não validado clinicamente</span>
+  <b>Referências:</b> OMS, Global Report on Hypertension 2025 · Vigitel 2023 · CGI.br, TIC Domicílios 2025 · Grover et al., J Hypertens 2025 (PMID 40156340) · Sinsky et al., Ann Intern Med 2016 (PMID 27595430) · Lukac et al., NEJM AI 2025 (PMID 41497288) · CAB 28 e 37 · CFM 2.314/2022 · Cofen 696/2022 · Lei 14.510/2022 · LGPD · AnonyMED-BR.
+  <div class="lin"><span><b>Demonstração:</b> https://35.247.246.81.sslip.io (PIN entregue à organização) · componentes em <i>DECLARACAO_COMPONENTES.md</i></span><span>v0.1 · 05/12/2026</span></div>
 </footer>
 </div>
 </body>
