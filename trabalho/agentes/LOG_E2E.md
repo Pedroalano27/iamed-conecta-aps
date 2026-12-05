@@ -128,3 +128,10 @@
 - Bugs registrados: nenhum novo. F11-02 continua com a F3. A frase anterior segue em `base/web/acolhe/cuidado.js:372`.
 - Testes do laço: pytest 399 aprovados em 44,11 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. Auditoria e temporários do pytest isolados na pasta ignorada do E2E. O servidor de teste da 8832 foi encerrado e a porta ficou livre.
 - Próximo na fila: verificar na próxima 8838 o histórico de aferições após recarga e a reabertura do link antes da publicação. Remover a falha esperada F11-02 quando a nova frase chegar. Consumo V4 e TURN dependem de ensaio externo específico.
+
+## Rodada 39 — 2026-12-04 23:05
+- Feito: a jornada abre o link do paciente em uma sessão nova, sem o armazenamento da chamada, para confirmar que o texto aprovado segue oculto antes da publicação. Nos servidores com IA falsa, depois de publicar, o paciente toca em “Quando devo voltar à UBS?” e o teste confere a resposta, o trecho literal da orientação na tela e o anúncio acessível, com captura → `base/web/acolhe/tests/e2e/teleconsulta.js:305` e `:367`.
+- Execuções: último Chromium externo na 8838 às 22h53 → 24 aprovados, 0 falhas, 4 pulados (64 s, R$ 0). TestClient com IA falsa → 4/4 checagens da API (1,30 s, R$ 0), incluindo bloqueio do tira-dúvidas antes de publicar sem chamada à IA e resposta com trecho literal depois de publicar. `playwright test --list` → 28 cenários listados (2,74 s). A validação em navegador das mudanças desta rodada aguarda a 8838.
+- Bugs registrados: nenhum novo. F11-02 continua com a F3, com a frase anterior ainda presente no link do paciente.
+- Testes do laço: pytest 399 aprovados em 44,35 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. Auditoria e temporários do pytest isolados em `estado/`. Servidor da 8832 encerrado e porta conferida.
+- Próximo na fila: conferir as novas verificações da teleconsulta e o histórico de aferições no Chromium externo. Remover a falha esperada F11-02 quando a frase nova chegar ao link do paciente. Consumo V4 e TURN dependem de ensaio externo específico.

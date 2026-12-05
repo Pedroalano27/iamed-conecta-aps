@@ -73,3 +73,5 @@
 2026-12-04 22:56:58 rodada 37 terminou (saída 0) · pytest: 399 passed in 49.02s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 22:57:02 rodada 37 commitada
 2026-12-04 23:03:49 rodada 38 terminou (saída 0) · pytest: 399 passed in 49.10s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 23:03:53 rodada 38 commitada
+2026-12-04 23:09:45 rodada 39 terminou (saída 0) · pytest: 399 passed in 48.36s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 

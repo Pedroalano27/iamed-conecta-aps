@@ -7,6 +7,7 @@ const patientName = 'Paciente Sintético F11';
 const patientEmail = 'acolheaps-f11@example.invalid';
 const followUpAdvice = /marque (?:também )?uma consulta presencial na sua UBS/i;
 const patientEpisodePath = '/api/paciente/episodio';
+const patientQuestionPath = '/api/paciente/duvida';
 
 async function expectPatientEpisode(response, orientation, ...privateTexts) {
   expect(response.ok()).toBe(true);
@@ -183,7 +184,7 @@ async function openCompletedRecord(page, caseId, approvedText) {
   return record;
 }
 
-async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expectNoSmtp, step }) {
+async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixtureServer, step }) {
   const doctorLog = monitor(doctor);
   const nurseLog = monitor(nurse);
   let closingCall = false;
@@ -291,7 +292,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
       patient.locator('#cuidado-atualizar').click(),
     ]);
     await expectPatientEpisode(episode, null, privateNote, reviewedNote);
-    const question = await patient.request.post('/api/paciente/duvida', {
+    const question = await patient.request.post(patientQuestionPath, {
       headers: patientHeaders, data: { pergunta: 'Quando devo voltar à unidade?' },
     });
     expect(question.status()).toBe(409);
@@ -301,10 +302,11 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
     await capture(doctor, '08-aprovado-ainda-nao-publicado');
   });
 
-  await step('Reabrir o link antes da publicação e confirmar que o texto aprovado continua privado', async () => {
-    const reopened = await patient.context().newPage();
-    const log = monitor(reopened);
+  await step('Abrir o link em uma sessão nova antes da publicação', async () => {
+    const freshContext = await patient.context().browser().newContext({ baseURL, serviceWorkers: 'block' });
     try {
+      const reopened = await freshContext.newPage();
+      const log = monitor(reopened);
       const [episode] = await Promise.all([
         reopened.waitForResponse(response => response.request().method() === 'GET' &&
           new URL(response.url()).pathname === patientEpisodePath),
@@ -318,7 +320,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
       await capture(reopened, '08-link-reaberto-sem-orientacao');
       expect(log.errors).toEqual([]);
     } finally {
-      await reopened.close();
+      await freshContext.close();
     }
   });
 
@@ -327,11 +329,11 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
     const emailPath = /^\/api\/orientacoes\/[^/]+\/email$/;
     const waitForPost = path => doctor.waitForResponse(response => response.request().method() === 'POST' &&
       path.test(new URL(response.url()).pathname));
-    if (expectNoSmtp) doctorLog.allow(emailPath, 503);
+    if (fixtureServer) doctorLog.allow(emailPath, 503);
     const [published, emailResponse] = await Promise.all([
       waitForPost(publishPath),
-      expectNoSmtp ? waitForPost(emailPath) : null,
-      doctor.locator(expectNoSmtp ? '#orient-email' : '#orient-enviar').click(),
+      fixtureServer ? waitForPost(emailPath) : null,
+      doctor.locator(fixtureServer ? '#orient-email' : '#orient-enviar').click(),
     ]);
     expect(published.ok()).toBe(true);
     const { estado, versao } = await published.json();
@@ -360,6 +362,27 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
     await expect(patient.getByRole('heading', { name: /Resumo da consulta|Transcrição da consulta/i })).toHaveCount(0);
     await capture(patient, '10-orientacao-publicada');
   });
+
+  if (fixtureServer) {
+    await step('Tirar uma dúvida e conferir a fonte na orientação publicada', async () => {
+      const question = 'Quando devo voltar à UBS?';
+      const excerpt = 'Passe na unidade em sete dias';
+      const [reply] = await Promise.all([
+        postResponse(patient, patientQuestionPath),
+        patientQuestions.getByRole('button', { name: question, exact: true }).click(),
+      ]);
+      expect(reply.request().postDataJSON()).toEqual({ pergunta: question, historico: [] });
+      expect(reply.ok()).toBe(true);
+      const { resposta } = await reply.json();
+      expect(resposta).toBe('Volte à unidade em sete dias.');
+      await expect(patientPlan).toContainText(excerpt);
+      const chat = patientQuestions.getByRole('region', { name: 'Dúvidas sobre as orientações' });
+      await expect(chat.getByText(resposta, { exact: true })).toBeVisible();
+      await expect(chat.getByText(`Está nas suas orientações: “${excerpt}”`, { exact: true })).toBeVisible();
+      await expect(patientQuestions.locator('#duvidas-anuncio')).toContainText(`Está nas suas orientações: ${excerpt}`);
+      await capture(patient, '10-duvida-com-trecho-da-orientacao');
+    });
+  }
 
   await step('Consultar o registro concluído e verificar que a sala não reabre', async () => {
     const queueResponse = doctor.waitForResponse(response =>
@@ -413,7 +436,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, expe
         expect(auditText).not.toContain(privateValue);
       }
       expect(auditText).not.toMatch(/losartana|passe na unidade em sete dias/i);
-      if (expectNoSmtp) expect(events.map(event => event.evento)).not.toContain('orientacao_email_enviado');
+      if (fixtureServer) expect(events.map(event => event.evento)).not.toContain('orientacao_email_enviado');
     });
   });
 

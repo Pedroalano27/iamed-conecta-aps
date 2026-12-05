@@ -103,3 +103,5 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 22:54 | TestClient em memória, IA falsa | c640492 + alterações locais | 4/4 checagens de pressão, fila e histórico em novas leituras do episódio | 1,31 s | R$ 0 | nenhum bug novo |
 | 04/12 23:01 | Playwright, listagem local | `d393e27` + alterações locais | 28 cenários listados. Reabertura do link antes da publicação aguarda Chromium externo | nenhum bug novo | 1,81 s | R$ 0 |
 | 04/12 23:02 | TestClient em memória, IA falsa | `d393e27` + alterações locais | 4/4 verificações de acesso à orientação aprovada antes e depois da publicação | nenhum bug novo | 1,23 s | R$ 0 |
+| 04/12 23:07 | Playwright, listagem local | `0ab4db3` + alterações locais | 28 cenários listados. Sessão nova e tira-dúvidas aguardam Chromium externo | nenhum bug novo | 2,74 s | R$ 0 |
+| 04/12 23:08 | TestClient em memória, IA falsa | `0ab4db3` + alterações locais | 4/4 checagens da publicação e do tira-dúvidas, com citação literal | nenhum bug novo | 1,30 s | R$ 0 |

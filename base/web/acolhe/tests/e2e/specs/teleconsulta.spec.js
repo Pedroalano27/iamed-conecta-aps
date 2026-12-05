@@ -19,7 +19,7 @@ test('1. Teleconsulta da sala de espera até a orientação publicada', async ({
       nurse,
       patient,
       baseURL,
-      expectNoSmtp: isLocalTestServer(baseURL),
+      fixtureServer: isLocalTestServer(baseURL),
       step: (label, run) => test.step(label, run),
       capture,
     });
