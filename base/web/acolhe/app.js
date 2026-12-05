@@ -13,7 +13,9 @@
   // O link aberto agora (memória) vale mais que um link antigo guardado no aparelho (ex.: link novo recebido por e-mail).
   const episodio = () => { try { return episodioMemoria || localStorage.getItem(EPISODIO_KEY); } catch { return episodioMemoria; } };
   const priorities = ["imediato", "prioritario", "no_dia", "programado"];
-  const priorityLabels = { imediato: "Imediato", prioritario: "Prioritário", no_dia: "No dia", programado: "Programado" };
+  const queueCategories = ["imediato", "prioritario", "no_dia", "programado", "atendido"];
+  const priorityLabels = { imediato: "Imediato", prioritario: "Prioritário", no_dia: "No dia", programado: "Programado", atendido: "Atendido" };
+  const queueClass = (item) => (item?.status === "concluido" ? "atendido" : item?.prioridade);
   const places = { samu_upa: "SAMU / UPA", presencial_ubs: "Presencial na UBS", teleconsulta: "Teleconsulta", agendamento: "Agendamento" };
   const authors = { paciente: "A própria pessoa", familiar: "Familiar", acs: "ACS" };
   const roleLabels = {
@@ -40,6 +42,7 @@
     conversa_pergunta_fixa_refeita: "Conversa citou um sinal: pergunta fixa refeita", conversa_resposta_bloqueada: "Resposta da IA bloqueada pelo filtro de segurança",
     duvida_paciente: "Paciente tirou dúvida sobre a orientação",
     acolhimento: "Acolhimento registrado", reclassificacao: "Prioridade revisada pelo profissional", checkin: "Check-in registrado",
+    atendimento_concluido: "Atendimento concluído (classificado como Atendido)",
     transcricao_consentida: "Concordância com a transcrição registrada", transcricao_recusada: "Transcrição recusada; uso de notas manuais",
     rascunho_gerado: "Rascunho de orientações gerado", descarte_transcricao: "Transcrição integral descartada pela aplicação",
     rascunho_aberto: "Rascunho aberto para revisão", rascunho_editado: "Rascunho editado e nova versão registrada",
@@ -80,7 +83,7 @@
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const display = (value) => value == null || value === "" ? "Não informado" : typeof value === "object" ? JSON.stringify(value) : String(value);
   const priorityName = (value) => priorityLabels[value] || "Não informada";
-  const badge = (value) => `<span class="badge ${priorities.includes(value) ? value : ""}">${esc(priorityName(value))}</span>`;
+  const badge = (value) => `<span class="badge ${queueCategories.includes(value) ? value : ""}">${esc(priorityName(value))}</span>`;
   const caseURL = (screen, id) => `${screen}.html?id=${encodeURIComponent(id)}`;
   const dateText = (value) => {
     const date = new Date(value);
@@ -1121,9 +1124,10 @@
       ? `<strong>${esc(pessoa.nome)}</strong><span class="queue-person-meta">${esc(personMeta)}</span>`
       : `<strong>Caso #${esc(item.id)}</strong>`;
     const reviewed = item.status === "revisado" || item.status === "concluido";
+    const rowClass = queueClass(item);
     return `<li class="queue-item">
-      <a class="queue-row ${priorities.includes(item.prioridade) ? item.prioridade : ""}" data-queue-link="${esc(item.id)}" href="${esc(caseURL("caso", item.id))}">
-        <span class="queue-priority">${badge(item.prioridade)}</span>
+      <a class="queue-row ${queueCategories.includes(rowClass) ? rowClass : ""}" data-queue-link="${esc(item.id)}" href="${esc(caseURL("caso", item.id))}">
+        <span class="queue-priority">${badge(rowClass)}</span>
         <span class="queue-identity">${identityHTML}<small class="queue-status ${reviewed ? "revisado" : "aguardando"}">${statusAtendimento(item.status)}</small></span>
         <span class="queue-reason"><strong>${esc(reason ? ruleName(reason.regra) : "Motivo não informado")}</strong><small>${esc(places[item.local] || item.local || "Local a definir")} · ${esc(authors[item.quem_preenche] || item.quem_preenche || "Não informado")}</small></span>
         ${markers ? `<span class="queue-markers">${markers}</span>` : '<span class="queue-markers" aria-hidden="true"></span>'}
@@ -1159,7 +1163,7 @@
         : `Busca limpa. ${items.length} caso(s) na fila.`);
     };
     const initialPriority = new URLSearchParams(window.location.search || "").get("prioridade");
-    if (initialPriority && priorities.includes(initialPriority)) $("filtro-prioridade").value = initialPriority;
+    if (initialPriority && queueCategories.includes(initialPriority)) $("filtro-prioridade").value = initialPriority;
     const normSearch = (value) => String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
     function matchesSearch(item, term) {
       if (!term) return true;
@@ -1183,7 +1187,9 @@
       const query = normSearch(searchInput?.value);
       const onlyPending = Boolean(pendingToggle?.checked);
       const visible = items.filter((item) => {
-        if (filter && item.prioridade !== filter) return false;
+        if (filter && queueClass(item) !== filter) return false;
+        // Atendidos ficam fora da fila de trabalho: aparecem só no filtro "Atendido" ou na busca por nome/nº.
+        if (!filter && !query && queueClass(item) === "atendido") return false;
         if (onlyPending && item.status !== "aguardando_revisao") return false;
         if (query && !matchesSearch(item, query)) return false;
         return true;
@@ -1193,9 +1199,9 @@
     function updateStatusLine(state) {
       if (!lastUpdated) return;
       const { filter, query, onlyPending, visible } = state;
-      const pendingTotal = items.filter((item) => item.status !== "revisado").length;
+      const pendingTotal = items.filter((item) => item.status === "aguardando_revisao").length;
       const activeFilters = [];
-      if (filter) activeFilters.push(`prioridade: ${priorityName(filter)}`);
+      if (filter) activeFilters.push(filter === "atendido" ? "situação: Atendido" : `prioridade: ${priorityName(filter)}`);
       if (onlyPending) activeFilters.push("só aguardando revisão");
       if (query) activeFilters.push(`busca: “${searchInput.value.trim()}”`);
       const countText = activeFilters.length
@@ -1206,8 +1212,8 @@
     function render(announceFilter = false) {
       const state = filterItems();
       const { filter, query, onlyPending, visible } = state;
-      const summaryMarkup = priorities.map((key) => {
-        const count = items.filter((i) => i.prioridade === key).length;
+      const summaryMarkup = queueCategories.map((key) => {
+        const count = items.filter((i) => queueClass(i) === key).length;
         const active = filter === key;
         return `<button type="button" class="stat ${key}" data-filter-priority="${key}" aria-pressed="${active}"><span class="badge ${key}">${esc(priorityName(key))}</span><strong>${count}</strong></button>`;
       }).join("");
@@ -1263,7 +1269,11 @@
         feedback("fila-mensagem", "Atualizando fila…");
       }
       try {
-        items = await api("/api/acolhe/fila");
+        const ativos = await api("/api/acolhe/fila");
+        let atendidos = [];
+        try { atendidos = await api("/api/acolhe/atendidos"); } catch { atendidos = []; }
+        const idsAtivos = new Set(ativos.map((i) => i.id));
+        items = [...ativos, ...atendidos.filter((i) => !idsAtivos.has(i.id))];
         lastUpdated = new Date().toLocaleTimeString("pt-BR");
         render();
         feedback("fila-mensagem", manual ? "Fila atualizada." : "");
@@ -1543,7 +1553,7 @@
         if (isConcluded || resumoMed || orientPub) {
           $("caso-consulta-concluida").hidden = false;
           const blocos = [];
-          if (isConcluded) blocos.push('<p class="feedback success">Atendimento concluído e orientações publicadas ao paciente.</p>');
+          if (isConcluded) blocos.push(`<p class="feedback success">${orientPub ? "Atendimento concluído e orientações publicadas ao paciente." : "Atendimento concluído (classificado como Atendido na fila)."}</p>`);
           if (resumoMed) {
             blocos.push(`<h3>Resumo médico salvo (versão ${esc(resumoMed.versao || 1)})</h3><pre class="approved-text">${esc(resumoMed.texto_final)}</pre>`);
           }
@@ -1598,8 +1608,33 @@
         : isDoctor
           ? (decision.elegivel_teleconsulta ? "Abrir teleconsulta e orientações" : "Abrir painel de teleconsulta")
           : "Área médica: teleconsulta e orientações";
-      $("tarefas-acs").innerHTML = `<div class="case-tele-action"><a class="button ${teleBtnClass}" href="${esc(caseURL("teleconsulta", item.id))}">${esc(teleBtnLabel)}</a><p class="small muted">${esc(teleHint + teleRoleHint)}</p></div><h4 class="case-sub-title">Tarefas da equipe</h4>${tasks.length ? `<ul class="reasons">${tasks.map((task) => `<li><strong>${esc(task.tarefa)}</strong>${task.detalhe ? `<br>${esc(task.detalhe)}` : ""}<span class="source">Para: ${esc(task.para || "ACS")}</span></li>`).join("")}</ul>` : '<p class="small muted">Nenhuma tarefa pendente.</p>'}`;
       const mayLower = ["enfermeiro", "medico"].includes(session?.perfil);
+      const concluirHTML = mayLower && !isConcluded
+        ? '<div class="case-conclude-action"><button type="button" id="btn-marcar-atendido" class="secondary">Marcar como atendido</button><p id="atendido-mensagem" class="feedback small" role="status" aria-live="polite" hidden></p></div>'
+        : "";
+      $("tarefas-acs").innerHTML = `<div class="case-tele-action"><a class="button ${teleBtnClass}" href="${esc(caseURL("teleconsulta", item.id))}">${esc(teleBtnLabel)}</a><p class="small muted">${esc(teleHint + teleRoleHint)}</p></div>${concluirHTML}<h4 class="case-sub-title">Tarefas da equipe</h4>${tasks.length ? `<ul class="reasons">${tasks.map((task) => `<li><strong>${esc(task.tarefa)}</strong>${task.detalhe ? `<br>${esc(task.detalhe)}` : ""}<span class="source">Para: ${esc(task.para || "ACS")}</span></li>`).join("")}</ul>` : '<p class="small muted">Nenhuma tarefa pendente.</p>'}`;
+      const btnAtendido = $("btn-marcar-atendido");
+      if (btnAtendido) {
+        btnAtendido.onclick = async () => {
+          const prioridade = item.decisao?.prioridade;
+          const aviso = ["imediato", "prioritario"].includes(prioridade)
+            ? `Este caso está como ${priorityName(prioridade)}. Confirme que a pessoa já foi atendida (presencial, telefone ou teleconsulta). O caso sai da fila ativa e a teleconsulta não poderá ser reaberta.`
+            : "Confirme que a pessoa já foi atendida. O caso sai da fila ativa e a teleconsulta não poderá ser reaberta.";
+          if (!window.confirm(aviso)) return;
+          btnAtendido.disabled = true;
+          btnAtendido.textContent = "Concluindo…";
+          try {
+            const res = await api(`/api/acolhe/${encodeURIComponent(item.id)}/concluir`, {});
+            current = { ...current, status: res.status || "concluido", atendido_em: res.atendido_em };
+            render(current);
+          } catch (error) {
+            btnAtendido.disabled = false;
+            btnAtendido.textContent = "Marcar como atendido";
+            const msgEl = $("atendido-mensagem");
+            if (msgEl) { msgEl.hidden = false; msgEl.className = "feedback small error"; msgEl.textContent = error.message; }
+          }
+        };
+      }
       if ($("pec-painel")) $("pec-painel").hidden = !mayLower;
       if ($("pec-copia-manual")) $("pec-copia-manual").hidden = true;
       if ($("pec-texto")) $("pec-texto").value = "";

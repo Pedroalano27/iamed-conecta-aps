@@ -758,6 +758,8 @@ def rotas(
                 raise HTTPException(409, "O paciente ainda não entrou na sala de espera.")
             if c["espera"] != "admitido":
                 c["espera"] = "admitido"
+                if item.get("status") == "aguardando_revisao":
+                    item["status"] = "revisado"
                 audit.registrar("paciente_admitido", s["usuario"], {"id": item["id"]})
             return estado_medico(item)
 
@@ -925,6 +927,8 @@ def rotas(
 
             audit.registrar("video_sinal", s["usuario"], {"id": item_id, "de": "medico", "tipo": "bye"})
             item.pop("sala_video", None)
+            if item.get("status") == "aguardando_revisao":
+                item["status"] = "revisado"
             c["espera"] = "vazia"
             audit.registrar("sala_video_encerrada", s["usuario"], {"id": item_id, "motivo": "consulta_encerrada"})
 
@@ -996,6 +1000,8 @@ def rotas(
                 raise HTTPException(409, "Aguarde a geração do resumo terminar para editar.")
             resumo = resumo_consulta.atualizar_texto(c.get("resumo_medico"), body.texto_final)
             c["resumo_medico"] = resumo
+            if item.get("status") == "aguardando_revisao":
+                item["status"] = "revisado"
             audit.registrar("resumo_consulta_salvo", s["usuario"], {
                 "id": item_id, "versao": resumo["versao"],
             })

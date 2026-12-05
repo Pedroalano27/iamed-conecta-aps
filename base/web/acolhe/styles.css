@@ -33,6 +33,8 @@
   --amber-paper: #f7e5a7;
   --blue: #245d85;
   --blue-paper: #e6eff8;
+  --green: #1d6b45;
+  --green-paper: #e3f4ea;
   --emergency: #8d1427;
   --radius: 4px;
   --radius-panel: 8px;
@@ -331,6 +333,7 @@ input[type="checkbox"], input[type="radio"] {
 .prioritario { --priority: var(--orange); --priority-ink: var(--orange); --priority-paper: var(--orange-paper); }
 .no_dia { --priority: var(--amber); --priority-ink: var(--amber-ink); --priority-paper: var(--amber-paper); }
 .programado { --priority: var(--blue); --priority-ink: var(--blue); --priority-paper: var(--blue-paper); }
+.atendido { --priority: var(--green); --priority-ink: var(--green); --priority-paper: var(--green-paper); }
 
 .pill, .badge, .chip, .field-status {
   display: inline-block;
