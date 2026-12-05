@@ -401,17 +401,21 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     }
   });
 
-  await step('Proteger o rascunho e o resumo nas rotas da equipe antes da publicação', async () => {
+  const sendPath = `/api/orientacoes/${initialApproval.id}/enviar`;
+  await step('Restringir a leitura dos rascunhos e a publicação ao médico da UBS do caso', async () => {
     const records = [
       { path: `/api/orientacoes/${initialApproval.id}`, field: 'texto_atual', text: approvedText },
       { path: `/api/acolhe/${caseId}/resumo-consulta`, field: 'texto_final', text: savedSummary },
     ];
+    const restrictedRoutes = records.map(({ path }) => ({ method: 'GET', path }));
+    restrictedRoutes.push({ method: 'POST', path: sendPath, data: { chave_idempotencia: 'publicacao-sem-permissao-f11' } });
     for (const { path, field, text } of records) {
       const staffResponse = await doctor.request.get(path, { headers: initialApproval.headers });
       await expect(staffResponse).toBeOK();
       expect(await staffResponse.json()).toMatchObject({ [field]: text });
-
-      const patientResponse = await patient.request.get(path, { headers: patientHeaders });
+    }
+    for (const { method, path, data } of restrictedRoutes) {
+      const patientResponse = await patient.request.fetch(path, { method, data, headers: patientHeaders });
       expect(patientResponse.status()).toBe(401);
       expect(await patientResponse.json()).toEqual({ detail: 'Entre com o perfil da equipe para ver esta tela.' });
     }
@@ -426,12 +430,16 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
       const session = await login.json();
       expect(session).toMatchObject({ perfil, ubs });
       const headers = { Authorization: `Bearer ${session.token}` };
-      for (const { path } of records) {
-        const response = await doctor.request.get(path, { headers, params: { ubs: UBS } });
-        expect(response.status(), `${perfil} da ${ubs} em ${path}`).toBe(status);
+      for (const { method, path, data } of restrictedRoutes) {
+        const response = await doctor.request.fetch(path, { method, data, headers, params: { ubs: UBS } });
+        expect(response.status(), `${perfil} da ${ubs} em ${method} ${path}`).toBe(status);
         expect(await response.json()).toEqual({ detail });
       }
     }
+
+    const episode = await patient.request.get(patientEpisodePath, { headers: patientHeaders });
+    await expectPatientEpisode(episode, null, privateNote, reviewedNote, finalEdit);
+    await expect(patientPlan).toBeHidden();
   });
 
   const rateOrientation = facilidade => patient.request.post(patientRatingPath, {
@@ -446,7 +454,6 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     expect(await episode.json()).toMatchObject({ avaliacoes_respondidas: [] });
   });
 
-  const sendPath = `/api/orientacoes/${initialApproval.id}/enviar`;
   let failedSendKey;
   if (fixtureServer) {
     failedSendKey = await step('Manter a orientação privada quando a primeira publicação falha', async () => {
@@ -750,12 +757,13 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
         dados: expect.objectContaining({ versao: finalApproval.versao, hash: finalApproval.hash.slice(0, 16) }),
       }),
     ]);
-    expect(draftEvents.filter(({ evento }) => evento === 'envio_sucesso')).toHaveLength(1);
-    if (fixtureServer) {
-      expect(draftEvents.filter(({ evento }) => evento === 'envio_falha')).toEqual([
-        expect.objectContaining({ dados: expect.objectContaining({ versao: finalApproval.versao }) }),
-      ]);
-    }
+    const sendEvents = draftEvents.filter(({ evento }) => evento.startsWith('envio_') || evento === 'orientacao_publicada');
+    const expectedOrder = [
+      ...(fixtureServer ? ['envio_tentativa', 'envio_falha'] : []),
+      'envio_tentativa', 'envio_sucesso', 'orientacao_publicada',
+    ];
+    expect(sendEvents.map(({ evento, dados }) => [evento, dados.versao]))
+      .toEqual(expectedOrder.map(event => [event, finalApproval.versao]));
 
     await doctor.goto(`${app}/fila.html`);
     const row = doctor.locator(`[data-queue-link="${caseId}"]`);

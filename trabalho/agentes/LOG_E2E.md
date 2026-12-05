@@ -273,3 +273,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 41,58 s · 5 contratos OK · 14 grupos de fluxos OK. O primeiro pytest encontrou permissões do Windows no diretório temporário. A repetição coletou `tests/` com auditoria isolada e permissões herdadas nos temporários em `e2e/estado/`. O ambiente bloqueou a remoção das pastas temporárias da rodada. O servidor de teste encerrou e liberou a porta 8832.
 - Próximo na fila: conferir a falha de publicação e a nova tentativa no Chromium externo. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles na interface. M4, V4 e TURN aguardam ensaio externo.
+
+## Rodada 65 — 2026-12-05 02:42
+
+- Feito: a teleconsulta confirma que o token do paciente recebe 401, a enfermagem da UBS do caso recebe 403 e o médico de outra UBS recebe 404 ao tentar publicar uma orientação aprovada. Depois das três recusas, a orientação continua oculta no link do paciente → `base/web/acolhe/tests/e2e/teleconsulta.js:405`. Após a publicação e o reenvio idempotente, a auditoria deve mostrar a ordem exata das tentativas e uma única publicação, todos os eventos vinculados à versão aprovada → `base/web/acolhe/tests/e2e/teleconsulta.js:760`.
+- Execuções: TestClient em memória, com IA falsa → 20/20 checagens (1,29 s, R$ 0) nos caminhos com e sem falha simulada. O primeiro ensaio parou no login porque faltou definir o PIN de teste no ambiente do processo. Playwright → 29 testes listados (2,84 s, R$ 0). Chromium externo às 02h42 na 8838, commit `7fe058b` com a rodada 64 → 25 aprovados, quatro pulados e zero falhas inesperadas (85 s, R$ 0).
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 44,72 s · 5 contratos OK · 14 grupos de fluxos OK. O pytest coletou `tests/` com auditoria e temporários isolados. O servidor de teste na 8832 foi encerrado e a porta ficou livre. O sandbox bloqueou a remoção da pasta temporária ignorada da rodada.
+- Próximo na fila: confirmar as restrições de publicação e a sequência da auditoria no Chromium externo. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles da interface. M4 teto, V4 e TURN aguardam ensaio externo.

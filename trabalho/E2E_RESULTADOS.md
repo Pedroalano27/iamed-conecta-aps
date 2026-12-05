@@ -165,3 +165,7 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 05/12 02:30 | TestClient em memória, IA falsa, repetição | `f72da71` + alterações locais | 10/10 checagens OK | Acesso por perfil e UBS, orientação antes e depois de publicar | 0,73 s | R$ 0 |
 | 05/12 02:38 | TestClient em memória, IA falsa | `3123916` + alterações locais | 11/11 checagens OK | Falha de publicação, nova tentativa com a mesma chave e auditoria. Nenhum bug novo. | 1,80 s | R$ 0 |
 | 05/12 02:39 | Playwright, listagem padrão final | `3123916` + alterações locais | 29 testes listados | A recuperação da publicação aguarda o Chromium externo | 2,74 s | R$ 0 |
+| 05/12 02:42 | contínuo :8838 | 7fe058b | 25 ok, 0 falhas, 4 pulados | 85 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 02:44 | Playwright, listagem padrão | `7fe058b` + alterações locais | 29 testes listados | Aguardando Chromium externo | 2,84 s | R$ 0 |
+| 05/12 02:45 | TestClient em memória, IA falsa, primeira tentativa | `7fe058b` + alterações locais | 0/20 checagens concluídas | Login recusado antes de configurar o PIN sintético no processo | 2,05 s | R$ 0 |
+| 05/12 02:45 | TestClient em memória, IA falsa, repetição | `7fe058b` + alterações locais | 20/20 checagens OK | Permissões de publicação e ordem da auditoria, com e sem falha simulada. Nenhum bug novo. | 1,29 s | R$ 0 |
