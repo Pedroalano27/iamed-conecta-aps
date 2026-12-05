@@ -29,7 +29,7 @@ Documentos de apoio:
 | Pedido do desafio | Onde está no AcolheAPS |
 |---|---|
 | Entrada digital e coleta estruturada | `paciente.html`. Acolhimento por texto, voz ou com familiar/ACS, conversa guiada (`app/conversa.py`) e extração com evidência literal (`app/extract.py`). O paciente confere os fatos. |
-| Triagem e priorização assistidas por IA, com critérios transparentes e revisão humana | Regras fixas com fonte por limiar (`configs/triagem_has.yaml`, `app/triagem.py`). Fila com evidências grifadas e lacunas (`fila.html`, `caso.html`). A IA só sobe a prioridade; baixar exige profissional e justificativa. |
+| Triagem e priorização assistidas por IA, com critérios transparentes e revisão humana | Regras fixas com fonte por limiar (`configs/triagem_has.yaml`, `app/triagem.py`). Fila com evidências grifadas e lacunas (`fila.html`, `caso.html`). A prioridade é definida pelas regras, não pela IA; baixar a prioridade exige profissional e justificativa. |
 | Encaminhamento para teleatendimento ou presencial | Destino calculado (teleconsulta, UBS ou SAMU/UPA), com aviso da regra presencial de 180 dias da CFM 2.314/2022. Alarme mostra “Ligue 192 agora” antes de qualquer IA. |
 | Resumo clínico antes ou durante a teleconsulta | Resumo pré-consulta na teleconsulta e resumo longitudinal (`app/longitudinal.py`). |
 | Apoio à decisão sem substituir o profissional | Rascunhos de resumo e orientações ancorados na fala (`app/resumo_consulta.py`, `app/orientacoes.py`). Dose ou remédio sem fonte fica bloqueado; pendências travam a aprovação; só o médico aprova. |
