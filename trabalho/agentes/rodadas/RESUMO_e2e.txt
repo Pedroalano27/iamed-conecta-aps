@@ -87,3 +87,5 @@
 2026-12-04 23:46:50 rodada 44 terminou (saída 0) · pytest: 399 passed in 50.82s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 23:46:54 rodada 44 commitada
 2026-12-04 23:49:48 rodada 45 terminou (saída 1) · pytest: 399 passed in 50.15s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 23:49:51 rodada 45 commitada
+2026-12-05 00:01:07 rodada 46 terminou (saída 1) · pytest: 399 passed in 54.15s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
