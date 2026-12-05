@@ -154,3 +154,74 @@ def test_cfm_180_dias_permite_teleconsulta_com_aviso_e_inclui_nas_orientacoes(mo
     texto_gerado = r_or.json()["texto_atual"]
     assert "consulta presencial" in texto_gerado.lower()
     assert "2.314/2022" in texto_gerado
+
+
+def test_teleconsulta_marca_caso_como_revisado_e_piora_reabre():
+    """Abrir teleconsulta marca o caso como 'revisado' (nunca mais 'aguardando_revisao'), mas check-in 'piorou' reabre."""
+    client = TestClient(main.app)
+    h_med = _headers(client, "medico")
+    h_enf = _headers(client, "enfermeiro")
+
+    r_ent = client.post("/api/acolhe/entrada", json={
+        "consentimento": True, "alarmes": _alarmes_nao(),
+        "relato": "Pressão controlada, quero conferir a receita.",
+        "dias_desde_presencial": 30,
+    })
+    assert r_ent.status_code == 200
+    item_id = r_ent.json()["id"]
+    assert client.get(f"/api/acolhe/{item_id}", headers=h_med).json()["status"] == "aguardando_revisao"
+
+    # Abrir sala de teleconsulta já promove o status para revisado
+    assert client.post(f"/api/acolhe/{item_id}/sala", headers=h_med).status_code == 200
+    assert client.get(f"/api/acolhe/{item_id}", headers=h_med).json()["status"] == "revisado"
+    fila = client.get("/api/acolhe/fila", headers=h_enf).json()
+    assert any(c["id"] == item_id and c["status"] == "revisado" for c in fila)
+
+    # Caso legado em memória que já tem consulta mas ainda está com status antigo também sai como revisado
+    main.FILA[item_id]["status"] = "aguardando_revisao"
+    assert client.get(f"/api/acolhe/{item_id}", headers=h_med).json()["status"] == "revisado"
+
+    # Piora no check-in continua reabrindo para aguardando_revisao por segurança clínica
+    assert client.post(f"/api/acolhe/{item_id}/checkin", headers=h_enf, json={"resposta": "piorou"}).status_code == 200
+    assert client.get(f"/api/acolhe/{item_id}", headers=h_med).json()["status"] == "aguardando_revisao"
+
+
+def test_concluir_atendimento_move_para_atendidos_mesmo_com_retorno():
+    """Concluir atendimento coloca o caso em /api/acolhe/atendidos, preserva prioridade histórica e mantém em Atendido com retorno agendado."""
+    client = TestClient(main.app)
+    h_med = _headers(client, "medico")
+    h_enf = _headers(client, "enfermeiro")
+    h_acs = _headers(client, "acs")
+
+    r_ent = client.post("/api/acolhe/entrada", json={
+        "consentimento": True, "alarmes": _alarmes_nao(),
+        "relato": "Preciso renovar receita de losartana.",
+        "dias_desde_presencial": 45,
+    })
+    assert r_ent.status_code == 200
+    item_id = r_ent.json()["id"]
+    prioridade_original = client.get(f"/api/acolhe/{item_id}", headers=h_med).json()["decisao"]["prioridade"]
+
+    # ACS não pode concluir atendimento clínico (403)
+    assert client.post(f"/api/acolhe/{item_id}/concluir", headers=h_acs).status_code == 403
+
+    # Enfermeiro/médico conclui atendimento
+    r_conc = client.post(f"/api/acolhe/{item_id}/concluir", headers=h_enf)
+    assert r_conc.status_code == 200
+    assert r_conc.json()["status"] == "concluido"
+
+    # Sai da fila ativa (/api/acolhe/fila) e aparece em /api/acolhe/atendidos com prioridade clínica preservada
+    ativos = client.get("/api/acolhe/fila", headers=h_med).json()
+    assert not any(c["id"] == item_id for c in ativos)
+    atendidos = client.get("/api/acolhe/atendidos", headers=h_med).json()
+    match = next((c for c in atendidos if c["id"] == item_id), None)
+    assert match is not None
+    assert match["status"] == "concluido"
+    assert match["prioridade"] == prioridade_original
+
+    # Mesmo após agendar retorno/check-in futuro, segue classificado em /api/acolhe/atendidos
+    from datetime import datetime, timedelta, timezone
+    futuro = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+    assert client.post(f"/api/acolhe/{item_id}/checkin/agendar", headers=h_enf, json={"quando": futuro}).status_code == 200
+    atendidos2 = client.get("/api/acolhe/atendidos", headers=h_med).json()
+    assert any(c["id"] == item_id and c["checkin_agendado"] is not None for c in atendidos2)

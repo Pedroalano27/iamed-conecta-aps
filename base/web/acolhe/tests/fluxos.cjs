@@ -519,15 +519,23 @@ async function main() {
   list.events.keydown({key:'ArrowUp',target:e.document.activeElement,preventDefault(){}});
   assert.equal(e.document.activeElement,focused);
   const newcomer=await entry({alarmes:{dor_peito:'sim'}});
+  const attended=await entry();
+  await api('/api/acolhe/'+attended.id+'/concluir',{});
   e.window.refreshQueue();
-  for(let i=0;i<100&&!list.innerHTML.includes(newcomer.id);i++) await new Promise(r=>setTimeout(r,10));
+  for(let i=0;i<100&&!(list.innerHTML.includes(newcomer.id)&&list.innerHTML.includes(attended.id));i++) await new Promise(r=>setTimeout(r,10));
   assert(list.innerHTML.includes(newcomer.id));
+  assert(list.innerHTML.includes(attended.id));
+  assert($('fila-resumo').innerHTML.includes('data-filter-priority="atendido"'));
+  assert(list.innerHTML.includes('class="queue-row atendido" data-queue-link="'+attended.id+'"'));
+  assert(list.innerHTML.includes('<span class="badge atendido">Atendido</span>'));
   assert(list.innerHTML.includes('192 mostrado'));
   assert(list.innerHTML.includes('Pediu atendimento humano'));
   assert(list.innerHTML.includes('href="caso.html?id='+newcomer.id+'"'));
   assert.equal(e.document.activeElement.dataset.queueLink,focused.dataset.queueLink);
   assert($('fila-atualizada').textContent.includes('Atualizado às'));
   assert(!$('fila-mensagem').textContent.includes('Atualizado às'));
+  $('filtro-prioridade').value='atendido';$('filtro-prioridade').events.change();
+  assert(list.innerHTML.includes(attended.id)&&!list.innerHTML.includes(newcomer.id));
   $('filtro-prioridade').value='sem-casos';$('filtro-prioridade').events.change();
   assert.equal(e.document.activeElement,$('filtro-prioridade'));
   // Falha de rede e timeout na área da equipe NÃO devem exibir "ligue 192".

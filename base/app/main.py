@@ -611,6 +611,54 @@ def _copiar_fila(ubs: str) -> dict:
         return deepcopy({cid: item for cid, item in FILA.items() if item.get("ubs", sessao.UBS_PADRAO) == ubs})
 
 
+def _marcar_revisado(item: dict) -> None:
+    """Toda ação clínica (teleconsulta ou orientações) implica que o caso já foi revisado."""
+    if item.get("status") == "aguardando_revisao":
+        item["status"] = "revisado"
+
+
+def _status_efetivo(item: dict) -> str:
+    """Garante que casos com teleconsulta/orientação em curso não exibam 'aguardando_revisao' (sem anular reaberturas)."""
+    status = item.get("status") or "aguardando_revisao"
+    if status != "aguardando_revisao":
+        return status
+    # Se já houve orientação publicada ou check-in de piora, estar em aguardando_revisao significa reabertura clínica explícita.
+    if item.get("orientacao_enviada"):
+        return status
+    ultimo = next((h["checkin"] for h in reversed(item.get("historico") or []) if "checkin" in h), None)
+    if ultimo == "piorou":
+        return status
+    consulta = item.get("consulta") or {}
+    teve_atendimento = bool(
+        item.get("sala_video")
+        or item.get("rascunhos")
+        or consulta.get("resumo_medico")
+        or consulta.get("estado") in ("gravando", "transcrevendo", "gerando", "pronto", "erro")
+    )
+    return "revisado" if teve_atendimento else status
+
+
+def _serializar_fila_item(x: dict, ubs: str) -> dict:
+    return {
+        "id": x["id"], "ubs": ubs, "criado": x["criado"], "prioridade": x["decisao"]["prioridade"],
+        "local": x["decisao"]["local"], "status": _status_efetivo(x), "motivos": x["decisao"]["motivos"][:3],
+        "quem_preenche": x["quem_preenche"],
+        "paciente": ({k: v for k, v in _ident.para_equipe(x["identificacao"]).items() if k in ("nome", "idade", "sexo_rotulo")}
+                     if x.get("identificacao") else None),
+        "barreira": (x.get("barreira") or {}).get("rotulo"), "risco_alto": x["decisao"].get("risco_alto", False),
+        "alarme_contradito": any(a.get("tipo") == "alarme_contradito" for a in x["decisao"].get("avisos", [])),
+        **({"aviso_fora_da_linha": aviso} if (aviso := fora_da_linha.aviso_equipe(x)) else {}),
+        "ia_indisponivel": bool(x.get("erro_ia")), "ia_em_andamento": bool(x.get("ia_em_andamento")),
+        "pedido_humano": bool(x["entrada"].get("pedido_humano")),
+        "checkin_agendado": _agenda_publica(x),
+        "lembrete_ativo": bool((x.get("lembrete") or {}).get("inscricoes")),
+        "lembrete_enviado_em": (x.get("lembrete") or {}).get("enviado_em"),
+        "ultimo_checkin": next(({"resposta": h["checkin"], "quem": h.get("quem", "equipe"), "quando": h.get("quando")}
+                                for h in reversed(x["historico"]) if "checkin" in h), None),
+        "tarefas": x["decisao"].get("tarefas", [])[-3:],
+    }
+
+
 @app.get("/api/acolhe/fila")
 def acolhe_fila(s: dict = Depends(sessao.equipe), incluir_concluidos: bool = False):
     _verificar_silencio()
@@ -618,26 +666,40 @@ def acolhe_fila(s: dict = Depends(sessao.equipe), incluir_concluidos: bool = Fal
     ordem = {p: i for i, p in enumerate(triagem.ORDEM)}
     itens = sorted((x for x in _copiar_fila(ubs).values() if incluir_concluidos or x["status"] != "concluido"),
                    key=lambda x: (ordem[x["decisao"]["prioridade"]], x["criado"]))
-    return [{"id": x["id"], "ubs": ubs, "criado": x["criado"], "prioridade": x["decisao"]["prioridade"], "local": x["decisao"]["local"],
-             "status": x["status"], "motivos": x["decisao"]["motivos"][:3], "quem_preenche": x["quem_preenche"],
-             "paciente": ({k: v for k, v in _ident.para_equipe(x["identificacao"]).items() if k in ("nome", "idade", "sexo_rotulo")}
-                          if x.get("identificacao") else None),
-             "barreira": (x.get("barreira") or {}).get("rotulo"), "risco_alto": x["decisao"].get("risco_alto", False),
-             "alarme_contradito": any(a.get("tipo") == "alarme_contradito" for a in x["decisao"].get("avisos", [])),
-             **({"aviso_fora_da_linha": aviso} if (aviso := fora_da_linha.aviso_equipe(x)) else {}),
-             "ia_indisponivel": bool(x.get("erro_ia")), "ia_em_andamento": bool(x.get("ia_em_andamento")), "pedido_humano": bool(x["entrada"].get("pedido_humano")),
-             "checkin_agendado": _agenda_publica(x),
-             "lembrete_ativo": bool((x.get("lembrete") or {}).get("inscricoes")),
-             "lembrete_enviado_em": (x.get("lembrete") or {}).get("enviado_em"),
-             "ultimo_checkin": next(({"resposta": h["checkin"], "quem": h.get("quem", "equipe"), "quando": h.get("quando")}
-                                     for h in reversed(x["historico"]) if "checkin" in h), None),
-             "tarefas": x["decisao"].get("tarefas", [])[-3:]} for x in itens]
+    return [_serializar_fila_item(x, ubs) for x in itens]
+
+
+@app.get("/api/acolhe/atendidos")
+def acolhe_atendidos(s: dict = Depends(sessao.equipe)):
+    """Casos concluídos/atendidos da UBS para a classificação 'Atendido' na fila."""
+    _verificar_silencio()
+    ubs = s.get("ubs", sessao.UBS_PADRAO)
+    itens = sorted(
+        (x for x in _copiar_fila(ubs).values() if x["status"] == "concluido"),
+        key=lambda x: x.get("atendido_em") or (x.get("orientacao_enviada") or {}).get("quando") or x["criado"],
+        reverse=True,
+    )
+    return [_serializar_fila_item(x, ubs) for x in itens]
+
+
+@app.post("/api/acolhe/{item_id}/concluir")
+@_gravavel
+def acolhe_concluir(item_id: str, s: dict = Depends(sessao.clinico)):
+    """Marca o caso como atendido (concluído), mantendo o histórico clínico e o acompanhamento."""
+    item = _caso_da_ubs(item_id, s)
+    agora = datetime.now(timezone.utc).isoformat()
+    item["status"] = "concluido"
+    item["atendido_em"] = agora
+    item.pop("sala_video", None)
+    audit.registrar("atendimento_concluido", s["usuario"], {"id": item["id"], "perfil": s["perfil"]})
+    return {"id": item["id"], "status": "concluido", "atendido_em": agora}
 
 
 @app.get("/api/acolhe/{item_id}")
 def acolhe_item(item_id: str, s: dict = Depends(sessao.equipe)):
     with _TRAVA_ESTADO:
         item = deepcopy(_caso_da_ubs(item_id, s))
+    item["status"] = _status_efetivo(item)
     if aviso := fora_da_linha.aviso_equipe(item):
         item["decisao"].setdefault("avisos", []).append({"tipo": "fora_da_linha", "mensagem": aviso})
     item["remedios_citados"] = remedios_citados(item.get("relato_mascarado") or "")
@@ -908,6 +970,7 @@ def orient_gerar(item_id: str, t: Transcricao, s: dict = Depends(sessao.medico))
 @_gravavel
 def _registrar_rascunho(item_id: str, r: dict, s: dict):
     item = _caso_da_ubs(item_id, s)
+    _marcar_revisado(item)
     RASC.registrar(r, s["usuario"])
     item.setdefault("rascunhos", []).append(r["id"])
     return r
@@ -990,9 +1053,11 @@ def orient_ver(rid: str, s: dict = Depends(sessao.medico)):
 @app.post("/api/orientacoes/{rid}/aprovar")
 @_gravavel
 def orient_aprovar(rid: str, a: Aprovacao2, s: dict = Depends(sessao.medico)):
-    _caso_do_rascunho(rid, s)
+    item = _caso_do_rascunho(rid, s)
     try:
-        return RASC.aprovar(rid, a.texto, s["usuario"], a.declaracao, a.confirmacao_reforcada)
+        res = RASC.aprovar(rid, a.texto, s["usuario"], a.declaracao, a.confirmacao_reforcada)
+        _marcar_revisado(item)
+        return res
     except PermissionError as e:
         raise HTTPException(409, {"requer_confirmacao_reforcada": True, "mensagem":
             "Você está aprovando um rascunho gerado por IA sem alterações. Ele pode conter erros ou omissões e exige "
@@ -1005,8 +1070,10 @@ def orient_aprovar(rid: str, a: Aprovacao2, s: dict = Depends(sessao.medico)):
 @app.post("/api/orientacoes/{rid}/salvar")
 @_gravavel
 def orient_salvar(rid: str, a: Aprovacao2, s: dict = Depends(sessao.medico)):
-    _caso_do_rascunho(rid, s)
-    return RASC.salvar(rid, a.texto, s["usuario"])
+    item = _caso_do_rascunho(rid, s)
+    res = RASC.salvar(rid, a.texto, s["usuario"])
+    _marcar_revisado(item)
+    return res
 
 
 @app.post("/api/orientacoes/{rid}/enviar")
@@ -1147,6 +1214,7 @@ def sala_abrir(item_id: str, s: dict = Depends(sessao.medico)):
     if not item.get("sala_video"):
         item["sala_video"] = {"nome": f"acolheaps-{secrets.token_hex(8)}", "criada": datetime.now(timezone.utc).isoformat()}
         audit.registrar("sala_video_aberta", s["usuario"], {"id": item_id})
+    _marcar_revisado(item)
     return {"sala": item["sala_video"]["nome"], "modo": "webrtc"}
 
 
@@ -1174,6 +1242,7 @@ def sala_link(item_id: str, s: dict = Depends(sessao.medico)):
 def sala_encerrar(item_id: str, s: dict = Depends(sessao.medico)):
     item = _caso_da_ubs(item_id, s)
     if item.pop("sala_video", None):
+        _marcar_revisado(item)
         audit.registrar("sala_video_encerrada", s["usuario"], {"id": item_id})
     return {"ok": True}
 
