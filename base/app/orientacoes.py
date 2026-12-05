@@ -43,10 +43,23 @@ def _sem_acento(t: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
 
 
+# Formas faladas comuns do mesmo remédio (gênero trocado, grafia do inglês). Contam como o nome da lista: "losartano"
+# na fala sustenta "losartana" no texto. Só sinônimos do MESMO princípio ativo; nome deduzido de áudio truncado
+# ("alo de pina") continua não sustentando nada.
+VARIANTES_REMEDIO = {
+    "losartana": ["losartano"], "valsartana": ["valsartano"], "olmesartana": ["olmesartano"],
+    "candesartana": ["candesartano"], "telmisartana": ["telmisartano"],
+    "anlodipino": ["anlodipina", "amlodipino", "amlodipina"], "nifedipino": ["nifedipina"],
+    "hidroclorotiazida": ["hidroclorotiazido"], "metformina": ["metformino"],
+}
+
+
 def _ocorrencias_remedios(normalizado: str):
     for nome in MEDICAMENTOS:
-        if trecho := re.search(r"(?<![a-z])" + re.escape(nome) + r"(?![a-z])", normalizado):
-            yield nome, trecho
+        for forma in [nome, *VARIANTES_REMEDIO.get(nome, [])]:
+            if trecho := re.search(r"(?<![a-z])" + re.escape(forma) + r"(?![a-z])", normalizado):
+                yield nome, trecho
+                break
 
 
 def _remedios(t: str) -> set[str]:
@@ -141,7 +154,11 @@ def _numeros(t: str) -> set[str]:
                     total += PALAVRAS_NUM[toks[j]]; palavras.append(toks[j])
                 j += 1
             prox = toks[j] if j < len(toks) else ""
-            if not (palavras in (["um"], ["uma"])) or prox.startswith(UNIDADES_CLINICAS):  # "um" sozinho é artigo; "um comprimido" é dose
+            ant = toks[i - 1] if i > 0 else ""
+            artigo = palavras in (["um"], ["uma"])  # "um" sozinho é artigo; "um comprimido" é dose
+            # "os dois (remédios)" = ambos, não quantidade; "dois comprimidos" ou "os dois comprimidos" seguem contando.
+            ambos = palavras == ["dois"] and ant in ("os", "dos", "nos", "aos", "pelos")
+            if not (artigo or ambos) or prox.startswith(UNIDADES_CLINICAS):
                 out.add(str(total))
             i = j
         else:
