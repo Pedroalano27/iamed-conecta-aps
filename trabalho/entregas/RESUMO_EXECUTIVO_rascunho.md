@@ -5,7 +5,7 @@
 - Pedro Alano Portela (CC, CEIA-UFG)
 - Bruno Massahiro Watanabe (CC, CEIA-UFG)
 - Eduardo Civitate P. Sigilião (CC, CEIA-UFG)
-- João Pedro de G. Pitaluga (Medicina, UFG)
+- João Pedro de G. Pitaluga (Medicina, UNIFIMES — Campus Trindade)
 
 > **Protótipo NÃO validado clinicamente.** Todos os casos e transcrições são sintéticos. Nenhum dado real de paciente foi usado.
 
