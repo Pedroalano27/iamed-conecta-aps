@@ -7,6 +7,8 @@ self.addEventListener("push", (event) => {
     renotify: true,
     requireInteraction: true,
     lang: "pt-BR",
+    icon: "marca/icon-192.png",
+    badge: "marca/favicon-32.png",
   }));
 });
 
