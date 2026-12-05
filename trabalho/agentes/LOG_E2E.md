@@ -241,3 +241,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 44,21 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A auditoria e os temporários do pytest foram isolados com permissões herdadas. O comando PowerShell de início e parada do servidor foi bloqueado antes de executar. A repetição usou o mesmo app de teste em uma thread do Uvicorn, encerrou o servidor e confirmou a liberação da porta 8832.
 - Próximo na fila: conferir a atualização do painel e os passos recentes da teleconsulta no Chromium externo. A interação com “Foi fácil?” pelo paciente e o cartão de custo de IA aguardam os controles na interface. Perfil M4 teto, V4 e TURN aguardam ensaio externo.
+
+## Rodada 61 — 2026-12-05 02:16
+
+- Feito: a teleconsulta confere que, antes da publicação, a sessão médica lê o rascunho e o resumo pelas rotas da equipe e que o token do paciente recebe 401 nas duas rotas → `base/web/acolhe/tests/e2e/teleconsulta.js:404`. O teste de “Foi fácil?” confirma que duas respostas para o mesmo momento geram um único evento de auditoria, cujos dados contêm apenas a UBS → `base/web/acolhe/tests/e2e/specs/equipe.spec.js:198`.
+- Execuções: TestClient em memória com IA falsa → 5/5 checagens (1,80 s, R$ 0). Playwright → 29 testes listados (2,49 s, R$ 0). Chromium externo mais recente, às 02h09 na 8838, commit `924994d` anterior à rodada → 25 aprovados, 0 falhas inesperadas e 4 pulados (94 s, R$ 0).
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 45,31 s · 5 contratos OK · 14 grupos de fluxos OK. O pytest coletou `tests/` e isolou a auditoria e os temporários. Os fluxos usaram o servidor de teste em uma thread do Uvicorn, encerrada ao final, com a porta 8832 livre.
+- Próximo na fila: conferir as novas asserções e a atualização do painel da rodada 60 no Chromium externo. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles na interface. Perfis M4, V4 e TURN aguardam ensaio externo.

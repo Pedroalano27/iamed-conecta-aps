@@ -150,3 +150,5 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 05/12 02:09 | TestClient em memória, IA falsa | `924994d` + alterações locais | 7/7 checagens OK | Supressão até quatro respostas, 60% com cinco e isolamento por UBS | 1,09 s | R$ 0 |
 | 05/12 02:09 | Playwright, listagem final | `924994d` + alterações locais | 29 testes listados | Atualização do painel aguarda o Chromium externo | 4,45 s | R$ 0 |
 | 05/12 02:09 | contínuo :8838 | 924994d | 25 ok, 0 falhas, 4 pulados | 94 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 02:16 | Playwright, listagem padrão | `ec4cb16` + alterações locais | 29 testes listados | Novas asserções aguardam Chromium externo | 2,49 s | R$ 0 |
+| 05/12 02:16 | TestClient em memória, IA falsa | `ec4cb16` + alterações locais | 5/5 checagens OK | Acesso médico, bloqueio ao paciente e auditoria da avaliação | 1,80 s | R$ 0 |

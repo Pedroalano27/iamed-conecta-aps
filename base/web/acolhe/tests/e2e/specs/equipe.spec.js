@@ -195,7 +195,15 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
       await expect(response).toBeOK();
       return (await response.json()).adesao.facilidade_paciente;
     };
-    const [before, centerBefore] = await Promise.all([readAggregate(staffHeaders), readAggregate(centerHeaders)]);
+    const readRatingEvents = async () => {
+      const response = await page.request.get('/api/auditoria', { headers: staffHeaders });
+      await expect(response).toBeOK();
+      const { registros } = await response.json();
+      return registros.filter(({ evento }) => evento === 'avaliacao_paciente_recebida');
+    };
+    const [before, centerBefore, auditBefore] = await Promise.all([
+      readAggregate(staffHeaders), readAggregate(centerHeaders), readRatingEvents(),
+    ]);
     const unratedEpisode = await page.request.get(patientEpisode, { headers: patientHeaders });
     await expect(unratedEpisode).toBeOK();
     expect(await unratedEpisode.json()).toMatchObject({ avaliacoes_respondidas: [] });
@@ -207,6 +215,10 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
     await expect(await rateIntake(completedIntake.token_paciente, 'dificil')).toBeOK();
     expect(await readAggregate(staffHeaders)).toEqual(first);
     expect(await readAggregate(centerHeaders)).toEqual(centerBefore);
+    const previousHashes = new Set(auditBefore.map(({ hash }) => hash));
+    const newEvents = (await readRatingEvents()).filter(({ hash }) => !previousHashes.has(hash));
+    expect(newEvents).toHaveLength(1);
+    expect(newEvents[0].dados).toEqual({ ubs: north });
 
     const ratedEpisode = await page.request.get(patientEpisode, { headers: patientHeaders });
     await expect(ratedEpisode).toBeOK();

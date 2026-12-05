@@ -401,6 +401,22 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     }
   });
 
+  await step('Proteger o rascunho e o resumo nas rotas da equipe antes da publicação', async () => {
+    const records = [
+      { path: `/api/orientacoes/${initialApproval.id}`, field: 'texto_atual', text: approvedText },
+      { path: `/api/acolhe/${caseId}/resumo-consulta`, field: 'texto_final', text: savedSummary },
+    ];
+    for (const { path, field, text } of records) {
+      const staffResponse = await doctor.request.get(path, { headers: initialApproval.headers });
+      await expect(staffResponse).toBeOK();
+      expect(await staffResponse.json()).toMatchObject({ [field]: text });
+
+      const patientResponse = await patient.request.get(path, { headers: patientHeaders });
+      expect(patientResponse.status()).toBe(401);
+      expect(await patientResponse.json()).toEqual({ detail: 'Entre com o perfil da equipe para ver esta tela.' });
+    }
+  });
+
   const rateOrientation = () => patient.request.post(patientRatingPath, {
     headers: patientHeaders, data: { momento: 'orientacao', facilidade: 'facil' },
   });
