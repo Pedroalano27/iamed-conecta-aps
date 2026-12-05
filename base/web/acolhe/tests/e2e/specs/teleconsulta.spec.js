@@ -131,7 +131,8 @@ test('O retorno combinado na teleconsulta aparece no link do paciente', async ({
   }
   expect(log.errors).toEqual([]);
 
-  test.fail(true, 'F11-02: o link do paciente ainda exibe a frase anterior para o retorno.');
+  const oldCopy = `A equipe combinou de saber como você está em ${expectedDay}.`;
+  test.fail(patientMessage.includes(oldCopy), 'F11-02: o link do paciente ainda exibe a frase anterior para o retorno.');
   expect(patientMessage).toContain(`Seu retorno com a equipe está marcado para ${expectedDay}`);
 });
 
@@ -189,6 +190,23 @@ test('O paciente registra a pressão e a medida crítica devolve o caso à fila 
     await expect(status).toContainText(/a equipe da UBS foi avisada.*ligue 192 agora/i);
     await expect(measurements.getByRole('listitem').filter({ hasText: '185x125' })).toContainText('fora da faixa segura');
     await page.screenshot({ path: info.outputPath('pressao-critica-com-alerta.png') });
+
+    const [reopened] = await Promise.all([
+      page.waitForResponse(response => response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/paciente/episodio'),
+      page.reload(),
+    ]);
+    expect(reopened.ok()).toBe(true);
+    expect((await reopened.json()).medicoes).toEqual([
+      expect.objectContaining({ valor: '130x80', alerta: 'normal' }),
+      expect.objectContaining({ valor: '185x125', alerta: 'prioritario' }),
+    ]);
+    await expect(measurements.getByRole('listitem')).toHaveText([
+      /185x125.*fora da faixa segura/,
+      /130x80.*dentro da faixa esperada/,
+    ]);
+    await measurements.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath('historico-de-pressao-apos-recarregar.png') });
 
     await staff.reload();
     const row = staff.locator(`[data-queue-link="${caseId}"]`);
