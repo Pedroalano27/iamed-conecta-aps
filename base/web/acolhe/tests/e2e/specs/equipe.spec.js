@@ -170,6 +170,9 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
   };
   const episode = await createQueueCase(page.request, north, { alarm: 'dor_peito', identification });
   const completedIntake = await createQueueCase(page.request, north);
+  const rateIntake = (token, facilidade) => page.request.post('/api/paciente/avaliacao', {
+    headers: { 'X-Episodio': token }, data: { momento: 'acolhimento', facilidade },
+  });
   const queue = await enterQueue(page, north);
   const northCases = await queue.json();
   expect(northCases).toEqual(expect.arrayContaining([
@@ -187,9 +190,6 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
     const centerHeaders = { Authorization: `Bearer ${(await centerLogin.json()).token}` };
     const patientHeaders = { 'X-Episodio': completedIntake.token_paciente };
     const patientEpisode = '/api/paciente/episodio';
-    const rating = facilidade => page.request.post('/api/paciente/avaliacao', {
-      headers: patientHeaders, data: { momento: 'acolhimento', facilidade },
-    });
     const readAggregate = async headers => {
       const response = await page.request.get('/api/painel', { headers });
       await expect(response).toBeOK();
@@ -200,11 +200,11 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
     await expect(unratedEpisode).toBeOK();
     expect(await unratedEpisode.json()).toMatchObject({ avaliacoes_respondidas: [] });
 
-    await expect(await rating('facil')).toBeOK();
+    await expect(await rateIntake(completedIntake.token_paciente, 'facil')).toBeOK();
     const first = await readAggregate(staffHeaders);
     expect(first.acolhimento.respostas).toBe(before.acolhimento.respostas + 1);
     expect(first.orientacao).toEqual(before.orientacao);
-    await expect(await rating('dificil')).toBeOK();
+    await expect(await rateIntake(completedIntake.token_paciente, 'dificil')).toBeOK();
     expect(await readAggregate(staffHeaders)).toEqual(first);
     expect(await readAggregate(centerHeaders)).toEqual(centerBefore);
 
@@ -256,6 +256,38 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
   await count.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('01-territorio-contagem-protegida.png') });
   await ratingTile.screenshot({ path: info.outputPath('02-avaliacao-acolhimento-protegida.png') });
+
+  await test.step('Mostrar a avaliação agregada a partir de cinco respostas', async () => {
+    const addRating = async facilidade => {
+      const { token_paciente } = await createQueueCase(page.request, north);
+      await expect(await rateIntake(token_paciente, facilidade)).toBeOK();
+    };
+    const refreshRatings = async () => {
+      const [refreshed] = await Promise.all([
+        getResponse(page, '/api/painel/diagnostico'), page.locator('#painel-atualizar').click(),
+      ]);
+      expect(refreshed.ok()).toBe(true);
+      const { agregados } = await refreshed.json();
+      await expect(panel).not.toHaveAttribute('aria-busy', 'true');
+      return agregados.acolheaps_ubs;
+    };
+
+    for (const answer of ['facil', 'medio', 'dificil']) await addRating(answer);
+    expect(await refreshRatings()).toMatchObject({
+      respostas_facilidade_acolhimento: '<5', facilidade_acolhimento_pct: '<5',
+    });
+    await expect(ratingTile.locator('strong')).toHaveText('<5');
+    await expect(ratingTile.getByText('respostas: <5', { exact: true })).toBeVisible();
+
+    await addRating('facil');
+    expect(await refreshRatings()).toMatchObject({
+      respostas_facilidade_acolhimento: 5, facilidade_acolhimento_pct: 60,
+    });
+    await expect(ratingTile.locator('strong')).toHaveText('60%');
+    await expect(ratingTile.getByText('respostas: 5', { exact: true })).toBeVisible();
+    await ratingTile.screenshot({ path: info.outputPath('03-avaliacao-acolhimento-agregada.png') });
+  });
+
   await territory.press('Home');
   await expect(indicators).toBeFocused();
   await expect(panel).toBeHidden();

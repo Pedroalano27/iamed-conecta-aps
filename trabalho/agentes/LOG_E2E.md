@@ -233,3 +233,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 42,18 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest usou auditoria e temporários isolados com permissões herdadas no Windows. O servidor de teste foi encerrado e a porta 8832 ficou livre.
 - Próximo na fila: conferir a aprovação e o reenvio após “Piorei” no Chromium externo. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles correspondentes na interface. Perfil M4 teto, V4 e TURN aguardam ensaio externo.
+
+## Rodada 60 — 2026-12-05 02:10
+
+- Feito: o teste de “Foi fácil?” atualiza o Diagnóstico do território e confere na API e na tela que quatro respostas continuam como “<5”. Com a quinta resposta, o cartão mostra 5 respostas e 60% de avaliações “fácil”. A asserção espera o fim da atualização do painel → `base/web/acolhe/tests/e2e/specs/equipe.spec.js:260`.
+- Execuções: TestClient em memória com IA falsa → 7/7 checagens (1,09 s, R$ 0). Playwright → 29 testes listados na revisão final (4,45 s, R$ 0). Último Chromium externo disponível na 8838 às 01h52, commit `cfffdd8` anterior ao ajuste → 25 aprovados, 0 falhas inesperadas e 4 pulados (78 s, R$ 0).
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 44,21 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A auditoria e os temporários do pytest foram isolados com permissões herdadas. O comando PowerShell de início e parada do servidor foi bloqueado antes de executar. A repetição usou o mesmo app de teste em uma thread do Uvicorn, encerrou o servidor e confirmou a liberação da porta 8832.
+- Próximo na fila: conferir a atualização do painel e os passos recentes da teleconsulta no Chromium externo. A interação com “Foi fácil?” pelo paciente e o cartão de custo de IA aguardam os controles na interface. Perfil M4 teto, V4 e TURN aguardam ensaio externo.
