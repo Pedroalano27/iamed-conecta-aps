@@ -168,3 +168,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C. O link do paciente ainda usa a frase anterior para o retorno.
 - Testes do laço: pytest 399 aprovados em 46,72 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest coletou a pasta `tests/` com temporários isolados e permissões herdadas no Windows. O comando de inicialização com Start-Process e Stop-Process foi bloqueado pela política do terminal. Os fluxos passaram com o mesmo servidor de teste executado em uma thread do processo Python, encerrada ao final. A porta 8832 ficou livre.
 - Próximo na fila: conferir no Chromium externo a nova aprovação, o anúncio da publicação e o reenvio idempotente. Retirar a falha esperada F11-02 quando a frase nova chegar ao link. Consumo V4 e TURN dependem de ensaio externo específico.
+
+## Rodada 44 — 2026-12-04 23:41
+
+- Feito: novo cenário em duas abas. Depois de o servidor aceitar as duas trilhas, o paciente toca em “Não concordo”. O teste confere que o áudio remoto segue ativo nas duas abas, a indicação e o relógio da gravação somem, a API recusa um trecho tardio e o encerramento abre o caminho para resumo manual sem transcrição na auditoria → `base/web/acolhe/tests/e2e/specs/teleconsulta.spec.js:34`.
+- Execuções: Chromium externo na 8838 às 23h42, commit `6bd855d` anterior ao cenário novo → 24 aprovados, 0 falhas inesperadas e 4 pulados (65 s, R$ 0). Essa execução cobre a edição após aprovação, o anúncio acessível e a publicação idempotente das rodadas anteriores. TestClient em memória, com IA falsa → 4/4 checagens da revogação (0,09 s, R$ 0). Playwright → 29 cenários listados (1,58 s, R$ 0). A revogação na interface aguarda Chromium externo. Sem ensaio na 8835 ou na VM pública.
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C, porque o link ainda mostra a frase anterior sobre o retorno.
+- Testes do laço: pytest 399 aprovados em 46,82 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest coletou `tests/` e usou temporários isolados com permissões herdadas no Windows. O servidor da 8832 foi encerrado e a porta ficou livre.
+- Próximo na fila: conferir a revogação no Chromium externo e retirar a falha esperada F11-02 quando a frase nova chegar ao link. Consumo V4 e TURN seguem pendentes de ensaio externo específico.

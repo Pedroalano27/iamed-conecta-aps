@@ -83,3 +83,5 @@
 2026-12-04 23:32:13 rodada 42 terminou (saída 0) · pytest: 399 passed in 40.31s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 23:32:16 rodada 42 commitada
 2026-12-04 23:40:16 rodada 43 terminou (saída 0) · pytest: 399 passed in 53.39s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 23:40:20 rodada 43 commitada
+2026-12-04 23:46:50 rodada 44 terminou (saída 0) · pytest: 399 passed in 50.82s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 

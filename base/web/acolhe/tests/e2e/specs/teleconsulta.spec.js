@@ -1,6 +1,6 @@
 const { expect, test } = require('@playwright/test');
 const { app, postResponse } = require('../acolhimento');
-const { createCase, loginStaff, monitor, patientEmail, teleconsultation } = require('../teleconsulta');
+const { createCase, loginDoctor, loginStaff, monitor, openCall, patientEmail, teleconsultation } = require('../teleconsulta');
 
 function isLocalTestServer(baseURL) {
   const url = new URL(baseURL);
@@ -28,6 +28,100 @@ test('1. Teleconsulta da sala de espera até a orientação publicada', async ({
     throw error;
   } finally {
     await Promise.all([patientContext.close(), nurseContext.close()]);
+  }
+});
+
+test('O paciente retira a concordância e continua na chamada sem gravar', async ({ browser, page: doctor, baseURL }, info) => {
+  test.skip(!isLocalTestServer(baseURL), 'Requer a mídia sintética do servidor de teste F11.');
+  const doctorLog = monitor(doctor);
+  const patientContext = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  try {
+    const patient = await patientContext.newPage();
+    let closing = false;
+    const patientLog = monitor(patient, () => closing);
+    const capture = (page, name) => page.screenshot({ path: info.outputPath(`revogacao-${name}.png`) });
+    const { id: caseId } = await createCase(doctor.request);
+    const consultationPath = `/api/acolhe/${caseId}/consulta`;
+    const audioPath = `${consultationPath}/audio`;
+    const closePath = `${consultationPath}/encerrar`;
+    doctor.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === closePath) closing = true;
+    });
+    await loginDoctor(doctor, caseId);
+    await openCall(doctor, patient, baseURL, capture);
+
+    const audioUploaded = speaker => doctor.waitForResponse(response => {
+      const url = new URL(response.url());
+      return response.ok() && response.request().method() === 'POST' &&
+        url.pathname === audioPath && url.searchParams.get('falante') === speaker;
+    });
+    await doctor.locator('#consulta-concordar-sim').click();
+    const [doctorUpload] = await Promise.all([
+      audioUploaded('medico'),
+      audioUploaded('paciente'),
+      patient.locator('#video-concordar-sim').click(),
+    ]);
+    const doctorBadge = doctor.locator('#video-transcricao-badge');
+    const patientBadge = patient.locator('#video-transcricao-badge');
+    await expect(doctorBadge).toBeVisible();
+    await expect(patientBadge).toBeVisible();
+
+    const revoke = patient.locator('#video-concordar-nao');
+    const [revoked] = await Promise.all([
+      postResponse(patient, '/api/paciente/consulta/concordancia'),
+      revoke.click(),
+    ]);
+    expect(revoked.ok()).toBe(true);
+    expect(revoked.request().postDataJSON()).toEqual({ concorda: false });
+    expect(await revoked.json()).toMatchObject({
+      concordancia_paciente: false, transcricao_ligada: false, sala_espera: 'admitido',
+    });
+    await expect(revoke).toHaveAttribute('aria-pressed', 'true');
+    await expect(patient.locator('#video-concordancia-status')).toContainText('sem gravar o áudio');
+    await expect(patientBadge).toBeHidden();
+    await expect(doctorBadge).toBeHidden();
+    await expect(doctor.locator('#consulta-gravacao-tempo')).toBeHidden();
+    for (const page of [doctor, patient]) {
+      await expect.poll(() => page.locator('video.vc-remote').evaluate(video =>
+        video.srcObject?.getAudioTracks().some(track => track.readyState === 'live' && !track.muted),
+      )).toBe(true);
+    }
+    await capture(patient, 'chamada-sem-transcricao');
+
+    const headers = { Authorization: await doctorUpload.request().headerValue('authorization') };
+    const rejected = await doctor.request.post(`${audioPath}?falante=medico&seq=1`, {
+      headers: { ...headers, 'Content-Type': 'audio/webm' },
+      data: Buffer.from('trilha-sintetica-pos-revogacao'),
+    });
+    expect(rejected.status()).toBe(409);
+    expect(await rejected.json()).toMatchObject({ detail: expect.stringContaining('concordarem') });
+
+    const [closed] = await Promise.all([
+      postResponse(doctor, closePath),
+      doctor.locator('#consulta-encerrar').click(),
+    ]);
+    expect(closed.status()).toBe(202);
+    expect(await closed.json()).toMatchObject({
+      estado: 'erro', erro: expect.stringContaining('a consulta não foi transcrita'),
+    });
+    await expect(doctor.locator('#consulta-progresso-texto')).toContainText('Siga com notas manuais');
+    await doctor.locator('#consulta-resumo-manual').click();
+    await expect(doctor.locator('#resumo-consulta-texto')).toBeFocused();
+    await expect(patient.locator('#cuidado-pos-consulta')).toBeVisible();
+    await capture(doctor, 'resumo-manual-apos-encerrar');
+
+    const audit = await doctor.request.get('/api/auditoria', { headers });
+    await expect(audit).toBeOK();
+    const events = (await audit.json()).registros.filter(({ dados }) => dados.id === caseId);
+    expect(events).toContainEqual(expect.objectContaining({
+      evento: 'consulta_encerrada',
+      dados: expect.objectContaining({ transcrever: false, motivo: 'sem_concordancia' }),
+    }));
+    expect(events.map(({ evento }) => evento)).not.toContain('transcricao_local');
+    expect(doctorLog.errors).toEqual([]);
+    expect(patientLog.errors).toEqual([]);
+  } finally {
+    await patientContext.close();
   }
 });
 

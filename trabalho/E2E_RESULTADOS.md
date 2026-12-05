@@ -116,3 +116,6 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 23:37 | TestClient em memória, IA falsa | `4b3a65b` + alterações locais | 4/4 checagens de publicação, reenvio, link e auditoria | nenhum bug novo | 1,73 s | R$ 0 |
 | 04/12 23:37 | DOM mínimo, temporizadores controlados | `4b3a65b` + alterações locais | 3/3 checagens de espera, chegada, anúncio e foco | nenhum bug novo | 0,16 s | R$ 0 |
 | 04/12 23:38 | Playwright, listagem local | `4b3a65b` + alterações locais | 28 cenários listados. Anúncio e reenvio aguardam Chromium externo | F11-02 segue como falha esperada | 2,18 s | R$ 0 |
+| 04/12 23:42 | contínuo :8838 | 6bd855d | 24 ok, 0 falhas, 4 pulados | 65 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 23:44 | TestClient em memória, IA falsa | `6bd855d` + alterações locais | 4/4 checagens de revogação, bloqueio de áudio, encerramento manual e auditoria | nenhum bug novo | 0,09 s | R$ 0 |
+| 04/12 23:45 | Playwright, listagem local | `6bd855d` + alterações locais | 29 cenários listados. Revogação aguarda Chromium externo | F11-02 segue como falha esperada | 1,58 s | R$ 0 |
