@@ -56,7 +56,8 @@ function monitor(page, closingCall = () => false) {
     const patientSignal = url.origin === new URL(page.url()).origin && url.pathname === '/api/paciente/sinal';
     if (status === 409 && patientSignal && request.method() === 'GET' && closingCall() && !closedSignal) {
       // O primeiro poll após o encerramento pode receber o aviso terminal de sala fechada.
-      closedSignal = response;
+      // Leia o corpo antes que uma navegação descarte a resposta do Chromium.
+      closedSignal = response.json().then(body => ({ body }), error => ({ error }));
       expectedConsole.push(response);
       return;
     }
@@ -618,7 +619,9 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
 
   expect(audioBeforeConsent).toEqual([]);
   if (patientLog.closedSignal) {
-    expect(await patientLog.closedSignal.json()).toEqual({ detail: 'A sala de vídeo está fechada.' });
+    const { body, error } = await patientLog.closedSignal;
+    if (error) throw error;
+    expect(body).toEqual({ detail: 'A sala de vídeo está fechada.' });
   }
   expect(doctorLog.errors, 'Erros no navegador do médico').toEqual([]);
   expect(nurseLog.errors, 'Erros no navegador da enfermagem').toEqual([]);

@@ -201,3 +201,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 44,22 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A auditoria e os temporários do pytest foram isolados com permissões herdadas no Windows. O servidor de teste foi encerrado e a porta 8832 ficou livre.
 - Próximo na fila: conferir os novos passos no Chromium externo. A avaliação pelo paciente e o cartão de custo de IA ainda aguardam os controles correspondentes na interface. V4 e TURN seguem pendentes de ensaio externo. Sem execução na 8835 ou na VM pública.
+
+## Rodada 56 — 2026-12-05 01:41
+
+- Feito: o teste da teleconsulta agora lê o JSON do primeiro 409 de sinalização recebido durante o encerramento assim que a resposta chega. O Chromium da rodada externa descartava o corpo quando o link do paciente recarregava no check-in. A asserção continua exigindo a mensagem de sala fechada e o monitor continua sinalizando outro 409 de sinalização → `base/web/acolhe/tests/e2e/teleconsulta.js:57` e `:621`.
+- Execuções: Chromium externo na 8838 às 01h36, anterior à correção → 24 aprovados, 1 falha do teste e 4 pulados (84 s, R$ 0). As capturas chegam ao fim do check-in e à tarefa única na fila. Playwright → 29 testes listados (2,25 s, R$ 0). Monitor simulado em Node → 3/3 checagens (0,53 s, R$ 0), incluindo leitura antes da navegação e propagação de erro de leitura.
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 42,49 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest coletou `tests/` com auditoria e temporários isolados e permissões herdadas no Windows. O servidor de teste foi encerrado e a porta 8832 ficou livre.
+- Próximo na fila: confirmar a correção da teleconsulta no Chromium externo. Os cliques em “Foi fácil?” e o cartão de custo de IA aguardam os controles correspondentes na interface. Perfil M4 teto, V4 e TURN seguem pendentes de ensaio externo. Sem execução na 8835 ou na VM pública.

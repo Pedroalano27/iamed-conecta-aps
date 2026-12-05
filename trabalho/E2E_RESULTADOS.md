@@ -134,3 +134,6 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 05/12 01:35 | TestClient em memória, IA falsa | `088263b` + alterações locais | 9/9 checagens de acesso à fila e ao painel | Nenhum bug novo | 0,54 s | R$ 0 |
 | 05/12 01:35 | Playwright, primeira listagem | `088263b` + alterações locais | 0/29 listados | O PowerShell bloqueou o lançador npx.ps1 antes de iniciar | 0,29 s | R$ 0 |
 | 05/12 01:35 | Playwright, listagem com npx.cmd | `088263b` + alterações locais | 29 testes listados | Novas checagens de teclado aguardam o Chromium externo | 3,04 s | R$ 0 |
+| 05/12 01:36 | contínuo :8838 | 088263b | 24 ok, 1 falhas, 4 pulados | 84 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 01:41 | Playwright, listagem padrão | `6511403` + alterações locais | 29 testes listados | A correção da teleconsulta aguarda Chromium externo | 2,25 s | R$ 0 |
+| 05/12 01:41 | Verificação do monitor em Node | `6511403` + alterações locais | 3/3 checagens OK | Navegação e erro de leitura simulados | 0,53 s | R$ 0 |
