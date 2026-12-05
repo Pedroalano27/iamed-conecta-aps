@@ -6,7 +6,7 @@
 <style>
   @page { size: A4; margin: 0; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Atkinson Hyperlegible Next", "Segoe UI", Arial, sans-serif; color: #1c2b36; font-size: 8.5pt; line-height: 1.28; }
+  body { margin: 0; font-family: "Atkinson Hyperlegible Next", "Segoe UI", Arial, sans-serif; color: #1c2b36; font-size: 8.3pt; line-height: 1.25; }
   .pagina { width: 210mm; height: 297mm; padding: 0 10mm 6mm; display: flex; flex-direction: column; }
   header { background: #033b61; color: #fff; margin: 0 -10mm; padding: 3.6mm 10mm 3.2mm; display: flex; align-items: center; gap: 5mm; }
   header img { height: 12mm; }
@@ -14,14 +14,14 @@
   header h1 { margin: 0; font-size: 11.6pt; font-weight: 700; }
   header p { margin: .6mm 0 0; font-size: 7.6pt; color: #cfe6f5; }
   .aviso { margin: 2mm 0 .6mm; background: #fff4e5; border-left: 3px solid #c77700; padding: 1.1mm 2.4mm; font-size: 7.7pt; }
-  h2 { font-size: 9pt; margin: 1.6mm 0 .6mm; color: #033b61; border-bottom: 1.5px solid #08745c; padding-bottom: .4mm; }
+  h2 { font-size: 9pt; margin: 1.45mm 0 .6mm; color: #033b61; border-bottom: 1.5px solid #08745c; padding-bottom: .4mm; }
   h2 span { color: #08745c; margin-right: 1.5mm; }
   p { margin: .5mm 0; }
   ul { margin: .4mm 0; padding-left: 4mm; }
   li { margin: .25mm 0; }
   b { color: #022c49; }
   .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 4.5mm; }
-  .jornada { display: grid; grid-template-columns: .95fr .95fr .95fr 1.15fr; gap: 2mm; margin: .6mm 0; }
+  .jornada { display: grid; grid-template-columns: 1fr 1fr .9fr 1.1fr; gap: 2mm; margin: .6mm 0; }
   .etapa { background: #f2f7fa; border-top: 2.5px solid #08745c; padding: 1mm 1.6mm 1.2mm; font-size: 7.9pt; line-height: 1.25; }
   .etapa h3 { margin: 0 0 .5mm; font-size: 8.1pt; color: #033b61; }
   .etapa ul { padding-left: 3.4mm; }
@@ -35,6 +35,8 @@
   .ia { background: #dbeafe; color: #1e40af; } .regra { background: #fde8d7; color: #9a3412; } .humano { background: #dcfce7; color: #166534; }
   .st { font-size: 6.6pt; font-weight: 700; padding: 0 1mm; border-radius: 2px; vertical-align: 1px; }
   .feito { background: #dcfce7; color: #166534; } .medido { background: #dbeafe; color: #1e40af; } .plano { background: #eceff1; color: #455a64; }
+  .impacto { margin: 1.4mm 0 .2mm; background: #e6f4ef; border-left: 3px solid #08745c; padding: 1.1mm 2.4mm; font-size: 8.1pt; line-height: 1.27; }
+  .impacto h3 { margin: 0 0 .3mm; font-size: 8.6pt; color: #08745c; }
   footer { margin-top: auto; font-size: 6.9pt; color: #4a5b66; border-top: 1px solid #c8d6df; padding-top: 1.1mm; line-height: 1.3; }
   footer .lin { display: flex; justify-content: space-between; gap: 4mm; margin-top: .5mm; }
 </style>
@@ -53,30 +55,32 @@
 <div class="aviso"><b>Protótipo não validado clinicamente.</b> Casos, falas e transcrições da demonstração são sintéticos; nenhum dado real de paciente foi usado. Não faz diagnóstico nem substitui o profissional.</div>
 
 <h2><span>01</span>Problema, impacto e público</h2>
-<p>No Brasil, <b>34,5 milhões</b> de pessoas de 30 a 79 anos com hipertensão não têm a pressão controlada; só <b>38%</b> estão controladas (OMS, Global Report on Hypertension 2025, estimativas de 2024). Em Goiânia, <b>24,0%</b> dos adultos relatam o diagnóstico (Vigitel 2023). Hoje a pessoa procura a UBS sem saber se é urgente, a equipe recebe relatos soltos, o encaminhamento varia com quem atende e o acompanhamento se perde após a consulta. <b>Público inicial do MVP:</b> pessoas com hipertensão e as equipes de UBS e gestores que as atendem. <b>Equidade:</b> pensado para idosos, moradores de áreas rurais e pessoas com pouca familiaridade digital, já que 38% das pessoas com 60 anos ou mais nunca usaram a internet (TIC Domicílios 2025). Funciona no navegador do celular, sem app, com voz, apoio de familiar ou ACS e fonte de alta legibilidade. Exige conexão; uso remoto em campo ainda não foi validado. <b>Benefícios esperados:</b> ampliar acesso e resolutividade, reduzir etapas administrativas e fortalecer a continuidade do cuidado, sobretudo para populações vulneráveis.</p>
+<p>No Brasil, <b>34,5 milhões</b> de pessoas de 30 a 79 anos com hipertensão não têm a pressão controlada; só <b>38%</b> estão controladas (OMS, Global Report on Hypertension 2025, estimativas de 2024). Em Goiânia, <b>24,0%</b> dos adultos relatam o diagnóstico (Vigitel 2023). Hoje a pessoa procura a UBS sem saber se é urgente, a equipe recebe relatos soltos e o acompanhamento se perde após a consulta. <b>Público inicial do MVP:</b> pessoas com hipertensão e as equipes de UBS e gestores que as atendem. <b>Equidade:</b> pensado para idosos, moradores de áreas rurais e pessoas com pouca familiaridade digital, já que 38% das pessoas com 60 anos ou mais nunca usaram a internet (TIC Domicílios 2025). Funciona no navegador do celular, sem app, com voz, apoio de familiar ou ACS e fonte de alta legibilidade. Exige conexão; uso remoto em campo não foi validado. <b>Benefícios esperados:</b> ampliar acesso e resolutividade e fortalecer a continuidade do cuidado, sobretudo para populações vulneráveis.</p>
 
 <h2><span>02</span>Jornada integrada: os 7 componentes do desafio</h2>
 <div class="jornada">
   <div class="etapa"><h3>Antes da consulta</h3><ul>
-    <li><b>1 · Acolhimento digital</b> por texto, voz ou com apoio; a conversa guiada pergunta o que falta.</li>
-    <li>Sinal de alarme mostra <b>“Ligue 192 agora”</b> antes de qualquer IA.</li>
+    <li><b>1 · Acolhimento digital</b> por texto, voz ou com apoio; a conversa guiada completa o que falta.</li>
+    <li>Alarme mostra <b>“Ligue 192 agora”</b> antes de qualquer IA.</li>
     <li><b>2 · Organização</b>: fatos com o trecho literal de origem; o paciente confere.</li></ul></div>
   <div class="etapa"><h3>Triagem e preparo</h3><ul>
-    <li><b>3 · Triagem e encaminhamento</b>: prioridade e destino (teleconsulta, UBS, SAMU/UPA) por regras com fonte em cada limiar.</li>
-    <li><b>4 · Resumo clínico pré-consulta</b> na fila da enfermagem: queixa, PA, sinais de alarme, lacunas e evidências grifadas.</li></ul></div>
+    <li><b>3 · Triagem e encaminhamento</b>: prioridade e destino (teleconsulta, UBS, SAMU/UPA) por regras com fonte.</li>
+    <li><b>4 · Resumo clínico pré-consulta</b>: queixa, PA, alarmes, lacunas e evidências grifadas.</li></ul></div>
   <div class="etapa"><h3>Durante e depois</h3><ul>
-    <li><b>5 · Teleconsulta</b> por vídeo na plataforma, sala de espera e consentimento dos dois para transcrever; ASR local, áudio descartado.</li>
-    <li><b>6 · Documentação</b>: resumo ao médico e orientações ao paciente, cada item ligado à fala; o médico edita, aprova e exporta em SOAP.</li></ul></div>
+    <li><b>5 · Teleconsulta</b> por vídeo, sala de espera e consentimento dos dois para transcrever; áudio descartado.</li>
+    <li><b>6 · Documentação</b>: resumo e orientações ligados à fala; o médico edita, aprova e exporta em SOAP.</li></ul></div>
   <div class="etapa"><h3>Continuidade e gestão</h3><ul>
     <li><b>7 · Acompanhamento</b>: plano de cuidado, lembretes, PA em gráfico, sinais de alerta e “Piorei”, que devolve à fila.</li>
-    <li>Assistente de IA sobre as orientações aprovadas, resumo longitudinal e <b>acompanhamento por exceção</b>.</li>
+    <li>Assistente de IA sobre orientações aprovadas, resumo longitudinal e <b>acompanhamento por exceção</b>.</li>
     <li><b>Diagnóstico territorial</b> assistido por IA sobre dados agregados, com aprovação do gestor.</li></ul></div>
 </div>
+
+<div class="impacto"><h3>Impacto na rotina do médico e da equipe (esperado, a medir no piloto)</h3>O caso chega <b>preparado antes da consulta</b>: relato organizado, PA, alarmes e lacunas, sem a equipe reorganizar relatos à mão. A IA rascunha a <b>documentação clínica</b> e gera as <b>orientações a partir da fala do médico</b>, que revisa e aprova. O <b>resumo longitudinal</b> prepara o próximo atendimento e o <b>acompanhamento por exceção</b> chama a equipe só quando algo muda. Potencial: menos carga cognitiva e administrativa e <b>mais tempo para o cuidado direto</b>. <span class="nota">Contexto: médicos ambulatoriais nos EUA dedicaram 49,2% do tempo a prontuário eletrônico e tarefas de escritório, contra 27% de contato clínico direto (Sinsky et al., 2016).</span></div>
 
 <div class="duas">
 <div>
 <h2><span>03</span>IA e arquitetura híbrida</h2>
-<p><span class="tag ia">IA</span> conversa, extração, transcrição, rascunhos e sínteses. <span class="tag regra">REGRAS</span> alarme, prioridade, destino e travas. <span class="tag humano">HUMANO</span> revisão, decisão e aprovação.</p>
+<p><span class="tag ia">IA</span> conversa, extrai, transcreve e rascunha · <span class="tag regra">REGRAS</span> alarme, prioridade e destino · <span class="tag humano">HUMANO</span> revisa e decide.</p>
 <ul>
   <li><b>O LLM não decide a prioridade.</b> Prioridade definida por regras próprias fundamentadas no CAB 28/37; informações extraídas pela IA podem elevar o risco; reduzir exige profissional e justificativa.</li>
   <li><b>LLM:</b> Maritaca Sabiá S5 (no Brasil), JSON validado; provedores intercambiáveis (Gemini, Qwen local).</li>
@@ -84,6 +88,7 @@
   <li><b>Privacidade:</b> BERTimbau especializado por fine-tuning para dados pessoais (AnonyMED-BR, sintético) + regras mascaram o texto antes do LLM.</li>
   <li>ASR local faster-whisper · vídeo WebRTC próprio · FastAPI · SQLite · Docker.</li>
 </ul>
+<p class="nota"><b>Literatura</b> (não medido por nós): telemonitoramento apresentou redução adicional média de 3,69 mmHg na pressão sistólica frente ao cuidado habitual (metanálise, 2025).</p>
 </div>
 <div>
 <h2><span>04</span>Evidências do protótipo (casos sintéticos)</h2>
@@ -98,7 +103,7 @@
   <li><b>Privacidade:</b> BERTimbau com F1 de 95,1% e <b>98,5%</b> dos nomes encontrados (299 documentos; regex sozinho: 0%).</li>
   <li><b>Orientações:</b> recall de 94,7% dos itens esperados em 8 consultas sintéticas (Gemini); 0 números inventados aprovados.</li>
 </ul>
-<p class="nota">Gabarito da triagem revisado pelo integrante de Medicina; não é evidência de campo. <b>Literatura</b> (não medido por nós): telemonitoramento apresentou redução adicional média de 3,69 mmHg na pressão sistólica frente ao cuidado habitual (metanálise, 2025).</p>
+<p class="nota">Gabarito da triagem revisado pelo integrante de Medicina; não é evidência de campo.</p>
 </div>
 </div>
 
@@ -109,26 +114,26 @@
   <li>Sinais de alarme orientam ligação ao 192 por regra fixa, sem passar pela IA; as orientações fixas de emergência não dependem de aprovação.</li>
   <li><b>Orientações clínicas geradas pela IA só chegam ao paciente depois de aprovadas pelo médico.</b></li>
   <li>Mascaramento com <b>falha fechada</b>: se o NER cair, o texto não vai ao provedor externo.</li>
-  <li>Consentimento e aviso de IA, ASR local, auditoria com cadeia de hash, isolamento por UBS, RIPD preliminar.</li>
+  <li>Consentimento, aviso de IA, auditoria com cadeia de hash, isolamento por UBS, RIPD preliminar.</li>
   <li>Sem certificação nem adequação plena à LGPD declaradas. A autenticação atual é demonstrativa; a institucional entra no piloto.</li>
 </ul>
 </div>
 <div>
 <h2><span>06</span>Viabilidade e escala</h2>
 <ul>
-  <li><b>Custo medido de IA:</b> R$0,017/acolhimento e R$0,013/teleconsulta; projeção de <b>R$31,36 por mês por UBS</b> só de IA (1.600 acolhimentos + 320 teleconsultas), sem infraestrutura e manutenção.</li>
-  <li><b>Carga:</b> 120 pacientes simultâneos, 0 erros, num processo (IA simulada; não mede vídeo).</li>
+  <li><b>Custo medido de IA:</b> R$0,017/acolhimento e R$0,013/teleconsulta. Projeção só de IA: <b>R$31,36/mês por UBS</b> (1.600 acolhimentos + 320 teleconsultas), sem infraestrutura e manutenção.</li>
+  <li><b>Carga:</b> 120 pacientes simultâneos, 0 erros (IA simulada; não mede vídeo).</li>
   <li>Docker no servidor do município ou em nuvem; várias UBS por instância; SOAP e FHIR R4.</li>
-  <li>Implantação por configuração; operação municipal com painel e teto de gasto; suporte técnico da equipe e manutenção com testes automatizados. Novas linhas mediante adaptação de questionários, regras, indicadores e validação clínica.</li>
+  <li>Implantação por configuração; operação municipal com painel e teto de gasto; suporte técnico e manutenção com testes automatizados. Novas linhas mediante adaptação de questionários, regras, indicadores e validação clínica.</li>
 </ul>
 </div>
 </div>
 
 <h2><span>07</span>Piloto e continuidade</h2>
-<p><span class="st feito">IMPLEMENTADO</span> jornada completa online · <span class="st medido">MEDIDO</span> holdouts, NER, custo e carga, todos sintéticos · <span class="st plano">PLANEJADO</span> 1) validação clínica das regras com equipes da APS; 2) operação em sombra; 3) piloto em 3 UBS; 4) expansão. <b>Métricas do piloto:</b> tempo até o primeiro contato, tempo da equipe por caso, segurança (subtriagens e eventos), continuidade (PA registrada após a consulta) e indicador C5 do cofinanciamento. Integração oficial com o e-SUS (LEDI/FHIR-RNDS), avaliação Anvisa (RDC 657/2022) e RIPD formal.</p>
+<p><span class="st feito">IMPLEMENTADO</span> jornada completa online · <span class="st medido">MEDIDO</span> holdouts, NER, custo e carga (sintéticos) · <span class="st plano">PLANEJADO</span> validação clínica com equipes da APS → operação em sombra → piloto em 3 UBS → expansão. <b>Métricas do piloto:</b> <b>tempo de trabalho do profissional por atendimento</b>, tempo até o primeiro contato, segurança (subtriagens e eventos), continuidade (PA registrada após a consulta) e indicador C5 do cofinanciamento. Integração oficial com o e-SUS (LEDI/FHIR-RNDS), avaliação Anvisa (RDC 657/2022) e RIPD formal.</p>
 
 <footer>
-  <b>Referências:</b> OMS, Global Report on Hypertension 2025 (estimativas de 2024) · Vigitel 2023 · CGI.br, TIC Domicílios 2025 · Grover et al., J Hypertens 2025 (PMID 40156340) · Cadernos de Atenção Básica 28 e 37 · CFM 2.314/2022 · Cofen 696/2022 · Lei 14.510/2022 · LGPD · AnonyMED-BR.
+  <b>Referências:</b> OMS, Global Report on Hypertension 2025 (estimativas de 2024) · Vigitel 2023 · CGI.br, TIC Domicílios 2025 · Grover et al., J Hypertens 2025 (PMID 40156340) · Sinsky et al., Ann Intern Med 2016 (PMID 27595430) · Cadernos de Atenção Básica 28 e 37 · CFM 2.314/2022 · Cofen 696/2022 · Lei 14.510/2022 · LGPD · AnonyMED-BR.
   <div class="lin"><span><b>Demonstração:</b> https://35.247.246.81.sslip.io (PIN entregue à organização) · componentes em <i>DECLARACAO_COMPONENTES.md</i></span><span>v0.1 · 05/12/2026</span></div>
 </footer>
 </div>
