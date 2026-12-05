@@ -185,3 +185,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 45,21 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A primeira tentativa de contornar as permissões do pytest falhou na inicialização. A repetição coletou a pasta de testes e isolou auditoria e temporários com permissões herdadas no Windows. O servidor de teste foi encerrado e a porta 8832 ficou livre.
 - Próximo na fila: conferir o check-in ampliado no laço externo e o painel em Chromium com o perfil M4 teto. Consumo V4 e TURN seguem pendentes de ensaio externo. Sem execução na 8835 ou na VM pública.
+
+## Rodada 54 — 2026-12-05 01:26
+
+- Feito: no cenário do território, a API do painel conta a primeira resposta de “Foi fácil?” e preserva a contagem e o percentual após uma tentativa de enviar outra resposta. O link indica que a avaliação foi respondida e o painel do território mantém a proteção para contagens abaixo de cinco → `base/web/acolhe/tests/e2e/specs/equipe.spec.js:171`. Na teleconsulta, a API recusa a avaliação da orientação aprovada enquanto ela aguarda publicação. Depois que a orientação chega ao link, a API aceita a avaliação e preserva o texto publicado → `base/web/acolhe/tests/e2e/teleconsulta.js:377` e `:440`.
+- Execuções: Chromium externo na 8838 às 01h19, anterior aos ajustes → 25 aprovados, 0 falhas inesperadas e 4 pulados (81 s, R$ 0). Playwright → 29 testes listados (3,66 s, R$ 0). TestClient com IA falsa → 4/4 checagens (0,58 s, R$ 0), após corrigir a codificação da frase usada na primeira tentativa.
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 41,79 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest usou temporários com permissões herdadas e isolou a auditoria. O servidor de teste foi encerrado e a porta ficou livre.
+- Próximo na fila: conferir os novos passos no Chromium externo. Os testes de clique em “Foi fácil?” e do cartão de custo de IA aguardam os controles na interface. V4 e TURN seguem pendentes de ensaio externo. Sem execução na 8835 ou na VM pública.

@@ -160,14 +160,6 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
   };
   const episode = await createQueueCase(page.request, north, { alarm: 'dor_peito', identification });
   const completedIntake = await createQueueCase(page.request, north);
-  const patientHeaders = { 'X-Episodio': completedIntake.token_paciente };
-  const rating = await page.request.post('/api/paciente/avaliacao', {
-    headers: patientHeaders, data: { momento: 'acolhimento', facilidade: 'facil' },
-  });
-  await expect(rating).toBeOK();
-  const ratedEpisode = await page.request.get('/api/paciente/episodio', { headers: patientHeaders });
-  await expect(ratedEpisode).toBeOK();
-  expect(await ratedEpisode.json()).toMatchObject({ avaliacoes_respondidas: ['acolhimento'] });
   const queue = await enterQueue(page, north);
   const northCases = await queue.json();
   expect(northCases).toEqual(expect.arrayContaining([
@@ -175,6 +167,34 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
       id: episode.id, prioridade: 'imediato', paciente: expect.objectContaining({ nome: identification.nome }),
     }),
   ]));
+
+  await test.step('Contar a primeira avaliação e preservar o resultado após reenvio', async () => {
+    const staffHeaders = { Authorization: await queue.request().headerValue('authorization') };
+    const patientHeaders = { 'X-Episodio': completedIntake.token_paciente };
+    const patientEpisode = '/api/paciente/episodio';
+    const rating = facilidade => page.request.post('/api/paciente/avaliacao', {
+      headers: patientHeaders, data: { momento: 'acolhimento', facilidade },
+    });
+    const readAggregate = async () => {
+      const response = await page.request.get('/api/painel', { headers: staffHeaders });
+      await expect(response).toBeOK();
+      return (await response.json()).adesao.facilidade_paciente.acolhimento;
+    };
+    const before = await readAggregate();
+    const unratedEpisode = await page.request.get(patientEpisode, { headers: patientHeaders });
+    await expect(unratedEpisode).toBeOK();
+    expect(await unratedEpisode.json()).toMatchObject({ avaliacoes_respondidas: [] });
+
+    await expect(await rating('facil')).toBeOK();
+    const first = await readAggregate();
+    expect(first.respostas).toBe(before.respostas + 1);
+    await expect(await rating('dificil')).toBeOK();
+    expect(await readAggregate()).toEqual(first);
+
+    const ratedEpisode = await page.request.get(patientEpisode, { headers: patientHeaders });
+    await expect(ratedEpisode).toBeOK();
+    expect(await ratedEpisode.json()).toMatchObject({ avaliacoes_respondidas: ['acolhimento'] });
+  });
 
   await page.goto(`${app}/painel.html`);
   const indicators = page.getByRole('tab', { name: 'Indicadores da UBS' });

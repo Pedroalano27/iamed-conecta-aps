@@ -128,3 +128,6 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 05/12 01:22 | TestClient, IA falsa | `7a40b5b` + alterações locais | 4/4 checagens de check-in e painel com teto atingido | Nenhum bug novo | 1,50 s | R$ 0 |
 | 05/12 01:22 | Playwright, listagem padrão | `7a40b5b` + alterações locais | 29 testes listados | Execução no Chromium externo pendente | 2,14 s | R$ 0 |
 | 05/12 01:22 | Playwright, listagem M4 teto | `7a40b5b` + alterações locais | 1 teste listado | Ensaio do perfil teto em Chromium externo pendente | 1,94 s | R$ 0 |
+| 05/12 01:29 | Playwright, listagem padrão | `19dde31` + alterações locais | 29 testes listados | Novos passos aguardam a 8838 | 3,66 s | R$ 0 |
+| 05/12 01:29 | TestClient, IA falsa, primeira tentativa | `19dde31` + alterações locais | 2/4 checagens concluídas | A codificação da entrada do PowerShell alterou a frase usada na asserção | 1,94 s | R$ 0 |
+| 05/12 01:29 | TestClient, IA falsa, repetição | `19dde31` + alterações locais | 4/4 checagens de avaliação, painel e publicação | Nenhum bug novo | 0,58 s | R$ 0 |

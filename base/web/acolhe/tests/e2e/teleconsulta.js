@@ -8,6 +8,7 @@ const patientEmail = 'acolheaps-f11@example.invalid';
 const followUpAdvice = /marque (?:também )?uma consulta presencial na sua UBS/i;
 const patientEpisodePath = '/api/paciente/episodio';
 const patientQuestionPath = '/api/paciente/duvida';
+const patientRatingPath = '/api/paciente/avaliacao';
 
 async function expectPatientEpisode(response, orientation, ...privateTexts) {
   expect(response.ok()).toBe(true);
@@ -370,6 +371,18 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     }
   });
 
+  const rateOrientation = () => patient.request.post(patientRatingPath, {
+    headers: patientHeaders, data: { momento: 'orientacao', facilidade: 'facil' },
+  });
+  await step('Recusar avaliação de orientação aprovada que ainda não foi publicada', async () => {
+    const blocked = await rateOrientation();
+    expect(blocked.status()).toBe(409);
+    expect(await blocked.json()).toMatchObject({ detail: 'As orientações da consulta ainda não chegaram.' });
+    const episode = await patient.request.get(patientEpisodePath, { headers: patientHeaders });
+    await expect(episode).toBeOK();
+    expect(await episode.json()).toMatchObject({ avaliacoes_respondidas: [] });
+  });
+
   await step('Publicar e conferir a orientação no mesmo link', async () => {
     const publishPath = /^\/api\/orientacoes\/([^/]+)\/enviar$/;
     const emailPath = /^\/api\/orientacoes\/[^/]+\/email$/;
@@ -421,6 +434,17 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
       expect(await retry.json()).toEqual(receipt);
       const episode = await patient.request.get(patientEpisodePath, { headers: patientHeaders });
       await expectPatientEpisode(episode, { texto: approvedText, quando }, privateNote);
+    });
+  });
+
+  await step('Registrar a avaliação após a publicação sem mudar a orientação', async () => {
+    const rating = await rateOrientation();
+    await expect(rating).toBeOK();
+    expect(await rating.json()).toEqual({ ok: true });
+    const episode = await patient.request.get(patientEpisodePath, { headers: patientHeaders });
+    await expect(episode).toBeOK();
+    expect(await episode.json()).toMatchObject({
+      orientacao: { texto: approvedText }, avaliacoes_respondidas: ['orientacao'],
     });
   });
 
