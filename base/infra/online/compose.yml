@@ -50,7 +50,8 @@ services:
       PII_NER_URL: http://127.0.0.1:8766/entidades
       ASR_URL: http://127.0.0.1:8767
       ACOLHE_LEMBRETES_AUTO: ${ACOLHE_LEMBRETES_AUTO:-0}
-      ACOLHE_VAPID_PEM: ${ACOLHE_VAPID_PEM:-}
+      # A imagem é somente leitura fora de /state: a chave do Web Push precisa morar no volume.
+      ACOLHE_VAPID_PEM: ${ACOLHE_VAPID_PEM:-/state/vapid.pem}
       ACOLHE_SMTP_HOST: ${ACOLHE_SMTP_HOST:-}
       ACOLHE_SMTP_PORT: ${ACOLHE_SMTP_PORT:-}
       ACOLHE_SMTP_SECURITY: ${ACOLHE_SMTP_SECURITY:-starttls}

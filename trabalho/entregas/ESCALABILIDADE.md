@@ -108,6 +108,32 @@ Como referência para a API, o ensaio local misto com duas UBS e 1.000 casos cri
 
 O ensaio com S5-br-sp registrou **R$ 0,017 por acolhimento** e **R$ 0,013 por teleconsulta** para os dois rascunhos, com transcrição local. Para 300 pessoas que façam um acolhimento e um check-in de rotina no mês, a projeção é de **R$ 5,10 por UBS/mês** em chamadas de acolhimento. O check-in de rotina usa regras locais. Hospedagem, energia, tempo da equipe e uso do tira-dúvidas seguem como **não medidos**. [Medição de tokens](medicoes/custo_2026-12-04.json) · [Tarifa da Maritaca](https://docs.maritaca.ai/en/precos) · [Cenários do piloto](IMPLANTACAO_PILOTO_CUSTOS.md#2-custo-da-ia-por-paciente-e-por-ubs).
 
+## Pacientes simultâneos com IA lenta (04/12, 22h50)
+
+**Pergunta.** Com um só processo, como na VM, a espera pela IA atrasa quem está usando o resto do sistema?
+
+**Ensaio.** [`base/tools/estresse_ia_lenta.py`](../../base/tools/estresse_ia_lenta.py), numa réplica local da VM:
+- 1 worker e NER real com falha fechada;
+- Maritaca simulada com **5 s** por resposta;
+- cada paciente faz 2 turnos de conversa e envia o acolhimento;
+- ao mesmo tempo, 3 pessoas da equipe leem fila e painel a cada 0,5 s.
+
+| Pacientes ao mesmo tempo | Threads | `/api/saude` p95 | Fila p95 | Painel p95 | Conversa p95 | Erros |
+|---:|---:|---:|---:|---:|---:|---:|
+| 30 | 40 (padrão) | 23 ms | 51 ms | 172 ms | 6,6 s | 0 |
+| 60 | 40 (padrão) | **4,5 s** | **5,2 s** | **5,1 s** | 11,5 s | 0 |
+| 60 | **200** | 40 ms | 152 ms | 202 ms | 7,2 s | 0 |
+| 120 | 200 | 2,3 s | 740 ms | 2,4 s | 10,9 s | 0 |
+
+**O que mudou.** Com 40 threads, 60 conversas esperando a IA ocupavam todas, e fila, painel e checagem de saúde entravam na mesma espera. Agora o app sobe com **200 threads**, configurável por `ACOLHE_THREADS`; thread parada esperando rede custa pouco.
+
+**Leitura.**
+- Com **60 pacientes simultâneos** num worker, a equipe não sente a IA, e o tempo da conversa é o da própria IA.
+- Com 120, não há erro, mas a CPU vira o limite.
+- Falhas passageiras da Maritaca (rede, 429 e 5xx) agora têm até 2 novas tentativas com espera curta. Timeout e chave inválida falham na hora.
+
+**Limite.** Ensaio local, com IA simulada. Na VM, um turno de conversa com a Maritaca levou de 3,8 a 10 s nos testes de 04/12; resumo e orientações, com respostas mais longas, demoram mais.
+
 ## Limites e caminho de expansão
 
 | Limite do MVP | Próximo passo para um piloto maior |

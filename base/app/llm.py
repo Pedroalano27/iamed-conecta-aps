@@ -14,6 +14,7 @@ import hashlib
 import json
 import logging
 import math
+import time
 from decimal import DecimalException
 from pathlib import Path
 
@@ -289,6 +290,39 @@ def _json_maritaca(resposta, schema: dict) -> dict | None:
     return None
 
 
+# Falhas passageiras (rede, 429, 5xx) viram nova tentativa com espera curta, para um soluço de rede
+# não aparecer como "IA indisponível". Timeout e erro de autenticação não repetem: o paciente não
+# espera em dobro e uma chave errada não vira rajada de chamadas.
+_ESPERAS_MARITACA = (1.0, 2.5)
+_STATUS_PASSAGEIRO = {429, 500, 502, 503, 504}
+
+
+def _post_maritaca_com_retentativa(model: str, url: str, key: str, corpo: dict):
+    import httpx
+
+    for espera in (*_ESPERAS_MARITACA, None):
+        try:
+            resposta = _chamar_medido("maritaca", model, _tokens_maritaca, httpx.post, url,
+                                      headers={"Authorization": f"Bearer {key}"}, json=corpo, timeout=60)
+        except httpx.TimeoutException:
+            raise LLMIndisponivel("A Maritaca excedeu o tempo de resposta.") from None
+        except (httpx.ConnectError, httpx.RemoteProtocolError, httpx.ReadError):
+            if espera is None:
+                raise LLMIndisponivel("Falha de conexão com a Maritaca.") from None
+            time.sleep(espera)
+            continue
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError):
+            raise LLMIndisponivel("Falha de conexão com a Maritaca.") from None
+        if resposta.status_code in _STATUS_PASSAGEIRO and espera is not None:
+            try:
+                pedida = float(resposta.headers.get("Retry-After", ""))
+            except ValueError:
+                pedida = 0.0
+            time.sleep(min(max(espera, pedida), 5.0))
+            continue
+        return resposta
+
+
 def _maritaca_json(system: str, user: str, schema: dict, *, tentativas: int = 2) -> dict:
     import httpx
 
@@ -305,16 +339,8 @@ def _maritaca_json(system: str, user: str, schema: dict, *, tentativas: int = 2)
     for tentativa in range(tentativas):
         sistema = instrucao if tentativa == 0 else f"{instrucao}\nConfira todos os campos e tipos antes de responder."
         mensagens = [{"role": "system", "content": sistema}, {"role": "user", "content": user}]
-        try:
-            resposta = _chamar_medido("maritaca", model, _tokens_maritaca, httpx.post,
-                                      f"{base_url.rstrip('/')}/chat/completions",
-                                      headers={"Authorization": f"Bearer {key}"},
-                                      json={**corpo, "messages": mensagens}, timeout=60)
-        except httpx.TimeoutException:
-            raise LLMIndisponivel("A Maritaca excedeu o tempo de resposta.") from None
-        except (httpx.HTTPError, httpx.InvalidURL, ValueError):
-            raise LLMIndisponivel("Falha de conexão com a Maritaca.") from None
-
+        resposta = _post_maritaca_com_retentativa(
+            model, f"{base_url.rstrip('/')}/chat/completions", key, {**corpo, "messages": mensagens})
         status = resposta.status_code
         if status in (400, 422) and "response_format" in resposta.text and tentativa + 1 < tentativas:
             corpo.pop("response_format", None)

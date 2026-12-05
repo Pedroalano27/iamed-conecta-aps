@@ -37,13 +37,15 @@ def simular_maritaca(monkeypatch, tmp_path):
     monkeypatch.setenv("ACOLHE_USO_IA", str(tmp_path / "uso.jsonl"))
     monkeypatch.setenv("ACOLHE_TETO_IA_MES", "")
 
+    monkeypatch.setattr(llm, "_ESPERAS_MARITACA", (0, 0))
+
     def configurar(*respostas):
         chamadas = []
         fila = iter(respostas)
 
         def post(url, **kwargs):
             chamadas.append((url, kwargs))
-            resposta = next(fila)
+            resposta = next(fila, respostas[-1])  # falha passageira se repete nas novas tentativas
             if isinstance(resposta, Exception):
                 raise resposta
             return resposta
@@ -114,7 +116,8 @@ def test_maritaca_falha_sem_expor_chave(falha, mensagem, simular_maritaca, caplo
         llm.complete_json("Instrução", "Sintético", ESQUEMA)
     assert CHAVE_FICTICIA not in "".join(traceback.format_exception(erro.value))
     assert CHAVE_FICTICIA not in caplog.text
-    assert len(chamadas) == 1
+    passageira = mensagem in ("limite", "503", "conexão")  # rede, 429 e 5xx têm 2 novas tentativas
+    assert len(chamadas) == (3 if passageira else 1)
 
 
 def test_maritaca_duas_respostas_invalidas_nao_sao_gravadas(monkeypatch, simular_maritaca):

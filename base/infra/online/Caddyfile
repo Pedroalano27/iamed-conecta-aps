@@ -13,6 +13,8 @@ http://:{$ACOLHE_HTTP_PORT} {
 {$ACOLHE_PUBLIC_URL} {
 	{$CADDY_TLS}
 	header X-Robots-Tag "noindex, nofollow"
+	header Strict-Transport-Security "max-age=31536000"
+	header -Server
 	respond /static/acolhe/jitsi-teste.html 404
 	reverse_proxy app:8080
 }

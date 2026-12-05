@@ -51,7 +51,7 @@
     a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
     a.download = "lembrete-acolheaps.ics";
     a.hidden = false;
-    $("lembrete-quando").textContent = `Check-in combinado para ${d.toLocaleString("pt-BR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}.`;
+    $("lembrete-quando").textContent = `Seu retorno com a equipe está marcado para ${d.toLocaleString("pt-BR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}.`;
     $("lembrete-quando").hidden = false;
   }
 

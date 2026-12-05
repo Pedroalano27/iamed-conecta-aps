@@ -1321,16 +1321,16 @@ window.AcolheTele = async function ({ $, api, esc, feedback, caseURL, dateText, 
     scheduling = true;
     if ($("agendar-enviar")) $("agendar-enviar").disabled = true;
     setButtonBusy("agendar-enviar", true, "Salvando…");
-    feedback("agenda-mensagem", "Combinando próximo check-in…");
+    feedback("agenda-mensagem", "Agendando o retorno…");
     try {
       const r = await api(`/api/acolhe/${encodeURIComponent(current.id)}/checkin/agendar`, { quando: date.toISOString(), nota: $("checkin-nota").value.trim() });
       current.checkin_agendado = r.checkin_agendado;
       renderPreConsulta(current);
-      feedback("agenda-mensagem", `Check-in combinado para ${dateText(r.checkin_agendado.quando)}. A data já aparece no link do paciente.`, "success");
+      feedback("agenda-mensagem", `Retorno agendado para ${dateText(r.checkin_agendado.quando)}. A data já aparece no link do paciente.`, "success");
     } catch (error) { feedback("agenda-mensagem", error.message, "error"); }
     finally {
       scheduling = false;
-      setButtonBusy("agendar-enviar", false, "", "Combinar check-in");
+      setButtonBusy("agendar-enviar", false, "", "Agendar retorno");
       if ($("agendar-enviar")) $("agendar-enviar").disabled = false;
     }
   };

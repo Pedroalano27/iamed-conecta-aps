@@ -51,7 +51,7 @@
     descarte_trechos: "Trechos de origem descartados pela aplicação",
     fato_confirmar: "Fato confirmado", fato_corrigir: "Fato corrigido", fato_nao_sei: "Fato marcado como não sei", fato_pendente: "Fato deixado pendente",
     acolhimento_relato_lido: "Relato lido pela IA (segundo plano)", barreira_acesso: "Paciente informou que não consegue ir à UBS",
-    checkin_agendado: "Próximo check-in combinado", login: "Entrada da equipe", ner_indisponivel: "Detector automático de nomes indisponível (usando máscara básica)",
+    checkin_agendado: "Retorno agendado", login: "Entrada da equipe", ner_indisponivel: "Detector automático de nomes indisponível (usando máscara básica)",
     orientacao_publicada: "Orientações publicadas no link do paciente", orientacao_vista: "Paciente abriu as orientações",
     link_paciente_aberto: "Paciente abriu o link do atendimento", sala_video_aberta: "Sala de vídeo aberta pelo médico",
     sala_video_encerrada: "Sala de vídeo encerrada", transcricao_local: "Áudio transcrito no computador da UBS e descartado",
@@ -1772,7 +1772,7 @@
     if (a?.quando) {
       const respondido = a.respondido ?? !!a.respondido_em;
       const semResposta = a.sem_resposta ?? !!a.sem_resposta_em;
-      partes.push(`<strong>Check-in combinado:</strong> ${esc(dateText(a.quando))}${a.nota ? ` · ${esc(a.nota)}` : ""} · ${respondido ? "respondido" : semResposta ? "sem resposta: busca ativa criada" : "aguardando resposta"}`);
+      partes.push(`<strong>Retorno agendado:</strong> ${esc(dateText(a.quando))}${a.nota ? ` · ${esc(a.nota)}` : ""} · ${respondido ? "respondido" : semResposta ? "sem resposta: busca ativa criada" : "aguardando resposta"}`);
     }
     if (ultimo) partes.push(`<strong>Último retorno:</strong> ${esc(checkins[ultimo.resposta] || ultimo.resposta)}, ${esc(quem(ultimo.quem))}${ultimo.quando ? ` em ${esc(dateText(ultimo.quando))}` : ""}`);
     return partes.length ? `<div class="note small">${partes.map(p => `<p>${p}</p>`).join("")}</div>` : "";

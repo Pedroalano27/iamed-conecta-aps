@@ -92,6 +92,11 @@ def _gravavel(funcao):
 @asynccontextmanager
 async def _ciclo_de_vida(_app):
     global _BANCO
+    # Rotas síncronas rodam em threads e a chamada à IA espera a rede por segundos. Com o padrão do AnyIO
+    # (40 threads), ~40 pessoas conversando ao mesmo tempo enfileiram tudo: fila, painel e /api/saude passam
+    # de 5 s. Thread parada esperando rede custa pouco; 200 sustenta 60+ pacientes simultâneos num worker.
+    import anyio.to_thread
+    anyio.to_thread.current_default_thread_limiter().total_tokens = max(40, int(env("ACOLHE_THREADS", "") or 200))
     LINHA_ATIVA.carregar_regras()
     load_task(LINHA_ATIVA.caminho_extracao)
     caminho = env("ACOLHE_DB", "") or ROOT / BANCO_PADRAO
