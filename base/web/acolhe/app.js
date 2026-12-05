@@ -1641,8 +1641,9 @@
           const difs = plano.tarefas.filter(t => t.status === "dificuldade").length;
           partes.push(`<h3>Plano de cuidado (${esc(plano.estado)} · ${feitas}/${plano.tarefas.length} feitas${difs ? ` · ${difs} dificuldade(s)` : ""})</h3><ul class="reasons">${plano.tarefas.map(t => `<li><strong>${esc(t.titulo)}</strong> — ${esc(t.status)}${t.dificuldade ? ` (${esc(t.dificuldade)})` : ""}</li>`).join("")}</ul>`);
         }
-        $("caso-longitudinal").hidden = !partes.length;
-        $("caso-longitudinal-conteudo").innerHTML = partes.join("");
+        const temAcompanhamento = partes.length || isConcluded || hasTeleRecord || (item.historico || []).some(h => "checkin" in h);
+        $("caso-longitudinal").hidden = !temAcompanhamento;
+        $("caso-longitudinal-conteudo").innerHTML = partes.length ? partes.join("") : `<p class="small muted">Ainda sem aferições ou plano de cuidado registrados.</p>`;
       }
       const teleHint = isConcluded
         ? (hasTeleRecord
@@ -1755,6 +1756,29 @@
     $("justificativa").addEventListener("input", () => {
       if ($("reclassificar-mensagem")?.className?.includes("error")) feedback("reclassificar-mensagem", "");
       updateJustificationHelp();
+    });
+    $("caso-longitudinal-gerar")?.addEventListener("click", async () => {
+      if (!current) return;
+      const btn = $("caso-longitudinal-gerar");
+      btn.disabled = true;
+      btn.setAttribute("aria-busy", "true");
+      feedback("caso-longitudinal-mensagem", "Gerando o resumo longitudinal…");
+      try {
+        const r = await api(`/api/acolhe/${encodeURIComponent(current.id)}/resumo-longitudinal?usar_ia=true`);
+        const porIa = r.origem && r.origem !== "deterministico";
+        const pontos = r.pontos_para_proxima_consulta || [];
+        $("caso-longitudinal-resumo").innerHTML = `<h3>Resumo para a próxima consulta</h3><p>${esc(r.sintese)}</p>`
+          + (pontos.length ? `<h4>Pontos para a próxima consulta</h4><ul class="reasons">${pontos.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : "")
+          + `<p class="small muted">${porIa
+            ? "Síntese redigida pela IA a partir dos registros acima; os números foram conferidos com os registros. Revise antes de usar."
+            : "Síntese montada por regras a partir dos registros (IA não usada ou indisponível)."}</p>`;
+        feedback("caso-longitudinal-mensagem", "");
+      } catch (error) {
+        feedback("caso-longitudinal-mensagem", error.message || "Não foi possível gerar o resumo agora.", "error");
+      } finally {
+        btn.disabled = false;
+        btn.removeAttribute("aria-busy");
+      }
     });
     $("caso-copiar-pec")?.addEventListener("click", async () => {
       if (exporting || !current) return;

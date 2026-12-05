@@ -170,6 +170,19 @@ test('O paciente registra a pressão e a medida crítica devolve o caso à fila 
     await expect(row).toHaveClass(/\bprioritario\b/);
     await expect(row).toContainText('Aguardando revisão');
     await staff.screenshot({ path: info.outputPath('pressao-critica-na-fila.png') });
+
+    // A equipe gera, na ficha do caso, o resumo longitudinal para a próxima consulta.
+    await staff.goto(`${app}/caso.html?id=${encodeURIComponent(caseId)}`);
+    const longitudinal = staff.getByRole('region', { name: /Acompanhamento longitudinal/ });
+    await expect(longitudinal).toContainText('Evolução da pressão arterial');
+    const [resumo] = await Promise.all([
+      staff.waitForResponse(r => r.url().includes(`/api/acolhe/${caseId}/resumo-longitudinal`)),
+      longitudinal.getByRole('button', { name: /Gerar resumo para a próxima consulta/ }).click(),
+    ]);
+    expect(resumo.ok()).toBe(true);
+    await expect(longitudinal.getByRole('heading', { name: 'Resumo para a próxima consulta' })).toBeVisible();
+    await expect(longitudinal).toContainText(/Síntese (redigida pela IA|montada por regras)/);
+    await staff.screenshot({ path: info.outputPath('resumo-longitudinal.png') });
     expect(log.errors).toEqual([]);
     expect(staffLog.errors).toEqual([]);
   } finally {
