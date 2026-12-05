@@ -1188,6 +1188,8 @@
       const onlyPending = Boolean(pendingToggle?.checked);
       const visible = items.filter((item) => {
         if (filter && queueClass(item) !== filter) return false;
+        // Atendidos ficam fora da fila de trabalho: aparecem só no filtro "Atendido" ou na busca por nome/nº.
+        if (!filter && !query && queueClass(item) === "atendido") return false;
         if (onlyPending && item.status !== "aguardando_revisao") return false;
         if (query && !matchesSearch(item, query)) return false;
         return true;
@@ -1614,6 +1616,11 @@
       const btnAtendido = $("btn-marcar-atendido");
       if (btnAtendido) {
         btnAtendido.onclick = async () => {
+          const prioridade = item.decisao?.prioridade;
+          const aviso = ["imediato", "prioritario"].includes(prioridade)
+            ? `Este caso está como ${priorityName(prioridade)}. Confirme que a pessoa já foi atendida (presencial, telefone ou teleconsulta). O caso sai da fila ativa e a teleconsulta não poderá ser reaberta.`
+            : "Confirme que a pessoa já foi atendida. O caso sai da fila ativa e a teleconsulta não poderá ser reaberta.";
+          if (!window.confirm(aviso)) return;
           btnAtendido.disabled = true;
           btnAtendido.textContent = "Concluindo…";
           try {
