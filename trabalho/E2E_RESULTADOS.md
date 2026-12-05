@@ -105,3 +105,6 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 23:02 | TestClient em memória, IA falsa | `d393e27` + alterações locais | 4/4 verificações de acesso à orientação aprovada antes e depois da publicação | nenhum bug novo | 1,23 s | R$ 0 |
 | 04/12 23:07 | Playwright, listagem local | `0ab4db3` + alterações locais | 28 cenários listados. Sessão nova e tira-dúvidas aguardam Chromium externo | nenhum bug novo | 2,74 s | R$ 0 |
 | 04/12 23:08 | TestClient em memória, IA falsa | `0ab4db3` + alterações locais | 4/4 checagens da publicação e do tira-dúvidas, com citação literal | nenhum bug novo | 1,30 s | R$ 0 |
+| 04/12 23:09 | contínuo :8838 | 82be46a | 24 ok, 0 falhas, 4 pulados | 66 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 23:16 | Playwright, listagem local | 82be46a + alterações locais | 28 cenários listados | nenhum bug novo | 2,54 s | R$ 0 |
+| 04/12 23:16 | TestClient em memória, IA falsa | 82be46a + alterações locais | 4/4 checagens de publicação e tira-dúvidas, incluindo o bloqueio de fonte inventada | nenhum bug novo | 0,51 s | R$ 0 |

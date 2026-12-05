@@ -364,6 +364,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
   });
 
   if (fixtureServer) {
+    const chat = patientQuestions.getByRole('region', { name: 'Dúvidas sobre as orientações' });
     await step('Tirar uma dúvida e conferir a fonte na orientação publicada', async () => {
       const question = 'Quando devo voltar à UBS?';
       const excerpt = 'Passe na unidade em sete dias';
@@ -373,14 +374,34 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
       ]);
       expect(reply.request().postDataJSON()).toEqual({ pergunta: question, historico: [] });
       expect(reply.ok()).toBe(true);
-      const { resposta } = await reply.json();
+      const { resposta, trecho } = await reply.json();
       expect(resposta).toBe('Volte à unidade em sete dias.');
+      expect(trecho).toBe(excerpt);
       await expect(patientPlan).toContainText(excerpt);
-      const chat = patientQuestions.getByRole('region', { name: 'Dúvidas sobre as orientações' });
       await expect(chat.getByText(resposta, { exact: true })).toBeVisible();
       await expect(chat.getByText(`Está nas suas orientações: “${excerpt}”`, { exact: true })).toBeVisible();
       await expect(patientQuestions.locator('#duvidas-anuncio')).toContainText(`Está nas suas orientações: ${excerpt}`);
       await capture(patient, '10-duvida-com-trecho-da-orientacao');
+    });
+
+    await step('Encaminhar à UBS quando a resposta não tem fonte na orientação', async () => {
+      const question = 'O estacionamento da UBS fica aberto aos domingos?';
+      await patientQuestions.getByLabel('Ou escreva outra dúvida').fill(question);
+      const [reply] = await Promise.all([
+        postResponse(patient, patientQuestionPath),
+        patientQuestions.getByRole('button', { name: 'Perguntar', exact: true }).click(),
+      ]);
+      expect(reply.request().postDataJSON().pergunta).toBe(question);
+      expect(reply.ok()).toBe(true);
+      const result = await reply.json();
+      expect(result).toMatchObject({ trecho: null, fora_do_texto: true, bloqueada: 'sem_trecho', alarme: false });
+      expect(result.resposta).toContain('Pergunte à equipe da UBS.');
+      const fallback = chat.locator('.chat-assistente').filter({ hasText: result.resposta });
+      await expect(fallback).toBeVisible();
+      await expect(fallback.getByText(/Está nas suas orientações/)).toHaveCount(0);
+      await expect(chat).not.toContainText('O estacionamento da UBS abre aos domingos.');
+      await expect(patientQuestions.locator('#duvidas-anuncio')).toHaveText(`Assistente da UBS: ${result.resposta}`);
+      await capture(patient, '10-duvida-fora-da-orientacao');
     });
   }
 

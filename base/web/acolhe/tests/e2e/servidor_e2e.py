@@ -11,7 +11,7 @@ if __name__ == "__main__":
     os.environ.update(ACOLHE_PUBLIC_URL=f"http://127.0.0.1:{porta}", ACOLHE_SMTP_HOST="", ACOLHE_SMTP_FROM="")
     run_path(str(Path(__file__).resolve().parents[1] / "servidor.py"))
     import uvicorn
-    from app import main, orientacoes
+    from app import conversa, main, orientacoes
     from app.extract import localizar
 
     extrair_sintetico = main.extrair
@@ -38,4 +38,17 @@ if __name__ == "__main__":
         return {"itens": itens, "pendencias": []}, "teste"
 
     orientacoes.complete_json = completar_notas_longas
+
+    completar_duvida_sintetica = conversa.complete_json
+
+    def completar_duvida(sistema, texto, esquema, **kwargs):
+        if texto.endswith('\nO estacionamento da UBS fica aberto aos domingos?\n"""'):
+            return {
+                "resposta": "O estacionamento da UBS abre aos domingos.",
+                "trecho_usado": "Estacionamento aberto aos domingos",
+                "fora_do_texto": False,
+            }, "teste"
+        return completar_duvida_sintetica(sistema, texto, esquema, **kwargs)
+
+    conversa.complete_json = completar_duvida
     uvicorn.run(main.app, host="127.0.0.1", port=porta, log_level="error")
