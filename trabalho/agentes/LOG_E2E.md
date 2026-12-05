@@ -121,3 +121,10 @@
 - Bugs registrados: nenhum novo. F11-02 continua com a F3.
 - Testes do laço: pytest 399 aprovados em 40,07 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. Servidor de teste executado no processo de verificação, encerrado e porta conferida. Temporários do pytest isolados em `estado/`, que é ignorada pelo Git. O sandbox bloqueou a limpeza do diretório ao fim.
 - Próximo na fila: conferir o histórico de aferições após recarga e o cenário de retorno na próxima 8838. Remover a marca de F11-02 quando a frase nova chegar ao link do paciente. Consumo V4 e TURN dependem de ensaio externo específico.
+
+## Rodada 38 — 2026-12-04 22:58
+- Feito: a jornada de teleconsulta reabre o link do paciente em outra aba depois da aprovação e antes da publicação. Confere a ausência do texto aprovado e da nota interna na API, a ausência do texto aprovado na página e registra uma captura da tela de espera. A seção de dúvidas permanece oculta durante a revisão e a aprovação, e aparece na aba original quando a orientação é publicada → `base/web/acolhe/tests/e2e/teleconsulta.js:304` e `:352`.
+- Execuções: último Chromium externo na 8838, às 22h53, anterior aos ajustes → 24 aprovados, 0 falhas e 4 pulados (64 s, R$ 0). TestClient em memória com IA falsa → 4/4 verificações de privacidade e publicação (1,23 s, R$ 0). `playwright test --list` → 28 cenários listados (1,81 s). A nova aba e a visibilidade da seção de dúvidas aguardam o Chromium externo. Sem ensaio na 8835 ou na VM pública.
+- Bugs registrados: nenhum novo. F11-02 continua com a F3. A frase anterior segue em `base/web/acolhe/cuidado.js:372`.
+- Testes do laço: pytest 399 aprovados em 44,11 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. Auditoria e temporários do pytest isolados na pasta ignorada do E2E. O servidor de teste da 8832 foi encerrado e a porta ficou livre.
+- Próximo na fila: verificar na próxima 8838 o histórico de aferições após recarga e a reabertura do link antes da publicação. Remover a falha esperada F11-02 quando a nova frase chegar. Consumo V4 e TURN dependem de ensaio externo específico.

@@ -101,3 +101,5 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 22:53 | contínuo :8838 | c640492 | 24 ok, 0 falhas, 4 pulados | 64 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 04/12 22:53 | Playwright, listagem local | c640492 + alterações locais | 28 cenários listados | 1,70 s | R$ 0 | F11-02, falha esperada restrita à frase anterior |
 | 04/12 22:54 | TestClient em memória, IA falsa | c640492 + alterações locais | 4/4 checagens de pressão, fila e histórico em novas leituras do episódio | 1,31 s | R$ 0 | nenhum bug novo |
+| 04/12 23:01 | Playwright, listagem local | `d393e27` + alterações locais | 28 cenários listados. Reabertura do link antes da publicação aguarda Chromium externo | nenhum bug novo | 1,81 s | R$ 0 |
+| 04/12 23:02 | TestClient em memória, IA falsa | `d393e27` + alterações locais | 4/4 verificações de acesso à orientação aprovada antes e depois da publicação | nenhum bug novo | 1,23 s | R$ 0 |
