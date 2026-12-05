@@ -283,19 +283,35 @@ async function main() {
   $('autor-ajuda').value='familiar';$('autor-ajuda').events.change();
   $('relato').value='Relato que não deve ser enviado pela via humana';
   const beforeHuman=requests.length;
+  // Passo 2 ("Como responder"): o botão "Prefiro que a equipe me ligue" fica oculto e inativo antes da identificação.
+  assert($('humano').hidden);assert($('humano-dica').hidden);
+  $('humano').onclick();assert(!$('humano-modal').open);assert.equal(requests.length,beforeHuman);
+  // Passo 3 ("Identificação"): segue oculto e bloqueia menores de 18 anos até alterar a data.
+  $('iniciar-perguntas').onclick();
+  assert($('humano').hidden);assert($('humano-dica').hidden);
+  const anoMenor = new Date().getFullYear() - 16;
+  identificar($, {nascimento:`01/01/${anoMenor}`});
+  assert($('ident-nascimento-erro').textContent.includes('maiores de 18 anos'));
+  assert.equal($('ident-nascimento').attrs['aria-invalid'],'true');
+  assert.equal($('passo-identificacao').hidden,false);assert($('humano').hidden);
+  // Com data de maior de 18 anos, avança ao Passo 4 ("Perguntas rápidas") e libera o botão de ligação com contato preenchido.
+  identificar($);
+  assert.equal($('passo-perguntas').hidden,false);
+  assert(!$('humano').hidden);assert(!$('humano-dica').hidden);
   $('humano').onclick();assert($('humano-modal').open);assert.equal(requests.length,beforeHuman);
   $('humano-cancelar').onclick();assert(!$('humano-modal').open);
   await $('humano-confirmar').onclick();assert.equal(requests.length,beforeHuman);
   $('humano').onclick();await $('humano-confirmar').onclick();
   assert.equal(requests.length,beforeHuman+1);assert.equal(requests.at(-1).body.pedido_humano,true);
   assert.equal(requests.at(-1).body.relato,'');
+  assert.equal(requests.at(-1).body.identificacao.nome,'Maria Teste Sintética');
   const id=$('ver-caso-demo').href.split('=')[1];
   let item=await api('/api/acolhe/'+id);assert.equal(item.quem_preenche,'familiar');assert.equal(item.extracao,null);
   assert($('resposta-conteudo').innerHTML.includes('A equipe fará contato'));
   assert(!$('resposta-conteudo').innerHTML.includes('Acolhimento sintético #'));
   assert(!$('lacunas-paciente').innerHTML.includes('PA atual:'));
   assert($('humano').hidden);assert($('modos-persistentes').hidden);assert.equal($('modo-status').textContent,'');
-  e.close();pass('Consentimento local, três modos e confirmação da via humana sem relato, preservando autoria familiar');
+  e.close();pass('Consentimento local, bloqueio <18, via humana só a partir do passo 4 com identificação e autoria familiar');
 
   e=await patient(true); $=e.$; $('consentimento').checked=true;$('consentir').onclick();
   e.modes.get('voz').click();$('iniciar-perguntas').onclick();identificar($);
@@ -513,7 +529,17 @@ async function main() {
   assert($('fila-atualizada').textContent.includes('Atualizado às'));
   assert(!$('fila-mensagem').textContent.includes('Atualizado às'));
   $('filtro-prioridade').value='sem-casos';$('filtro-prioridade').events.change();
-  assert.equal(e.document.activeElement,$('filtro-prioridade'));e.close();
+  assert.equal(e.document.activeElement,$('filtro-prioridade'));
+  // Falha de rede e timeout na área da equipe NÃO devem exibir "ligue 192".
+  e.context.fetch = () => Promise.reject(new TypeError('offline'));
+  e.window.refreshQueue();
+  await until(()=>$('fila-mensagem').textContent.includes('Não conseguimos acessar o serviço'));
+  assert(!$('fila-mensagem').textContent.includes('192'));
+  e.context.fetch = () => Promise.reject(Object.assign(new Error('aborted'), {name:'AbortError'}));
+  e.window.refreshQueue();
+  await until(()=>$('fila-mensagem').textContent.includes('demorou para responder'));
+  assert(!$('fila-mensagem').textContent.includes('192'));
+  e.close();
   e=environment('acompanhamento','app');$=e.$;
   for(let i=0;i<100&&!$('auditoria-registros').innerHTML;i++) await new Promise(r=>setTimeout(r,10));
   assert($('auditoria-registros').innerHTML.includes('Rascunho de orientações gerado'));e.close();

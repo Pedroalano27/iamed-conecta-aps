@@ -124,7 +124,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     $("passo-visivel").textContent = `Passo ${step} de ${panels.length} · ${stepNames[name] || ""}`;
     $("trocar-modo").hidden = false;
     updateModeIndicator();
-    const hideHuman = step === 1 || submitted;
+    const hideHuman = step < 4 || submitted;
     $("humano").hidden = hideHuman;
     if ($("humano-dica")) $("humano-dica").hidden = hideHuman;
     showModes(name === "autor");
@@ -784,6 +784,13 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     }
     if (nascimento > hojeISO()) return { erro: "A data de nascimento não pode ser no futuro.", campo: "ident-nascimento", erroId: "ident-nascimento-erro" };
     if (idadeAnos(nascimento) > 120) return { erro: "Confira o ano de nascimento.", campo: "ident-nascimento", erroId: "ident-nascimento-erro" };
+    if (idadeAnos(nascimento) < 18) {
+      return {
+        erro: "Este acolhimento digital é exclusivo para maiores de 18 anos. Para crianças e adolescentes, procure a UBS presencialmente com um responsável (em emergência, ligue 192).",
+        campo: "ident-nascimento",
+        erroId: "ident-nascimento-erro"
+      };
+    }
     if (!sexo) return { erro: "Escolha uma opção em Sexo. Pode ser \"Prefiro não informar\".", campo: "ident-sexo-feminino", erroId: "ident-sexo-erro", grupo: SEXOS.map(v => `ident-sexo-${v}`) };
     if (!celular && !email) return { erro: sobreOutro ? "Informe um celular ou um e-mail para a equipe falar com a pessoa ou com quem ajuda." : "Informe um celular ou um e-mail para a equipe falar com você.", campo: "ident-celular", erroId: "ident-celular-erro" };
     if (celular && ![10, 11].includes(digitos.length)) return { erro: "Confira o celular: DDD e número, por exemplo (62) 99999-9999.", campo: "ident-celular", erroId: "ident-celular-erro" };
@@ -848,6 +855,15 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     const el = $("ident-nascimento");
     const formatado = formatarNascimento(el.value);
     if (formatado !== el.value) el.value = formatado;
+    const iso = nascimentoISO(el.value);
+    if (iso && iso <= hojeISO() && idadeAnos(iso) < 18) {
+      feedback(
+        "ident-nascimento-erro",
+        "Este acolhimento digital é exclusivo para maiores de 18 anos. Para crianças e adolescentes, procure a UBS presencialmente com um responsável (em emergência, ligue 192).",
+        "error"
+      );
+      el.setAttribute("aria-invalid", "true");
+    }
   });
   function formatarCelular(valor) {
     const bruto = String(valor || "").trim();
@@ -898,7 +914,8 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   $("ident-voltar").onclick = () => showStep("autor");
   $("iniciar-perguntas").onclick = abrirIdentificacao;
   $("humano").onclick = () => {
-    if (!pending && !submitted) humanDialog.showModal();
+    const step = panels.indexOf(currentStep) + 1;
+    if (!pending && !submitted && data.identificacao && step >= 4) humanDialog.showModal();
   };
   function restoreHumanFocus() {
     ($("modos-persistentes").hidden ? $("trocar-modo") : $("humano")).focus();

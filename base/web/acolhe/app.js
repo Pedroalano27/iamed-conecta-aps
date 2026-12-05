@@ -911,8 +911,10 @@
     } catch (error) {
       if (error.name === "AbortError") throw new Error(patientPage
         ? "Demorou demais para responder. Tente de novo em instantes. Se houver urgência, ligue 192."
-        : "O serviço demorou para responder. Confira a fila antes de reenviar: o registro pode ter sido recebido. Se houver urgência, ligue 192.");
-      if (!response) throw new Error("Não conseguimos acessar o serviço. Confira sua conexão e tente novamente. Se houver urgência, ligue 192.");
+        : "O serviço demorou para responder. Confira a fila antes de reenviar: o registro pode ter sido recebido.");
+      if (!response) throw new Error(patientPage
+        ? "Não conseguimos acessar o serviço. Confira sua conexão e tente novamente. Se houver urgência, ligue 192."
+        : "Não conseguimos acessar o serviço. Confira sua conexão e tente novamente.");
       throw error;
     } finally { clearTimeout(timeout); }
   }
