@@ -6,6 +6,9 @@
 !base/web/acolhe/*.js
 !base/web/acolhe/*.css
 !base/web/acolhe/*.json
+!base/web/acolhe/*.webmanifest
+!base/web/acolhe/marca/*.svg
+!base/web/acolhe/marca/*.png
 !base/web/acolhe/audio/*.mp3
 !base/web/acolhe/audio/manifest.json
 !base/web/acolhe/fonts/*.woff2
