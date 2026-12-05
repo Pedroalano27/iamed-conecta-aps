@@ -249,3 +249,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 45,31 s · 5 contratos OK · 14 grupos de fluxos OK. O pytest coletou `tests/` e isolou a auditoria e os temporários. Os fluxos usaram o servidor de teste em uma thread do Uvicorn, encerrada ao final, com a porta 8832 livre.
 - Próximo na fila: conferir as novas asserções e a atualização do painel da rodada 60 no Chromium externo. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles na interface. Perfis M4, V4 e TURN aguardam ensaio externo.
+
+## Rodada 62 — 2026-12-05 02:19
+
+- Feito: a teleconsulta confere que a primeira avaliação da orientação publicada soma uma resposta no painel e que um segundo envio com resposta diferente preserva o indicador e a publicação → `base/web/acolhe/tests/e2e/teleconsulta.js:478`. Com o teto de IA zerado, o cenário M4 chama a rota de geração do diagnóstico, exige HTTP 503 e confere que os agregados da UBS, os gráficos e a contagem de chamadas permanecem iguais → `base/web/acolhe/tests/e2e/specs/resiliencia.spec.js:111`.
+- Execuções: TestClient em memória com IA falsa → 4/4 checagens de avaliação (2,33 s na primeira tentativa conjunta) e 4/4 checagens de teto (2,09 s na repetição), com R$ 0. A primeira comparação do diagnóstico incluía o horário gerado em cada leitura. Playwright → 29 testes listados na suíte padrão (2,60 s) e 1 no filtro M4 teto (2,48 s). Último Chromium externo disponível, às 02h09 na 8838, commit `924994d` anterior a esta rodada → 25 aprovados, 0 falhas inesperadas e 4 pulados (94 s, R$ 0).
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 45,79 s · 5 contratos OK · 14 grupos de fluxos OK. O pytest coletou `tests/` com auditoria e temporários isolados. Os fluxos usaram o servidor de teste em uma thread do Uvicorn, encerrada ao final, com a porta 8832 livre.
+- Próximo na fila: confirmar a avaliação e as checagens de teleconsulta no Chromium externo. O ensaio de M4 teto no navegador, V4 e TURN segue pendente. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles na interface.

@@ -86,15 +86,17 @@ for (const [mode, reason] of Object.entries(failures)) {
           escopo: 'instancia', estado: 'disponivel', teto_reais: '0', teto_atingido: true,
         });
 
+        const diagnosisPath = '/api/painel/diagnostico';
         const [diagnosis] = await Promise.all([
           page.waitForResponse(response => response.request().method() === 'GET' &&
-            new URL(response.url()).pathname === '/api/painel/diagnostico'),
+            new URL(response.url()).pathname === diagnosisPath),
           page.getByRole('tab', { name: 'Diagnóstico do território' }).click(),
         ]);
         expect(diagnosis.ok()).toBe(true);
-        expect(await diagnosis.json()).toMatchObject({
+        const numbersOnly = await diagnosis.json();
+        expect(numbersOnly).toMatchObject({
           custo_ia: { teto_reais: custo_ia.teto_reais, teto_atingido: true },
-          ia_disponivel: false, modo_somente_numeros: true, rascunho: null,
+          ia_disponivel: false, modo_somente_numeros: true, rascunho: null, publicado: null,
         });
         const territory = page.getByRole('tabpanel', { name: 'Diagnóstico do território' });
         await expect(territory.locator('#diag-teto-aviso')).toBeVisible();
@@ -104,6 +106,20 @@ for (const [mode, reason] of Object.entries(failures)) {
         await expect(territory.locator('#diag-editor')).toBeHidden();
         await territory.locator('#diag-teto-aviso').scrollIntoViewIfNeeded();
         await capture(page, '08-painel-com-teto-de-ia-atingido');
+
+        const headers = { Authorization: await diagnosis.request().headerValue('authorization') };
+        const blocked = await page.request.post(`${diagnosisPath}/gerar`, { headers });
+        expect(blocked.status()).toBe(503);
+        expect(await blocked.json()).toMatchObject({ detail: expect.stringContaining(reason) });
+        const unchanged = await page.request.get(diagnosisPath, { headers });
+        await expect(unchanged).toBeOK();
+        expect(await unchanged.json()).toMatchObject({
+          ubs: numbersOnly.ubs,
+          agregados: { acolheaps_ubs: numbersOnly.agregados.acolheaps_ubs },
+          graficos: numbersOnly.graficos,
+          custo_ia: { mes: { chamadas: custo_ia.mes.chamadas } },
+          modo_somente_numeros: true, rascunho: null, publicado: null,
+        });
       });
     }
     expect(log.errors).toEqual([]);

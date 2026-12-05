@@ -152,3 +152,9 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 05/12 02:09 | contínuo :8838 | 924994d | 25 ok, 0 falhas, 4 pulados | 94 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 05/12 02:16 | Playwright, listagem padrão | `ec4cb16` + alterações locais | 29 testes listados | Novas asserções aguardam Chromium externo | 2,49 s | R$ 0 |
 | 05/12 02:16 | TestClient em memória, IA falsa | `ec4cb16` + alterações locais | 5/5 checagens OK | Acesso médico, bloqueio ao paciente e auditoria da avaliação | 1,80 s | R$ 0 |
+| 05/12 02:22 | TestClient em memória, IA falsa, primeira tentativa | `4260a38` + alterações locais | 4/4 checagens da avaliação OK | A comparação do diagnóstico incluiu o horário gerado a cada leitura | 2,33 s | R$ 0 |
+| 05/12 02:22 | Playwright, listagem padrão | `4260a38` + alterações locais | 29 testes listados | — | 2,76 s | R$ 0 |
+| 05/12 02:22 | Playwright, listagem de resiliência | `4260a38` + alterações locais | 2 testes listados | — | 2,72 s | R$ 0 |
+| 05/12 02:23 | TestClient em memória, teto de IA zerado | `4260a38` + alterações locais | 4/4 checagens OK | Nenhum bug novo | 2,09 s | R$ 0 |
+| 05/12 02:23 | Playwright, listagem padrão final | `4260a38` + alterações locais | 29 testes listados | Aguardando Chromium externo | 2,60 s | R$ 0 |
+| 05/12 02:23 | Playwright, listagem final com filtro M4 teto | `4260a38` + alterações locais | 1 teste listado | Ensaio do perfil teto em Chromium externo pendente | 2,48 s | R$ 0 |
