@@ -99,3 +99,11 @@
 - Bugs registrados: nenhum novo.
 - Testes do laço: pytest 392 aprovados em 46,46 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A primeira coleta encontrou WinError 5 em dois diretórios temporários antigos de E2E. A repetição excluiu apenas a pasta do Playwright da coleta e isolou temporários e auditoria. Servidor da 8832 encerrado e porta conferida.
 - Próximo na fila: conferir os três cenários na próxima 8838, acompanhar o rótulo “Agendar retorno” quando chegar e medir a amplitude dos últimos 100 ms de duas falas reproduzidas.
+
+
+## Rodada 35 — 2026-12-04 22:32
+- Feito: o cenário toca duas perguntas do acolhimento pelo botão “Ouvir a pergunta” e exige o fim da reprodução de dois MP3 distintos. Captura as telas e mede o pico dos últimos 100 ms de cada arquivo, com limite de 0,02 da escala (≈ −34 dBFS) → base/web/acolhe/tests/e2e/specs/audio.spec.js:5.
+- Execuções: Chromium externo na 8838 às 22h37 → 24 aprovados, 0 falhas e 4 pulados (63 s, R$ 0), incluindo o áudio e os três cenários da rodada 34. Playwright local → 28 cenários listados (2,60 s). Na 8832, decodificação dos MP3 servidos → 2/2 aprovados (0,27 s, R$ 0), com picos finais de 0,00089 e 0,00103 da escala. As duas versões anteriores falharam no mesmo limite, como esperado. Sem execução na 8835 ou na VM pública.
+- Bugs registrados: nenhum novo.
+- Testes do laço: pytest 392 aprovados em 44,86 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A primeira tentativa do pytest encontrou WinError 5 nos temporários. A repetição isolou a auditoria e ajustou a criação de diretórios apenas no processo de testes. Servidor da 8832 encerrado e porta conferida.
+- Próximo na fila: conferir o novo rótulo “Agendar retorno” quando chegar. Consumo V4 e TURN continuam dependentes de ensaio externo específico.

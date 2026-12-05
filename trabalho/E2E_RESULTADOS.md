@@ -92,3 +92,6 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 22:21 | contínuo :8838 | 6766e74 | 20 ok, 0 falhas, 4 pulados | 55 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 04/12 22:29 | TestClient em memória, IA falsa | b3365a0 + alterações locais | 3/3 checagens de API OK, com controle de truncamento | 0,67 s | R$ 0 | nenhum bug novo |
 | 04/12 22:29 | Playwright, listagem local | b3365a0 + alterações locais | 27 cenários listados. Chromium aguarda a 8838 | 1,82 s | R$ 0 | nenhum bug novo |
+| 04/12 22:35 | Playwright, listagem local | 95f2a36 + alterações locais | 28 cenários listados | 2,60 s | R$ 0 | nenhum bug novo |
+| 04/12 22:36 | HTTP local na 8832, IA falsa + análise dos MP3 | 95f2a36 + alterações locais | 2/2 arquivos atuais abaixo de 0,02 nos últimos 100 ms e 2/2 arquivos antigos acima | 0,27 s | R$ 0 | nenhum bug novo |
+| 04/12 22:37 | contínuo :8838 | 95f2a36 | 24 ok, 0 falhas, 4 pulados | 63 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |

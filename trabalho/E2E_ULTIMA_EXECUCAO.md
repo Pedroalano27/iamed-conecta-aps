@@ -1,7 +1,7 @@
-# Última execução E2E (fora do sandbox): 04/12 22:21
+# Última execução E2E (fora do sandbox): 04/12 22:37
 
-- Commit: `6766e74` · servidor de teste :8838 (IA falsa, R$ 0) · duração 55s
-- **20 ok · 0 falhas · 4 pulados**
+- Commit: `95f2a36` · servidor de teste :8838 (IA falsa, R$ 0) · duração 63s
+- **24 ok · 0 falhas · 4 pulados**
 
 ## Falhas
 ```
