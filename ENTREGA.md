@@ -11,9 +11,9 @@ Prazo: 05/12/2026, 11h (edital, item 9). O que estiver neste repositório e nos 
 | # | Entregável | Onde está | Situação |
 |---|---|---|---|
 | I | MVP ou acesso à demonstração | Online: https://35.247.246.81.sslip.io (PIN da equipe enviado à organização junto com a entrega). Código: este repositório. Para rodar local sem chave de API, veja o [README](README.md#rodar-windows-powershell-na-raiz-do-repo). | Pronto |
-| II | Apresentação do pitch | Enviada à organização em arquivos separados (PDF, PPTX e versão HTML offline). Fica fora do repositório por causa do tamanho do vídeo embutido. | Pronto |
+| II | Apresentação do pitch | Enviada à organização em arquivos separados (PDF e PPTX). Fica fora do repositório por causa do tamanho do vídeo embutido. | Em finalização |
 | III | Resumo executivo de uma página | [`entrega/Resumo_Executivo_AcolheAPS.pdf`](entrega/Resumo_Executivo_AcolheAPS.pdf). A fonte editável é [`entrega/resumo_executivo.html`](entrega/resumo_executivo.html). | Pronto |
-| IV | Vídeo de até 2 minutos | Enviado à organização em arquivo separado (MP4 de 1min58s, com legendas `.srt`). Fica fora do repositório por causa do tamanho. | Pronto |
+| IV | Vídeo de até 2 minutos | Enviado à organização em arquivo separado (MP4 de até 2 minutos). Fica fora do repositório por causa do tamanho. | Em finalização |
 
 Documentos de apoio:
 - Declaração de componentes, tecnologias, modelos, APIs e fontes (item 12): [`base/docs/DECLARACAO_COMPONENTES.md`](base/docs/DECLARACAO_COMPONENTES.md).
