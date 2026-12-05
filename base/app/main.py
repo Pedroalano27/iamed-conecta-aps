@@ -297,13 +297,22 @@ def _decidir_item(regras: dict, item: dict, alarmes: dict | None = None, pa_extr
 
 
 def _ajustar_destino(regras: dict, item: dict) -> None:
-    """Depois de mudar a prioridade: local, 192, teleconsulta e mensagem acompanham (nunca ficam incoerentes)."""
+    """Depois de mudar a prioridade: local, 192, teleconsulta, CFM 180d e mensagem acompanham (nunca ficam incoerentes)."""
     dec, e = item["decisao"], item["entrada"]
     p = dec["prioridade"]
     gest = bool(dec.get("gestante") or e.get("gestante"))
     modulo = _linha_do_caso(item).modulo
-    dec["local"], dec["elegivel_teleconsulta"], _ = modulo.destino(regras, p, e.get("dias_desde_presencial"), gest)
+    dec["local"], dec["elegivel_teleconsulta"], motivo_local = modulo.destino(regras, p, e.get("dias_desde_presencial"), gest)
     dec["ligar_192"] = p == "imediato"
+    dec["orientar_presencial_pos_tele"] = bool(p != "imediato" and motivo_local)
+    avisos = [a for a in dec.get("avisos", []) if a.get("tipo") != "acompanhamento_presencial_cfm"]
+    if dec["elegivel_teleconsulta"] and dec["orientar_presencial_pos_tele"]:
+        avisos.append({
+            "tipo": "acompanhamento_presencial_cfm",
+            "mensagem": "Teleconsulta permitida, mas sem consulta presencial registrada nos últimos 180 dias: "
+                        "orientar acompanhamento presencial posterior na UBS (Resolução CFM nº 2.314/2022).",
+        })
+    dec["avisos"] = avisos
     dec["mensagem_paciente"] = regras["mensagens"][p]
     if item.get("barreira") and p != "imediato":  # a barreira continua valendo: muda COMO o cuidado chega
         r = modulo.barreira_acesso(regras, dec, item["barreira"]["motivo"], e.get("dias_desde_presencial"), gest)
@@ -322,6 +331,7 @@ def _subir(regras: dict, item: dict, nova: dict) -> bool:
     nova["motivos"] += [m for m in atual["motivos"] if m.get("regra", "").startswith("barreira")]
     item["decisao"] = nova
     item["status"] = "aguardando_revisao"
+    item["reaberto_em"] = datetime.now(timezone.utc).isoformat()
     _ajustar_destino(regras, item)
     return True
 
@@ -615,6 +625,7 @@ def _marcar_revisado(item: dict) -> None:
     """Toda ação clínica (teleconsulta ou orientações) implica que o caso já foi revisado."""
     if item.get("status") == "aguardando_revisao":
         item["status"] = "revisado"
+        item.pop("reaberto_em", None)
 
 
 def _status_efetivo(item: dict) -> str:
@@ -622,8 +633,8 @@ def _status_efetivo(item: dict) -> str:
     status = item.get("status") or "aguardando_revisao"
     if status != "aguardando_revisao":
         return status
-    # Se já houve orientação publicada ou check-in de piora, estar em aguardando_revisao significa reabertura clínica explícita.
-    if item.get("orientacao_enviada"):
+    # Se houve reabertura explícita (piora, PA crítica, fato subindo prioridade) ou orientação publicada, preservar aguardando_revisao.
+    if item.get("reaberto_em") or item.get("orientacao_enviada"):
         return status
     ultimo = next((h["checkin"] for h in reversed(item.get("historico") or []) if "checkin" in h), None)
     if ultimo == "piorou":
@@ -690,7 +701,11 @@ def acolhe_concluir(item_id: str, s: dict = Depends(sessao.clinico)):
     agora = datetime.now(timezone.utc).isoformat()
     item["status"] = "concluido"
     item["atendido_em"] = agora
-    item.pop("sala_video", None)
+    item.pop("reaberto_em", None)
+    if item.pop("sala_video", None):
+        _videochamada.limpar_memoria(item["id"])
+        audit.registrar("sala_video_encerrada", s["usuario"], {"id": item["id"], "motivo": "atendimento_concluido"})
+    item.setdefault("historico", []).append({"concluido": True, "quem": s["perfil"], "quando": agora})
     audit.registrar("atendimento_concluido", s["usuario"], {"id": item["id"], "perfil": s["perfil"]})
     return {"id": item["id"], "status": "concluido", "atendido_em": agora}
 
@@ -714,7 +729,14 @@ def acolhe_item(item_id: str, s: dict = Depends(sessao.equipe)):
 def acolhe_exportar_pec(item_id: str, s: dict = Depends(sessao.clinico)):
     with _TRAVA_ESTADO:
         item = _caso_da_ubs(item_id, s)
-        conteudo = deepcopy(pec.exportar(item, _linha_do_caso(item).carregar_regras(), RASC.db))
+        # Resumo clínico da teleconsulta e rascunhos não publicados são restritos ao perfil médico.
+        if s.get("perfil") == "medico":
+            item_exp, rasc_exp = item, RASC.db
+        else:
+            item_exp = deepcopy(item)
+            item_exp.pop("consulta", None)
+            rasc_exp = {}
+        conteudo = deepcopy(pec.exportar(item_exp, _linha_do_caso(item).carregar_regras(), rasc_exp))
     try:
         audit.registrar("exportacao_pec", s["usuario"], {"id": item_id})
     except (OSError, ValueError, KeyError) as erro:
@@ -748,22 +770,27 @@ def acolhe_reclassificar(item_id: str, r: Reclassificacao, s: dict = Depends(ses
 @_gravavel
 def _registrar_reclassificacao(item_id: str, r: Reclassificacao, s: dict, justificativa: str | None):
     item = _caso_da_ubs(item_id, s)
+    if item.get("status") == "concluido":
+        raise HTTPException(409, "Atendimento já concluído não pode ser reclassificado.")
     try:
         # papel e usuário vêm da SESSÃO; o que vier no JSON é ignorado
         mud = triagem.reclassificar(item["decisao"]["prioridade"], r.nova_prioridade, r.justificativa, s["perfil"])
     except (ValueError, PermissionError) as e:
         raise HTTPException(400, str(e))
     mud["justificativa"] = justificativa
+    mud["quando"] = datetime.now(timezone.utc).isoformat()
     regras = _linha_do_caso(item).carregar_regras()
     item["decisao"]["prioridade"] = r.nova_prioridade
-    _ajustar_destino(regras, item)  # local, 192 e teleconsulta acompanham a nova prioridade
+    _ajustar_destino(regras, item)  # local, 192, teleconsulta e CFM 180d acompanham a nova prioridade
     item["historico"].append(mud)
     item["status"] = "revisado"
+    item.pop("reaberto_em", None)
     _revisar_sala(item, s["usuario"])
     dec = item["decisao"]
     reg = audit.registrar("reclassificacao", s["usuario"], {"id": item_id, **mud, "local": dec["local"]})
     return {"ok": True, "registro": reg["hash"][:12], **mud, "local": dec["local"], "ligar_192": dec["ligar_192"],
-            "elegivel_teleconsulta": dec["elegivel_teleconsulta"]}
+            "elegivel_teleconsulta": dec["elegivel_teleconsulta"],
+            "orientar_presencial_pos_tele": dec.get("orientar_presencial_pos_tele", False)}
 
 
 @app.post("/api/acolhe/{item_id}/checkin")
@@ -1091,6 +1118,11 @@ def orient_enviar(rid: str, e: Envio, s: dict = Depends(sessao.medico)):
         item["orientacao_enviada"] = {"texto": res["texto"], "versao": res["versao"], "hash": res["hash"],
                                      "quando": res["quando"], "rascunho": rid}
         item["status"] = "concluido"  # sai da fila ativa do médico e segue no acompanhamento; "Piorei" reabre
+        item["atendido_em"] = res["quando"]
+        item.pop("reaberto_em", None)
+        if item.pop("sala_video", None):
+            _videochamada.limpar_memoria(item["id"])
+            audit.registrar("sala_video_encerrada", s["usuario"], {"id": item["id"], "motivo": "orientacao_publicada"})
         audit.registrar("orientacao_publicada", s["usuario"], {"id": item["id"], "rascunho": rid, "versao": res["versao"],
                                                                "hash": res["hash"][:16]})
     return {k: v for k, v in res.items() if k not in ("texto", "hash", "repetido")}  # repetir devolve a mesma resposta
@@ -1242,6 +1274,7 @@ def sala_link(item_id: str, s: dict = Depends(sessao.medico)):
 def sala_encerrar(item_id: str, s: dict = Depends(sessao.medico)):
     item = _caso_da_ubs(item_id, s)
     if item.pop("sala_video", None):
+        _videochamada.limpar_memoria(item_id)
         _marcar_revisado(item)
         audit.registrar("sala_video_encerrada", s["usuario"], {"id": item_id})
     return {"ok": True}
@@ -1611,4 +1644,7 @@ app.include_router(_videochamada.rotas(lambda: FILA, episodio, _alterar_estado, 
 # Acompanhamento longitudinal (medições, plano acompanhável, resumo pré-consulta e exceções; ver app/longitudinal.py).
 from . import longitudinal as _longitudinal  # noqa: E402
 
-app.include_router(_longitudinal.rotas(lambda: FILA, episodio, _caso_da_ubs, _linha_do_caso, _alterar_estado))
+app.include_router(_longitudinal.rotas(
+    lambda: FILA, episodio, _caso_da_ubs, _linha_do_caso, _alterar_estado,
+    ajustar_destino=_ajustar_destino, revisar_sala=_revisar_sala,
+))

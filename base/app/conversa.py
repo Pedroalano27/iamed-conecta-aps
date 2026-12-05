@@ -79,13 +79,30 @@ def detectar_sinais(texto: str, ids) -> list[str]:
     return achados
 
 
-# Sinal descrito como acontecendo com a pessoa ("estou com", "tô sentindo", "agora"). Sem isso, "o que é fala enrolada?"
-# ou "se eu tiver dor no peito, ligo 192?" é dúvida sobre o termo, não relato de sintoma.
-AGORA = re.compile(r"\b(?:estou|est[aá]|t[oô]|tava|estava|sinto|sentindo|senti|agora|hoje|desde|come[cç]ou|minha|meu)\b", re.I)
+# Sinal descrito como acontecendo com a pessoa: só deixa de disparar quando a pergunta é claramente
+# conceitual/hipotética ("o que é fala enrolada?", "se eu tiver dor no peito, ligo 192?").
+AGORA = re.compile(
+    r"\b(?:estou|est[aá]|t[oô]|tava|estava|sinto|sentindo|senti|tenho|tive|acordei|desmaiei|fiquei|"
+    r"apareceu|deu|dando|doendo|faltando|agora|hoje|desde|come[cç]ou|minha|meu)\b",
+    re.I,
+)
+PERGUNTA_CONCEITUAL = re.compile(
+    r"^\s*(?:o\s+que\s+[eé]|como\s+(?:saber|identificar|sei)|se\s+(?:eu\s+)?(?:tiver|sentir|aparecer)|"
+    r"quando\s+(?:devo|preciso|ligar)|qual\s+[eé]|por\s+que\s+pergunta)",
+    re.I,
+)
 
 
 def sinal_agora(texto: str, ids) -> list[str]:
-    return detectar_sinais(texto, ids) if AGORA.search(texto or "") else []
+    t = (texto or "").strip()
+    if not t:
+        return []
+    achados = detectar_sinais(t, ids)
+    if not achados:
+        return []
+    if AGORA.search(t):
+        return achados
+    return [] if PERGUNTA_CONCEITUAL.search(t) else achados
 
 
 def perguntas(regras: dict) -> dict[str, dict]:

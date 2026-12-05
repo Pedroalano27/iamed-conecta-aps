@@ -129,6 +129,7 @@
     pa_elevada_com_sintoma: "Pressão arterial elevada com sintomas",
     pa_baixa: "Pressão arterial baixa",
     sem_remedio: "Sem o remédio da pressão",
+    medicao_domiciliar: "Aferição de pressão em casa fora da faixa",
     relato_nao_lido: "Relato precisa de leitura pela equipe",
     presencial_180d: "Intervalo desde a última consulta presencial",
     barreira_presencial_180d: "Barreira de acesso com necessidade de consulta presencial"
@@ -846,12 +847,17 @@
     return loginPromise;
   }
   async function api(path, body) {
+    const tokenUsado = !patientPage ? sessaoAtual()?.token || "" : "";
     try { return await apiOnce(path, body); }
     catch (error) {
-      // 401: sem sessão ou sessão expirada; 403: perfil sem permissão (ex.: enfermagem na teleconsulta). Entra e tenta de novo, uma vez.
+      // 401: sem sessão ou sessão expirada; 403: perfil sem permissão (preserva sessão atual caso cancele).
       if ((error.status === 401 || error.status === 403) && path !== "/api/login" && !patientPage) {
-        sessionStorage.setItem(SESSAO_KEY, "");
-        header();
+        if (error.status === 401) {
+          const tokenAtual = sessaoAtual()?.token || "";
+          if (tokenAtual && tokenAtual !== tokenUsado) return apiOnce(path, body);
+          sessionStorage.setItem(SESSAO_KEY, "");
+          header();
+        }
         const next = await entrar(error.status === 403 ? error.message : undefined);
         if (!next) throw error;
         return apiOnce(path, body);
@@ -1641,12 +1647,15 @@
       feedback("pec-mensagem", "");
       const currentRank = priorities.indexOf(decision.prioridade);
       const options = priorities.filter((_, rank) => mayLower || rank <= currentRank);
-      const canChangePriority = options.some((key) => key !== decision.prioridade);
-      $("reclassificar-perfil").textContent = session?.perfil === "acs"
-        ? (canChangePriority
-          ? "Perfil da sessão: ACS. Você pode elevar a prioridade."
-          : "Perfil da sessão: ACS. Este caso já está na prioridade máxima (Imediato); só enfermagem ou médico(a) podem baixar a prioridade.")
-        : `Perfil da sessão: ${session?.nome || "equipe"}.`;
+      const canChangePriority = !isConcluded && options.some((key) => key !== decision.prioridade);
+      if ($("form-reclassificar")) $("form-reclassificar").hidden = isConcluded;
+      $("reclassificar-perfil").textContent = isConcluded
+        ? "Atendimento já concluído: a prioridade não pode ser alterada. Se o paciente relatar piora no acompanhamento, o caso volta automaticamente para a fila ativa."
+        : session?.perfil === "acs"
+          ? (canChangePriority
+            ? "Perfil da sessão: ACS. Você pode elevar a prioridade."
+            : "Perfil da sessão: ACS. Este caso já está na prioridade máxima (Imediato); só enfermagem ou médico(a) podem baixar a prioridade.")
+          : `Perfil da sessão: ${session?.nome || "equipe"}.`;
       $("prioridade-botoes").innerHTML = options.map((key) => `<button type="button" class="${key}" data-priority="${key}" aria-pressed="false">${esc(priorityName(key))}${key === decision.prioridade ? " (atual)" : ""}</button>`).join("");
       $("confirmar-prioridade").disabled = true;
       $("justificativa").disabled = !canChangePriority;
@@ -1680,7 +1689,7 @@
       const contraSlot = $("caso-atalho-contradito");
       if (contraSlot) contraSlot.innerHTML = "";
       const contra = (decision.avisos || []).find((a) => a.tipo === "alarme_contradito");
-      if (mayLower && contra && decision.prioridade === "imediato" && contra.prioridade_sugerida && contra.prioridade_sugerida !== "imediato") {
+      if (!isConcluded && mayLower && contra && decision.prioridade === "imediato" && contra.prioridade_sugerida && contra.prioridade_sugerida !== "imediato") {
         const targetSlot = contraSlot || $("decisao-conteudo");
         const contraHTML = `<div class="warning contradito"><p><strong>Alarme contradito pelo relato.</strong> O formulário marcou Sim, mas o relato nega. Confirme com a pessoa antes de rebaixar.</p><button type="button" id="rebaixar-contradito" class="secondary">Confirmei: rebaixar para ${esc(priorityName(contra.prioridade_sugerida))}</button></div>`;
         if (contraSlot) contraSlot.innerHTML = contraHTML;
@@ -1777,10 +1786,11 @@
         // A resposta confirma a gravação mesmo se uma consulta posterior ficar indisponível.
         Object.assign(current.decisao, {
           prioridade: result.para, local: result.local, ligar_192: result.ligar_192,
-          elegivel_teleconsulta: result.elegivel_teleconsulta
+          elegivel_teleconsulta: result.elegivel_teleconsulta,
+          orientar_presencial_pos_tele: result.orientar_presencial_pos_tele ?? current.decisao.orientar_presencial_pos_tele
         });
         current.status = "revisado";
-        current.historico = [...(current.historico || []), { de: result.de, para: result.para, baixou: result.baixou, papel: result.papel, justificativa: justification, quando: new Date().toISOString() }];
+        current.historico = [...(current.historico || []), { de: result.de, para: result.para, baixou: result.baixou, papel: result.papel, justificativa: result.justificativa ?? justification, quando: result.quando || new Date().toISOString() }];
         render(current);
         $("justificativa").value = "";
         updateJustificationHelp();

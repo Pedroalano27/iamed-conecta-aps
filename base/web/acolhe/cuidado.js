@@ -5,18 +5,24 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
   const ALERTA_192 = "Se tiver dor no peito, falta de ar, boca torta, fraqueza de um lado ou desmaio, ligue 192 agora.";
   const CHECKIN_ROTULOS = { melhorou: "Melhorei", igual: "Estou igual", piorou: "Piorei" };
   const temVoz = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
-  // O token chega no fragmento (#), que não vai ao servidor nem aos logs. Guardamos neste aparelho e limpamos o endereço.
-  const doLink = decodeURIComponent((location.hash || "").slice(1));
+  const TOKEN_RX = /^[\w-]{16,120}$/;
+  const modoPrivado = new URLSearchParams(location.search || "").get("privado") === "1";
+  // O token chega no fragmento (#), que não vai ao servidor nem aos logs. Ignora âncoras internas como #conteudo.
+  let doLink = "";
+  try {
+    const candidato = decodeURIComponent((location.hash || "").slice(1)).trim();
+    if (TOKEN_RX.test(candidato)) doLink = candidato;
+  } catch { doLink = ""; }
   if (doLink) {
-    try { localStorage.setItem(EPISODIO_KEY, doLink); } catch { /* sem armazenamento: segue com o token da sessão da página */ }
-    history.replaceState?.(null, "", location.pathname);
+    history.replaceState?.(null, "", location.pathname + (location.search || ""));
   }
   // Um link aberto agora (por exemplo, o novo link do e-mail) vale mais que o link antigo guardado neste aparelho.
   let token = doLink;
-  try { if (!token) token = localStorage.getItem(EPISODIO_KEY); } catch { /* idem */ }
+  try { if (!token && !modoPrivado) token = localStorage.getItem(EPISODIO_KEY) || ""; } catch { /* sem armazenamento */ }
+  if (token && !TOKEN_RX.test(token)) token = "";
   lembrarEpisodio(token);
   window.addEventListener("hashchange", () => {  // outro link colado na mesma aba: recarrega com o atendimento certo
-    if (/^#[\w-]{40,80}$/.test(location.hash)) location.reload();
+    if (/^#[\w-]{16,120}$/.test(location.hash)) location.reload();
   });
 
   if (!temVoz) document.querySelectorAll("[data-tts]").forEach(b => { b.hidden = true; });
@@ -284,14 +290,20 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       carregando = false;
       $("cuidado-carregando").hidden = true;
       $("cuidado-atualizar").disabled = false;
+      if (error?.status === 401) {
+        try { if (localStorage.getItem(EPISODIO_KEY) === token) localStorage.removeItem(EPISODIO_KEY); } catch { /* sem armazenamento */ }
+      }
       if (manual && carregadoUmaVez) {
         feedback("estado-status", error.message, "error");
       } else {
         feedback("cuidado-erro", error.message, "error");
-        $("cuidado-tentar").hidden = false;
+        $("cuidado-tentar").hidden = error?.status === 401;
         $("cuidado-erro-acoes").hidden = false;
       }
       return;
+    }
+    if (doLink && !modoPrivado) {
+      try { localStorage.setItem(EPISODIO_KEY, doLink); } catch { /* sem armazenamento */ }
     }
     carregando = false;
     carregadoUmaVez = true;

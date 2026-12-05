@@ -4,10 +4,15 @@
   const $ = (id) => document.getElementById(id);
   const bloco = $("lembretes-bloco");
   if (!bloco) return;
-  // Primeira abertura pelo link: o token ainda está no # (cuidado.js só o guarda depois, ao iniciar a tela).
-  const doLink = decodeURIComponent((location.hash || "").slice(1));
+  // Primeira abertura pelo link: o token ainda está no # (ignora âncoras como #conteudo ou hash malformado).
+  const TOKEN_RX = /^[\w-]{16,120}$/;
+  let doLink = "";
+  try {
+    const candidato = decodeURIComponent((location.hash || "").slice(1)).trim();
+    if (TOKEN_RX.test(candidato)) doLink = candidato;
+  } catch { doLink = ""; }
   const token = doLink
-    || (() => { try { return localStorage.getItem("acolhe_episodio") || ""; } catch { return ""; } })();
+    || (() => { try { const salvo = localStorage.getItem("acolhe_episodio") || ""; return TOKEN_RX.test(salvo) ? salvo : ""; } catch { return ""; } })();
   if (!token) return;  // sem atendimento salvo neste aparelho: nada a lembrar
 
   const status = (texto, tipo = "") => { const n = $("lembretes-status"); n.textContent = texto; n.className = `feedback ${tipo}`; };

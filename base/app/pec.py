@@ -154,7 +154,8 @@ def exportar(item: dict, regras: dict, rascunhos: dict) -> dict:
     ]
     if pa_lida:
         linhas.append(f"- PA referida pelo paciente (confirmar por aferição): {pa_lida} mmHg.")
-    linhas.append("- Exame físico / exames laboratoriais: sem novos dados objetivos aferidos nesta teleconsulta (preencher se aferidos).")
+    contexto_exame = "nesta teleconsulta" if (item.get("consulta") or item.get("sala_video")) else "neste acolhimento"
+    linhas.append(f"- Exame físico / exames laboratoriais: sem novos dados objetivos aferidos {contexto_exame} (preencher se aferidos).")
 
     linhas += ["", "A — Avaliação"]
     linhas.append(f"- Classificação no acolhimento: {PRIORIDADES[dec['prioridade']]}.")
