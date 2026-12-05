@@ -768,8 +768,10 @@ def rotas(
         with alterar():
             item = _caso_medico(item_id, s)
             c = _garantir_consulta(item)
-            if not _nome_sala(item) and c.get("estado") in ("transcrevendo", "gerando", "pronto", "erro"):
-                raise HTTPException(409, "A consulta já foi encerrada.")
+            if not _nome_sala(item):
+                if c.get("estado") in ("transcrevendo", "gerando", "pronto", "erro"):
+                    raise HTTPException(409, "A consulta já foi encerrada.")
+                raise HTTPException(409, "A sala de vídeo está fechada.")
             c["concordancia"]["medico"] = body.concorda
             if not body.concorda:
                 _revogar_gravacao(item["id"], c)
@@ -785,8 +787,10 @@ def rotas(
             if atual is None:
                 raise HTTPException(401, "Link inválido ou vencido. Procure a sua UBS ou o seu ACS. Em caso de urgência ligue 192.")
             c = _garantir_consulta(atual)
-            if not _nome_sala(atual) and c.get("estado") in ("transcrevendo", "gerando", "pronto", "erro"):
-                raise HTTPException(409, "A consulta já foi encerrada.")
+            if not _nome_sala(atual):
+                if c.get("estado") in ("transcrevendo", "gerando", "pronto", "erro"):
+                    raise HTTPException(409, "A consulta já foi encerrada.")
+                raise HTTPException(409, "A sala de vídeo está fechada.")
             c["concordancia"]["paciente"] = body.concorda
             if not body.concorda:
                 _revogar_gravacao(atual["id"], c)
@@ -863,6 +867,13 @@ def rotas(
             pacote = _obter_pacote_audio(casos, atual)
             trilha = pacote["trilhas"][falante]
             chunks = trilha["chunks"]
+            # Novo MediaRecorder após F5/reconexão reenvia seq=0 (quando já existe chunk 0) com
+            # novo cabeçalho EBML WebM: descarta pedaços antigos incompatíveis sem afetar entrega
+            # fora de ordem (seq=1 chegando antes do primeiro seq=0 na mesma gravação).
+            if seq == 0 and 0 in chunks:
+                bytes_antigos = sum(len(b) for b in chunks.values())
+                chunks.clear()
+                pacote["total_bytes"] = max(0, int(pacote["total_bytes"]) - bytes_antigos)
             if seq not in chunks and len(chunks) >= MAX_PEDACOS_TRILHA:
                 raise HTTPException(429, "Limite de pedaços de áudio atingido nesta consulta.")
             anterior = len(chunks.get(seq, b""))

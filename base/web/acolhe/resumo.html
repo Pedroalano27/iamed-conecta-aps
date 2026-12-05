@@ -5,8 +5,6 @@
 <link rel="apple-touch-icon" href="marca/apple-touch-icon.png">
 <meta name="theme-color" content="#033b61">
 <title>AcolheAPS em uma página</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: conversa entre colegas; clínico e direto, sem jargão de TI
    IDEA: um protocolo de acolhimento impresso, com a trilha do paciente e quadros de "se… então…"
@@ -50,6 +48,7 @@ details>div{padding:0 16px 14px;color:var(--ink)}details>div p{margin:.3em 0}
 .strip{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));margin-top:16px}
 .strip div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.strip b{font-family:Sora,sans-serif;font-size:26px;color:var(--teal);display:block;line-height:1.1}
 a{color:var(--teal)}
+.marca-topo{display:block;max-width:100%;height:auto;margin:0 0 1rem}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-size:12.5px}}
 @media(prefers-reduced-motion:no-preference){.dot{animation:p 2.4s ease-in-out infinite}@keyframes p{50%{opacity:.35}}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
@@ -68,15 +67,15 @@ a{color:var(--teal)}
 
 <section class="band" id="regras"><div class="wrap">
 <h2>Regras de negócio: quem é atendido, quando e onde</h2>
-<p class="lead">A prioridade sai de uma tabela de regras revisável, e não da IA. A IA só ajuda a preencher os campos a partir do relato, e o paciente confirma antes de enviar.</p>
+<p class="lead">A prioridade sai de uma tabela de regras revisável, e não da IA. A IA só ajuda a preencher os campos a partir do relato, e o paciente confirma os fatos extraídos no resumo final (nunca a triagem).</p>
 <table class="stack"><thead><tr><th>Se…</th><th>Então o sistema…</th><th>Prioridade</th><th>Base</th></tr></thead><tbody>
 <tr><td>Dor ou aperto no peito, falta de ar parado, boca torta, fraqueza de um lado ou fala enrolada, visão que mudou de repente, desmaio ou confusão <b>agora</b></td><td>Mostra <b>"Ligue 192"</b> na hora, antes de qualquer IA. Funciona mesmo com a IA fora do ar.</td><td><span class="pill p0">Imediato</span></td><td class="src">sinais de alarme</td></tr>
 <tr><td>PA ≥ 180/120 sem sinal de alarme</td><td>Urgência hipertensiva: <b>presencial garantido no mesmo dia</b> (não manda ao 192)</td><td><span class="pill p1">Prioritário</span></td><td class="src">SBC; CAB 37</td></tr>
-<tr><td>Dor de cabeça súbita e forte, gestação, sangue na urina, inchaço súbito, coração disparado ou tontura forte. <b>"Não sei" conta como sim.</b></td><td>A enfermagem liga <b>hoje</b>. Gestante: presencial, <b>nunca</b> teleconsulta.</td><td><span class="pill p1">Prioritário</span></td><td class="src">CAB 37; revisão clínica da equipe</td></tr>
+<tr><td>Dor de cabeça súbita e forte (se combinada com PA ≥ 160/100 ou risco alto, sobe para <b>Imediato / 192</b>), gestação, sangue na urina, inchaço súbito, coração disparado ou tontura forte. <b>"Não sei" conta como sim.</b></td><td>A enfermagem liga <b>hoje</b>. Gestante: presencial, <b>nunca</b> teleconsulta.</td><td><span class="pill p1">Prioritário</span></td><td class="src">CAB 37; revisão clínica da equipe</td></tr>
 <tr><td>PA baixa (&lt; 90/60)</td><td>Presencial no dia: suspeita de excesso de remédio ou desidratação</td><td><span class="pill p1">Prioritário</span></td><td class="src">convenção de segurança*</td></tr>
 <tr><td>PA ≥ 160/100 sem sintomas, ou ≥ 140/90 com sintoma leve</td><td>Procurar a UBS <b>hoje</b> para aferir e conversar com a equipe</td><td><span class="pill p2">No dia</span></td><td class="src">CAB 37*</td></tr>
 <tr><td>Estável: renovação de receita, PA controlada</td><td>Agenda o acompanhamento, presencial ou por vídeo</td><td><span class="pill p3">Programado</span></td><td class="src">—</td></tr>
-<tr><td>Última consulta presencial há <b>mais de 180 dias</b>, ou data desconhecida</td><td>Não oferece teleconsulta: o ACS combina visita ou horário presencial</td><td>não muda</td><td class="src">CFM 2.314/2022, art. 6º</td></tr>
+<tr><td>Última consulta presencial há <b>180 dias ou mais</b>, ou data desconhecida</td><td>Teleconsulta continua permitida; o sistema avisa a equipe e inclui automaticamente nas orientações o acompanhamento presencial posterior na UBS</td><td>não muda</td><td class="src">CFM 2.314/2022, art. 6º §3º</td></tr>
 <tr><td>"Não consigo ir à UBS" (trabalho, transporte, mobilidade, cuidador)</td><td>Muda <b>como</b> o cuidado chega (ligação, vídeo, visita do ACS), mas nunca a prioridade</td><td>não muda</td><td class="src">revisão clínica</td></tr>
 <tr><td>Pede para mudar a dose do remédio</td><td>Não orienta dose pelo canal: "não aumente nem tome remédio extra por conta própria", e a equipe avalia</td><td>não muda</td><td class="src">segurança</td></tr>
 <tr><td>Assunto fora da hipertensão, ou pedido de atendimento humano</td><td>Encaminha para a recepção ou para a equipe ligar. Sempre existe a opção de atendimento sem IA.</td><td>não muda</td><td class="src">LGPD art. 20</td></tr>
@@ -123,18 +122,18 @@ a{color:var(--teal)}
 <div class="grid">
 <div class="card"><h3>1. Rascunho com origem</h3><p>Cada item é de um tipo: decisão, orientação, retorno, sinal de alerta ou próximo passo. Todos mostram o trecho da fala do médico que deu origem.</p></div>
 <div class="card"><h3>2. Revisão obrigatória</h3><p>O médico edita e publica. Sem sinal de alerta não publica; com [PENDENTE] também não. Só depois disso o paciente vê, pelo mesmo link do atendimento.</p></div>
-<div class="card"><h3>3. Check-in com consequência</h3><p><b>Piorei</b> volta à fila como prioritário. <b>Tive dificuldade</b> (remédio, transporte) vira tarefa do ACS. <b>Sem resposta</b> vira busca ativa.</p></div>
+<div class="card"><h3>3. Check-in com consequência</h3><p><b>Piorei</b> volta à fila como prioritário. <b>Melhorei / Estou igual</b> seguem no acompanhamento. <b>Barreira de acesso</b> vira tarefa do ACS e <b>sem resposta</b> no prazo vira busca ativa.</p></div>
 </div>
 </div></section>
 
 <section class="band" id="lgpd" style="padding-top:0"><div class="wrap">
 <h2>Dúvidas de LGPD que costumam aparecer</h2>
-<details open><summary>Os dados do paciente vão para a IA?</summary><div><p>Só o relato e a transcrição, e <b>depois de mascarados</b>: nome, CPF, telefone, e-mail e endereço são apagados por um modelo que roda dentro do servidor da UBS antes de qualquer envio. As respostas de alarme e a PA não vão para a IA, porque são decididas por regra.</p><p>Mascarar não é anonimizar: o relato continua sendo dado pessoal e é tratado como tal.</p></div></details>
+<details open><summary>Os dados do paciente vão para a IA?</summary><div><p>Só o relato e a transcrição, e <b>depois de mascarados</b>: nome, data de nascimento, CPF, telefone, e-mail e endereço são apagados localmente antes de qualquer envio. A prioridade e os alarmes são decididos por regra fixa, sem IA.</p><p>Mascarar não é anonimizar: o relato continua sendo dado pessoal e é tratado como tal.</p></div></details>
 <details open><summary>A consulta é gravada?</summary><div><p><b>O vídeo não é gravado</b> e não passa pelo servidor. O áudio só é captado se <b>médico e paciente concordarem</b>; recusar não impede a consulta. O áudio é transcrito dentro do servidor e <b>descartado logo em seguida</b>, sem nenhum byte guardado.</p></div></details>
 <details open><summary>Quem é o responsável pelos dados? Qual a base legal?</summary><div><p>Num piloto, o <b>controlador</b> é a Secretaria Municipal de Saúde e nós somos <b>operadores</b>, por contrato. A base legal é decisão do município: tutela da saúde (art. 11, II, "f"), políticas públicas (art. 11, II, "b") e tratamento pelo poder público (art. 23). O consentimento para a teleconsulta é pedido à parte (Lei 14.510/2022).</p></div></details>
 <details open><summary>O dado sai do Brasil?</summary><div><p>O provedor principal é a <b>Maritaca</b>, empresa brasileira com processamento no Brasil. Também dá para usar um <b>modelo que roda no próprio servidor</b> do município, sem enviar nada para fora (testado: 87,5% de acerto, 0 emergências perdidas). No piloto, contrato sem uso dos dados para treino.</p></div></details>
 <details open><summary>Quem pode ver o quê?</summary><div><p>Cada perfil (enfermagem, médico, ACS) vê só os casos da <b>sua UBS</b>. O resumo do médico nunca aparece para o paciente. Toda ação fica num registro de auditoria que mostra se alguém o alterou, e que guarda só o evento, sem o conteúdo clínico.</p></div></details>
-<details open><summary>O paciente pode recusar a IA? E a decisão automatizada?</summary><div><p>Sim. Sempre existe o botão <b>"Prefiro que a equipe me ligue"</b>, e a UBS presencial continua sendo a porta de entrada. Nenhuma decisão é só automática: a enfermagem revisa tudo (art. 20). O paciente é avisado na primeira tela de que há IA organizando o relato e de quem vê as informações.</p></div></details>
+<details open><summary>O paciente pode recusar a IA? E a decisão automatizada?</summary><div><p>Sim. Após informar identificação e contato (a partir do passo 4, em <b>Opções e ajuda</b>), existe o botão <b>"Prefiro que a equipe me ligue"</b>, e a UBS presencial continua sendo a porta de entrada. Nenhuma decisão é só automática: a enfermagem revisa tudo (art. 20). O paciente é avisado na primeira tela de que há IA organizando o relato e de quem vê as informações.</p></div></details>
 <details open><summary>Por quanto tempo os dados ficam guardados?</summary><div><p>Proposta, a validar com o município: rascunhos e transcrições apagados até 30 dias após o registro no prontuário (PEC). Decisões e justificativas seguem o prazo do prontuário. Não coletamos CPF, raça/cor, renda, foto nem localização.</p></div></details>
 </div></section>
 
@@ -150,7 +149,7 @@ a{color:var(--teal)}
 
 <section class="band ask" id="pedido"><div class="wrap">
 <h2>O que pedimos a você</h2>
-<p style="max-width:68ch">Teste de 15 a 25 minutos pelo link que o Pedro mandou, <b>só com dados inventados</b>. Queremos ouvir principalmente:</p>
+<p style="max-width:68ch">Teste de 15 a 25 minutos nesta demonstração, <b>só com dados inventados</b>. Queremos ouvir principalmente:</p>
 <div class="grid">
 <div class="card"><h3>As regras estão certas?</h3><p>Algum limiar, alarme ou encaminhamento da tabela acima você mudaria?</p></div>
 <div class="card"><h3>Ajuda ou atrapalha?</h3><p>O resumo e o rascunho de orientações poupam tempo ou dão mais trabalho para conferir?</p></div>

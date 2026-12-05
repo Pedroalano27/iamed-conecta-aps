@@ -22,7 +22,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   const modeButtons = Array.from(document.querySelectorAll("[data-modo]"));
   const humanDialog = $("humano-modal");
   let questions = [], index = 0, pending = false, submitted = false, emergencyShown = false, currentStep = "consentimento";
-  let mode = "texto", result, recognition, recording = false;
+  let mode = "texto", result, recognition, recording = false, spoken = "";
   let alarmMessage = "Não espere pela unidade. Ligue para o SAMU 192 agora.";
   let ajudaSeq = 0, ultimaAjudaFalada = "", ajudaCarregando = false, ajudaFalhou = false, conversaErroVazio = false;
   // Chave de idempotência fica apenas em memória nesta página (nunca em storage, URL ou logs).
@@ -122,7 +122,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     $("progresso").dataset.step = String(step);
     $("passo-texto").textContent = `Passo ${step} de ${panels.length}`;
     $("passo-visivel").textContent = `Passo ${step} de ${panels.length} · ${stepNames[name] || ""}`;
-    $("trocar-modo").hidden = false;
+    $("trocar-modo").hidden = name === "autor";
     updateModeIndicator();
     const hideHuman = step < 4 || submitted;
     $("humano").hidden = hideHuman;
@@ -240,9 +240,17 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
         priorityRaised = true;
         feedback("paciente-erro", "A equipe recebeu a mudança e vai olhar o seu caso mais rápido.", "caution");
         const lead = document.querySelector("#resposta-conteudo .lead");
-        if (lead && response.mensagem_paciente) lead.textContent = response.mensagem_paciente;
-        if (response.prioridade === "imediato") emergency(false);
-        else $("paciente-erro").focus();
+        if (response.mensagem_paciente) {
+          spoken = response.mensagem_paciente;
+          if (lead) lead.textContent = response.mensagem_paciente;
+        }
+        if (response.prioridade === "imediato") {
+          $("barreira").hidden = true;
+          emergency(false);
+        } else {
+          if (response.local && !["presencial_ubs", "agendamento"].includes(response.local)) $("barreira").hidden = true;
+          $("paciente-erro").focus();
+        }
       }
     } catch (error) { status.className = "feedback error"; status.textContent = error.message; }
     finally {
@@ -358,13 +366,15 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       const pendente = $("conversa-texto").value.trim();  // escreveu e tocou direto em Enviar: entra no relato
       if (pendente) { chat.msgs.push({ papel: "pessoa", texto: pendente }); $("conversa-texto").value = ""; sincronizarRelato(); renderChat(); }
     }
-    const days = minimal ? "" : $("dias").value.trim();
-    if (!minimal && (!$("dias").checkValidity() || (days && (!Number.isSafeInteger(Number(days)) || Number(days) < 0)))) {
+    const rawDays = minimal ? "" : $("dias").value.trim();
+    const daysValid = $("dias").checkValidity() && (!rawDays || (Number.isSafeInteger(Number(rawDays)) && Number(rawDays) >= 0));
+    if (!minimal && !onlyAlarm && !daysValid) {
       feedback("dias-erro", "Escreva só números inteiros (ex.: 30) ou deixe em branco.", "error");
       $("dias").setAttribute("aria-invalid", "true");
       $("dias").focus();
       return;
     }
+    const days = daysValid ? rawDays : "";
     const conversa = !minimal && chat.ativo && falasPessoa().length ? chat.msgs.map(({ papel, texto }) => ({ papel, texto })) : [];
     const payload = {
       ...data,
@@ -430,15 +440,16 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
           if (data.quem_preenche === "paciente") localStorage.setItem(EPISODIO_KEY, result.token_paciente);
           else localStorage.removeItem(EPISODIO_KEY);
         } catch { /* navegador sem armazenamento: o token fica só na memória desta página */ }
+        const assistido = data.quem_preenche !== "paciente";
         const careHref = `cuidado.html#${encodeURIComponent(result.token_paciente)}`;
+        const careLinkHref = assistido ? `cuidado.html?privado=1#${encodeURIComponent(result.token_paciente)}` : careHref;
         const fullCareUrl = (() => {
           try { return window.location?.href ? new URL(careHref, window.location.href).href : careHref; }
           catch { return careHref; }
         })();
-        $("meu-cuidado").href = careHref;
+        $("meu-cuidado").href = careLinkHref;
         $("meu-cuidado-bloco").hidden = false;
         if ($("meu-cuidado-privacidade")) {
-          const assistido = data.quem_preenche !== "paciente";
           $("meu-cuidado-privacidade").hidden = !assistido;
           $("meu-cuidado-privacidade").textContent = assistido
             ? "Como outra pessoa ajudou neste aparelho, o link não fica salvo aqui por privacidade. Copie o link abaixo para entregar à pessoa atendida."
@@ -468,7 +479,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
         }
       }
       renderFacts();
-      let spoken = finalText;
+      spoken = finalText;
       $("ouvir-final").setAttribute?.("aria-pressed", "false");
       $("ouvir-final").onclick = () => speak(spoken, true, $("ouvir-final"), "Parar áudio", "Ouvir de novo");
       if (!emergencyShown) speak(finalText);
@@ -642,9 +653,10 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
   modeButtons.forEach(button => button.onclick = () => changeMode(button.dataset.modo));
   $("autor-ajuda").addEventListener("change", updateAuthor);
   $("trocar-modo").onclick = () => {
+    if (currentStep === "autor") return;
     const opening = $("modos-persistentes").hidden;
     showModes(opening);
-    if (opening && currentStep !== "autor") $("autor-titulo")?.focus();
+    if (opening) $("autor-titulo")?.focus();
   };
   $("fechar-modos").onclick = () => { showModes(false); $("trocar-modo").focus(); };
   $("modos-persistentes").addEventListener("keydown", event => {
@@ -669,9 +681,24 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
         const alvo = $(chat.ativo ? "conversa-texto" : "relato");  // na conversa, o ditado vira a próxima resposta
         if (additions) alvo.value += `${alvo.value ? " " : ""}${additions}`;
       };
-      recognition.onerror = () => feedback("voz-status", "Não foi possível reconhecer a fala. Confira o texto, tente novamente ou escolha Digitar. Nenhuma resposta de alarme foi preenchida.");
-      recognition.onend = () => { recording = false; $("voz-iniciar").disabled = false; $("voz-parar").disabled = true; };
+      recognition.onerror = event => {
+        const tipo = event?.error || "";
+        if (tipo === "aborted") return;
+        const msg = tipo === "not-allowed" || tipo === "service-not-allowed"
+          ? "Permissão do microfone bloqueada neste navegador. Libere o microfone ou escolha Digitar."
+          : tipo === "no-speech"
+            ? "Não ouvimos fala no microfone. Tente falar mais perto ou escolha Digitar."
+            : "Não foi possível reconhecer a fala. Confira o texto, tente novamente ou escolha Digitar. Nenhuma resposta de alarme foi preenchida.";
+        feedback("voz-status", msg);
+      };
+      recognition.onend = () => {
+        recording = false;
+        $("voz-iniciar").disabled = false;
+        $("voz-parar").disabled = true;
+        if ($("voz-status")?.textContent?.startsWith("Microfone ativo")) feedback("voz-status", "Ditado parado. Confira o texto ou toque em Iniciar ditado.");
+      };
       $("voz-iniciar").onclick = () => {
+        stopSpeech();
         try { recognition.start(); recording = true; $("voz-iniciar").disabled = true; }
         catch { recording = false; $("voz-iniciar").disabled = false; feedback("voz-status", "Microfone indisponível. Continue digitando."); }
       };
@@ -892,8 +919,21 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     if (temEmail && !temCel) marcarCanal("email");
     else if (!temEmail && temCel && marcado("canal", CANAIS) === "email") marcarCanal("whatsapp");
   });
-  $("ident-form").addEventListener("input", clearIdentErrors);
-  $("ident-form").addEventListener("change", clearIdentErrors);
+  function clearFieldError(target) {
+    const id = target?.id || "";
+    const name = target?.name || "";
+    feedback("ident-erro", "");
+    if (id === "ident-nome") { feedback("ident-nome-erro", ""); $("ident-nome")?.removeAttribute("aria-invalid"); }
+    else if (id === "ident-nascimento") { feedback("ident-nascimento-erro", ""); $("ident-nascimento")?.removeAttribute("aria-invalid"); }
+    else if (id === "ident-celular") { feedback("ident-celular-erro", ""); $("ident-celular")?.removeAttribute("aria-invalid"); }
+    else if (id === "ident-email") { feedback("ident-email-erro", ""); $("ident-email")?.removeAttribute("aria-invalid"); }
+    else if (name === "ident-sexo") { feedback("ident-sexo-erro", ""); SEXOS.forEach(v => $(`ident-sexo-${v}`)?.removeAttribute("aria-invalid")); }
+    else if (name === "ident-canal") { feedback("ident-canal-erro", ""); CANAIS.forEach(v => $(`ident-canal-${v}`)?.removeAttribute("aria-invalid")); }
+    else if (name === "ident-quem") { feedback("ident-quem-erro", ""); QUEM.forEach(v => $(`ident-quem-${v}`)?.removeAttribute("aria-invalid")); }
+    else clearIdentErrors();
+  }
+  $("ident-form").addEventListener("input", event => clearFieldError(event?.target));
+  $("ident-form").addEventListener("change", event => clearFieldError(event?.target));
   $("ident-form").addEventListener("submit", event => {
     event.preventDefault();
     clearIdentErrors();
@@ -1081,7 +1121,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
     chat.pendente = true; chat.sugestoes = []; renderSugestoes(); renderChat(); travarConversa(true);
     anunciarConversa("O assistente está escrevendo…");
     try {
-      const r = await api("/api/conversa/acolhimento", { consentimento: data.consentimento, quem_preenche: data.quem_preenche, alarmes: data.alarmes, historico: chat.msgs.map(({ papel, texto }) => ({ papel, texto })), perguntados: chat.perguntados, ocultar: [data.identificacao?.nome, data.identificacao?.celular, data.identificacao?.email].filter(Boolean) });
+      const r = await api("/api/conversa/acolhimento", { consentimento: data.consentimento, quem_preenche: data.quem_preenche, alarmes: data.alarmes, historico: chat.msgs.map(({ papel, texto }) => ({ papel, texto })), perguntados: chat.perguntados, ocultar: [data.identificacao?.nome, data.identificacao?.nascimento, data.identificacao?.celular, data.identificacao?.email].filter(Boolean) });
       chat.pendente = false;
       if (!chat.ativo || submitted) return;
       if (r.confirmar) { anunciarConversa(""); confirmar(r.confirmar, r.resposta); return; }
@@ -1096,10 +1136,12 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       if (shouldFocusChatInput()) $("conversa-texto").focus();
     } catch (error) {
       chat.pendente = false; renderChat();
-      modoLivre(`${error.message || "O assistente está indisponível agora."} Escreva do seu jeito; o que você já contou está aqui.`);
+      const baseMsg = error.message || "O assistente está indisponível agora.";
+      modoLivre(/escreva do seu jeito/i.test(baseMsg) ? baseMsg : `${baseMsg} Escreva do seu jeito; o que você já contou está aqui.`);
     } finally { travarConversa(false); }
   }
   function confirmar(pergunta, intro) {
+    stopVoice();
     chat.confirmar = pergunta;
     clearConversaErro();
     chat.msgs.push({ papel: "assistente", texto: `${intro} ${pergunta.texto}`, fixa: true });
@@ -1195,7 +1237,7 @@ window.AcolhePatient = async function ({ $, api, esc, feedback, caseURL, warning
       const response = await api("/api/acolhe/perguntas");
       questions = response.perguntas ? response.perguntas.map(p => [p.id, p.texto, p.nivel])
         : Object.entries(response.alarmes || {}).map(([id, texto]) => [id, texto, "imediato"]);
-      if (!questions.length) throw new Error("Perguntas indisponíveis. Toque em \"Prefiro que a equipe me ligue\" ou tente novamente.");
+      if (!questions.length) throw new Error("Perguntas indisponíveis agora. Tente novamente ou procure a sua UBS (em emergência, ligue 192).");
       alarmMessage = response.mensagem_alarme || alarmMessage;
       startBtn.disabled = false;
     } catch (error) {

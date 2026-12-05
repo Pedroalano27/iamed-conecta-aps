@@ -14,6 +14,8 @@ PADROES = {
     "dor_cabeca_subita_forte": r"dor\s+(de|na)\s+cabe[cç]a\s+(forte|fort[ií]ssima|de repente|do nada)|pior\s+dor\s+de\s+cabe[cç]a",
     "visao_alterada": r"vis[aã]o\s+(turva|emba[cç]ad\w*|dupla|escur\w*)|vista\s+(escur\w*|apag\w*|emba[cç]ad\w*|ruim)",
     "desmaio_confusao": r"desmai\w*|apagou|confus[ao]|n[aã]o\s+reconhece|perdeu\s+os\s+sentidos",
+    "urina_inchaco": r"sangue\s+na\s+urina|urin\w*\s+(pouco|muito\s+menos)|incha[cç]\w*\s+(muito|de\s+repente|s[uú]bit\w*)",
+    "palpitacao_tontura": r"cora[cç][aã]o\s+(disparado|acelerado|batendo\s+muito)|palpita[cç][aã]o|tontura\s+(forte|ao\s+levantar)",
     "gestacao": r"gr[aá]vida|gestante|gesta[cç][aã]o|semanas\s+de\s+gesta|engravid\w*",
     "sem_remedio": r"(rem[eé]dio|medica[cç][aã]o|comprimido)s?\s+(acabou|acabaram)|fiquei\s+sem\s+(o\s+)?rem[eé]dio|sem\s+rem[eé]dio",
     "pedido_dose": r"(dobrar|aumentar|tomar\s+mais|dose\s+extra|qual\s+dose|quantos\s+comprimidos?)",

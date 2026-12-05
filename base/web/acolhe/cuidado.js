@@ -5,18 +5,24 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
   const ALERTA_192 = "Se tiver dor no peito, falta de ar, boca torta, fraqueza de um lado ou desmaio, ligue 192 agora.";
   const CHECKIN_ROTULOS = { melhorou: "Melhorei", igual: "Estou igual", piorou: "Piorei" };
   const temVoz = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance);
-  // O token chega no fragmento (#), que não vai ao servidor nem aos logs. Guardamos neste aparelho e limpamos o endereço.
-  const doLink = decodeURIComponent((location.hash || "").slice(1));
+  const TOKEN_RX = /^[\w-]{16,120}$/;
+  const modoPrivado = new URLSearchParams(location.search || "").get("privado") === "1";
+  // O token chega no fragmento (#), que não vai ao servidor nem aos logs. Ignora âncoras internas como #conteudo.
+  let doLink = "";
+  try {
+    const candidato = decodeURIComponent((location.hash || "").slice(1)).trim();
+    if (TOKEN_RX.test(candidato)) doLink = candidato;
+  } catch { doLink = ""; }
   if (doLink) {
-    try { localStorage.setItem(EPISODIO_KEY, doLink); } catch { /* sem armazenamento: segue com o token da sessão da página */ }
-    history.replaceState?.(null, "", location.pathname);
+    history.replaceState?.(null, "", location.pathname + (location.search || ""));
   }
   // Um link aberto agora (por exemplo, o novo link do e-mail) vale mais que o link antigo guardado neste aparelho.
   let token = doLink;
-  try { if (!token) token = localStorage.getItem(EPISODIO_KEY); } catch { /* idem */ }
+  try { if (!token && !modoPrivado) token = localStorage.getItem(EPISODIO_KEY) || ""; } catch { /* sem armazenamento */ }
+  if (token && !TOKEN_RX.test(token)) token = "";
   lembrarEpisodio(token);
   window.addEventListener("hashchange", () => {  // outro link colado na mesma aba: recarrega com o atendimento certo
-    if (/^#[\w-]{40,80}$/.test(location.hash)) location.reload();
+    if (/^#[\w-]{16,120}$/.test(location.hash)) location.reload();
   });
 
   if (!temVoz) document.querySelectorAll("[data-tts]").forEach(b => { b.hidden = true; });
@@ -284,14 +290,20 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       carregando = false;
       $("cuidado-carregando").hidden = true;
       $("cuidado-atualizar").disabled = false;
+      if (error?.status === 401) {
+        try { if (localStorage.getItem(EPISODIO_KEY) === token) localStorage.removeItem(EPISODIO_KEY); } catch { /* sem armazenamento */ }
+      }
       if (manual && carregadoUmaVez) {
         feedback("estado-status", error.message, "error");
       } else {
         feedback("cuidado-erro", error.message, "error");
-        $("cuidado-tentar").hidden = false;
+        $("cuidado-tentar").hidden = error?.status === 401;
         $("cuidado-erro-acoes").hidden = false;
       }
       return;
+    }
+    if (doLink && !modoPrivado) {
+      try { localStorage.setItem(EPISODIO_KEY, doLink); } catch { /* sem armazenamento */ }
     }
     carregando = false;
     carregadoUmaVez = true;
@@ -325,11 +337,16 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     orientacaoAssinatura = novaAss;
     const temOrientacao = Boolean(novaAss);
     const chegouOrientacaoNova = Boolean(temOrientacao && novaAss !== assinaturaAntesPosConsulta);
-    $("cuidado-estado").hidden = temOrientacao;
+    const mostrarEstadoUrgente = Boolean(temOrientacao && ep.em_revisao_urgente);
+    $("cuidado-estado").hidden = temOrientacao && !mostrarEstadoUrgente;
     $("cuidado-orientacao").hidden = !temOrientacao;
     $("cuidado-checkin").hidden = !temOrientacao;
     $("cuidado-duvidas").hidden = !temOrientacao;
     renderLongitudinalPaciente(ep, temOrientacao);
+    if (mostrarEstadoUrgente) {
+      $("estado-titulo").textContent = "A equipe está revisando sua atualização";
+      $("estado-texto").textContent = ep.mensagem_paciente;
+    }
     if (temOrientacao) {
       if (!aguardandoPosConsulta || chegouOrientacaoNova) {
         clearTimeout(orientTimer);
@@ -367,14 +384,22 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
         feedback("checkin-status", "");
       }
     } else {
-      $("estado-titulo").textContent = ep.estado === "revisado" ? "A equipe já conferiu seu caso" : "A equipe está conferindo";
+      $("estado-titulo").textContent = ep.estado === "concluido"
+        ? "Seu atendimento foi concluído"
+        : ep.estado === "revisado"
+          ? "A equipe já conferiu seu caso"
+          : "A equipe está conferindo";
       const proxData = formatarDataHora(ep.proximo_checkin, false);
-      $("estado-texto").textContent = ep.mensagem_paciente + (proxData ? ` A equipe combinou de saber como você está em ${proxData}.` : "");
+      $("estado-texto").textContent = (ep.estado === "concluido"
+        ? "A equipe da UBS registrou a conclusão do seu atendimento. Se precisar de nova avaliação ou piorar, procure a UBS ou comece um novo acolhimento."
+        : ep.mensagem_paciente) + (proxData ? ` A equipe combinou de saber como você está em ${proxData}.` : "");
       if (manual) {
         const agora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
         feedback("estado-status", !tinhaSala && sala
           ? "A consulta por vídeo foi aberta acima."
-          : `Conferido às ${agora}. Ainda não chegaram orientações novas.`);
+          : ep.estado === "concluido"
+            ? `Conferido às ${agora}. Atendimento concluído.`
+            : `Conferido às ${agora}. Ainda não chegaram orientações novas.`);
       }
     }
     const chegouNovidade = Boolean(ep.ligar_192 || (temOrientacao && novaAss !== assAnterior) || (!tinhaSala && sala));
@@ -553,28 +578,40 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       const plano = ep.plano_cuidado;
       $("cuidado-plano").hidden = !plano || !(plano.tarefas || []).length;
       const box = $("plano-tarefas-lista");
+      const statusRotulo = { pendente: "Pendente", feito: "Feita", dificuldade: "Com dificuldade" };
       if (box && plano?.tarefas?.length) {
-        box.innerHTML = plano.tarefas.map(t => `<div class="note"><p><strong>${esc(t.titulo)}</strong> <span class="small muted">(${esc(t.status)})</span></p><div class="fact-actions"><button type="button" class="secondary" data-plano-id="${esc(t.id)}" data-plano-acao="feito">Feito</button><button type="button" class="secondary" data-plano-id="${esc(t.id)}" data-plano-acao="dificuldade">Tive dificuldade</button></div></div>`).join("");
+        box.innerHTML = plano.tarefas.map(t => `<div class="note"><p><strong>${esc(t.titulo)}</strong> <span class="small muted">(${esc(statusRotulo[t.status] || t.status)})</span></p><div class="fact-actions"><button type="button" class="secondary" data-plano-id="${esc(t.id)}" data-plano-acao="feito" aria-pressed="${String(t.status === "feito")}">Feito</button><button type="button" class="secondary" data-plano-id="${esc(t.id)}" data-plano-acao="dificuldade" aria-pressed="${String(t.status === "dificuldade")}">Tive dificuldade</button></div></div>`).join("");
         box.querySelectorAll?.("[data-plano-id]")?.forEach(btn => {
           btn.onclick = async () => {
+            if (btn.disabled) return;
             const tid = btn.getAttribute("data-plano-id");
             const acao = btn.getAttribute("data-plano-acao");
+            const botoesTarefa = Array.from(box.querySelectorAll(`[data-plano-id="${tid}"]`));
+            botoesTarefa.forEach(x => { x.disabled = true; });
             try {
               const res = await api(`/api/paciente/plano/${encodeURIComponent(tid)}`, { status: acao, dificuldade: acao === "dificuldade" ? "Relatada pelo paciente no celular" : "" });
               feedback("plano-status", acao === "feito" ? "Tarefa marcada como feita." : "Dificuldade registrada: a equipe da UBS será avisada.", "success");
               renderLongitudinalPaciente({ ...ep, plano_cuidado: res.plano }, temOrientacao);
-            } catch (err) { feedback("plano-status", err.message, "error"); }
+            } catch (err) {
+              botoesTarefa.forEach(x => { x.disabled = false; });
+              feedback("plano-status", err.message, "error");
+            }
           };
         });
       }
     }
   }
   if ($("form-medicao")) {
+    let enviandoMedicao = false;
     $("form-medicao").onsubmit = async ev => {
       ev.preventDefault();
+      if (enviandoMedicao) return;
       const valor = ($("medicao-valor")?.value || "").trim();
       const obs = ($("medicao-obs")?.value || "").trim();
       if (!valor) { feedback("medicao-status", "Informe a pressão medida, por exemplo 130x80.", "error"); return; }
+      const btnMed = $("medicao-enviar");
+      enviandoMedicao = true;
+      if (btnMed) btnMed.disabled = true;
       try {
         const res = await api("/api/paciente/medicoes", { tipo: "pa", valor, observacao: obs });
         if ($("medicao-valor")) $("medicao-valor").value = "";
@@ -585,6 +622,10 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
           : `Aferição ${res.medicao.valor} mmHg registrada.`, critica ? "error" : "success");
         await carregar(false);
       } catch (err) { feedback("medicao-status", err.message, "error"); }
+      finally {
+        enviandoMedicao = false;
+        if (btnMed) btnMed.disabled = false;
+      }
     };
   }
   if ($("video-concordar-sim")) $("video-concordar-sim").onclick = () => responderConcordanciaPaciente(true);
@@ -621,7 +662,10 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
         $("cuidado-video").hidden = true;
         sairVideo({ enviarBye: modoVideo === "webrtc" });
         alerta192(r.alerta_192, r.ligar_192, r.ligar_192);
+      } else {
+        $("cuidado-alerta").replaceChildren();
       }
+      if ($("checkin-proximo")) $("checkin-proximo").hidden = true;
       $("checkin-alerta-192").hidden = !(piorou && !r.ligar_192);
       speak(r.mensagem, "checkin");
     } catch (error) {

@@ -18,7 +18,7 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil((async () => {
     const abertas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const aba = abertas.find((c) => c.url.includes("cuidado.html"));
-    if (aba) { await aba.focus(); return aba.navigate(destino); }
+    if (aba) return aba.focus();
     return self.clients.openWindow(destino);
   })());
 });

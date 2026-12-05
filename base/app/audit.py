@@ -40,12 +40,27 @@ def _registrar(evento: str, usuario: str, dados: dict) -> dict:
     return reg
 
 
-def listar(n: int = 50) -> list[dict]:
+def _ler_linhas(n: int = 50) -> tuple[list[dict], bool]:
     if not LOG.exists():
-        return []
+        return [], True
     texto = LOG.read_text(encoding="utf-8").strip()
-    # Só LF delimita registros JSONL. Outros separadores Unicode podem fazer parte de um campo.
-    return [json.loads(linha) for linha in texto.split("\n")[-n:]] if texto else []
+    if not texto:
+        return [], True
+    registros, integro = [], True
+    for linha in texto.split("\n")[-n:]:
+        try:
+            reg = json.loads(linha)
+            if isinstance(reg, dict):
+                registros.append(reg)
+            else:
+                integro = False
+        except json.JSONDecodeError:
+            integro = False
+    return registros, integro
+
+
+def listar(n: int = 50) -> list[dict]:
+    return _ler_linhas(n)[0]
 
 
 def ler_cadeia() -> list[dict]:
@@ -55,9 +70,14 @@ def ler_cadeia() -> list[dict]:
 
 def verificar_integridade(registros: list[dict] | None = None) -> bool:
     if registros is None:
-        registros = ler_cadeia()
+        with _TRAVA:
+            registros, ok_json = _ler_linhas(10**9)
+        if not ok_json:
+            return False
     anterior = "0" * 64
     for reg in registros:
+        if not isinstance(reg, dict) or "hash" not in reg or "hash_anterior" not in reg:
+            return False
         conteudo = reg.copy()
         h = conteudo.pop("hash")
         if reg["hash_anterior"] != anterior:

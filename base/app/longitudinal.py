@@ -434,6 +434,8 @@ def rotas(
     caso_da_ubs: Callable[[str, dict], dict],
     linha_do_caso: Callable[[dict], Any],
     alterar: Callable = nullcontext,
+    ajustar_destino: Callable[[dict, dict], None] | None = None,
+    revisar_sala: Callable[[dict, str], None] | None = None,
 ) -> APIRouter:
     r = APIRouter()
 
@@ -479,6 +481,11 @@ def rotas(
                         "detalhe": f"Aferição em casa: {avaliado['motivo']}", "fonte": "configs/triagem_has.yaml (limiares)",
                     })
                 caso["status"] = "aguardando_revisao"
+                caso["reaberto_em"] = reg["quando"]
+                if ajustar_destino:
+                    ajustar_destino(regras, caso)
+                if revisar_sala:
+                    revisar_sala(caso, "paciente")
                 dec.setdefault("tarefas", []).append({
                     "para": "Enfermagem",
                     "tarefa": "Aferição longitudinal em faixa prioritária: contatar hoje",

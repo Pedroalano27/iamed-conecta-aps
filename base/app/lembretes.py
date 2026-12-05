@@ -133,6 +133,9 @@ def registrar_envio(item: dict, resultados: list[tuple[str, int]], quem: str, mo
     lem["inscricoes"] = [i for i in lem.get("inscricoes", []) if i["endpoint"] not in mortos]
     if ok:
         lem["enviado_em"] = datetime.now(timezone.utc).isoformat()
+    elif motivo == "checkin_agendado" and lem.get("inscricoes") and any(st == 0 or st >= 500 for _, st in resultados):
+        # Falha transitória de rede/servidor push: permite nova tentativa na próxima volta do agendador.
+        lem.pop("checkin_lembrado", None)
     audit.registrar("lembrete_enviado", quem, {"id": item["id"], "motivo": motivo, "aparelhos": len(resultados),
                                                "aceitos": ok})
     return {"enviados": ok, "aparelhos": len(resultados)}
