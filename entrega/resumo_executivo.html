@@ -21,7 +21,7 @@
   li { margin: .25mm 0; }
   b { color: #022c49; }
   .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 4.5mm; }
-  .jornada { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; margin: .6mm 0; }
+  .jornada { display: grid; grid-template-columns: .95fr .95fr .95fr 1.15fr; gap: 2mm; margin: .6mm 0; }
   .etapa { background: #f2f7fa; border-top: 2.5px solid #08745c; padding: 1mm 1.6mm 1.2mm; font-size: 7.9pt; line-height: 1.25; }
   .etapa h3 { margin: 0 0 .5mm; font-size: 8.1pt; color: #033b61; }
   .etapa ul { padding-left: 3.4mm; }
@@ -53,7 +53,7 @@
 <div class="aviso"><b>Protótipo não validado clinicamente.</b> Casos, falas e transcrições da demonstração são sintéticos; nenhum dado real de paciente foi usado. Não faz diagnóstico nem substitui o profissional.</div>
 
 <h2><span>01</span>Problema, impacto e público</h2>
-<p>No Brasil, <b>34,5 milhões</b> de pessoas de 30 a 79 anos com hipertensão não têm a pressão controlada; só <b>38%</b> estão controladas (OMS, Global Report on Hypertension 2025, estimativas de 2024). Em Goiânia, <b>24,0%</b> dos adultos relatam o diagnóstico (Vigitel 2023). Hoje a pessoa procura a UBS sem saber se é urgente, a equipe recebe relatos soltos, o encaminhamento varia com quem atende e o acompanhamento se perde após a consulta. <b>Público:</b> pessoas com hipertensão e as equipes de UBS e gestores que as atendem. <b>Equidade:</b> pensado para idosos, moradores de áreas rurais e pessoas com pouca familiaridade digital, já que 38% das pessoas com 60 anos ou mais nunca usaram a internet (TIC Domicílios 2025). Funciona no navegador do celular, sem app, com voz, apoio de familiar ou ACS e fonte de alta legibilidade. Exige conexão; uso remoto em campo ainda não foi validado. <b>Benefícios esperados:</b> ampliar acesso e resolutividade, reduzir etapas administrativas e fortalecer a continuidade do cuidado, sobretudo para populações vulneráveis.</p>
+<p>No Brasil, <b>34,5 milhões</b> de pessoas de 30 a 79 anos com hipertensão não têm a pressão controlada; só <b>38%</b> estão controladas (OMS, Global Report on Hypertension 2025, estimativas de 2024). Em Goiânia, <b>24,0%</b> dos adultos relatam o diagnóstico (Vigitel 2023). Hoje a pessoa procura a UBS sem saber se é urgente, a equipe recebe relatos soltos, o encaminhamento varia com quem atende e o acompanhamento se perde após a consulta. <b>Público inicial do MVP:</b> pessoas com hipertensão e as equipes de UBS e gestores que as atendem. <b>Equidade:</b> pensado para idosos, moradores de áreas rurais e pessoas com pouca familiaridade digital, já que 38% das pessoas com 60 anos ou mais nunca usaram a internet (TIC Domicílios 2025). Funciona no navegador do celular, sem app, com voz, apoio de familiar ou ACS e fonte de alta legibilidade. Exige conexão; uso remoto em campo ainda não foi validado. <b>Benefícios esperados:</b> ampliar acesso e resolutividade, reduzir etapas administrativas e fortalecer a continuidade do cuidado, sobretudo para populações vulneráveis.</p>
 
 <h2><span>02</span>Jornada integrada: os 7 componentes do desafio</h2>
 <div class="jornada">
@@ -68,9 +68,9 @@
     <li><b>5 · Teleconsulta</b> por vídeo na plataforma, sala de espera e consentimento dos dois para transcrever; ASR local, áudio descartado.</li>
     <li><b>6 · Documentação</b>: resumo ao médico e orientações ao paciente, cada item ligado à fala; o médico edita, aprova e exporta em SOAP.</li></ul></div>
   <div class="etapa"><h3>Continuidade e gestão</h3><ul>
-    <li><b>7 · Acompanhamento</b>: plano de cuidado, lembretes, PA em gráfico e “Piorei”, que devolve à fila.</li>
+    <li><b>7 · Acompanhamento</b>: plano de cuidado, lembretes, PA em gráfico, sinais de alerta e “Piorei”, que devolve à fila.</li>
     <li>Assistente de IA sobre as orientações aprovadas, resumo longitudinal e <b>acompanhamento por exceção</b>.</li>
-    <li><b>Gestão</b>: painel da UBS; a IA sugere, o gestor aprova.</li></ul></div>
+    <li><b>Diagnóstico territorial</b> assistido por IA sobre dados agregados, com aprovação do gestor.</li></ul></div>
 </div>
 
 <div class="duas">
@@ -98,7 +98,7 @@
   <li><b>Privacidade:</b> BERTimbau com F1 de 95,1% e <b>98,5%</b> dos nomes encontrados (299 documentos; regex sozinho: 0%).</li>
   <li><b>Orientações:</b> recall de 94,7% dos itens esperados em 8 consultas sintéticas (Gemini); 0 números inventados aprovados.</li>
 </ul>
-<p class="nota">Gabarito revisado pelo integrante de Medicina; não é evidência de campo. <b>Literatura</b> (não medido por nós): telemonitoramento apresentou redução adicional média de 3,69 mmHg na pressão sistólica frente ao cuidado habitual (metanálise, 2025).</p>
+<p class="nota">Gabarito da triagem revisado pelo integrante de Medicina; não é evidência de campo. <b>Literatura</b> (não medido por nós): telemonitoramento apresentou redução adicional média de 3,69 mmHg na pressão sistólica frente ao cuidado habitual (metanálise, 2025).</p>
 </div>
 </div>
 
