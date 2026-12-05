@@ -1841,7 +1841,7 @@
           orientar_presencial_pos_tele: result.orientar_presencial_pos_tele ?? current.decisao.orientar_presencial_pos_tele
         });
         current.status = "revisado";
-        current.historico = [...(current.historico || []), { de: result.de, para: result.para, baixou: result.baixou, papel: result.papel, justificativa: result.justificativa ?? justification, quando: result.quando || new Date().toISOString() }];
+        current.historico = [...(current.historico || []), { de: result.de, para: result.para, baixou: result.baixou, papel: result.papel, justificativa: justification || result.justificativa, quando: result.quando || new Date().toISOString() }];
         render(current);
         $("justificativa").value = "";
         updateJustificationHelp();
