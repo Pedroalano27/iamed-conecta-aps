@@ -21,7 +21,7 @@
   li { margin: .25mm 0; }
   b { color: #022c49; }
   .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 4.5mm; }
-  .jornada { display: grid; grid-template-columns: 1fr 1fr .9fr 1.1fr; gap: 2mm; margin: .6mm 0; }
+  .jornada { display: grid; grid-template-columns: .97fr .97fr .9fr 1.16fr; gap: 2mm; margin: .6mm 0; }
   .etapa { background: #f2f7fa; border-top: 2.5px solid #08745c; padding: 1mm 1.6mm 1.2mm; font-size: 7.9pt; line-height: 1.25; }
   .etapa h3 { margin: 0 0 .5mm; font-size: 8.1pt; color: #033b61; }
   .etapa ul { padding-left: 3.4mm; }
@@ -76,9 +76,9 @@
     <li><b>5 · Teleconsulta</b> por vídeo, sala de espera e consentimento dos dois para transcrever; áudio descartado.</li>
     <li><b>6 · Documentação</b>: resumo e orientações ligados à fala; o médico edita, aprova e exporta em SOAP.</li></ul></div>
   <div class="etapa"><h3>Continuidade e gestão</h3><ul>
-    <li><b>7 · Acompanhamento</b>: plano de cuidado, lembretes, PA em gráfico, sinais de alerta e “Piorei”, que devolve à fila.</li>
+    <li><b>7 · Acompanhamento</b>: plano de cuidado, lembretes, PA em gráfico, sinais de alerta e “Piorei”, que volta à fila.</li>
     <li>Assistente de IA sobre orientações aprovadas, resumo longitudinal e <b>acompanhamento por exceção</b>.</li>
-    <li><b>Diagnóstico territorial</b> assistido por IA sobre dados agregados, com aprovação da equipe da UBS.</li></ul></div>
+    <li><b>Diagnóstico territorial</b> com IA sobre dados agregados, aprovado pela equipe da UBS.</li></ul></div>
 </div>
 
 <div class="duas" style="grid-template-columns: .9fr 1.1fr">
@@ -94,7 +94,7 @@
 </ul>
 </div>
 <div>
-<h2><span>04</span>Evidências do protótipo (casos sintéticos)</h2>
+<h2><span>04</span>Evidências do protótipo (casos sintéticos, não de campo)</h2>
 <table>
   <tr><th style="width:44%">40 casos nunca vistos (holdout)</th><th>Formulário</th><th>Palavras-chave</th><th>AcolheAPS</th></tr>
   <tr><td>Concordância de prioridade e grupo de encaminhamento</td><td>25/40 · 62,5%</td><td>25/40 · 62,5%</td><td class="dest">39/40 · 97,5%</td></tr>
@@ -106,7 +106,7 @@
   <li><b>Privacidade:</b> BERTimbau com F1 de 95,1% e <b>98,5%</b> dos nomes encontrados (299 documentos; regex sozinho: 0%).</li>
   <li><b>Orientações:</b> recall de 94,7% dos itens esperados em 8 consultas sintéticas (Gemini); 0 números inventados aprovados.</li>
 </ul>
-<p class="nota">Gabarito da triagem revisado pelo integrante de Medicina; não é evidência de campo.</p>
+<p class="nota">Gabarito por IA, com regras e divergências revisadas pela Medicina.</p>
 </div>
 </div>
 

@@ -90,7 +90,7 @@ def main(caminho: str) -> None:
         "imediatos_perdidos": sum(l["imediato_perdido"] for l in linhas),
         "erros_por_categoria": dict(Counter(l["categoria"] for l in linhas if not (l["prio_ok"] and l["local_grupo_ok"]))),
         "VALIDA": falhas_llm == 0,
-        "aviso": "Gabarito PROPOSTO por modelo (Codex); precisa de revisão do estudante de Medicina antes de ir para o slide.",
+        "aviso": "Gabarito proposto por modelo (Codex). O integrante de Medicina revisou as regras e os casos em que sistema e gabarito discordaram (trabalho/entregas/REVISAO_CLINICA_GODOY.md); os demais casos não tiveram revisão individual.",
     }
     print(json.dumps(res, ensure_ascii=False, indent=1))
     for l in linhas:
