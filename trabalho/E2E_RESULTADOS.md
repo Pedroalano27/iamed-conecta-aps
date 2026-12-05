@@ -171,3 +171,7 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 05/12 02:45 | TestClient em memória, IA falsa, repetição | `7fe058b` + alterações locais | 20/20 checagens OK | Permissões de publicação e ordem da auditoria, com e sem falha simulada. Nenhum bug novo. | 1,29 s | R$ 0 |
 | 05/12 02:50 | Playwright, listagem padrão | `8a6a84d` + alterações locais | 29 testes listados | As novas verificações aguardam Chromium externo | 4,13 s | R$ 0 |
 | 05/12 02:52 | TestClient em memória, IA falsa | `8a6a84d` + alterações locais | E-mail e auditoria OK | HTTP 409 antes de publicar e para a versão anterior, HTTP 503 para a versão publicada sem SMTP e uma visualização após três aberturas. Nenhum bug novo. | 1,73 s | R$ 0 |
+| 05/12 ~02:57 | Playwright, listagem padrão | `b0bdc0b` + alterações locais | 29 testes listados | Verificação no Chromium externo pendente | 3,45 s | R$ 0 |
+| 05/12 ~02:58 | TestClient em memória, IA falsa, primeira tentativa | `b0bdc0b` + alterações locais | 0/9 checagens concluídas | O servidor recusou a origem pública sintética HTTP fora de loopback ao gerar o link | 2,61 s | R$ 0 |
+| 05/12 02:59 | TestClient em memória, IA falsa, repetição com origem loopback | `b0bdc0b` + alterações locais | 9/9 checagens OK | Dois links distintos, orientação só após publicar, `no-store` e auditoria sem tokens com uma visualização | 1,14 s | R$ 0 |
+| 05/12 02:58 | contínuo :8838 | b0bdc0b | 25 ok, 0 falhas, 4 pulados | 91 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |

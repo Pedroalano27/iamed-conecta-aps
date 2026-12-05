@@ -18,6 +18,7 @@ function orientationHash(text) {
 
 async function expectPatientEpisode(response, orientation, ...privateTexts) {
   expect(response.ok()).toBe(true);
+  expect(response.headers()['cache-control']).toMatch(/\bno-store\b/i);
   const episode = await response.json();
   expect(episode.orientacao).toEqual(orientation);
   for (const key of ['resumo_medico', 'segmentos', 'orientacoes_id', 'rascunho']) {
@@ -217,11 +218,14 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
   });
 
   let caseId;
+  let intakeToken;
   const patientUrl = await step('Abrir a sala, gerar link pessoal, esperar e admitir', async () => {
-    ({ id: caseId } = await createCase(doctor.request, { daysSinceVisit: 180 }));
+    ({ id: caseId, token_paciente: intakeToken } = await createCase(doctor.request, { daysSinceVisit: 180 }));
     await loginDoctor(doctor, caseId);
     await expect(doctor.locator('#tele-resumo')).toContainText(/orientar acompanhamento presencial posterior/i);
-    return openCall(doctor, patient, baseURL, capture);
+    const generatedLink = await openCall(doctor, patient, baseURL, capture);
+    expect(generatedLink.hash).not.toBe(`#${intakeToken}`);
+    return generatedLink;
   });
 
   await step('Gravar as duas trilhas após dupla concordância', async () => {
@@ -551,21 +555,25 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     });
   }
 
-  await step('Reabrir o mesmo link em uma sessão nova após a publicação', async () => {
+  await step('Abrir o link original do acolhimento em uma sessão nova após a publicação', async () => {
     const freshContext = await patient.context().browser().newContext({ baseURL, serviceWorkers: 'block' });
     try {
       const reopened = await freshContext.newPage();
       const log = monitor(reopened);
+      const originalUrl = new URL(`${app}/cuidado.html#${intakeToken}`, baseURL);
       const [episode] = await Promise.all([
         reopened.waitForResponse(response => response.request().method() === 'GET' &&
           new URL(response.url()).pathname === patientEpisodePath),
-        reopened.goto(patientUrl.href),
+        reopened.goto(originalUrl.href),
       ]);
+      expect(await episode.request().headerValue('x-episodio')).toBe(intakeToken);
+      originalUrl.hash = '';
+      await expect(reopened).toHaveURL(originalUrl.href);
       await expectPatientEpisode(episode, { texto: approvedText, quando: publication.receipt.quando }, privateNote);
       await expect(reopened.locator('#cuidado-orientacao')).toBeVisible();
       await expect(reopened.locator('#orientacao-texto')).toContainText(finalEdit);
       await expect(reopened.locator('main')).not.toContainText(privateNote);
-      await capture(reopened, '10-link-reaberto-com-orientacao');
+      await capture(reopened, '10-link-original-com-orientacao');
       expect(log.errors).toEqual([]);
     } finally {
       await freshContext.close();
@@ -710,7 +718,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
       ]);
       const auditText = JSON.stringify(events);
       for (const privateValue of [
-        patientName, patientEmail, patientHeaders['X-Episodio'], privateNote, reviewedNote, finalEdit,
+        patientName, patientEmail, intakeToken, patientHeaders['X-Episodio'], privateNote, reviewedNote, finalEdit,
       ]) {
         expect(auditText).not.toContain(privateValue);
       }

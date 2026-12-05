@@ -289,3 +289,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 46,63 s · 5 contratos OK · 14 grupos de fluxos OK. O pytest coletou `tests/` com auditoria e temporários isolados. Os temporários da rodada foram removidos, o servidor de teste foi encerrado e a porta 8832 ficou livre.
 - Próximo na fila: confirmar no Chromium externo o bloqueio de e-mail por versão e a visualização única na auditoria. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles da interface. M4 teto, V4 e TURN aguardam ensaio externo.
+
+## Rodada 67 — 2026-12-05 02:55
+
+- Feito: a teleconsulta confere `Cache-Control: no-store` nas respostas do episódio antes e depois de publicar → `base/web/acolhe/tests/e2e/teleconsulta.js:19`. O link gerado pelo médico usa um token distinto. Depois de publicar, o link original abre a mesma orientação em um contexto novo, envia o token em `X-Episodio`, retira o fragmento da barra de endereço e preserva um único evento de visualização. A auditoria exclui os dois tokens → `base/web/acolhe/tests/e2e/teleconsulta.js:220`, `:558` e `:711`.
+- Execuções: Playwright listou 29 testes (3,45 s). A primeira checagem em memória usou uma origem HTTP fora de loopback e parou na geração do link. A repetição com origem loopback confirmou 9/9 checagens (1,14 s). O Chromium externo das 02h58 na 8838 registrou 25 aprovados, quatro pulados e zero falhas inesperadas (91 s). A captura `10-link-original-com-orientacao.png` confirma que essa execução incluiu a rodada 67. Custo total de R$ 0.
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 44,42 s · 5 contratos OK · 14 grupos de fluxos OK. As duas primeiras tentativas do pytest esbarraram nas permissões de diretórios temporários do Windows. A repetição ajustou a criação dos diretórios apenas no processo de teste. Duas pastas ignoradas das tentativas iniciais ficaram em `estado/` porque o sandbox barrou a remoção. O servidor de teste foi encerrado e a porta 8832 ficou livre.
+- Próximo na fila: a avaliação pelo paciente e o cartão de custo de IA aguardam os controles da interface. M4 teto, V4 e TURN aguardam ensaio externo.
