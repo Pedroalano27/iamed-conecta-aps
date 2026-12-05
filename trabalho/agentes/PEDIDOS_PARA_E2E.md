@@ -94,3 +94,13 @@ Quando o `dev` entrar na `agentes/rodadas`, ajuste os testes para a entrada nova
 - **Cobrir também:**
   - axe em `equipe.html` e no `index.html` com e sem `?ubs=`;
   - o acolhimento iniciado por `?ubs=norte` chega à fila da UBS Demo Norte, e não à do Centro.
+
+## 04/12 22h40 · Pedro: voltar ao E2E com testes funcionais
+
+`agentes/rodadas` agora tem o `dev` inteiro (PRs #33–#38). Rode a jornada no navegador e escreva testes **funcionais** (o que o usuário faz e vê), nesta ordem:
+1. Paciente: entrada `?ubs=norte` → conversa guiada → envio → aparece **só** na fila da Norte.
+2. Equipe: fila → abrir caso → teleconsulta → transcrição longa (cole um texto de ~15 mil caracteres sintético) → processamento pós-consulta **sem** "IA indisponível" (IA falsa).
+3. Teleconsulta: seção "Agendar retorno" (texto novo, vem no PR seguinte): agendar → data aparece no link do paciente.
+4. Paciente no link de cuidado: registrar pressão 130x80 (normal) e 185x125 (crítica: mensagem de aviso à equipe e 192).
+5. Áudios da IA: tocar 2 falas e conferir que o arquivo termina sem pico de ruído (amplitude dos últimos 100 ms baixa).
+Falha do produto → `test.fail` + linha em `trabalho/BUGS_04-12.md`, como no briefing. Não teste a VM pública.
