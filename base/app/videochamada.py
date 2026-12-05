@@ -867,9 +867,10 @@ def rotas(
             pacote = _obter_pacote_audio(casos, atual)
             trilha = pacote["trilhas"][falante]
             chunks = trilha["chunks"]
-            # Novo MediaRecorder após F5/reconexão envia seq=0 com novo cabeçalho EBML WebM:
-            # descarta pedaços antigos incompatíveis em vez de sobrescrever só o chunk 0 sobre 1..N.
-            if seq == 0 and chunks:
+            # Novo MediaRecorder após F5/reconexão reenvia seq=0 (quando já existe chunk 0) com
+            # novo cabeçalho EBML WebM: descarta pedaços antigos incompatíveis sem afetar entrega
+            # fora de ordem (seq=1 chegando antes do primeiro seq=0 na mesma gravação).
+            if seq == 0 and 0 in chunks:
                 bytes_antigos = sum(len(b) for b in chunks.values())
                 chunks.clear()
                 pacote["total_bytes"] = max(0, int(pacote["total_bytes"]) - bytes_antigos)
