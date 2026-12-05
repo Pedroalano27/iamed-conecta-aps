@@ -6,6 +6,7 @@ from copy import deepcopy
 from functools import partial, wraps
 import hmac
 import json
+import re
 from threading import RLock
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
@@ -577,7 +578,7 @@ class AgendaCheckin(BaseModel):
 def _agenda_publica(item: dict) -> dict | None:
     a = item.get("checkin_agendado")
     return {"quando": a["quando"], "nota": a.get("nota", ""), "respondido": bool(a.get("respondido_em")),
-            "sem_resposta": bool(a.get("sem_resposta_em"))} if a else None
+            "sem_resposta": bool(a.get("sem_resposta_em")) and not bool(a.get("respondido_em"))} if a else None
 
 
 def _verificar_silencio() -> None:
@@ -650,9 +651,14 @@ def _status_efetivo(item: dict) -> str:
 
 
 def _serializar_fila_item(x: dict, ubs: str) -> dict:
+    ordem_niv = {p: i for i, p in enumerate(triagem.ORDEM)}
+    motivos_ord = sorted(x["decisao"].get("motivos") or [], key=lambda m: ordem_niv.get(m.get("nivel"), 99))
+    atendido_em = x.get("atendido_em") or (x.get("orientacao_enviada") or {}).get("quando")
     return {
         "id": x["id"], "ubs": ubs, "criado": x["criado"], "prioridade": x["decisao"]["prioridade"],
-        "local": x["decisao"]["local"], "status": _status_efetivo(x), "motivos": x["decisao"]["motivos"][:3],
+        "local": x["decisao"]["local"], "status": _status_efetivo(x), "motivos": motivos_ord[:3],
+        "atendido_em": atendido_em if x.get("status") == "concluido" else None,
+        "alarme_mostrado": bool(x["decisao"].get("ligar_192") or x.get("decisao_so_formulario") == "imediato"),
         "quem_preenche": x["quem_preenche"],
         "paciente": ({k: v for k, v in _ident.para_equipe(x["identificacao"]).items() if k in ("nome", "idade", "sexo_rotulo")}
                      if x.get("identificacao") else None),
@@ -862,9 +868,10 @@ def acolhe_barreira(item_id: str, b: Barreira, x_episodio: str | None = Header(N
     dec["elegivel_teleconsulta"] = r["local"] == "teleconsulta"
     dec["motivos"].extend(r["motivos"])
     dec.setdefault("tarefas", []).extend(r["tarefas"])
+    agora_bar = datetime.now(timezone.utc).isoformat()
     item["barreira"] = {"motivo": b.motivo, "rotulo": regras["barreira"]["motivos"][b.motivo],
-                        "caso": r["caso"], "quem": b.quem, "quando": datetime.now(timezone.utc).isoformat()}
-    item["historico"].append({"barreira": b.motivo, "caso": r["caso"]})
+                        "caso": r["caso"], "quem": b.quem, "quando": agora_bar}
+    item["historico"].append({"barreira": b.motivo, "caso": r["caso"], "quem": b.quem, "quando": agora_bar})
     _revisar_sala(item, b.quem)
     audit.registrar("barreira_acesso", b.quem, {"id": item_id, "motivo": b.motivo, "caso": r["caso"],
                                                   "prioridade": dec["prioridade"], "local": dec["local"]})
@@ -1120,9 +1127,6 @@ def orient_enviar(rid: str, e: Envio, s: dict = Depends(sessao.medico)):
         item["status"] = "concluido"  # sai da fila ativa do médico e segue no acompanhamento; "Piorei" reabre
         item["atendido_em"] = res["quando"]
         item.pop("reaberto_em", None)
-        if item.pop("sala_video", None):
-            _videochamada.limpar_memoria(item["id"])
-            audit.registrar("sala_video_encerrada", s["usuario"], {"id": item["id"], "motivo": "orientacao_publicada"})
         audit.registrar("orientacao_publicada", s["usuario"], {"id": item["id"], "rascunho": rid, "versao": res["versao"],
                                                                "hash": res["hash"][:16]})
     return {k: v for k, v in res.items() if k not in ("texto", "hash", "repetido")}  # repetir devolve a mesma resposta
@@ -1298,7 +1302,12 @@ def paciente_episodio(item: dict = Depends(episodio)):
     """Só o que é do paciente: mensagem, estado e a orientação ENVIADA. Nunca relato, regras, notas ou rascunho."""
     item = FILA[item["id"]]
     dec, env_ = item["decisao"], item.get("orientacao_enviada")
-    estado = "orientacao_disponivel" if env_ else ("em_revisao" if item["status"] == "aguardando_revisao" else "revisado")
+    status_ef = _status_efetivo(item)
+    estado = (
+        "orientacao_disponivel" if env_
+        else ("concluido" if status_ef == "concluido" else ("em_revisao" if status_ef == "aguardando_revisao" else "revisado"))
+    )
+    em_revisao_urgente = bool(env_ and status_ef == "aguardando_revisao")
     # Uma linha por mudança de estado/versão (não por recarga): "Ver se já chegou" não esconde eventos clínicos.
     visto = [estado, env_["versao"] if env_ else None]
     if item.get("_visto_paciente") != visto:
@@ -1306,9 +1315,10 @@ def paciente_episodio(item: dict = Depends(episodio)):
         audit.registrar("link_paciente_aberto", "paciente", {"id": item["id"], "estado": estado})
         if env_:
             audit.registrar("orientacao_vista", "paciente", {"id": item["id"], "versao": env_["versao"]})
-    return {"estado": estado, "mensagem_paciente": dec["mensagem_paciente"], "ligar_192": dec["ligar_192"],
+    return {"estado": estado, "em_revisao_urgente": em_revisao_urgente,
+            "mensagem_paciente": dec["mensagem_paciente"], "ligar_192": dec["ligar_192"],
             "local": dec["local"], "orientacao": ({"texto": env_["texto"], "quando": env_["quando"]} if env_ else None),
-            "checkins": [h["checkin"] for h in item["historico"] if "checkin" in h],
+            "checkins": [h["checkin"] for h in item["historico"] if h.get("checkin") in ("melhorou", "igual", "piorou")],
             "avaliacoes_respondidas": list(item.get("_avaliacoes_paciente", {})),
             "sala_video": (item.get("sala_video") or {}).get("nome"),
             "consulta": _videochamada.estado_paciente(item),
@@ -1369,8 +1379,8 @@ class TurnoAcolhimento(BaseModel):
     alarmes: dict[str, str] = {}
     historico: list[Mensagem] = Field(default_factory=list, max_length=60)
     perguntados: list[str] = []  # perguntas fixas já refeitas nesta conversa (não repete)
-    # Nome, celular e e-mail da identificação: só para apagar do texto ANTES da IA. Não são guardados nem auditados.
-    ocultar: list[str] = Field(default_factory=list, max_length=3)
+    # Nome, nascimento, celular e e-mail da identificação: só para apagar do texto ANTES da IA. Não são guardados nem auditados.
+    ocultar: list[str] = Field(default_factory=list, max_length=4)
 
     @field_validator("ocultar")
     @classmethod
@@ -1385,14 +1395,17 @@ def conversa_acolhimento(t: TurnoAcolhimento, request: Request):
         raise HTTPException(400, "Sem consentimento não registramos o relato. Em caso de urgência ligue 192.")
     espera = request.state.espera_publica
     try:
+        nasc_ocultar = next((x for x in t.ocultar if re.fullmatch(r"\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4}", x)), None)
+        email_ocultar = next((x for x in t.ocultar if "@" in x), None)
+        cel_ocultar = next((x for x in t.ocultar if x != nasc_ocultar and sum(c.isdigit() for c in x) >= 8), None)
+        nome_ocultar = next((x for x in t.ocultar if x not in (nasc_ocultar, email_ocultar, cel_ocultar)), None)
         r = conversa.turno_acolhimento(LINHA_ATIVA.carregar_regras(), [m.model_dump() for m in t.historico], t.alarmes,
                                        t.quem_preenche, t.perguntados, antes_da_ia=partial(verificar_cota_conversa, espera),
-                                       ocultar=_ident.termos(nome=next((x for x in t.ocultar if "@" not in x and not any(c.isdigit() for c in x)), None),
-                                                             celular=next((x for x in t.ocultar if sum(c.isdigit() for c in x) >= 8), None),
-                                                             email=next((x for x in t.ocultar if "@" in x), None)))
+                                       ocultar=_ident.termos(nome=nome_ocultar, nascimento=nasc_ocultar,
+                                                             celular=cel_ocultar, email=email_ocultar))
     except LLMIndisponivel as e:
         diagnostico.registrar_falha_ia(e)
-        raise HTTPException(503, f"O assistente está indisponível agora ({e}). Escreva do seu jeito no campo de texto.")
+        raise HTTPException(503, "O assistente está indisponível agora. Escreva do seu jeito no campo de texto.")
     if espera is None and (r["confirmar"] or r["bloqueada"]):  # sem conteúdo: só o que aconteceu
         audit.registrar("conversa_" + ("pergunta_fixa_refeita" if r["confirmar"] else "resposta_bloqueada"), "paciente",
                         {"campo": (r["confirmar"] or {}).get("id"), "motivo": r["bloqueada"], "origem": r["origem"]})
