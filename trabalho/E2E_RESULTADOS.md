@@ -122,3 +122,4 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 23:58 | contínuo :8838 | ee8fec9 | 25 ok, 0 falhas, 4 pulados | 76 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 05/12 00:14 | contínuo :8838 | 5f73435 | 25 ok, 0 falhas, 4 pulados | 72 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 05/12 00:30 | contínuo :8838 | e2af294 | 24 ok, 1 falhas, 4 pulados | 90 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 00:47 | contínuo :8838 | 020527c | 25 ok, 0 falhas, 4 pulados | 78 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
