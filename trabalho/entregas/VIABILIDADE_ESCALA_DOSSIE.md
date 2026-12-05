@@ -7,8 +7,12 @@
 **Fontes internas:**
 - `IMPLANTACAO_PILOTO_CUSTOS.md`
 - `ESCALABILIDADE.md`
+- `DEPLOY_ONLINE.md`
 - `medicoes/custo_2026-12-04.json`
 - `base/infra/ubs/README.md`
+- `base/infra/online/README.md`
+- `trabalho/tarefas_extras/PESQUISA_VIABILIDADE_ESCALA.md` (pesquisa com fontes oficiais de 04/12/2026)
+- `trabalho/tarefas_extras/DIAGNOSTICO_MODELOS.md` (Maritaca S5 vs. MedGemma 2 local com `num_ctx=16384`)
 
 **Critérios envolvidos:** Viabilidade de implantação (15) e Escalabilidade e sustentabilidade (10). Viabilidade é o **3º critério de desempate**.
 
@@ -26,25 +30,27 @@
 |---|---|---|
 | IA por acolhimento (conversa + extração, Maritaca S5) | R$ 0,017 | ✅ |
 | IA por teleconsulta (resumo + orientações) | R$ 0,013 | ✅ |
+| IA por diagnóstico situacional do território (4 eixos SUS, sob demanda) | R$ 0,015 (`S5-br-sp`) ou R$ 0,00 (MedGemma 2 local `num_ctx=16384`) | ✅ (`DIAGNOSTICO_MODELOS.md`) |
 | Transcrição (faster-whisper) e filtro de nomes (NER) | R$ 0 de IA externa; rodam no servidor | ✅ |
 | IA por UBS por mês (1.600 hipertensos, 1 acolhimento ou check-in por mês, 20% com teleconsulta) | **~R$ 32** (1.600 × 0,017 + 320 × 0,013 = R$ 31,36) | 🟡 conta sobre medição |
 | IA por hipertenso por ano | ~R$ 0,24 | 🟡 |
 | Com 10× mais uso | < R$ 400 por UBS por mês | 🟡 |
-| Servidor (VM do município ou nuvem no Brasil, compartilhada por todas as UBS) | **a cotar** (a F10 registra especificação e preço com data) | ❌ |
-| Banda do TURN (só nas chamadas que não conectam direto) | a medir | ❌ |
+| Servidor (VM Linux no Brasil, compartilhada por várias UBS) | **US$ 47,39/mês** (`OCI VM.Standard.E4.Flex` São Paulo: 4 vCPU, 8 GB, 50 GB disco, 10 TB egresso; R$ 260,65/mês à taxa hipotética de R$ 5,50/US$ 🟡; rateada por 10 UBS ≈ R$ 26/UBS/mês) | ✅ cotação oficial 04/12 (`DEPLOY_ONLINE.md`) |
+| Banda do TURN (só nas chamadas que não conectam direto) | Sonda pronta (`medir_turn.py`); medição em 4G/Wi-Fi pendente (OCI inclui 10 TB/mês) | ❌ |
 | Treinamento | 2 h por profissional | 🟡 |
 | Suporte e manutenção | ver §6 | 🟡 |
 
 **Ordem de grandeza do retorno:**
-- No SIH/SUS de 2025, Goiânia teve 4.969 internações cardiovasculares evitáveis pela APS, a um custo de R$ 18,2 mi, ou seja, ~R$ 3.660 por internação.
-- **Uma internação evitada ≈ 9,5 anos de IA de uma UBS** (R$ 3.660 ÷ R$ 384 por ano). *É comparação de ordem de grandeza, não um resultado.*
+- No SIH/SUS de 2025, Goiânia teve 4.969 internações cardiovasculares evitáveis pela APS, a um custo de R$ 18,2 mi, ou seja, **R$ 3.669/AIH** na média (IAM, valor médio nacional por AIH em 2025: R$ 5.764; microcusteio real de AVC: R$ 8.500–32.000+).
+- **Uma internação evitada ≈ 9,5 anos de IA de uma UBS** (R$ 3.669 ÷ R$ 384 por ano). *É comparação de ordem de grandeza, não um resultado.*
 
-**Quem paga (hipóteses de financiamento a validar com o município):**
+**Quem paga (fontes vigentes conferidas em 04/12/2026 — ver `PESQUISA_VIABILIDADE_ESCALA.md` §Tema 5):**
 - **Cofinanciamento da APS, componente de qualidade, indicador C5** (Portaria GM/MS nº 3.493/2024). A teleconsulta conta como consulta remota (boa prática A). Ver `IMPLANTACAO_PILOTO_CUSTOS.md` §1.
-- **Informatiza APS:** criado pela Portaria nº 2.983/2019, com incentivo mensal a equipes informatizadas e recurso para equipamentos de UBS (Portaria nº 3.193/2020). A UBS que já usa prontuário eletrônico tem o computador de que o AcolheAPS precisa. *Conferir o texto consolidado em vigor.*
-- **UBS Digital** (Portaria GM/MS nº 1.355/2022): piloto com incentivo mensal adicional por equipe informatizada. *Conferir se está vigente antes de citar valor.*
+- **Programa SUS Digital** (Portaria GM/MS nº 3.232/2024, que institui o programa, e nº 3.233/2024, dos Planos de Ação de Saúde Digital): financia infraestrutura digital, interoperabilidade e telessaúde em estados e municípios. *(Atenção: o antigo **Informatiza APS**, Portaria 2.983/2019, foi **revogado pela Portaria 3.493/2024**; não citar Informatiza APS nem UBS Digital como vigentes no pitch.)*
+- **Conectividade e equipamentos:** Fust (acordo MS/MCom) e Novo PAC Saúde para ampliação de conectividade nas UBS (no Censo UBS 2024, 94,6% têm alguma internet, 65,2% declaram acesso adequado e 52,2% têm equipamentos disponíveis para webconferência).
+- **Contratação pública segura do piloto:** **CPSI (LC 182/2021, arts. 13–15)** — até R$ 1,6 milhão para testar solução inovadora com contratação subsequente sem nova licitação — além de **Consórcios Intermunicipais de Saúde (Lei 11.107/2005)** para ratear a VM entre municípios pequenos.
 
-**Sem dependência de fornecedor:** o provedor de IA é uma variável (`LLM_PROVIDER`: Maritaca, Gemini ou Ollama local). No modo local, o custo por token vai a zero, em troca de um servidor com GPU.
+**Sem dependência de fornecedor:** o provedor de IA é uma variável (`LLM_PROVIDER`: Maritaca, Gemini ou Ollama local). No modo local, o custo por token vai a zero, em troca de servidor com GPU (ou CPU mais lenta): **Qwen 2.5 7B** atingiu 95% dev / 87,5% holdout2 com 0 subtriagens na triagem (`MEDGEMMA2_VIABILIDADE.md`) e **MedGemma 2 E4B q4** com `OLLAMA_NUM_CTX=16384` e `OLLAMA_THINK=0` gerou 3/3 JSONs válidos em 12,56 s no diagnóstico do território (`DIAGNOSTICO_MODELOS.md`).
 
 ---
 
@@ -53,21 +59,18 @@
 | Onde | O que precisa | Status |
 |---|---|---|
 | **UBS (enfermagem, médico)** | Computador com navegador, webcam e fone (o mesmo do e-SUS PEC). Nada instalado | ✅ funciona em navegador comum |
-| **ACS** | Celular ou tablet com navegador (modo assistido) | ✅ |
+| **ACS** | Celular ou tablet com navegador (modo assistido — TIC Saúde 2024: 53% das UBS utilizavam tablets) | ✅ |
 | **Paciente** | Qualquer celular com navegador. Sem aplicativo, sem conta, sem CPF. Link pessoal com validade | ✅ |
-| **Servidor central** | 1 VM por município (ou consórcio): app + NER + ASR em CPU + HTTPS (Caddy) + TURN (coturn), em Docker Compose | 🟡 compose da UBS ✅; pilha online em andamento (F10) |
+| **Servidor central** | 1 VM por município (ou consórcio): app + NER + ASR em CPU + HTTPS (Caddy) + TURN (coturn), em Docker Compose | ✅ compose + scripts de operação (`base/infra/online/`); VM pública com HTTPS no ar desde 04/12 (GCP). 🟡 capacidade sustentada com NER + ASR + TURN não medida |
 | **Rede do paciente** | Vídeo limitado a 640×480; cai para **só áudio** quando não há câmera | ✅ |
 | **Consumo de dados do paciente** | Estimativa para 20 min: vídeo ≈ 75–150 MB; só áudio ≈ 5–10 MB | 🟡 a medir com `getStats` (F11) |
-| **Capacidade de 1 VM** | Fila e painel com 1.000 casos: p95 de 333–422 ms, 0 erros. Carga mista em duas UBS: p95 de 2,2–3,7 s, 0 erros | ✅ (`ESCALABILIDADE.md`) |
-| **Transcrição em CPU** | Minutos de áudio por minuto de CPU; teleconsultas por hora por VM | ❌ (F10) |
+| **Capacidade de 1 VM** | Fila e painel com 1.000 casos: p95 de 333–422 ms, 0 erros (`i7` e `Ryzen 7800X3D`, porta 8854). Carga mista c=8: p95 de 2,2–3,9 s, 0 erros; estresse c=24: painel p95 6,85 s por leitura linear de `audit.jsonl` (`ESCALABILIDADE.md`) | ✅ (`ESCALABILIDADE.md`) |
+| **Transcrição em CPU** | `faster-whisper small`: **1,50 min áudio/min CPU** (20,70 s relógio para 120 s); `base`: **4,28 min áudio/min CPU** (7,28 s) | ✅ medido em notebook (`DEPLOY_ONLINE.md`); validar na VM |
 
-**Contexto do paciente (TIC Domicílios 2024, Cetic.br):**
-- 84% da população com 10 anos ou mais usa a internet;
-- entre pessoas de **60 anos ou mais**, cerca de **59%** são usuárias (63% no indicador ampliado);
-- nessa faixa, a maioria acessa **só pelo celular**;
-- quase metade dos desconectados tem 60 anos ou mais.
-
-*Conferir os números na tabela C2 antes do slide.*
+**Contexto do paciente (IBGE PNAD Contínua TIC 2024, PNS 2019 e Cetic.br TIC Domicílios 2024 — conferido em 04/12/2026):**
+- **PNS 2019:** 23,9% dos adultos têm HAS (**36,6%** entre sem instrução/fundamental incompleto; **56,6%** em 65–74 anos; **62,1%** em 75+); dos atendimentos por hipertensão, **66,1%** em serviço público e **45,8%** em UBS.
+- **PNAD Contínua TIC 2024 (IBGE):** **69,8%** das pessoas de **60+ anos** usam internet (87,9% diariamente), **78,1%** têm celular próprio, >98% acessam pelo celular e >91% usam aplicativos de mensagem (WhatsApp).
+- **TIC Domicílios 2024 (Cetic.br):** 84% da população 10+ usa internet; dos cerca de 29 milhões que não usaram internet, **cerca de metade (14 milhões) tem 60 anos ou mais**.
 
 **Implicação de desenho:** celular em primeiro lugar, mais o **modo assistido** (ACS ou familiar) e o atendimento humano para quem está fora da internet.
 
@@ -139,19 +142,18 @@
 | Pilha simples | Python/FastAPI, HTML/CSS/JS puro (sem build), SQLite, Docker Compose. Um desenvolvedor júnior entende |
 | Regra clínica sem código | YAML (`configs/triagem_has.yaml`, `acolhe_has.yaml`) + testes + assinatura do responsável clínico |
 | Nova linha de cuidado | Módulo plugável (`ACOLHE_LINHA`, `docs/LINHAS_DE_CUIDADO.md`) |
-| Troca de modelo de IA com portão de qualidade | `LLM_PROVIDER` + avaliação no **holdout** (`eval/run_triagem.py`, `run_conversa.py`). Regra: nenhuma troca vai para produção sem repetir 0 subtriagem e 0 emergência perdida |
-| Testes automáticos | 312 de backend + contratos + 12 grupos de fluxo + E2E de navegador (F11, em construção) |
-| Rastreabilidade | Auditoria com cadeia de hash, sem conteúdo clínico; `GET /api/saude` |
+| Troca de modelo de IA com portão de qualidade | `LLM_PROVIDER` + portão automático (`eval/portao.py`, hoje para `mock`/`maritaca`; `eval/run_triagem.py` para `ollama`/`gemini`). Regra: nenhuma troca vai para produção sem repetir 0 subtriagem e 0 emergência perdida |
+| Testes automáticos | 378+ testes de backend (`pytest`) + 5 contratos + 14 grupos de fluxo (`fluxos.cjs`) + E2E de navegador |
+| Rastreabilidade | Auditoria com cadeia de hash, sem conteúdo clínico; `GET /api/saude` e `GET /api/saude/detalhe` |
 
-**O que falta (vira tarefa na §10):**
-- ❌ **Backup e restauração** do SQLite e da auditoria (roteiro testado).
-- ❌ **Atualização e reversão** (versão com tag, `docker compose pull`/`up`, como voltar).
-- ❌ **Monitoramento:** checagem do `/api/saude`, NER e ASR, com alerta.
+**O que já está pronto em `base/infra/online/` e o que ainda falta:**
+- ✅ **Backup, restauração, atualização, reversão e monitoramento:** scripts e roteiro implementados em `base/infra/online/` (`README.md`, `validar_backup.py`, `monitorar.py`, `GET /api/saude/detalhe`); testados localmente em arquivos/processos nativos (validação em volumes Docker da VM pública pendente — ver `DEPLOY_ONLINE.md`).
 - ❌ **Retenção:** prazos para casos, auditoria e transcrições (alinhar com o RIPD).
 - ❌ **Licença do código:** o repositório **não tem LICENSE**. Decisão do Pedro e da equipe:
   - **Apache-2.0** (permissiva, facilita parcerias e startup);
   - **AGPL-3.0** (obriga quem oferecer como serviço a abrir as mudanças, mais "bem público").
-- 🟡 Para muitas UBS numa instância: Postgres + Redis (hoje há estado em memória e uma instância só).
+- ❌ **Enquadramento Anvisa (RDC 657/2022):** o painel territorial trabalha apenas com agregados (fora de SaMD), mas o módulo clínico de acolhimento/suporte à decisão precisa de consulta formal de enquadramento na Anvisa na Fase 0 do piloto antes de uso clínico rotineiro.
+- 🟡 Para muitas UBS numa instância (ex.: Goiânia, 88 Centros de Saúde/UBS no CNES em dez/2025): **PostgreSQL + Redis** + réplicas stateless (hoje há estado em memória, 1 worker SQLite e leitura linear de `audit.jsonl` por escrita — ver `ESCALABILIDADE.md` e `PESQUISA_VIABILIDADE_ESCALA.md`).
 
 **Quem mantém (modelo proposto):**
 - **TI do município:** opera a VM (backup, atualização, monitoramento).
@@ -173,17 +175,17 @@ O esforço mensal estimado ainda não foi medido. Dizer "a medir no piloto".
 | Novas linhas de cuidado (diabetes, gestação) por configuração, cada uma com validação clínica própria | 🟡 mecanismo ✅, conteúdo ❌ |
 
 **Limites ditos com honestidade:**
-- instância única;
-- SQLite;
-- painel lento sob carga mista (p95 de 3,7 s; a F6 está otimizando);
-- capacidade sustentada não medida.
+- instância única (1 worker Uvicorn) e SQLite com escrita serializada;
+- `audit.py` lê o `audit.jsonl` inteiro a cada escrita (`O(N)`), levando o painel a p95 de 3,4–3,9 s em c=8 e 6,85 s em c=24 com 1.000 casos (`ESCALABILIDADE.md`);
+- capacidade sustentada em VM pública (NER + ASR + TURN simultâneos) ainda não medida;
+- para escala municipal (ex.: Goiânia, 88 Centros de Saúde/UBS no CNES em dez/2025), migrar estado e auditoria para PostgreSQL + Redis.
 
 ## 8. Sustentabilidade (modelo de continuidade)
 
 Três caminhos, que **não se excluem**. A equipe escolhe a frase do pitch:
 1. **Bem público:** código aberto e o município opera, com apoio do CEIA Saúde.
-2. **Spin-off do CEIA:** serviço por UBS com suporte e atualização. O preço cobre infraestrutura, IA e suporte.
-3. **Consórcio regional:** uma VM para vários municípios pequenos, com custo rateado.
+2. **Spin-off do CEIA:** serviço por UBS com suporte e atualização (contratável via CPSI — LC 182/2021, até R$ 1,6 milhão com contratação subsequente sem nova licitação). O preço cobre infraestrutura, IA e suporte.
+3. **Consórcio regional:** uma VM ou cluster compartilhado por vários municípios pequenos (Lei 11.107/2005), com custo rateado.
 
 O edital prevê "continuidade junto ao CEIA Saúde", então o **piloto com o CEIA** é o próximo passo natural.
 
@@ -191,15 +193,17 @@ O edital prevê "continuidade junto ao CEIA Saúde", então o **piloto com o CEI
 
 ## 9. Perguntas prováveis da banca (respostas curtas)
 
+> Ver também as **"6 perguntas da banca" por perfil de jurado** (gestão pública, assistência, tecnologia, healthtech, investimento e surpresa) com arquivos/fontes em `trabalho/tarefas_extras/PESQUISA_VIABILIDADE_ESCALA.md`.
+
 | Pergunta | Resposta |
 |---|---|
-| **"Quanto custa por UBS?"** | IA ~R$ 32/mês (medido por chamada, projetado para 1.600 hipertensos). Servidor compartilhado por todas as UBS do município (a cotar). Na UBS, zero: usa o computador do e-SUS |
-| **"E o idoso sem smartphone?"** | Modo assistido com o ACS ou um familiar e atendimento humano; o link é só um dos canais |
-| **"Por que o médico usaria?"** | Porque ele digita menos: recebe o resumo, o SOAP e o rascunho das orientações e só revisa. A decisão continua dele, e fica registrada |
-| **"Quem mantém depois do desafio?"** | TI do município opera; mantenedor (CEIA ou spin-off) atualiza; responsável clínico cuida das regras. Pilha simples, testes automáticos e portão de avaliação para qualquer troca de modelo |
-| **"E se a Maritaca subir o preço ou sair do ar?"** | Troca por variável (Gemini ou modelo local). A regra clínica não depende do LLM, por isso dois modelos deram resultado parecido |
-| **"Integra com o e-SUS?"** | Hoje, cópia SOAP de um clique e exportação FHIR R4. No piloto, a integração oficial (LEDI/Thrift ou RNDS), quando o município habilitar |
-| **"Escala para o Brasil?"** | Uma instância por município (controlador LGPD); multi-UBS medido; novas linhas por configuração, com validação clínica |
+| **"Quanto custa por UBS?"** | IA ~R$ 32/mês (medido por chamada, projetado para 1.600 hipertensos). VM de referência em São Paulo: **US$ 47,39/mês** (R$ 260,65/mês a R$ 5,50/US$, ~R$ 26/UBS rateada por 10 UBS — `DEPLOY_ONLINE.md`). Na UBS, zero: usa o computador do e-SUS |
+| **"E o idoso sem smartphone?"** | Modo assistido com o ACS ou um familiar e atendimento humano; o link é só um dos canais (PNAD TIC 2024: 69,8% dos 60+ usam internet; 30,2% precisam de canal assistido/presencial) |
+| **"Por que o médico usaria?"** | Porque ele digita menos (consultas curtas: estudos brasileiros citados por Irving et al., *BMJ Open* 2017, mediram 6 a 7 min; medir no piloto): recebe o resumo, o SOAP e o rascunho das orientações e só revisa. A decisão continua dele, e fica registrada |
+| **"Quem mantém depois do desafio?"** | TI do município opera (backup, restauração, atualização e monitoramento já roteirizados em `base/infra/online/`); mantenedor (CEIA ou spin-off) atualiza; responsável clínico cuida das regras. Pilha simples, testes automáticos e portão de avaliação para qualquer troca de modelo |
+| **"E se a Maritaca subir o preço ou sair do ar?"** | Troca por variável (Gemini ou modelo local — Qwen 7B / MedGemma 2 E4B `num_ctx=16384`). Se cair ou atingir `ACOLHE_TETO_IA_MES`, o caso segue por regra local para revisão manual sem perder o 192 |
+| **"Integra com o e-SUS?"** | Hoje, cópia SOAP de um clique e exportação FHIR R4 (`GET /api/acolhe/fila/{id}/fhir`). No piloto, a integração oficial (LEDI/Thrift ou RNDS), quando o município habilitar |
+| **"Escala para o Brasil?"** | Uma instância por município (controlador LGPD) ou consórcio regional; multi-UBS medido; novas linhas por configuração (fila, vídeo, auditoria e orientações são comuns; cada linha nova precisa de configuração e validação clínica) |
 | **"E o golpe do link?"** | O link é entregue pela UBS, a página mostra o nome da unidade, nada clínico vai por e-mail ou aviso, e nunca pedimos senha nem dado bancário |
 
 ---
@@ -219,13 +223,16 @@ O edital prevê "continuidade junto ao CEIA Saúde", então o **piloto com o CEI
 | V9 | Slide 7 em 4 quadrantes (Custo · Infra · Adesão · Manutenção), um número por quadrante, com ✅/🟡 | F1 (Eduardo) | slide |
 | V10 | Conferir os números da TIC Domicílios (C2) e das portarias (Informatiza APS, UBS Digital) antes do slide | F9 (Claude) | este dossiê |
 
-**Referências externas:**
+**Referências externas (atualizadas em 04/12/2026 — lista completa com datas de acesso em `trabalho/tarefas_extras/PESQUISA_VIABILIDADE_ESCALA.md`):**
+- [Censo Nacional das UBS 2024 (SAPS/MS)](https://www.gov.br/saude/pt-br/composicao/saps/censo-das-ubs)
+- [TIC Saúde 2024 (Cetic.br)](https://cetic.br/pt/pesquisa/saude/)
+- [PNAD Contínua TIC 2024 (IBGE)](https://www.ibge.gov.br/estatisticas/sociais/trabalho/17270-pnad-continua.html)
 - [TIC Domicílios 2024: principais resultados (Cetic.br)](https://cetic.br/media/analises/tic_domicilios_2024_principais_resultados.pdf)
-- [TIC Domicílios 2024: tabela C2](https://cetic.br/en/tics/domicilios/2024/individuos/C2/)
-- [TIC Domicílios 2024: tabela C16A](https://cetic.br/en/tics/domicilios/2024/individuos/C16A)
-- [Portaria nº 2.983/2019 (Informatiza APS)](https://www.saude.sp.gov.br/resources/cve-centro-de-vigilancia-epidemiologica/areas-de-vigilancia/doencas-cronicas-nao-transmissiveis/observatorio-promocao-a-saude/legislacao/portarian2.983de11denovembrode2019.pdf)
-- [Portaria nº 3.193/2020](https://www.saude.mg.gov.br/wp-content/uploads/2025/01/PORTARIA-No-3.193-DE-27-DE-NOVEMBRO-DE-2020.pdf)
-- [Portaria GM/MS nº 1.355/2022 (UBS Digital)](https://ses.sp.bvs.br/wp-content/uploads/2022/06/U_PT-MS-GM-1355_030622.pdf)
+- [Portaria GM/MS nº 3.493/2024 (Cofinanciamento APS e revogação do Informatiza APS)](https://bvsms.saude.gov.br/bvs/saudelegis/gm/2024/prt3493_11_04_2024.html)
+- [Portaria GM/MS nº 3.232/2024 (Programa SUS Digital)](https://bvsms.saude.gov.br/bvs/saudelegis/gm/2024/prt3232_04_03_2024.html)
+- [Lei Complementar nº 182/2021 — CPSI (Marco Legal das Startups)](https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp182.htm)
+- [Anvisa RDC nº 657/2022 (Software como Dispositivo Médico — SaMD)](https://bvsms.saude.gov.br/bvs/saudelegis/anvisa/2022/rdc0657_24_03_2022.html)
+- *(Histórico — revogadas/encerradas, não citar como vigentes: Portaria nº 2.983/2019 Informatiza APS, Portaria nº 3.193/2020 e Portaria GM/MS nº 1.355/2022 UBS Digital.)*
 
 ---
 

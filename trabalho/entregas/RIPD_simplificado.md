@@ -9,7 +9,7 @@
 |---|---|
 | **Controlador** | Secretaria Municipal de Saúde (define finalidade, base legal e prazos de retenção) |
 | **Operador** | Equipe/empresa AcolheAPS (trata dados em nome do município, sob contrato/DPA) |
-| **Suboperador (LLM)** | **Maritaca Inteligência Artificial Ltda.** (CNPJ `48.565.396/0001-40`, empresa brasileira). Na API, atua estritamente como **operadora** sob DPA: não utiliza prompts nem respostas para treinamento/fine-tuning/RLHF, descarta o conteúdo logo após a geração (exceto logs de erro temporários por até 30 dias) e, com o modelo padrão `S5-br-sp`, processa **100% no Brasil (`br-sp`)** — sem transferência internacional (art. 33). Alternativa sem suboperador: **modelo local via Ollama (Qwen 7B)** |
+| **Suboperador (LLM)** | **Maritaca Inteligência Artificial Ltda.** (CNPJ `48.565.396/0001-40`, empresa brasileira). Na API, atua estritamente como **operadora** sob DPA: não utiliza prompts nem respostas para treinamento/fine-tuning/RLHF, descarta o conteúdo logo após a geração (exceto logs de erro temporários por até 30 dias) e, com o modelo padrão `S5-br-sp`, mantém **inferência e logs do modelo `br-sp` no Brasil** (página de tratamento de dados, §4; DPA, §5.2; nota: o Anexo III do DPA lista Google Cloud em Brasil, EUA e UE para a empresa como um todo). Alternativa sem suboperador: **modelo local via Ollama (`qwen2.5:7b`)** |
 | **Encarregado (DPO)** | Indicado pela Secretaria Municipal de Saúde; o operador mantém contato técnico dedicado |
 
 ## 2. Finalidade, necessidade e minimização
@@ -46,8 +46,8 @@
 ## 5. Riscos, medidas e risco residual
 | Risco | Risco inicial | Medida implementada (✅ = no MVP com teste) | Risco residual |
 |---|---|---|---|
-| Vazamento de dado pessoal ao provedor de IA | Alto | ✅ 3 camadas locais (`identificacao.ocultar` + NER BERTimbau 98,4% recall + regex); ✅ `PII_EXIGIR_NER=1` falha fechada; ✅ Maritaca `S5-br-sp` sem treino no Brasil (ou Ollama local) | **Baixo** (com `PII_EXIGIR_NER=1` e DPA assinado) |
-| Transferência internacional (art. 33) | Médio | ✅ Modelo padrão `S5-br-sp` processado no Brasil ou Ollama local | **Muito baixo** |
+| Vazamento de dado pessoal ao provedor de IA | Alto | ✅ 3 camadas locais (`identificacao.ocultar` + NER BERTimbau: recall de **98,4% dos nomes** e 96,1% geral + regex); ✅ `PII_EXIGIR_NER=1` falha fechada; ✅ Maritaca `S5-br-sp` sem treino, com inferência e logs do modelo `br-sp` no Brasil (ou Ollama local) | **Baixo** (com `PII_EXIGIR_NER=1` e DPA assinado) |
+| Transferência internacional (art. 33) | Médio | ✅ Modelo padrão `S5-br-sp` com **inferência e logs do modelo `br-sp` no Brasil** (conferir Anexo III do DPA no contrato) ou Ollama local | **Muito baixo** |
 | Subtriagem / erro da IA que atrasa emergência | **Muito alto** | ✅ Alarme → 192 sem IA; ✅ prioridade só sobe; ✅ evidência literal + bloqueio de números trocados (`180`↔`108`); ✅ falha da IA/teto → `prioritario` manual; ✅ 0 emergências perdidas nos holdouts sintéticos | **Baixo** (condicionado à validação clínica no piloto) |
 | Prompt injection (OWASP LLM01) | Médio | ✅ Relato tratado como dado; ✅ prioridade sai só de regra fixa; ✅ filtro `PROIBIDO` na conversa; ✅ testes automatizados de injeção | **Baixo** |
 | Dose/orientação inventada enviada ao paciente | **Alto** | ✅ Verificador de números/remédios e falante profissional; ✅ `[PENDENTE]` trava aprovação; ✅ confirmação reforçada sem edição; ✅ paciente só vê versão publicada imutável | **Baixo** |

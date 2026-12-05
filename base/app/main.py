@@ -1205,6 +1205,8 @@ def paciente_episodio(item: dict = Depends(episodio)):
             "avaliacoes_respondidas": list(item.get("_avaliacoes_paciente", {})),
             "sala_video": (item.get("sala_video") or {}).get("nome"),
             "consulta": _videochamada.estado_paciente(item),
+            "medicoes": (item.get("medicoes") or [])[-10:],
+            "plano_cuidado": _longitudinal.plano_para_paciente(item),
             "proximo_checkin": (a["quando"] if (a := item.get("checkin_agendado")) and not a.get("respondido_em") else None)}
 
 
@@ -1531,3 +1533,8 @@ app.include_router(_lembretes.rotas(lambda: FILA, episodio, _alterar_estado),
 from . import videochamada as _videochamada  # noqa: E402
 
 app.include_router(_videochamada.rotas(lambda: FILA, episodio, _alterar_estado, lambda: RASC))
+
+# Acompanhamento longitudinal (medições, plano acompanhável, resumo pré-consulta e exceções; ver app/longitudinal.py).
+from . import longitudinal as _longitudinal  # noqa: E402
+
+app.include_router(_longitudinal.rotas(lambda: FILA, episodio, _caso_da_ubs, _linha_do_caso, _alterar_estado))

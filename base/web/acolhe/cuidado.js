@@ -329,6 +329,7 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
     $("cuidado-orientacao").hidden = !temOrientacao;
     $("cuidado-checkin").hidden = !temOrientacao;
     $("cuidado-duvidas").hidden = !temOrientacao;
+    renderLongitudinalPaciente(ep, temOrientacao);
     if (temOrientacao) {
       if (!aguardandoPosConsulta || chegouOrientacaoNova) {
         clearTimeout(orientTimer);
@@ -536,6 +537,55 @@ window.AcolheCare = async function ({ $, api, esc, feedback, EPISODIO_KEY = "aco
       if ($("video-concordar-sim")) $("video-concordar-sim").disabled = false;
       if ($("video-concordar-nao")) $("video-concordar-nao").disabled = false;
     }
+  }
+  function renderLongitudinalPaciente(ep, temOrientacao) {
+    if ($("cuidado-medicoes")) {
+      $("cuidado-medicoes").hidden = !(temOrientacao || (ep.medicoes && ep.medicoes.length));
+      const lista = $("medicao-lista");
+      if (lista) {
+        const meds = ep.medicoes || [];
+        lista.innerHTML = meds.length
+          ? `<ul class="reasons">${meds.slice(-5).reverse().map(m => `<li><strong>${esc(m.valor)} mmHg</strong> · ${esc(({ prioritario: "fora da faixa segura: a equipe foi avisada", atencao: "acima da meta: a equipe vai acompanhar", elevada: "um pouco acima da meta", normal: "dentro da faixa esperada" })[m.alerta] || "registrada")}</li>`).join("")}</ul>`
+          : '<p class="muted">Nenhuma aferição registrada ainda.</p>';
+      }
+    }
+    if ($("cuidado-plano")) {
+      const plano = ep.plano_cuidado;
+      $("cuidado-plano").hidden = !plano || !(plano.tarefas || []).length;
+      const box = $("plano-tarefas-lista");
+      if (box && plano?.tarefas?.length) {
+        box.innerHTML = plano.tarefas.map(t => `<div class="note"><p><strong>${esc(t.titulo)}</strong> <span class="small muted">(${esc(t.status)})</span></p><div class="fact-actions"><button type="button" class="secondary" data-plano-id="${esc(t.id)}" data-plano-acao="feito">Feito</button><button type="button" class="secondary" data-plano-id="${esc(t.id)}" data-plano-acao="dificuldade">Tive dificuldade</button></div></div>`).join("");
+        box.querySelectorAll?.("[data-plano-id]")?.forEach(btn => {
+          btn.onclick = async () => {
+            const tid = btn.getAttribute("data-plano-id");
+            const acao = btn.getAttribute("data-plano-acao");
+            try {
+              const res = await api(`/api/paciente/plano/${encodeURIComponent(tid)}`, { status: acao, dificuldade: acao === "dificuldade" ? "Relatada pelo paciente no celular" : "" });
+              feedback("plano-status", acao === "feito" ? "Tarefa marcada como feita." : "Dificuldade registrada: a equipe da UBS será avisada.", "success");
+              renderLongitudinalPaciente({ ...ep, plano_cuidado: res.plano }, temOrientacao);
+            } catch (err) { feedback("plano-status", err.message, "error"); }
+          };
+        });
+      }
+    }
+  }
+  if ($("form-medicao")) {
+    $("form-medicao").onsubmit = async ev => {
+      ev.preventDefault();
+      const valor = ($("medicao-valor")?.value || "").trim();
+      const obs = ($("medicao-obs")?.value || "").trim();
+      if (!valor) { feedback("medicao-status", "Informe a pressão medida, por exemplo 130x80.", "error"); return; }
+      try {
+        const res = await api("/api/paciente/medicoes", { tipo: "pa", valor, observacao: obs });
+        if ($("medicao-valor")) $("medicao-valor").value = "";
+        if ($("medicao-obs")) $("medicao-obs").value = "";
+        const critica = res.medicao.alerta === "prioritario";
+        feedback("medicao-status", critica
+          ? `Aferição ${res.medicao.valor} mmHg registrada. Esse valor está fora da faixa segura: a equipe da UBS foi avisada e deve entrar em contato hoje. ${res.alerta_192 || ""}`
+          : `Aferição ${res.medicao.valor} mmHg registrada.`, critica ? "error" : "success");
+        await carregar(false);
+      } catch (err) { feedback("medicao-status", err.message, "error"); }
+    };
   }
   if ($("video-concordar-sim")) $("video-concordar-sim").onclick = () => responderConcordanciaPaciente(true);
   if ($("video-concordar-nao")) $("video-concordar-nao").onclick = () => responderConcordanciaPaciente(false);
