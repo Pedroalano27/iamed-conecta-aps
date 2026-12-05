@@ -41,6 +41,11 @@ A troca é por variável (`LLM_PROVIDER`). Toda saída é JSON validado por sche
 - **Pilha online:** Docker, Caddy 2 (HTTPS) e coturn (TURN), em `base/infra/online/`.
 - **Testes ponta a ponta:** Playwright com Chromium. Rodam em contínuo fora do sandbox: `trabalho/agentes/e2e_continuo.sh`.
 - **Fonte tipográfica:** Atkinson Hyperlegible Next (Braille Institute, SIL OFL 1.1; obtida do Fontsource).
+- **Atalho de WhatsApp:** botão que o profissional aciona na ficha do caso. Abre um link `wa.me` com o celular do paciente e uma mensagem fixa de contato, sem conteúdo clínico. Ao clicar, o número e a mensagem vão ao WhatsApp (Meta); o sistema não envia nada sozinho.
+
+### Materiais de apresentação (pitch e vídeo, fora do repositório)
+- **Pitch:** Reveal.js 5, pptxgenjs (PPTX), ícones Lucide (`lucide-static`), fontes Inter e Plus Jakarta Sans (Fontsource) e Playwright para as capturas de tela.
+- **Vídeo:** narração com **voz sintética** (Microsoft Edge TTS, voz `pt-BR-ThalitaMultilingualNeural`, via `edge-tts`), montagem com FFmpeg e capturas com Playwright. As cenas de teleconsulta são gravações de integrantes da equipe, que consentiram.
 
 ### Ferramentas de desenvolvimento assistido por IA
 O código foi escrito pela equipe com apoio de agentes, sempre com revisão humana antes de entrar em `dev`.
@@ -84,7 +89,7 @@ Os agentes trabalham com dados 100% sintéticos, sem acesso a chaves (o `.env` n
 - Pilha online (Docker, Caddy, coturn): `infra/online/`
 - Suíte Playwright: `web/acolhe/tests/e2e/`
 - Acompanhamento longitudinal (medições de PA com gráfico, plano de cuidado derivado das orientações aprovadas, resumo longitudinal pré-consulta e acompanhamento por exceção): `app/longitudinal.py`, `web/acolhe/acompanhamento.html`, `web/acolhe/cuidado.html`
-- Diagnóstico situacional do território (só agregados, supressão de células < 5, número inventado bloqueia, aprovação do gestor): `app/diagnostico_territorio.py`, aba no `web/acolhe/painel.html`
+- Diagnóstico situacional do território (só agregados, supressão de células < 5, número inventado bloqueia, aprovação pela equipe da UBS): `app/diagnostico_territorio.py`, aba no `web/acolhe/painel.html`
 - Registro de linhas de cuidado e sinalização "fora da linha" para a equipe: `app/linhas.py`, `app/fora_da_linha.py`
 - Validação e cotas por IP nas rotas públicas: `app/entrada_publica.py`
 - Verificador de remédio tolerante a erro de transcrição (variantes faladas e aproximação só no lado da fala): `app/orientacoes.py` (`_remedios_falados`)
