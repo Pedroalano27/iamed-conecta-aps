@@ -225,3 +225,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 45,27 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest coletou `tests/` com auditoria e temporários isolados. A repetição dos fluxos confirmou o encerramento do servidor e a liberação da porta 8832.
 - Próximo na fila: confirmar o novo passo da teleconsulta no Chromium externo. “Foi fácil?” e o cartão de custo de IA aguardam os controles na interface. Perfil M4 teto, V4 e TURN ainda aguardam ensaio externo.
+
+## Rodada 59 — 2026-12-05 02:03
+
+- Feito: o cenário de teleconsulta confere a versão e recalcula o SHA-256 do texto em cada aprovação. Depois de “Piorei”, repete o envio com a mesma chave e confirma que o recibo e a orientação continuam iguais, que a auditoria registra uma única publicação e que o caso segue na fila prioritária após recarregar → `base/web/acolhe/tests/e2e/teleconsulta.js:326`, `:375` e `:633`.
+- Execuções: Playwright → 29 testes listados (2,05 s, R$ 0). TestClient em memória com IA falsa → 4/4 checagens (1,20 s, R$ 0). A primeira tentativa do TestClient consultou um campo incorreto da resposta da fila. O Chromium externo mais recente foi o das 01h52, anterior aos ajustes, com 25 aprovados, 0 falhas inesperadas e 4 pulados (78 s, R$ 0).
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 42,18 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest usou auditoria e temporários isolados com permissões herdadas no Windows. O servidor de teste foi encerrado e a porta 8832 ficou livre.
+- Próximo na fila: conferir a aprovação e o reenvio após “Piorei” no Chromium externo. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles correspondentes na interface. Perfil M4 teto, V4 e TURN aguardam ensaio externo.

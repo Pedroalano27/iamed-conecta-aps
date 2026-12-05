@@ -143,3 +143,6 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 05/12 01:52 | contínuo :8838 | cfffdd8 | 25 ok, 0 falhas, 4 pulados | 78 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 05/12 01:55 | Playwright, listagem padrão | `cfffdd8` + alterações locais | 29 testes listados | Recusa de aprovação com pendência aguarda Chromium externo | 2,01 s | R$ 0 |
 | 05/12 01:55 | TestClient em memória, IA falsa | `cfffdd8` + alterações locais | 4/4 checagens de aprovação | Nenhum bug novo | 1,27 s | R$ 0 |
+| 05/12 02:02 | Playwright, listagem padrão | `339f219` + alterações locais | 29 testes listados | Aprovação e reenvio após “Piorei” aguardam Chromium externo | 2,05 s | R$ 0 |
+| 05/12 02:02 | TestClient com IA falsa, primeira tentativa | `339f219` + alterações locais | 2/4 checagens concluídas | Campo incorreto da resposta da fila no ensaio | 1,94 s | R$ 0 |
+| 05/12 02:02 | TestClient com IA falsa, repetição | `339f219` + alterações locais | 4/4 checagens OK | Nenhum bug novo | 1,20 s | R$ 0 |
