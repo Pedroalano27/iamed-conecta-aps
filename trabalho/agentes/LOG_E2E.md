@@ -143,3 +143,11 @@
 - Bugs registrados: nenhum novo. O contexto da 8838 confirma a frase anterior no retorno. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 44,15 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A primeira execução do pytest esbarrou nas permissões de temporários do Windows. A repetição usou permissões herdadas para os temporários em `estado/` e concluiu a suíte. O servidor da 8832 foi encerrado e a porta ficou livre.
 - Próximo na fila: conferir o encaminhamento à UBS no Chromium externo. Remover a falha esperada F11-02 quando a frase nova chegar ao link do paciente. Consumo V4 e TURN dependem de ensaio externo específico.
+
+## Rodada 41 — 2026-12-04 23:19
+
+- Feito: depois da publicação, o paciente relata falta de ar no tira-dúvidas pelo teclado. O cenário verifica a resposta da regra, o aviso “Ligue 192 agora”, o foco no título, o link `tel:192` e o anúncio acessível, com captura dessa etapa. A auditoria deve registrar o alarme e a versão da orientação sem o texto da pergunta → `base/web/acolhe/tests/e2e/teleconsulta.js:408` e `:482`.
+- Execuções: TestClient em memória com IA falsa → 4/4 checagens (1,33 s, R$ 0). Confirmou a fonte literal, rejeitou a fonte inventada, verificou zero chamadas ao provedor no alarme e conferiu a auditoria sem a pergunta. Playwright → 28 cenários listados (3,90 s). A última execução externa disponível foi a da 8838 às 23h09, anterior ao ajuste → 24 aprovados, 0 falhas, 4 pulados (66 s, R$ 0). A nova etapa aguarda o Chromium externo. Sem ensaio na 8835 ou na VM pública.
+- Bugs registrados: nenhum novo. A frase anterior do retorno segue no código do link do paciente. F11-02 continua como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 43,74 s · 5 contratos OK · 14 grupos de fluxos OK na 8832, com a porta encerrada e conferida. A primeira coleta encontrou quatro diretórios temporários antigos inacessíveis. A repetição excluiu apenas a pasta ignorada `estado/` da coleta e isolou os novos temporários e a auditoria.
+- Próximo na fila: conferir no Chromium externo o encaminhamento à UBS e o alarme no tira-dúvidas. Remover a falha esperada F11-02 quando chegar a nova frase. Consumo V4 e TURN dependem de ensaio externo específico.

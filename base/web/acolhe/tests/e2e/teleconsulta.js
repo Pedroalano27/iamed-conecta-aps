@@ -363,6 +363,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     await capture(patient, '10-orientacao-publicada');
   });
 
+  const alarmQuestion = 'Estou com falta de ar agora, o que faço?';
   if (fixtureServer) {
     const chat = patientQuestions.getByRole('region', { name: 'Dúvidas sobre as orientações' });
     await step('Tirar uma dúvida e conferir a fonte na orientação publicada', async () => {
@@ -402,6 +403,26 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
       await expect(chat).not.toContainText('O estacionamento da UBS abre aos domingos.');
       await expect(patientQuestions.locator('#duvidas-anuncio')).toHaveText(`Assistente da UBS: ${result.resposta}`);
       await capture(patient, '10-duvida-fora-da-orientacao');
+    });
+
+    await step('Ao relatar um alarme atual no tira-dúvidas, receber o atalho para o 192', async () => {
+      const heading = patient.getByRole('heading', { name: 'Ligue 192 agora', exact: true });
+      await expect(heading).toBeHidden();
+      const input = patientQuestions.getByLabel('Ou escreva outra dúvida');
+      await input.fill(alarmQuestion);
+      const [reply] = await Promise.all([postResponse(patient, patientQuestionPath), input.press('Enter')]);
+      expect(reply.request().postDataJSON().pergunta).toBe(alarmQuestion);
+      expect(reply.ok()).toBe(true);
+      const result = await reply.json();
+      expect(result).toMatchObject({ origem: 'regra', alarme: true, trecho: null });
+      expect(result.resposta).toMatch(/ligue 192 agora/i);
+      await expect(heading).toBeVisible();
+      await expect(heading).toBeFocused();
+      await expect(patient.locator('#cuidado-alerta').getByRole('link', { name: 'Ligar para 192' }))
+        .toHaveAttribute('href', 'tel:192');
+      await expect(chat.getByText(result.resposta, { exact: true })).toBeVisible();
+      await expect(patientQuestions.locator('#duvidas-anuncio')).toHaveText(`Assistente da UBS: ${result.resposta}`);
+      await capture(patient, '10-alarme-no-tira-duvidas');
     });
   }
 
@@ -457,7 +478,14 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
         expect(auditText).not.toContain(privateValue);
       }
       expect(auditText).not.toMatch(/losartana|passe na unidade em sete dias/i);
-      if (fixtureServer) expect(events.map(event => event.evento)).not.toContain('orientacao_email_enviado');
+      if (fixtureServer) {
+        expect(events.map(event => event.evento)).not.toContain('orientacao_email_enviado');
+        expect(events).toContainEqual(expect.objectContaining({
+          evento: 'duvida_paciente',
+          dados: expect.objectContaining({ versao: publication.version, origem: 'regra', alarme: true }),
+        }));
+        expect(auditText).not.toContain(alarmQuestion);
+      }
     });
   });
 

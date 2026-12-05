@@ -108,3 +108,5 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 23:09 | contínuo :8838 | 82be46a | 24 ok, 0 falhas, 4 pulados | 66 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 04/12 23:16 | Playwright, listagem local | 82be46a + alterações locais | 28 cenários listados | nenhum bug novo | 2,54 s | R$ 0 |
 | 04/12 23:16 | TestClient em memória, IA falsa | 82be46a + alterações locais | 4/4 checagens de publicação e tira-dúvidas, incluindo o bloqueio de fonte inventada | nenhum bug novo | 0,51 s | R$ 0 |
+| 04/12 23:21 | Playwright, listagem local | d5ecb67 + alterações locais | 28 cenários listados. Alarme no tira-dúvidas aguarda Chromium externo | nenhum bug novo | 3,90 s | R$ 0 |
+| 04/12 23:22 | TestClient em memória, IA falsa | d5ecb67 + alterações locais | 4/4 checagens do tira-dúvidas. O alarme devolveu 192 com zero chamadas ao provedor e a auditoria omitiu a pergunta | nenhum bug novo | 1,33 s | R$ 0 |
