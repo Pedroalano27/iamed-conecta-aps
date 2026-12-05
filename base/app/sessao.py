@@ -84,6 +84,11 @@ def _pin() -> str:
     return os.getenv("ACOLHE_DEMO_PIN", "2026")  # PIN só de demonstração; troque no .env
 
 
+def pin_livre() -> bool:
+    """Piloto aberto a avaliadores (ACOLHE_PIN_LIVRE=1): qualquer PIN não vazio entra; a tela de login avisa."""
+    return os.getenv("ACOLHE_PIN_LIVRE", "0") == "1"
+
+
 def _chave(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -92,7 +97,10 @@ def entrar(perfil: str, pin: str, ubs: str = UBS_PADRAO, *, ip: str | None = Non
     if perfil not in PERFIS:
         raise HTTPException(400, "Perfil inválido.")
     _verificar_bloqueio_pin(ip)
-    if not hmac.compare_digest((pin or "").encode(), _pin().encode()):
+    if pin_livre():
+        if not (pin or "").strip():
+            raise HTTPException(401, "Digite qualquer PIN para entrar.")
+    elif not hmac.compare_digest((pin or "").encode(), _pin().encode()):
         _registrar_falha_pin(ip)
         raise HTTPException(401, "PIN incorreto.")
     if ubs not in UNIDADES:

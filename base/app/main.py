@@ -346,7 +346,7 @@ def _subir(regras: dict, item: dict, nova: dict) -> bool:
 
 @app.get("/api/acolhe/ubs")
 def acolhe_ubs():
-    return {"ubs": sessao.UNIDADES, "padrao": sessao.UBS_PADRAO,
+    return {"ubs": sessao.UNIDADES, "padrao": sessao.UBS_PADRAO, "pin_livre": sessao.pin_livre(),
             "unidades": [{"nome": nome, **sessao.UNIDADES_INFO[nome]} for nome in sessao.UNIDADES]}
 
 
