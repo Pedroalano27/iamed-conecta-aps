@@ -1131,9 +1131,13 @@ def orient_enviar(rid: str, e: Envio, s: dict = Depends(sessao.medico)):
         # O paciente vê a CÓPIA imutável da versão aprovada e enviada; repetição de envio nunca republica.
         item["orientacao_enviada"] = {"texto": res["texto"], "versao": res["versao"], "hash": res["hash"],
                                      "quando": res["quando"], "rascunho": rid}
-        item["status"] = "concluido"  # sai da fila ativa do médico e segue no acompanhamento; "Piorei" reabre
-        item["atendido_em"] = res["quando"]
-        item.pop("reaberto_em", None)
+        ultimo_checkin = next((h["checkin"] for h in reversed(item.get("historico") or []) if "checkin" in h), None)
+        reaberto = item.get("status") == "aguardando_revisao" and (item.get("reaberto_em") or ultimo_checkin == "piorou")
+        if not reaberto:
+            item["status"] = "concluido"  # sai da fila ativa do médico e segue no acompanhamento; "Piorei" reabre
+            item["atendido_em"] = res["quando"]
+            item.pop("reaberto_em", None)
+        # Piora ou PA crítica DEPOIS da aprovação: publica o texto aprovado, mas o caso segue na fila até a equipe revisar.
         audit.registrar("orientacao_publicada", s["usuario"], {"id": item["id"], "rascunho": rid, "versao": res["versao"],
                                                                "hash": res["hash"][:16]})
     return {k: v for k, v in res.items() if k not in ("texto", "hash", "repetido")}  # repetir devolve a mesma resposta
