@@ -142,10 +142,11 @@ def test_maritaca_conta_erro_sem_tokens_como_medicao_incompleta(monkeypatch, tmp
     monkeypatch.setenv("LLM_PROVIDER", "maritaca")
     monkeypatch.setenv("MARITACA_API_KEY", "credencial-ficticia")
     monkeypatch.setattr(httpx, "post", lambda *a, **kw: httpx.Response(429, text="Resposta sintética"))
+    monkeypatch.setattr(llm, "_ESPERAS_MARITACA", (0, 0))
     with pytest.raises(llm.LLMIndisponivel, match="limite de requisições"):
         llm.complete_json("Instrução", "Sintético", {})
     total = uso_ia.resumo()["total"]
-    assert total["chamadas"] == total["sem_medicao"] == 1
+    assert total["chamadas"] == total["sem_medicao"] == 3  # 1 chamada + 2 novas tentativas
     assert total["tokens_entrada"] == total["tokens_saida"] == 0
 
 
