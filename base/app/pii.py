@@ -59,15 +59,49 @@ class NerIndisponivel(RuntimeError):
     """NER fora do ar ou sem PII_NER_URL, com PII_EXIGIR_NER=1: não enviar o texto a provedor externo."""
 
 
+# O BERTimbau aceita até 512 tokens por chamada. Acima disso o serviço quebra e, com PII_EXIGIR_NER=1, a IA
+# fica bloqueada (ex.: transcrição de teleconsulta longa). Por isso o texto vai ao NER em trechos de até
+# NER_MAX_CARACTERES, cortados em fim de frase ou espaço, e as posições são somadas de volta.
+NER_MAX_CARACTERES = 1200
+
+
+def _trechos(texto: str, limite: int = NER_MAX_CARACTERES) -> list[tuple[int, str]]:
+    """Divide o texto em (início, trecho) com até `limite` caracteres, sem cortar palavra."""
+    partes: list[tuple[int, str]] = []
+    i = 0
+    while i < len(texto):
+        fim = min(len(texto), i + limite)
+        if fim < len(texto):
+            janela = texto[i:fim]
+            corte = max(janela.rfind(sep) for sep in ("\n", ". ", "? ", "! ", "; "))
+            if corte < limite // 2:
+                corte = janela.rfind(" ")
+            if corte > 0:
+                fim = i + corte + 1
+        partes.append((i, texto[i:fim]))
+        i = fim
+    return partes
+
+
+def _ner_trecho(url: str, texto: str) -> list[dict]:
+    req = urllib.request.Request(url, data=json.dumps({"texto": texto}).encode(), headers={"Content-Type": "application/json"})
+    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=10) as r:  # local: sem proxy
+        return json.loads(r.read())["entidades"]
+
+
 def _ner(texto: str) -> tuple[list[dict], str]:
     """(entidades, estado) com estado ∈ {"ativo", "desligado", "falhou"}. Falha NÃO é silenciosa: quem chama decide."""
     url = os.getenv("PII_NER_URL", "")
     if not url:
         return [], "desligado"
     try:
-        req = urllib.request.Request(url, data=json.dumps({"texto": texto}).encode(), headers={"Content-Type": "application/json"})
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=10) as r:  # local: sem proxy
-            return json.loads(r.read())["entidades"], "ativo"
+        entidades: list[dict] = []
+        for inicio, trecho in _trechos(texto):
+            if not trecho.strip():
+                continue
+            for e in _ner_trecho(url, trecho):
+                entidades.append({**e, "inicio": e["inicio"] + inicio, "fim": e["fim"] + inicio})
+        return entidades, "ativo"
     except Exception:
         return [], "falhou"
 
