@@ -281,3 +281,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 44,72 s · 5 contratos OK · 14 grupos de fluxos OK. O pytest coletou `tests/` com auditoria e temporários isolados. O servidor de teste na 8832 foi encerrado e a porta ficou livre. O sandbox bloqueou a remoção da pasta temporária ignorada da rodada.
 - Próximo na fila: confirmar as restrições de publicação e a sequência da auditoria no Chromium externo. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles da interface. M4 teto, V4 e TURN aguardam ensaio externo.
+
+## Rodada 66 — 2026-12-05 02:49
+
+- Feito: no servidor de teste, a teleconsulta verifica que o e-mail recebe HTTP 409 para a versão aprovada ainda privada e para a versão anterior após publicar. Para a versão publicada, a falta de SMTP continua dando HTTP 503 com aviso na tela → `base/web/acolhe/tests/e2e/teleconsulta.js:467`, `:521` e `:549`. A auditoria deve registrar a publicação e uma única visualização da mesma versão, nessa ordem, mesmo após a reabertura do link em outro contexto → `base/web/acolhe/tests/e2e/teleconsulta.js:706`.
+- Execuções: TestClient em memória com IA falsa → recusas de e-mail, resposta sem SMTP e auditoria confirmadas após três aberturas do link (1,73 s, R$ 0). Playwright → 29 testes listados (4,13 s, R$ 0). O resultado externo mais recente é o das 02h42 na 8838, commit `7fe058b` com a rodada 64 → 25 aprovados, quatro pulados e zero falhas inesperadas (85 s, R$ 0).
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 46,63 s · 5 contratos OK · 14 grupos de fluxos OK. O pytest coletou `tests/` com auditoria e temporários isolados. Os temporários da rodada foram removidos, o servidor de teste foi encerrado e a porta 8832 ficou livre.
+- Próximo na fila: confirmar no Chromium externo o bloqueio de e-mail por versão e a visualização única na auditoria. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles da interface. M4 teto, V4 e TURN aguardam ensaio externo.

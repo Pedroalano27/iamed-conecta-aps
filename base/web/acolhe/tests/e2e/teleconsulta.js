@@ -402,6 +402,14 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
   });
 
   const sendPath = `/api/orientacoes/${initialApproval.id}/enviar`;
+  const emailPath = `/api/orientacoes/${initialApproval.id}/email`;
+  const expectEmailBlocked = async versao => {
+    const response = await doctor.request.post(emailPath, {
+      headers: initialApproval.headers, data: { versao },
+    });
+    expect(response.status()).toBe(409);
+    expect(await response.json()).toEqual({ detail: 'Publique esta versão das orientações antes de enviar o e-mail.' });
+  };
   await step('Restringir a leitura dos rascunhos e a publicação ao médico da UBS do caso', async () => {
     const records = [
       { path: `/api/orientacoes/${initialApproval.id}`, field: 'texto_atual', text: approvedText },
@@ -456,6 +464,9 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
 
   let failedSendKey;
   if (fixtureServer) {
+    await step('Recusar e-mail para a versão aprovada antes de publicar', async () => {
+      await expectEmailBlocked(finalApproval.versao);
+    });
     failedSendKey = await step('Manter a orientação privada quando a primeira publicação falha', async () => {
       await doctor.route(url => url.pathname === sendPath, async route => {
         const data = route.request().postDataJSON();
@@ -485,13 +496,13 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
 
   const publication = await step('Publicar e conferir a orientação no mesmo link', async () => {
     const publishPath = /^\/api\/orientacoes\/([^/]+)\/enviar$/;
-    const emailPath = /^\/api\/orientacoes\/[^/]+\/email$/;
+    const emailRoute = /^\/api\/orientacoes\/[^/]+\/email$/;
     const waitForPost = path => doctor.waitForResponse(response => response.request().method() === 'POST' &&
       path.test(new URL(response.url()).pathname));
-    if (fixtureServer) doctorLog.allow(emailPath, 503);
+    if (fixtureServer) doctorLog.allow(emailRoute, 503);
     const [published, emailResponse] = await Promise.all([
       waitForPost(publishPath),
-      fixtureServer ? waitForPost(emailPath) : null,
+      fixtureServer ? waitForPost(emailRoute) : null,
       doctor.locator(fixtureServer ? '#orient-email' : '#orient-enviar').click(),
     ]);
     expect(published.ok()).toBe(true);
@@ -509,7 +520,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     expect(draftId).toBe(initialApproval.id);
     if (emailResponse) {
       expect(emailResponse.status()).toBe(503);
-      expect(new URL(emailResponse.url()).pathname).toBe(`/api/orientacoes/${draftId}/email`);
+      expect(new URL(emailResponse.url()).pathname).toBe(emailPath);
       expect(emailResponse.request().postDataJSON()).toEqual({ versao });
       await expect(doctor.locator('#aprovadas-mensagem')).toContainText(
         /orientações já estão no link do paciente.*e-mail não foi enviado.*SMTP/i,
@@ -533,6 +544,12 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
 
     return { path: new URL(published.url()).pathname, data: published.request().postDataJSON(), receipt };
   });
+
+  if (fixtureServer) {
+    await step('Recusar e-mail para a versão anterior à publicada', async () => {
+      await expectEmailBlocked(initialApproval.versao);
+    });
+  }
 
   await step('Reabrir o mesmo link em uma sessão nova após a publicação', async () => {
     const freshContext = await patient.context().browser().newContext({ baseURL, serviceWorkers: 'block' });
@@ -685,6 +702,11 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
       expect(events).toContainEqual(expect.objectContaining({ evento: 'resumo_consulta_salvo' }));
       expect(events.filter(({ evento }) => evento === 'aprovacao_invalidada')).toEqual([
         expect.objectContaining({ dados: expect.objectContaining({ rascunho: initialApproval.id, versao: initialApproval.versao }) }),
+      ]);
+      expect(events.filter(({ evento }) => ['orientacao_publicada', 'orientacao_vista'].includes(evento))
+        .map(({ evento, dados }) => [evento, dados.versao])).toEqual([
+        ['orientacao_publicada', finalApproval.versao],
+        ['orientacao_vista', finalApproval.versao],
       ]);
       const auditText = JSON.stringify(events);
       for (const privateValue of [
