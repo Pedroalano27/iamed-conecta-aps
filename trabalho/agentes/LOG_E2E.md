@@ -176,3 +176,12 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C, porque o link ainda mostra a frase anterior sobre o retorno.
 - Testes do laço: pytest 399 aprovados em 46,82 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest coletou `tests/` e usou temporários isolados com permissões herdadas no Windows. O servidor da 8832 foi encerrado e a porta ficou livre.
 - Próximo na fila: conferir a revogação no Chromium externo e retirar a falha esperada F11-02 quando a frase nova chegar ao link. Consumo V4 e TURN seguem pendentes de ensaio externo específico.
+
+
+## Rodada 53 — 2026-12-05 01:19
+
+- Feito: no check-in “Piorei”, o cenário recarrega Meu atendimento e confere a resposta selecionada, o link para o 192 e a orientação publicada. Confere a volta à fila prioritária e, após uma segunda resposta, verifica que o caso tem uma única tarefa de Enfermagem → `base/web/acolhe/tests/e2e/teleconsulta.js:560`. No perfil M4 teto, o painel confirma o limite de R$ 0 pela API, mostra o aviso e mantém a tabela de indicadores acessível, com a geração e o editor de diagnóstico ocultos → `base/web/acolhe/tests/e2e/specs/resiliencia.spec.js:76`.
+- Execuções: a 8838 externa das 01h19, anterior aos ajustes, registrou 25 aprovados, 0 falhas inesperadas e 4 pulados (81 s, R$ 0). TestClient com IA falsa → 4/4 checagens de API (1,50 s, R$ 0). Playwright → 29 testes listados no padrão (2,14 s) e 1 no perfil M4 teto (1,94 s). As novas verificações de tela e capturas aguardam Chromium externo.
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 45,21 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A primeira tentativa de contornar as permissões do pytest falhou na inicialização. A repetição coletou a pasta de testes e isolou auditoria e temporários com permissões herdadas no Windows. O servidor de teste foi encerrado e a porta 8832 ficou livre.
+- Próximo na fila: conferir o check-in ampliado no laço externo e o painel em Chromium com o perfil M4 teto. Consumo V4 e TURN seguem pendentes de ensaio externo. Sem execução na 8835 ou na VM pública.

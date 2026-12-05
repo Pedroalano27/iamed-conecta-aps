@@ -567,12 +567,29 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     await expect(patient.locator('#checkin-alerta-192 a')).toHaveAttribute('href', 'tel:192');
     await capture(patient, '13-paciente-informa-piora');
 
+    await patient.reload();
+    await expect(worse).toHaveAttribute('aria-pressed', 'true');
+    await expect(patient.locator('#checkin-status')).toContainText('“Piorei”');
+    await expect(patient.locator('#orientacao-texto')).toContainText(finalEdit);
+    await expect(patient.locator('#checkin-alerta-192 a')).toBeVisible();
+    await capture(patient, '13b-piora-e-orientacao-apos-recarregar');
+
     await doctor.goto(`${app}/fila.html`);
     const row = doctor.locator(`[data-queue-link="${caseId}"]`);
     await expect(row).toHaveClass(/\bprioritario\b/);
     await expect(row).toContainText('Aguardando revisão');
     await expect(row).toContainText('Check-in: piorou');
     await capture(doctor, '14-piora-reabre-caso-na-fila');
+
+    const [repeated] = await Promise.all([postResponse(patient, '/api/paciente/checkin'), worse.click()]);
+    expect(repeated.ok()).toBe(true);
+    await expect(patient.locator('#checkin-status')).toContainText('voltou para a fila');
+    await row.click();
+    const tasks = doctor.locator('#tarefas-acs li').filter({ hasText: 'Check-in: piorou.' });
+    await expect(tasks).toHaveCount(1);
+    await expect(tasks).toContainText('Para: Enfermagem');
+    await tasks.scrollIntoViewIfNeeded();
+    await capture(doctor, '15-tarefa-unica-apos-nova-resposta');
   });
 
   expect(audioBeforeConsent).toEqual([]);

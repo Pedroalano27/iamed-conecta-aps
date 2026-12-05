@@ -124,3 +124,7 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 05/12 00:30 | contínuo :8838 | e2af294 | 24 ok, 1 falhas, 4 pulados | 90 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 05/12 00:47 | contínuo :8838 | 020527c | 25 ok, 0 falhas, 4 pulados | 78 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 05/12 01:03 | contínuo :8838 | a7a8b05 | 25 ok, 0 falhas, 4 pulados | 84 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 01:19 | contínuo :8838 | 7a40b5b | 25 ok, 0 falhas, 4 pulados | 81 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 01:22 | TestClient, IA falsa | `7a40b5b` + alterações locais | 4/4 checagens de check-in e painel com teto atingido | Nenhum bug novo | 1,50 s | R$ 0 |
+| 05/12 01:22 | Playwright, listagem padrão | `7a40b5b` + alterações locais | 29 testes listados | Execução no Chromium externo pendente | 2,14 s | R$ 0 |
+| 05/12 01:22 | Playwright, listagem M4 teto | `7a40b5b` + alterações locais | 1 teste listado | Ensaio do perfil teto em Chromium externo pendente | 1,94 s | R$ 0 |
