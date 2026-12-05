@@ -209,3 +209,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 42,49 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest coletou `tests/` com auditoria e temporários isolados e permissões herdadas no Windows. O servidor de teste foi encerrado e a porta 8832 ficou livre.
 - Próximo na fila: confirmar a correção da teleconsulta no Chromium externo. Os cliques em “Foi fácil?” e o cartão de custo de IA aguardam os controles correspondentes na interface. Perfil M4 teto, V4 e TURN seguem pendentes de ensaio externo. Sem execução na 8835 ou na VM pública.
+
+## Rodada 57 — 2026-12-05 01:48
+
+- Feito: os testes da equipe reutilizam o login compartilhado e esperam a resposta autenticada da fila. A sondagem anônima pode terminar durante o login e não deve satisfazer essa espera → `base/web/acolhe/tests/e2e/specs/equipe.spec.js:35`. Na avaliação de acolhimento, o cenário confere que o primeiro envio soma uma resposta na UBS Norte, preserva os indicadores da orientação e da UBS Centro e mantém a primeira resposta após reenvio → `base/web/acolhe/tests/e2e/specs/equipe.spec.js:181`.
+- Execuções: Playwright → 29 testes listados (2,25 s, R$ 0). TestClient com IA falsa → 4/4 checagens (0,70 s, R$ 0). Login simulado em Node → 3/3 checagens (0,01 s, R$ 0). A última execução externa disponível é a das 01h36 na 8838, anterior à correção da rodada 56, com 24 aprovados, 1 falha do teste de teleconsulta e 4 pulados (84 s, R$ 0).
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 40,44 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A primeira tentativa do pytest falhou por permissões na pasta temporária do Windows. A repetição usou auditoria e temporários isolados em `e2e/estado/`, com permissões herdadas e coleta em `tests/`. O servidor de teste foi encerrado e a porta 8832 ficou livre.
+- Próximo na fila: conferir a correção da teleconsulta e as mudanças desta rodada no Chromium externo. Os cliques em “Foi fácil?” e o cartão de custo de IA aguardam os controles na interface. Perfil M4 teto, V4 e TURN seguem pendentes de ensaio externo.

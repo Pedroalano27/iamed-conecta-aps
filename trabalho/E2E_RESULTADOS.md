@@ -137,3 +137,6 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 05/12 01:36 | contínuo :8838 | 088263b | 24 ok, 1 falhas, 4 pulados | 84 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 05/12 01:41 | Playwright, listagem padrão | `6511403` + alterações locais | 29 testes listados | A correção da teleconsulta aguarda Chromium externo | 2,25 s | R$ 0 |
 | 05/12 01:41 | Verificação do monitor em Node | `6511403` + alterações locais | 3/3 checagens OK | Navegação e erro de leitura simulados | 0,53 s | R$ 0 |
+| 05/12 01:48 | Playwright, listagem padrão | `86c9b3f` + alterações locais | 29 testes listados | Aguardando a próxima execução externa | 2,25 s | R$ 0 |
+| 05/12 01:48 | TestClient em memória, IA falsa | `86c9b3f` + alterações locais | 4/4 checagens OK | Fila autenticada e avaliação isolada por UBS e momento | 0,70 s | R$ 0 |
+| 05/12 01:48 | Verificação do login em Node | `86c9b3f` + alterações locais | 3/3 checagens OK | Respostas de fila e painel simuladas | 0,01 s | R$ 0 |
