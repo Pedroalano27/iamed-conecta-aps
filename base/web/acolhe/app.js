@@ -768,9 +768,9 @@
       const data = await response.json();
       const list = Array.isArray(data?.ubs) && data.ubs.length ? data.ubs.map(String) : DEFAULT_UBS_LIST;
       const padrao = typeof data?.padrao === "string" && list.includes(data.padrao) ? data.padrao : list[0];
-      return { ubs: list, padrao };
+      return { ubs: list, padrao, pinLivre: data?.pin_livre === true };
     } catch {
-      return { ubs: DEFAULT_UBS_LIST, padrao: DEFAULT_UBS };
+      return { ubs: DEFAULT_UBS_LIST, padrao: DEFAULT_UBS, pinLivre: false };
     } finally { clearTimeout(timeout); }
   }
   function entrar(mensagem) {
@@ -778,7 +778,7 @@
     loginPromise = (async () => {
       const currentSession = sessaoAtual();
       const hasActiveSession = Boolean(currentSession?.token);
-      const { ubs: ubsList, padrao: ubsPadrao } = await loadUbsOptions();
+      const { ubs: ubsList, padrao: ubsPadrao, pinLivre } = await loadUbsOptions();
       const ubsInicial = currentSession?.ubs && ubsList.includes(currentSession.ubs) ? currentSession.ubs : ubsPadrao;
       return new Promise((resolve) => {
         const d = document.createElement("dialog");
@@ -790,7 +790,7 @@
         const exitAction = hasActiveSession
           ? '<button type="button" id="login-cancelar" class="secondary">Cancelar</button>'
           : '<a class="button secondary" href="index.html">Voltar para o início</a>';
-        d.innerHTML = `<form class="login-form" novalidate><img class="login-simbolo" src="marca/simbolo.svg" alt="" width="56" height="52"><h2 id="login-titulo">Entrar como equipe</h2><p id="login-descricao" class="small">${esc(mensagem || "Esta tela é só para a equipe da UBS. Se você é paciente, volte para o início.")}</p><p class="small muted">Demonstração: unidades e perfis fictícios com PIN de teste. Num piloto, o login é o do município.</p><label for="login-ubs">UBS</label><select id="login-ubs">${ubsList.map((u) => `<option value="${esc(u)}"${u === ubsInicial ? " selected" : ""}>${esc(u)}</option>`).join("")}</select><label for="login-perfil">Perfil</label><select id="login-perfil">${[["enfermeiro", "Enfermagem"], ["medico", "Médico(a)"], ["acs", "ACS"]].map(([v, l]) => `<option value="${v}"${v === padrao ? " selected" : ""}>${l}</option>`).join("")}</select><label for="login-pin">PIN</label><input id="login-pin" type="password" inputmode="numeric" autocomplete="off" aria-describedby="login-erro" required><p id="login-erro" class="small login-erro" role="alert"></p><div class="modal-actions"><button type="submit" id="login-entrar" class="button">Entrar</button>${exitAction}</div></form>`;
+        d.innerHTML = `<form class="login-form" novalidate><img class="login-simbolo" src="marca/simbolo.svg" alt="" width="56" height="52"><h2 id="login-titulo">Entrar como equipe</h2><p id="login-descricao" class="small">${esc(mensagem || "Esta tela é só para a equipe da UBS. Se você é paciente, volte para o início.")}</p>${pinLivre ? '<p class="login-aviso" role="note"><strong>Versão piloto com acesso facilitado:</strong> para os avaliadores testarem, qualquer PIN entra. Unidades, perfis e casos são fictícios. Num piloto real, o login é o do município.</p>' : '<p class="small muted">Demonstração: unidades e perfis fictícios com PIN de teste. Num piloto, o login é o do município.</p>'}<label for="login-ubs">UBS</label><select id="login-ubs">${ubsList.map((u) => `<option value="${esc(u)}"${u === ubsInicial ? " selected" : ""}>${esc(u)}</option>`).join("")}</select><label for="login-perfil">Perfil</label><select id="login-perfil">${[["enfermeiro", "Enfermagem"], ["medico", "Médico(a)"], ["acs", "ACS"]].map(([v, l]) => `<option value="${v}"${v === padrao ? " selected" : ""}>${l}</option>`).join("")}</select><label for="login-pin">PIN${pinLivre ? " (qualquer um)" : ""}</label><input id="login-pin" type="password" inputmode="numeric" autocomplete="off" aria-describedby="login-erro" required><p id="login-erro" class="small login-erro" role="alert"></p><div class="modal-actions"><button type="submit" id="login-entrar" class="button">Entrar</button>${exitAction}</div></form>`;
         document.body.append(d);
         let settled = false;
         const finish = (value) => {
