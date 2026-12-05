@@ -79,3 +79,19 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 04/12 18:54 | contínuo :8838 | 930b6ab | 20 ok, 0 falhas, 4 pulados | 52 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 04/12 19:10 | contínuo :8838 | 4902b32 | 20 ok, 0 falhas, 4 pulados | 44 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
 | 04/12 19:26 | contínuo :8838 | 624583c | 20 ok, 0 falhas, 4 pulados | 47 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 19:42 | contínuo :8838 | 8d1d8a4 | 20 ok, 0 falhas, 4 pulados | 53 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 19:58 | contínuo :8838 | 3d930cd | 20 ok, 0 falhas, 4 pulados | 50 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 20:14 | contínuo :8838 | 3d930cd | 20 ok, 0 falhas, 4 pulados | 44 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 20:29 | contínuo :8838 | d2d1676 | 20 ok, 0 falhas, 4 pulados | 60 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 20:45 | contínuo :8838 | 6766e74 | 20 ok, 0 falhas, 4 pulados | 53 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 21:01 | contínuo :8838 | 6766e74 | 20 ok, 0 falhas, 4 pulados | 59 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 21:17 | contínuo :8838 | 6766e74 | 20 ok, 0 falhas, 4 pulados | 61 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 21:33 | contínuo :8838 | 6766e74 | 20 ok, 0 falhas, 4 pulados | 65 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 21:49 | contínuo :8838 | 6766e74 | 20 ok, 0 falhas, 4 pulados | 58 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 22:05 | contínuo :8838 | 6766e74 | 20 ok, 0 falhas, 4 pulados | 60 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 22:21 | contínuo :8838 | 6766e74 | 20 ok, 0 falhas, 4 pulados | 55 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 04/12 22:29 | TestClient em memória, IA falsa | b3365a0 + alterações locais | 3/3 checagens de API OK, com controle de truncamento | 0,67 s | R$ 0 | nenhum bug novo |
+| 04/12 22:29 | Playwright, listagem local | b3365a0 + alterações locais | 27 cenários listados. Chromium aguarda a 8838 | 1,82 s | R$ 0 | nenhum bug novo |
+| 04/12 22:35 | Playwright, listagem local | 95f2a36 + alterações locais | 28 cenários listados | 2,60 s | R$ 0 | nenhum bug novo |
+| 04/12 22:36 | HTTP local na 8832, IA falsa + análise dos MP3 | 95f2a36 + alterações locais | 2/2 arquivos atuais abaixo de 0,02 nos últimos 100 ms e 2/2 arquivos antigos acima | 0,27 s | R$ 0 | nenhum bug novo |
+| 04/12 22:37 | contínuo :8838 | 95f2a36 | 24 ok, 0 falhas, 4 pulados | 63 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |

@@ -92,3 +92,18 @@
 - Bugs registrados: nenhum novo. A falha da 8838 veio do seletor da entrada antiga.
 - Testes do laço: pytest 382 aprovados em 32,17 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. Temporários e auditoria do pytest isolados na pasta ignorada do E2E. Servidor da 8832 encerrado e porta conferida.
 - Próximo na fila: conferir Tab, axe e o caminho da UBS Norte na próxima execução da 8838. “Foi fácil?” no acolhimento e o cartão de custo de IA aguardam as telas correspondentes.
+
+## Rodada 34 — 2026-12-04 22:23
+- Feito: a jornada médica parte da fila e da revisão do caso, cola 15.266 caracteres sintéticos no campo de notas da teleconsulta e exige um rascunho com a evidência do último trecho → base/web/acolhe/tests/e2e/specs/teleconsulta.spec.js:34 e base/web/acolhe/tests/e2e/servidor_e2e.py:30. O teste de agendamento usa o formulário atual de check-in e confere a data no link pessoal, com a nota visível apenas no lado da equipe → base/web/acolhe/tests/e2e/specs/teleconsulta.spec.js:68. O cenário de pressão em casa verifica 130x80 com o caso ainda fora da fila ativa e 185x125 com aviso à equipe, orientação condicional de ligar 192 e retorno à fila prioritária → base/web/acolhe/tests/e2e/specs/teleconsulta.spec.js:113.
+- Execuções: 8838 externa às 22h21, anterior aos ajustes → 20 aprovados, 0 falhas e 4 pulados (55 s, R$ 0), incluindo o fluxo já existente da UBS Norte. TestClient em memória, IA falsa → 3/3 checagens, incluindo um controle com as notas truncadas (0,67 s, R$ 0). Playwright → 27 testes listados (1,82 s). A interação e as capturas dos três cenários novos aguardam a 8838. Sem execução na 8835 ou na VM pública.
+- Bugs registrados: nenhum novo.
+- Testes do laço: pytest 392 aprovados em 46,46 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A primeira coleta encontrou WinError 5 em dois diretórios temporários antigos de E2E. A repetição excluiu apenas a pasta do Playwright da coleta e isolou temporários e auditoria. Servidor da 8832 encerrado e porta conferida.
+- Próximo na fila: conferir os três cenários na próxima 8838, acompanhar o rótulo “Agendar retorno” quando chegar e medir a amplitude dos últimos 100 ms de duas falas reproduzidas.
+
+
+## Rodada 35 — 2026-12-04 22:32
+- Feito: o cenário toca duas perguntas do acolhimento pelo botão “Ouvir a pergunta” e exige o fim da reprodução de dois MP3 distintos. Captura as telas e mede o pico dos últimos 100 ms de cada arquivo, com limite de 0,02 da escala (≈ −34 dBFS) → base/web/acolhe/tests/e2e/specs/audio.spec.js:5.
+- Execuções: Chromium externo na 8838 às 22h37 → 24 aprovados, 0 falhas e 4 pulados (63 s, R$ 0), incluindo o áudio e os três cenários da rodada 34. Playwright local → 28 cenários listados (2,60 s). Na 8832, decodificação dos MP3 servidos → 2/2 aprovados (0,27 s, R$ 0), com picos finais de 0,00089 e 0,00103 da escala. As duas versões anteriores falharam no mesmo limite, como esperado. Sem execução na 8835 ou na VM pública.
+- Bugs registrados: nenhum novo.
+- Testes do laço: pytest 392 aprovados em 44,86 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. A primeira tentativa do pytest encontrou WinError 5 nos temporários. A repetição isolou a auditoria e ajustou a criação de diretórios apenas no processo de testes. Servidor da 8832 encerrado e porta conferida.
+- Próximo na fila: conferir o novo rótulo “Agendar retorno” quando chegar. Consumo V4 e TURN continuam dependentes de ensaio externo específico.
