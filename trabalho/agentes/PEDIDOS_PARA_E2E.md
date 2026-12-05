@@ -104,3 +104,7 @@ Quando o `dev` entrar na `agentes/rodadas`, ajuste os testes para a entrada nova
 4. Paciente no link de cuidado: registrar pressão 130x80 (normal) e 185x125 (crítica: mensagem de aviso à equipe e 192).
 5. Áudios da IA: tocar 2 falas e conferir que o arquivo termina sem pico de ruído (amplitude dos últimos 100 ms baixa).
 Falha do produto → `test.fail` + linha em `trabalho/BUGS_04-12.md`, como no briefing. Não teste a VM pública.
+
+## 04/12 23h · PR #39 muda textos da teleconsulta
+
+Quando o #39 entrar no `dev` (e no `agentes/rodadas`), a seção vira **"Agendar retorno"**: o botão é "Agendar retorno", o rótulo é "Data e horário do retorno" e o sucesso diz "Retorno agendado para…". No link do paciente aparece "Seu retorno com a equipe está marcado para…". Use o id (`#agendar-enviar`, `#checkin-data`) nos seletores, não o texto, e ajuste as asserções de texto.
