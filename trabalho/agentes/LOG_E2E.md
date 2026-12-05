@@ -265,3 +265,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 47,82 s · 5 contratos OK · 14 grupos de fluxos OK. O pytest coletou `tests/` com auditoria e temporários isolados. Servidor de teste com IA falsa encerrado e porta 8832 livre.
 - Próximo na fila: conferir os novos passos de teleconsulta no Chromium externo. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles na interface. M4, V4 e TURN aguardam ensaio externo.
+
+## Rodada 64 — 2026-12-05 02:34
+
+- Feito: no servidor de teste, a primeira tentativa pelo botão de publicar usa a falha simulada da API. O médico vê o aviso e pode tentar de novo, o caso fica na fila ativa e a orientação continua oculta para o paciente → `base/web/acolhe/tests/e2e/teleconsulta.js:452`. A nova tentativa usa a mesma chave, publica a versão aprovada e deixa na auditoria uma falha, um sucesso e uma publicação → `base/web/acolhe/tests/e2e/teleconsulta.js:491` e `:748`.
+- Execuções: TestClient em memória, com IA falsa → 11/11 checagens (1,80 s, R$ 0). Playwright → 29 testes listados na revisão final (2,74 s, R$ 0). Último Chromium externo disponível às 02h25 na 8838, commit `f72da71` anterior à rodada → 25 aprovados, quatro pulados e zero falhas inesperadas (83 s, R$ 0).
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 41,58 s · 5 contratos OK · 14 grupos de fluxos OK. O primeiro pytest encontrou permissões do Windows no diretório temporário. A repetição coletou `tests/` com auditoria isolada e permissões herdadas nos temporários em `e2e/estado/`. O ambiente bloqueou a remoção das pastas temporárias da rodada. O servidor de teste encerrou e liberou a porta 8832.
+- Próximo na fila: conferir a falha de publicação e a nova tentativa no Chromium externo. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles na interface. M4, V4 e TURN aguardam ensaio externo.

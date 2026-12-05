@@ -446,6 +446,36 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     expect(await episode.json()).toMatchObject({ avaliacoes_respondidas: [] });
   });
 
+  const sendPath = `/api/orientacoes/${initialApproval.id}/enviar`;
+  let failedSendKey;
+  if (fixtureServer) {
+    failedSendKey = await step('Manter a orientação privada quando a primeira publicação falha', async () => {
+      await doctor.route(url => url.pathname === sendPath, async route => {
+        const data = route.request().postDataJSON();
+        const response = await route.fetch({ postData: { ...data, simular_falha: true } });
+        await route.fulfill({ response });
+      }, { times: 1 });
+      const publishButton = doctor.getByRole('button', { name: 'Publicar no Meu atendimento', exact: true });
+      const [failed] = await Promise.all([postResponse(doctor, sendPath), publishButton.click()]);
+      expect(failed.ok()).toBe(true);
+      expect(await failed.json()).toMatchObject({ estado: 'falha_envio', versao: finalApproval.versao });
+      const { chave_idempotencia } = failed.request().postDataJSON();
+      expect(chave_idempotencia).toEqual(expect.any(String));
+      await expect(doctor.locator('#aprovadas-mensagem')).toContainText('Falha ao publicar');
+      await expect(publishButton).toBeEnabled();
+
+      const queue = await doctor.request.get('/api/acolhe/fila', { headers: initialApproval.headers });
+      await expect(queue).toBeOK();
+      expect(await queue.json()).toContainEqual(expect.objectContaining({ id: caseId }));
+      const episode = await patient.request.get(patientEpisodePath, { headers: patientHeaders });
+      await expectPatientEpisode(episode, null, privateNote, reviewedNote, finalEdit);
+      await expect(patientPlan).toBeHidden();
+      await expect(patientQuestions).toBeHidden();
+      await capture(doctor, '08-falha-publicacao-permite-tentar-novamente');
+      return chave_idempotencia;
+    });
+  }
+
   const publication = await step('Publicar e conferir a orientação no mesmo link', async () => {
     const publishPath = /^\/api\/orientacoes\/([^/]+)\/enviar$/;
     const emailPath = /^\/api\/orientacoes\/[^/]+\/email$/;
@@ -458,6 +488,11 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
       doctor.locator(fixtureServer ? '#orient-email' : '#orient-enviar').click(),
     ]);
     expect(published.ok()).toBe(true);
+    if (fixtureServer) {
+      expect(published.request().postDataJSON()).toEqual({
+        chave_idempotencia: failedSendKey, simular_falha: false,
+      });
+    }
     const receipt = await published.json();
     const { estado, versao } = receipt;
     expect(estado).toBe('enviado');
@@ -716,6 +751,11 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
       }),
     ]);
     expect(draftEvents.filter(({ evento }) => evento === 'envio_sucesso')).toHaveLength(1);
+    if (fixtureServer) {
+      expect(draftEvents.filter(({ evento }) => evento === 'envio_falha')).toEqual([
+        expect.objectContaining({ dados: expect.objectContaining({ versao: finalApproval.versao }) }),
+      ]);
+    }
 
     await doctor.goto(`${app}/fila.html`);
     const row = doctor.locator(`[data-queue-link="${caseId}"]`);
