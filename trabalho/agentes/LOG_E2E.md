@@ -151,3 +151,12 @@
 - Bugs registrados: nenhum novo. A frase anterior do retorno segue no código do link do paciente. F11-02 continua como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 43,74 s · 5 contratos OK · 14 grupos de fluxos OK na 8832, com a porta encerrada e conferida. A primeira coleta encontrou quatro diretórios temporários antigos inacessíveis. A repetição excluiu apenas a pasta ignorada `estado/` da coleta e isolou os novos temporários e a auditoria.
 - Próximo na fila: conferir no Chromium externo o encaminhamento à UBS e o alarme no tira-dúvidas. Remover a falha esperada F11-02 quando chegar a nova frase. Consumo V4 e TURN dependem de ensaio externo específico.
+
+
+## Rodada 42 — 2026-12-04 23:26
+
+- Feito: o médico edita a orientação após aprovar. O teste confere que a edição retira a aprovação da tela, desabilita a publicação e que a API recusa publicar até o médico revisar de novo. O link segue sem orientação nesse intervalo. Depois da publicação, o paciente vê a versão final e a auditoria registra a invalidação e uma única publicação, com a versão e o hash finais, sem o texto → `base/web/acolhe/tests/e2e/teleconsulta.js:314` e `:516`.
+- Execuções: Chromium externo na 8838 às 23h26 → 24 aprovados, 0 falhas inesperadas e 4 pulados (66 s, R$ 0). As capturas confirmam o encaminhamento à UBS e o aviso 192 no tira-dúvidas. TestClient com IA falsa → 4/4 checagens da nova aprovação (1,11 s, R$ 0). Playwright → 28 cenários listados (1,68 s). A etapa nova aguarda o Chromium externo. Sem ensaio na 8835 ou na VM pública.
+- Bugs registrados: nenhum novo. O Chromium externo ainda mostra a frase anterior para o retorno. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 43,23 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest usou temporários isolados com permissões herdadas no Windows. O servidor da 8832 foi encerrado e a porta ficou livre.
+- Próximo na fila: conferir no Chromium externo a edição após a aprovação. Remover a falha esperada F11-02 quando a frase nova chegar ao link do paciente. Consumo V4 e TURN dependem de ensaio externo específico.

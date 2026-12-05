@@ -240,9 +240,9 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
   const patientHeaders = { 'X-Episodio': patientUrl.hash.slice(1) };
   const privateNote = 'Nota interna de revisão do ensaio F11.';
   const reviewedNote = 'Texto conferido no ensaio F11.';
+  const finalEdit = 'Segunda revisão concluída no ensaio F11.';
   let savedSummary;
   let approvedText;
-  let publication;
   await step('Encerrar e conferir as evidências dos dois rascunhos', async () => {
     const closePath = `/api/acolhe/${caseId}/consulta/encerrar`;
     doctor.on('request', request => {
@@ -271,7 +271,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     await expectPatientEpisode(episode, null, privateNote);
   });
 
-  await step('Bloquear aprovação com [PENDENTE] e aprovar a versão revisada', async () => {
+  const initialApproval = await step('Bloquear aprovação com [PENDENTE] e aprovar a versão revisada', async () => {
     const approve = doctor.locator('#orient-aprovar');
     const original = await draft.inputValue();
     await draft.fill(`${original}\n[PENDENTE] Conferir a redação.`);
@@ -285,7 +285,15 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     await doctor.locator('#orient-salvar').click();
     await expect(doctor.locator('#orient-estado')).toHaveText(/em revisão/i);
     await doctor.locator('#declaracao').check();
-    await approve.click();
+    const [approved] = await Promise.all([
+      doctor.waitForResponse(response => response.request().method() === 'POST' &&
+        /^\/api\/orientacoes\/[^/]+\/aprovar$/.test(new URL(response.url()).pathname)),
+      approve.click(),
+    ]);
+    expect(approved.ok()).toBe(true);
+    const { id, aprovacao } = await approved.json();
+    expect(aprovacao).toMatchObject({ versao: expect.any(Number), hash: expect.stringMatching(/^[a-f0-9]{64}$/) });
+    const headers = { Authorization: await approved.request().headerValue('authorization') };
     await expect(doctor.locator('#aprovadas-texto')).toHaveText(approvedText);
     const [episode] = await Promise.all([
       patient.waitForResponse(response => new URL(response.url()).pathname === patientEpisodePath),
@@ -300,6 +308,43 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     await expect(patientPlan).toBeHidden();
     await expect(patientQuestions).toBeHidden();
     await capture(doctor, '08-aprovado-ainda-nao-publicado');
+    return { id, headers, ...aprovacao };
+  });
+
+  const finalApproval = await step('Editar após aprovar e exigir nova aprovação para publicar', async () => {
+    const path = `/api/orientacoes/${initialApproval.id}`;
+    const approvalPanel = doctor.locator('#aprovadas-painel');
+    approvedText += `\n${finalEdit}`;
+    await draft.fill(approvedText);
+    await expect(approvalPanel).toBeHidden();
+    await expect(doctor.locator('#declaracao')).not.toBeChecked();
+    const [saved] = await Promise.all([postResponse(doctor, `${path}/salvar`), doctor.locator('#orient-salvar').click()]);
+    expect(saved.ok()).toBe(true);
+    expect(await saved.json()).toMatchObject({
+      estado: 'em_revisao', versao: initialApproval.versao + 1, aprovacao: null, texto_atual: approvedText,
+    });
+    await expect(doctor.locator('#orient-mensagem')).toContainText('É necessária nova aprovação');
+    await expect(doctor.locator('#orient-enviar')).toBeDisabled();
+    await capture(doctor, '08-edicao-exige-nova-aprovacao');
+
+    const blocked = await doctor.request.post(`${path}/enviar`, {
+      headers: initialApproval.headers, data: { chave_idempotencia: 'publicacao-sem-reaprovar-f11' },
+    });
+    expect(blocked.status()).toBe(409);
+    expect(await blocked.json()).toMatchObject({ detail: 'Só a versão aprovada pode ser enviada.' });
+    const episode = await patient.request.get(patientEpisodePath, { headers: patientHeaders });
+    await expectPatientEpisode(episode, null, privateNote, reviewedNote, finalEdit);
+
+    await doctor.locator('#declaracao').check();
+    const [approved] = await Promise.all([
+      postResponse(doctor, `${path}/aprovar`), doctor.locator('#orient-aprovar').click(),
+    ]);
+    expect(approved.ok()).toBe(true);
+    const { aprovacao } = await approved.json();
+    expect(aprovacao).toMatchObject({ versao: initialApproval.versao + 1, hash: expect.stringMatching(/^[a-f0-9]{64}$/) });
+    expect(aprovacao.hash).not.toBe(initialApproval.hash);
+    await expect(approvalPanel.locator('#aprovadas-texto')).toHaveText(approvedText);
+    return aprovacao;
   });
 
   await step('Abrir o link em uma sessão nova antes da publicação', async () => {
@@ -312,11 +357,12 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
           new URL(response.url()).pathname === patientEpisodePath),
         reopened.goto(patientUrl.href),
       ]);
-      await expectPatientEpisode(episode, null, privateNote, reviewedNote);
+      await expectPatientEpisode(episode, null, privateNote, reviewedNote, finalEdit);
       await expect(reopened.locator('#cuidado-estado')).toBeVisible();
       await expect(reopened.locator('#cuidado-orientacao')).toBeHidden();
       await expect(reopened.locator('#cuidado-duvidas')).toBeHidden();
       await expect(reopened.locator('main')).not.toContainText(reviewedNote);
+      await expect(reopened.locator('main')).not.toContainText(finalEdit);
       await capture(reopened, '08-link-reaberto-sem-orientacao');
       expect(log.errors).toEqual([]);
     } finally {
@@ -338,9 +384,9 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     expect(published.ok()).toBe(true);
     const { estado, versao } = await published.json();
     expect(estado).toBe('enviado');
-    expect(versao).toEqual(expect.any(Number));
+    expect(versao).toBe(finalApproval.versao);
     const [, draftId] = new URL(published.url()).pathname.match(publishPath);
-    publication = { draftId, version: versao };
+    expect(draftId).toBe(initialApproval.id);
     if (emailResponse) {
       expect(emailResponse.status()).toBe(503);
       expect(new URL(emailResponse.url()).pathname).toBe(`/api/orientacoes/${draftId}/email`);
@@ -459,7 +505,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
       await expect(audit).toBeOK();
       const { registros } = await audit.json();
       const events = registros.filter(({ dados }) =>
-        dados.id === caseId || dados.episodio === caseId || dados.rascunho === publication.draftId);
+        dados.id === caseId || dados.episodio === caseId || dados.rascunho === initialApproval.id);
       for (const speaker of ['medico', 'paciente']) {
         expect(events).toContainEqual(expect.objectContaining({
           evento: 'transcricao_local',
@@ -467,13 +513,19 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
         }));
       }
       expect(events).toContainEqual(expect.objectContaining({ evento: 'resumo_consulta_salvo' }));
-      expect(events).toContainEqual(expect.objectContaining({
-        evento: 'orientacao_publicada',
-        dados: expect.objectContaining({ rascunho: publication.draftId, versao: publication.version }),
-      }));
+      expect(events.filter(({ evento }) => evento === 'aprovacao_invalidada')).toEqual([
+        expect.objectContaining({ dados: expect.objectContaining({ rascunho: initialApproval.id, versao: initialApproval.versao }) }),
+      ]);
+      expect(events.filter(({ evento }) => evento === 'orientacao_publicada')).toEqual([
+        expect.objectContaining({
+          dados: expect.objectContaining({
+            rascunho: initialApproval.id, versao: finalApproval.versao, hash: finalApproval.hash.slice(0, 16),
+          }),
+        }),
+      ]);
       const auditText = JSON.stringify(events);
       for (const privateValue of [
-        patientName, patientEmail, patientHeaders['X-Episodio'], privateNote, reviewedNote,
+        patientName, patientEmail, patientHeaders['X-Episodio'], privateNote, reviewedNote, finalEdit,
       ]) {
         expect(auditText).not.toContain(privateValue);
       }
@@ -482,7 +534,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
         expect(events.map(event => event.evento)).not.toContain('orientacao_email_enviado');
         expect(events).toContainEqual(expect.objectContaining({
           evento: 'duvida_paciente',
-          dados: expect.objectContaining({ versao: publication.version, origem: 'regra', alarme: true }),
+          dados: expect.objectContaining({ versao: finalApproval.versao, origem: 'regra', alarme: true }),
         }));
         expect(auditText).not.toContain(alarmQuestion);
       }
