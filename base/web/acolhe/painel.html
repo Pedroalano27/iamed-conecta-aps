@@ -18,7 +18,7 @@
     <p id="painel-periodo" class="small muted"></p>
     <div id="painel-estado"></div>
 
-    <div id="diag-abas" class="diag-tabs" role="tablist" aria-label="Visões do painel da UBS">
+    <div id="diag-abas" class="diag-tabs" role="tablist" aria-label="Visões do painel da UBS" hidden>
       <button id="diag-aba-indicadores" class="diag-tab" type="button" role="tab" aria-selected="true" aria-controls="painel-conteudo" tabindex="0">Indicadores da UBS</button>
       <button id="diag-aba-territorio" class="diag-tab" type="button" role="tab" aria-selected="false" aria-controls="diag-painel" tabindex="-1">Diagnóstico do território</button>
     </div>
@@ -148,6 +148,7 @@
         </div>
 
         <p id="diag-meta" class="small muted"></p>
+        <p id="diag-acao-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p>
         <div id="diag-verificacao" class="diag-verificacao" hidden></div>
 
         <div id="diag-editor" class="diag-editor" hidden>
@@ -184,7 +185,6 @@
               <button id="diag-aprovar" type="button">Aprovar diagnóstico</button>
               <button id="diag-publicar" type="button" disabled>Publicar para a equipe da UBS</button>
             </div>
-            <p id="diag-acao-mensagem" class="feedback" role="status" aria-live="polite" tabindex="-1"></p>
           </div>
         </div>
 

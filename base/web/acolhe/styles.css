@@ -194,7 +194,6 @@ input[type="checkbox"], input[type="radio"] {
   .brand-logo { display: none !important; }
   .brand-simbolo { display: block !important; }
 }
-.marca-topo { display: block; height: 60px; width: auto; margin: 0 0 1rem; }
 .login-simbolo { display: block; height: 52px; width: auto; margin: 0 0 .5rem; }
 .site-nav { display: flex; flex-wrap: wrap; gap: 0 .25rem; }
 .site-nav a {
@@ -1795,10 +1794,18 @@ dialog::backdrop { background: #202827aa; }
   border-radius: var(--radius);
   font-weight: 700;
 }
+.diag-tab:hover {
+  background: var(--soft);
+  color: var(--brand);
+}
 .diag-tab[aria-selected="true"] {
   background: var(--brand);
   color: var(--white);
   border-color: var(--brand);
+}
+.diag-tab[aria-selected="true"]:hover {
+  background: var(--ink);
+  color: var(--white);
 }
 .diag-notas { margin-top: .8rem; color: var(--muted); }
 .diag-viz-card {

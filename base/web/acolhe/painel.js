@@ -437,6 +437,10 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
   }
 
   function ativarAba(aba) {
+    if (sessaoAtual?.()?.perfil === "acs") {
+      mostrarRestritoAcs();
+      return;
+    }
     activeTab = aba;
     const emIndicadores = aba === "indicadores";
     const tabInd = $("diag-aba-indicadores");
@@ -449,8 +453,11 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       tabTer.setAttribute("aria-selected", String(!emIndicadores));
       tabTer.tabIndex = emIndicadores ? -1 : 0;
     }
+    if (!emIndicadores && $("painel-estado")) $("painel-estado").innerHTML = "";
     if ($("painel-conteudo")) $("painel-conteudo").hidden = !emIndicadores || !loadedOnce;
     if ($("diag-painel")) $("diag-painel").hidden = emIndicadores;
+    const ubsSessao = sessaoAtual?.()?.ubs;
+    if (diagData && ubsSessao && diagData.ubs && diagData.ubs !== ubsSessao) diagData = null;
     if (!emIndicadores && !diagData) carregarDiagnostico(false);
   }
 
@@ -493,6 +500,7 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       render(d);
       if (conteudo) conteudo.hidden = activeTab !== "indicadores";
       const ubs = sessaoAtual?.()?.ubs;
+      if (diagData && ubs && diagData.ubs && diagData.ubs !== ubs) diagData = null;
       const desde = formatarDataHora(d?.desde);
       const agora = formatarHora(d?.gerado_em);
       const periodoParts = [ubs || "", desde ? `Desde ${desde}` : "", agora ? `atualizado às ${agora}` : ""].filter(Boolean);
@@ -507,6 +515,10 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       if (activeTab === "territorio" && manual) await carregarDiagnostico(true);
     } catch (error) {
       hadError = true;
+      if (sessaoAtual?.()?.perfil === "acs") {
+        mostrarRestritoAcs();
+        return;
+      }
       if (!loadedOnce) {
         if (conteudo) conteudo.hidden = true;
         if ($("painel-estado")) {
@@ -550,6 +562,7 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
   // Eventos do editor do diagnóstico territorial
   function marcarEditado() {
     diagDirty = true;
+    if ($("diag-declaracao")) $("diag-declaracao").checked = false;
     atualizarBotoesDiagnostico();
   }
   $("diag-resumo-texto")?.addEventListener("input", marcarEditado);
@@ -568,6 +581,12 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
     const idx = Number(event.target?.dataset?.acaoIdx);
     if (!campo || !Number.isInteger(idx) || !diagAcoesEdit[idx]) return;
     diagAcoesEdit[idx][campo] = event.target.value;
+    if (campo === "eixo") {
+      const eixoMap = { promocao: "Promoção da saúde", prevencao: "Prevenção", cura: "Cura e controle clínico", reabilitacao: "Reabilitação" };
+      diagAcoesEdit[idx].eixo_rotulo = eixoMap[event.target.value] || event.target.value;
+      const badgeEl = event.target.closest?.("article")?.querySelector?.(".pill");
+      if (badgeEl) badgeEl.textContent = diagAcoesEdit[idx].eixo_rotulo;
+    }
     marcarEditado();
   });
   $("diag-acoes-lista")?.addEventListener("click", (event) => {
@@ -654,7 +673,7 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       feedback("diag-acao-mensagem", "Diagnóstico aprovado e registrado na auditoria. Agora você pode publicar para a equipe da UBS.", "success");
     } catch (error) {
       feedback("diag-acao-mensagem", error.message, "error");
-      await carregarDiagnostico(false);
+      if (error?.status === 400 || error?.status === 409) await carregarDiagnostico(false);
     } finally {
       btn.disabled = false;
       atualizarBotoesDiagnostico();
@@ -675,6 +694,7 @@ window.AcolhePainel = async function ({ $, api, esc, feedback, priorityName, bad
       feedback("diag-acao-mensagem", "Diagnóstico publicado para a equipe da UBS e registrado na auditoria.", "success");
     } catch (error) {
       feedback("diag-acao-mensagem", error.message, "error");
+      if (error?.status === 400 || error?.status === 409) await carregarDiagnostico(false);
     } finally {
       atualizarBotoesDiagnostico();
     }

@@ -122,12 +122,19 @@ app.mount("/static", StaticFiles(directory=ROOT / "web"), name="static")
 
 
 @app.exception_handler(BancoIndisponivel)
-async def _banco_indisponivel(_request, _erro):
-    return JSONResponse({"detail": "Não foi possível salvar agora. Tente novamente ou procure a equipe da UBS."}, 503)
+async def _banco_indisponivel(request, _erro):
+    path = request.url.path if request else ""
+    eh_paciente = path.startswith(("/api/paciente", "/api/conversa", "/api/acolhe/entrada"))
+    msg = ("Não foi possível salvar agora. Tente novamente ou procure a equipe da UBS."
+           if eh_paciente else "Não foi possível salvar agora. Tente novamente em instantes.")
+    return JSONResponse({"detail": msg}, 503)
 
 
 @app.middleware("http")
 async def _cabecalhos_resposta(request, call_next):
+    path = request.url.path
+    if path.startswith("/static/acolhe/tests/") or path in ("/static/acolhe/tests", "/static/acolhe/jitsi-teste.html"):
+        return JSONResponse({"detail": "Recurso não encontrado."}, 404)
     resp = await call_next(request)
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "SAMEORIGIN"

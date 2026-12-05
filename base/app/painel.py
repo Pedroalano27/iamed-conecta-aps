@@ -20,7 +20,10 @@ from . import audit, sessao, triagem, uso_ia
 from .config import env
 
 # Ações que contam como "a equipe respondeu" ao caso (qualquer perfil logado).
-ACOES_EQUIPE = {"reclassificacao", "sala_video_aberta", "checkin_agendado", "orientacao_publicada", "transcricao_local"}
+ACOES_EQUIPE = {
+    "reclassificacao", "sala_video_aberta", "checkin_agendado", "orientacao_publicada",
+    "transcricao_local", "atendimento_concluido", "rascunho_gerado", "aviso_email_enviado",
+}
 
 _CUSTO_POR_ETAPA = {
     "acolhimento": "acolhimento",
@@ -196,7 +199,22 @@ def indicadores(fila: dict, registros: list[dict], agora: datetime | None = None
         if criado and acao:
             primeira_acao.append(_minutos(criado, acao))
 
-    aguardando = [x for x in itens if x["status"] == "aguardando_revisao"]
+    def _aguardando_efetivo(x: dict) -> bool:
+        if x.get("status") != "aguardando_revisao":
+            return False
+        if x.get("reaberto_em") or x.get("orientacao_enviada"):
+            return True
+        ultimo = next((h["checkin"] for h in reversed(x.get("historico") or []) if "checkin" in h), None)
+        if ultimo == "piorou":
+            return True
+        consulta = x.get("consulta") or {}
+        teve_atendimento = bool(
+            x.get("sala_video") or x.get("rascunhos") or consulta.get("resumo_medico")
+            or consulta.get("estado") in ("gravando", "transcrevendo", "gerando", "pronto", "erro")
+        )
+        return not teve_atendimento
+
+    aguardando = [x for x in itens if _aguardando_efetivo(x)]
     espera = {}
     for p in triagem.ORDEM:
         tempos = [_minutos(c, agora) for x in aguardando if x["decisao"]["prioridade"] == p and (c := _quando(x["criado"]))]
@@ -204,6 +222,14 @@ def indicadores(fila: dict, registros: list[dict], agora: datetime | None = None
 
     checkins = Counter(h["checkin"] for x in itens for h in x.get("historico", []) if "checkin" in h)
     tarefas = [t for x in itens for t in x["decisao"].get("tarefas", [])]
+    busca_ativa_pendente = 0
+    for x in itens:
+        if x.get("status") == "concluido":
+            continue
+        agenda = x.get("checkin_agendado") or {}
+        if agenda.get("respondido_em"):
+            continue
+        busca_ativa_pendente += sum(1 for t in x["decisao"].get("tarefas", []) if t.get("tarefa", "").startswith("Busca ativa"))
     eventos_caso = Counter(e["evento"] for evs in por_caso.values() for e in evs)
     casos_com = lambda ev: sum(1 for evs in por_caso.values() if any(e["evento"] == ev for e in evs))  # noqa: E731
     publicadas = sum(1 for x in itens if x.get("orientacao_enviada"))
@@ -252,7 +278,7 @@ def indicadores(fila: dict, registros: list[dict], agora: datetime | None = None
             "checkins_agendados": sum(1 for x in itens if x.get("checkin_agendado")),
             "checkins": {k: checkins.get(k, 0) for k in ("melhorou", "igual", "piorou", "barreira", "sem_resposta")},
             "piora_voltou_para_fila": checkins.get("piorou", 0),
-            "busca_ativa_pendente": sum(1 for t in tarefas if t.get("tarefa", "").startswith("Busca ativa")),
+            "busca_ativa_pendente": busca_ativa_pendente,
             "tarefas_acs": sum(1 for t in tarefas if t.get("para") == "ACS"),
         },
     }
