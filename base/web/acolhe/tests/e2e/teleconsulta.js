@@ -415,6 +415,23 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
       expect(patientResponse.status()).toBe(401);
       expect(await patientResponse.json()).toEqual({ detail: 'Entre com o perfil da equipe para ver esta tela.' });
     }
+
+    const restrictedSessions = [
+      { perfil: 'enfermeiro', ubs: UBS, status: 403, detail: 'Só o(a) médico(a) gera e aprova orientações.' },
+      { perfil: 'medico', ubs: 'UBS Demo Norte', status: 404, detail: 'Caso não encontrado.' },
+    ];
+    for (const { perfil, ubs, status, detail } of restrictedSessions) {
+      const login = await doctor.request.post('/api/login', { data: { perfil, ubs, pin: process.env.E2E_PIN } });
+      await expect(login).toBeOK();
+      const session = await login.json();
+      expect(session).toMatchObject({ perfil, ubs });
+      const headers = { Authorization: `Bearer ${session.token}` };
+      for (const { path } of records) {
+        const response = await doctor.request.get(path, { headers, params: { ubs: UBS } });
+        expect(response.status(), `${perfil} da ${ubs} em ${path}`).toBe(status);
+        expect(await response.json()).toEqual({ detail });
+      }
+    }
   });
 
   const rateOrientation = facilidade => patient.request.post(patientRatingPath, {
@@ -473,6 +490,27 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     await capture(patient, '10-orientacao-publicada');
 
     return { path: new URL(published.url()).pathname, data: published.request().postDataJSON(), receipt };
+  });
+
+  await step('Reabrir o mesmo link em uma sessão nova após a publicação', async () => {
+    const freshContext = await patient.context().browser().newContext({ baseURL, serviceWorkers: 'block' });
+    try {
+      const reopened = await freshContext.newPage();
+      const log = monitor(reopened);
+      const [episode] = await Promise.all([
+        reopened.waitForResponse(response => response.request().method() === 'GET' &&
+          new URL(response.url()).pathname === patientEpisodePath),
+        reopened.goto(patientUrl.href),
+      ]);
+      await expectPatientEpisode(episode, { texto: approvedText, quando: publication.receipt.quando }, privateNote);
+      await expect(reopened.locator('#cuidado-orientacao')).toBeVisible();
+      await expect(reopened.locator('#orientacao-texto')).toContainText(finalEdit);
+      await expect(reopened.locator('main')).not.toContainText(privateNote);
+      await capture(reopened, '10-link-reaberto-com-orientacao');
+      expect(log.errors).toEqual([]);
+    } finally {
+      await freshContext.close();
+    }
   });
 
   await step('Contar apenas a primeira avaliação da orientação publicada', async () => {

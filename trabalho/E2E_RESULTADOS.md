@@ -158,3 +158,8 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 05/12 02:23 | TestClient em memória, teto de IA zerado | `4260a38` + alterações locais | 4/4 checagens OK | Nenhum bug novo | 2,09 s | R$ 0 |
 | 05/12 02:23 | Playwright, listagem padrão final | `4260a38` + alterações locais | 29 testes listados | Aguardando Chromium externo | 2,60 s | R$ 0 |
 | 05/12 02:23 | Playwright, listagem final com filtro M4 teto | `4260a38` + alterações locais | 1 teste listado | Ensaio do perfil teto em Chromium externo pendente | 2,48 s | R$ 0 |
+| 05/12 02:25 | contínuo :8838 | f72da71 | 25 ok, 0 falhas, 4 pulados | 83 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 02:29 | Playwright, listagem padrão | `f72da71` + alterações locais | 29 testes listados | — | 3,19 s | R$ 0 |
+| 05/12 02:29 | TestClient em memória, IA falsa, primeira tentativa | `f72da71` + alterações locais | 0/10 checagens concluídas | A aprovação recusou o texto sintético sem a seção de alerta | 3,80 s | R$ 0 |
+| 05/12 02:29 | Playwright, listagem padrão final | `f72da71` + alterações locais | 29 testes listados | As novas checagens aguardam Chromium externo | 3,66 s | R$ 0 |
+| 05/12 02:30 | TestClient em memória, IA falsa, repetição | `f72da71` + alterações locais | 10/10 checagens OK | Acesso por perfil e UBS, orientação antes e depois de publicar | 0,73 s | R$ 0 |

@@ -257,3 +257,11 @@
 - Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 45,79 s · 5 contratos OK · 14 grupos de fluxos OK. O pytest coletou `tests/` com auditoria e temporários isolados. Os fluxos usaram o servidor de teste em uma thread do Uvicorn, encerrada ao final, com a porta 8832 livre.
 - Próximo na fila: confirmar a avaliação e as checagens de teleconsulta no Chromium externo. O ensaio de M4 teto no navegador, V4 e TURN segue pendente. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles na interface.
+
+## Rodada 63 — 2026-12-05 02:26
+
+- Feito: a teleconsulta verifica que a enfermagem da UBS Centro recebe 403 ao abrir diretamente o rascunho e o resumo, e que a sessão médica da UBS Norte recebe 404 nas mesmas rotas mesmo com a UBS Centro na URL → `base/web/acolhe/tests/e2e/teleconsulta.js:404`. Depois de publicar, o teste reabre o link em um contexto novo, confere o texto e o horário da versão publicada, verifica que a nota interna continua protegida e captura a tela → `base/web/acolhe/tests/e2e/teleconsulta.js:495`.
+- Execuções: TestClient em memória, com IA falsa → 10/10 checagens (0,73 s, R$ 0). A primeira tentativa de API usou texto sintético sem a seção de alerta exigida para aprovação. A repetição preservou a seção do rascunho gerado pelo servidor de teste. Playwright → 29 testes listados na revisão final (3,66 s, R$ 0). Chromium externo às 02h25 na 8838, commit `f72da71` com a rodada 62 → 25 aprovados, quatro pulados e zero falhas inesperadas (83 s, R$ 0).
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C.
+- Testes do laço: pytest 399 aprovados em 47,82 s · 5 contratos OK · 14 grupos de fluxos OK. O pytest coletou `tests/` com auditoria e temporários isolados. Servidor de teste com IA falsa encerrado e porta 8832 livre.
+- Próximo na fila: conferir os novos passos de teleconsulta no Chromium externo. A avaliação pelo paciente e o cartão de custo de IA aguardam os controles na interface. M4, V4 e TURN aguardam ensaio externo.
