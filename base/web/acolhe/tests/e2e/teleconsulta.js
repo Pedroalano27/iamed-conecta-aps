@@ -382,9 +382,11 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
       doctor.locator(fixtureServer ? '#orient-email' : '#orient-enviar').click(),
     ]);
     expect(published.ok()).toBe(true);
-    const { estado, versao } = await published.json();
+    const receipt = await published.json();
+    const { estado, versao, quando } = receipt;
     expect(estado).toBe('enviado');
     expect(versao).toBe(finalApproval.versao);
+    expect(quando).toEqual(expect.any(String));
     const [, draftId] = new URL(published.url()).pathname.match(publishPath);
     expect(draftId).toBe(initialApproval.id);
     if (emailResponse) {
@@ -398,8 +400,11 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     }
     await expect(patientPlan).toBeVisible({ timeout: 20000 });
     await expect(patientQuestions).toBeVisible();
-    const episode = await patient.request.get(patientEpisodePath, { headers: patientHeaders });
-    await expectPatientEpisode(episode, { texto: approvedText, quando: expect.any(String) }, privateNote);
+    const announcement = patient.getByRole('status').and(patient.locator('#cuidado-pos-consulta'));
+    await expect(announcement).toBeVisible();
+    await expect(announcement).toHaveText('As orientações da sua consulta chegaram logo abaixo.');
+    await expect(announcement).toHaveAttribute('aria-live', 'polite');
+    await expect(patientPlan.getByRole('heading', { name: 'Orientações da sua consulta' })).toBeFocused();
     const lines = approvedText.split('\n').map(line => line.trim()).filter(Boolean)
       .map(line => /^[-•]/.test(line) ? line.replace(/^[-•]\s*/, '') : line.replace(/:$/, ''));
     await expect(patient.locator('#orientacao-texto > *')).toHaveText(lines);
@@ -407,6 +412,16 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
     await expect(patient.locator('main')).not.toContainText(privateNote);
     await expect(patient.getByRole('heading', { name: /Resumo da consulta|Transcrição da consulta/i })).toHaveCount(0);
     await capture(patient, '10-orientacao-publicada');
+
+    await step('Repetir o envio e preservar a mesma publicação no link', async () => {
+      const retry = await doctor.request.post(new URL(published.url()).pathname, {
+        headers: initialApproval.headers, data: published.request().postDataJSON(),
+      });
+      await expect(retry).toBeOK();
+      expect(await retry.json()).toEqual(receipt);
+      const episode = await patient.request.get(patientEpisodePath, { headers: patientHeaders });
+      await expectPatientEpisode(episode, { texto: approvedText, quando }, privateNote);
+    });
   });
 
   const alarmQuestion = 'Estou com falta de ar agora, o que faço?';
@@ -523,6 +538,7 @@ async function teleconsultation({ doctor, nurse, patient, baseURL, capture, fixt
           }),
         }),
       ]);
+      expect(events.filter(({ evento }) => evento === 'envio_sucesso')).toHaveLength(1);
       const auditText = JSON.stringify(events);
       for (const privateValue of [
         patientName, patientEmail, patientHeaders['X-Episodio'], privateNote, reviewedNote, finalEdit,

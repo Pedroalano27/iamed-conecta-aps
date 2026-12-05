@@ -160,3 +160,11 @@
 - Bugs registrados: nenhum novo. O Chromium externo ainda mostra a frase anterior para o retorno. F11-02 segue como falha esperada da F3, gravidade C.
 - Testes do laço: pytest 399 aprovados em 43,23 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest usou temporários isolados com permissões herdadas no Windows. O servidor da 8832 foi encerrado e a porta ficou livre.
 - Próximo na fila: conferir no Chromium externo a edição após a aprovação. Remover a falha esperada F11-02 quando a frase nova chegar ao link do paciente. Consumo V4 e TURN dependem de ensaio externo específico.
+
+## Rodada 43 — 2026-12-04 23:33
+
+- Feito: na teleconsulta, a orientação aparece sozinha no link do paciente após a publicação. O cenário confere o anúncio em uma região de status acessível e o foco no título das orientações. Em seguida, repete a requisição de publicação com a mesma chave e confere o mesmo recibo, o texto e a data no link e um único envio na auditoria → `base/web/acolhe/tests/e2e/teleconsulta.js:403`, `:416` e `:541`.
+- Execuções: TestClient em memória com IA falsa → 4/4 checagens de publicação (1,73 s, R$ 0). DOM mínimo com temporizadores controlados → 3/3 checagens de espera, chegada e acessibilidade (0,16 s, R$ 0), após corrigir o estado do episódio no ensaio sintético. Playwright → 28 cenários listados (2,18 s, R$ 0). A última execução externa disponível na 8838 foi a das 23h26, anterior às mudanças das rodadas 42 e 43 → 24 aprovados, 0 falhas inesperadas e 4 pulados (66 s, R$ 0). Sem ensaio na 8835 ou na VM pública.
+- Bugs registrados: nenhum novo. F11-02 segue como falha esperada da F3, gravidade C. O link do paciente ainda usa a frase anterior para o retorno.
+- Testes do laço: pytest 399 aprovados em 46,72 s · 5 contratos OK · 14 grupos de fluxos OK na 8832. O pytest coletou a pasta `tests/` com temporários isolados e permissões herdadas no Windows. O comando de inicialização com Start-Process e Stop-Process foi bloqueado pela política do terminal. Os fluxos passaram com o mesmo servidor de teste executado em uma thread do processo Python, encerrada ao final. A porta 8832 ficou livre.
+- Próximo na fila: conferir no Chromium externo a nova aprovação, o anúncio da publicação e o reenvio idempotente. Retirar a falha esperada F11-02 quando a frase nova chegar ao link. Consumo V4 e TURN dependem de ensaio externo específico.
