@@ -829,6 +829,8 @@ dialog::backdrop { background: #202827aa; }
 .fact-actions, .modal-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .75rem 0 0; }
 .fact-actions button, .modal-actions button, .modal-actions .button { flex: 1 1 10rem; }
 .login-dialog { width: min(25rem, calc(100% - 2rem)); }
+.samu-desktop-dialog { border-left: 5px solid var(--emergency); }
+.samu-desktop-dialog h2 { color: var(--emergency); margin-top: 0; }
 .login-form { display: grid; gap: .4rem; }
 .login-erro { min-height: 1.2em; margin: 0; }
 .login-aviso { margin: .25rem 0; padding: .6rem .75rem; border: 2px solid #b45309; border-radius: 8px; background: #fef3c7; color: #422006; font-size: .9rem; }
