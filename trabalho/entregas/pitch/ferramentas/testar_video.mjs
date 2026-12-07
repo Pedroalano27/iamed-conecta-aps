@@ -1,0 +1,22 @@
+// Teste offline: no slide 7, o 1º avanço dá play no vídeo e o 2º vai para o slide 8.
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const require = createRequire(path.join(raiz, "../../../base/web/acolhe/tests/e2e/package.json"));
+const { chromium } = require("playwright");
+const br = await chromium.launch({ channel: "msedge" });
+const ctx = await br.newContext({ viewport: { width: 1920, height: 1080 } });
+const ext = [];
+await ctx.route("**/*", (r) => { const u = r.request().url(); if (u.startsWith("file:") || u.startsWith("data:")) return r.continue(); ext.push(u); r.abort(); });
+const p = await ctx.newPage(); const erros = []; p.on("pageerror", (e) => erros.push(String(e)));
+await p.goto(pathToFileURL(path.join(raiz, "index.html")).href);
+await p.waitForFunction(() => window.Reveal && Reveal.isReady());
+const estado = () => p.evaluate(() => { const v = document.getElementById("video-demo"); const s = Reveal.getCurrentSlide(); return { slide: s.id, num: s.querySelector(".paginacao")?.textContent, tempo: +v.currentTime.toFixed(1), pausado: v.paused, duracao: Math.round(v.duration), temVideo: document.getElementById("demo").classList.contains("tem-video") }; });
+await p.evaluate(() => Reveal.slide(5, 0, 99)); await p.waitForTimeout(800);
+await p.keyboard.press("ArrowRight"); await p.waitForTimeout(1000); console.log("chegou na demo:", await estado());
+await p.keyboard.press("ArrowRight"); await p.waitForTimeout(2500); console.log("1º clique:", await estado());
+await p.keyboard.press("ArrowRight"); await p.waitForTimeout(1000); console.log("2º clique:", await estado());
+await p.keyboard.press("ArrowLeft"); await p.waitForTimeout(800); console.log("voltou:", await estado());
+console.log("externas:", ext.length, "erros:", erros.length ? erros : "nenhum");
+await br.close();

@@ -1,0 +1,734 @@
+<!-- ===================== 01 · ABERTURA ===================== -->
+<section id="abertura" data-auto-animate>
+  <div class="sl">
+    <div class="evento"><span class="kicker" style="margin:0"><span class="pill">IA Med Challenge 2026 · Trilha 1 · Conecta APS</span></span></div>
+    <img class="logo-marca" src="midia/marca/logo-horizontal-dark.svg" alt="AcolheAPS">
+    <div class="lema"><span>Inteligência que aproxima.</span><span class="l2">Cuidado que continua.</span></div>
+    <p class="frase">Plataforma modular de IA, telemedicina e continuidade do cuidado na Atenção Primária à Saúde.</p>
+    <div class="equipe">
+      <div><b>Pedro Alano Portela</b>Ciência da Computação</div>
+      <div><b>João Pedro de Godoy Pitaluga</b>Medicina · UNIFIMES<br>Campus Trindade</div>
+      <div><b>Bruno Massahiro Watanabe</b>Ciência da Computação</div>
+      <div><b>Eduardo Civitate Peuvrie Sigilião</b>Ciência da Computação</div>
+    </div>
+    <div style="position:absolute; right:150px; top:290px;">
+      <div class="notebook" style="width:820px;"><div class="tela"><img src="midia/capturas/eq_fila.jpg" alt="Fila de acolhimento da equipe, captura real com dados sintéticos"></div><div class="base"></div></div>
+    </div>
+    <div style="position:absolute; right:690px; top:390px;" class="fragment sobe" data-fragment-index="0">
+      <div class="celular" style="width:250px"><img src="midia/capturas/cel_entrada.jpg" alt="Entrada do paciente no celular, captura real"></div>
+    </div>
+    <div class="rodape" style="justify-content:flex-end; padding-right:150px"><span class="fonte">Capturas reais do protótipo, com dados sintéticos</span></div>
+  </div>
+  <aside class="notes">
+SLIDE 01 / 12 · APRESENTADOR: Godoy · TEMPO: 20 s
+MENSAGEM CENTRAL: O AcolheAPS é uma plataforma modular de IA, telemedicina e continuidade do cuidado na APS. Ele aproxima a pessoa da equipe da UBS e mantém o cuidado depois da consulta.
+CLIQUE 1: entra o celular do paciente na frente da tela da equipe.
+FONTES: equipe em pesquisa/conecta/00_briefing_conecta.md (nomes completos e cursos). Afiliação do Godoy corrigida a pedido da equipe: Medicina, UNIFIMES (Campus Trindade).
+</aside>
+</section>
+
+<!-- ===================== 2 · PROBLEMA ===================== -->
+<!-- ===================== 02 · PROBLEMA ===================== -->
+<section id="problema-aps">
+  <div class="sl">
+    <div class="kicker">{{i:clock}} O problema</div>
+    <h2 class="titulo">Filas cheias. Equipes sobrecarregadas.</h2>
+    <div class="trio">
+      <div class="card stat fragment sobe" data-fragment-index="0">
+        <span class="rotulo"><span class="r1">{{i:door-open}} Acesso</span></span>
+        <div class="num turq">80<small>%</small> a 85<small>%</small></div>
+        <p class="legenda">dos problemas de saúde <b>mais frequentes e relevantes</b> da população podem ser resolvidos por uma <b>Atenção Primária resolutiva</b></p>
+        <p class="fonte">ANS, Nota Técnica da Consulta Pública 66, item 5.1.1, p. 8 · cita Starfield, Mendes e Almeida et al.</p>
+      </div>
+      <div class="card stat fragment sobe" data-fragment-index="1">
+        <span class="rotulo"><span class="r1">{{i:clock}} Sobrecarga</span><span class="tag externo">evidência externa</span></span>
+        <div class="num" style="color:var(--amber)" data-conta="49.2" data-dec="1">49,2<small>%</small></div>
+        <p class="legenda">do <b>tempo de trabalho ambulatorial</b> vai para prontuário eletrônico e atividades de escritório; só <b>27%</b> é contato clínico direto</p>
+        <p class="fonte">Sinsky et al., Annals of Internal Medicine, 2016 · 57 médicos nos EUA</p>
+      </div>
+      <div class="card stat fragment sobe" data-fragment-index="2">
+        <span class="rotulo"><span class="r1">{{i:sparkles}} IA na documentação</span><span class="tag externo">evidência externa</span></span>
+        <div class="num" style="color:var(--amber)">−9,5<small>%</small></div>
+        <p class="legenda">no tempo de documentação com <b>uma das ferramentas de IA</b>, em ensaio randomizado com 238 médicos de 14 especialidades. A outra não teve redução significativa.</p>
+        <p class="fonte">Lukac et al., NEJM AI, 2025 · PMID 41497288</p>
+      </div>
+    </div>
+    <div class="faixa fragment sobe" data-fragment-index="3">{{i:target}} <span>Nossa métrica prioritária de impacto profissional: <b>tempo de trabalho por atendimento.</b></span></div>
+    <p class="aviso-ext">Os ganhos de produtividade (49,2% e −9,5%) vêm da literatura externa; não foram medidos pelo AcolheAPS.</p>
+  </div>
+  <aside class="notes">
+SLIDE 02 / 12 · APRESENTADOR: Godoy · TEMPO: 30 s
+MENSAGEM CENTRAL: Uma APS resolutiva dá conta da maior parte dos problemas de saúde, mas o tempo do médico vai para burocracia. A literatura mostra que a documentação assistida por IA pode reduzir esse tempo. É essa a métrica que vamos medir no piloto.
+CLIQUES: 1) 80% a 85% · 2) 49,2% · 3) −9,5% · 4) nossa métrica prioritária (tempo de trabalho por atendimento).
+FONTES:
+- 80% a 85%: ANS, Nota Técnica da Consulta Pública 66, item 5.1.1, p. 8 ("uma atenção primária resolutiva tem potencial de resolver entre 80% e 85% dos problemas de saúde de maior frequência e relevância da população"). Cita Starfield (2004), Mendes (2012) e Almeida et al. (2011). O rascunho atribuía a "Ministério da Saúde / CONASS"; a fonte conferida é a ANS. Ressalva: é potencial de uma APS resolutiva, não significa que esses atendimentos hoje dispensam UPA ou hospital.
+- 49,2% e 27% ("tempo de trabalho ambulatorial": proporção do tempo total em prontuário eletrônico e atividades de escritório × contato clínico direto): Sinsky et al., Annals of Internal Medicine, 2016 (PubMed 27595430). 57 médicos de 4 especialidades nos EUA. Não é dado brasileiro nem da APS.
+- 9,5%: Lukac et al., "Ambient AI Scribes in Clinical Practice: A Randomized Trial", NEJM AI, 2025 (PMID 41497288). Ensaio pragmático com 3 grupos, 238 médicos ambulatoriais de 14 especialidades. Nabla: −9,5% no tempo de redação de registros frente ao controle (IC95% −17,2% a −1,8%; p = 0,02). DAX: −1,7% (IC95% −9,4% a +5,9%; p = 0,66), sem redução significativa. Conferido no resumo do PubMed em 05/12.
+NÃO AFIRMAR: que o AcolheAPS já reduz tempo. Os três números são evidência externa.
+  </aside>
+</section>
+
+<!-- ===================== 03 · HIPERTENSÃO ===================== -->
+<section id="hipertensao">
+  <div class="sl">
+    <div class="kicker">{{i:activity}} O problema</div>
+    <h2 class="titulo">Hipertensão é comum. Acompanhar é o difícil.</h2>
+    <div class="duo baixo">
+      <div class="card stat fragment sobe" data-fragment-index="0">
+        <div class="num" data-conta="24" data-dec="0">24<small>%</small></div>
+        <p class="legenda">dos <b>adultos de Goiânia</b> relatam diagnóstico médico de hipertensão</p>
+        <p class="fonte">Vigitel 2023, tabela 45</p>
+      </div>
+      <div class="card stat fragment sobe" data-fragment-index="1">
+        <div class="num turq" data-conta="34.5" data-dec="1">34,5<small> mi</small></div>
+        <p class="legenda">de brasileiros de 30 a 79 anos com hipertensão <b>não controlada</b></p>
+        <p class="fonte">OMS, perfil Brasil 2025 · estimativa 2024</p>
+      </div>
+    </div>
+    <div class="h-linha">
+      <div class="motivos-v fragment sobe" data-fragment-index="2">
+        <span class="rot">Por que começar por ela</span>
+        <div><span>{{i:users}} prevalência</span><span>{{i:heart-pulse}} risco cardiovascular</span><span>{{i:repeat}} acompanhamento contínuo</span></div>
+      </div>
+      <div class="externo fragment sobe" data-fragment-index="3"><span class="tag externo">evidência externa</span><span class="n">−3,69 mmHg</span><p>de redução adicional média na pressão sistólica com telemonitoramento, frente ao cuidado habitual (Grover et al., 2025). <b>Não é efeito medido do AcolheAPS.</b></p></div>
+    </div>
+    <div class="faixa fragment sobe" data-fragment-index="4">{{i:route}} Hipertensão: nossa primeira linha de cuidado, não o limite da plataforma.</div>
+  </div>
+  <aside class="notes">
+SLIDE 03 / 12 · APRESENTADOR: Godoy · TEMPO: 25 s
+MENSAGEM CENTRAL: Começamos pela hipertensão porque é comum, aumenta o risco cardiovascular e exige acompanhamento contínuo. E acompanhar funciona: na literatura, o telemonitoramento reduz a pressão. É a primeira configuração clínica, não o limite da plataforma.
+CLIQUES: 1) 24% Goiânia · 2) 34,5 milhões sem controle · 3) por que começar por ela · 4) evidência externa · 5) primeira linha de cuidado.
+FONTES:
+- 24,0%: Vigitel 2023, tabela 45 [conferido em PESQUISA_PITCH.md].
+- 34,5 mi: OMS, Hypertension country profiles 2025, Brasil, p. 24 (estimativa para 2024, 30–79 anos).
+- −3,69 mmHg: Grover et al., J Hypertens 2025 (PMID 40156340), metanálise; redução adicional média da sistólica com telemonitoramento frente ao cuidado habitual [conferido em PESQUISA_PITCH.md]. Evidência externa; veio do slide 8.
+  </aside>
+</section>
+
+<!-- ===================== 04 · EQUIDADE ===================== -->
+<section id="equidade">
+  <div class="sl">
+    <div class="kicker">{{i:users}} Equidade</div>
+    <h2 class="titulo">Chegar a quem tem mais barreiras.</h2>
+    <div class="eq">
+      <div>
+        <div class="card barreira fragment sobe" data-fragment-index="0">
+          <p>Consulta médica nos últimos 12 meses</p>
+          <div class="minibar"><span>Rural</span><div class="trilho"><div class="enche" style="--w:68.6%; background:var(--amber)"></div></div><b>68,6%</b></div>
+          <div class="minibar"><span>Urbana</span><div class="trilho"><div class="enche" style="--w:77.5%; background:#7C8BA6"></div></div><b>77,5%</b></div>
+          <p class="fonte" style="margin-top:8px">PNS 2019</p>
+        </div>
+        <div class="card barreira fragment sobe" data-fragment-index="1">
+          <div class="top"><span class="n destaque">81%</span><p>dos idosos <b style="color:var(--ink)">usuários de internet</b> acessam <b style="color:var(--ink)">só pelo celular</b>, sem usar computador</p></div>
+          <p class="fonte" style="margin-top:8px">TIC Domicílios 2025 (Cetic.br), tabela C16A</p>
+        </div>
+      </div>
+      <div class="fragment sobe" data-fragment-index="2">
+        <p style="font:700 28px Jakarta; margin-bottom:18px; color:var(--muted-2)">O que o AcolheAPS já oferece</p>
+        <div class="chips">
+          <div class="chip">{{i:globe}} Navegador, sem instalar app</div>
+          <div class="chip">{{i:mic}} Relato por voz</div>
+          <div class="chip">{{i:volume-2}} Orientações lidas em voz alta</div>
+          <div class="chip">{{i:messages-square}} Conversa guiada, uma pergunta por vez</div>
+          <div class="chip">{{i:hand-helping}} Modo assistido por ACS ou familiar</div>
+          <div class="chip">{{i:video}} Teleconsulta pelo link</div>
+          <div class="chip">{{i:user-round}} Pedido de atendimento humano</div>
+          <div class="chip">{{i:hospital}} Via presencial sempre aberta</div>
+        </div>
+      </div>
+    </div>
+    <div class="faixa alcance fragment sobe" data-fragment-index="3">{{i:map-pin}} <span>Do celular do paciente aos <b>pontos de atendimento assistido</b> em comunidades remotas. <em>Potencial, ainda não testado em campo.</em></span></div>
+  </div>
+  <aside class="notes">
+SLIDE 04 / 12 · APRESENTADOR: Godoy e Pedro (Godoy nas barreiras, Pedro nas respostas) · TEMPO: 35 s
+MENSAGEM CENTRAL: Quem mais precisa tem menos acesso. Por isso o AcolheAPS funciona no navegador, por voz e com ajuda do ACS ou de um familiar, sem fechar a porta presencial.
+CLIQUES: 1) rural × urbana · 2) idosos que acessam só pelo celular · 3) o que o AcolheAPS já oferece.
+FONTES:
+- 68,6% rural × 77,5% urbana: IBGE, PNS 2019, "Informações sobre domicílios, acesso e utilização dos serviços de saúde", Gráfico 22 e texto da p. 41. Conferido no PDF oficial (liv101748.pdf). Total Brasil: 76,2%.
+- 81%: Cetic.br, TIC Domicílios 2025, tabela C16A (usuários de internet com 60 anos ou mais que acessam só pelo celular, na comparação entre celular e computador) [conferido em PESQUISA_PITCH.md].
+- Recursos: ESTADO_MVP_2026-12-03.md, seção 3 (modo assistido, voz, "Ouvir", atendimento humano, link sem app).
+NÃO AFIRMAR: funcionamento offline nem validação em comunidades rurais. Internet via satélite e energia solar não entram no slide.
+</aside>
+</section>
+
+<!-- ===================== 05 · JORNADA ===================== -->
+<section id="jornada">
+  <div class="sl">
+    <div class="kicker">{{i:refresh-cw}} A jornada</div>
+    <h2 class="titulo" style="font-size:56px">O AcolheAPS não termina quando a teleconsulta acaba.</h2>
+    <div class="jornada">
+      <div class="card etapa fragment sobe" data-fragment-index="0">
+        <h3><span class="n">1</span>Pré-consulta</h3>
+        <div class="visual"><div class="celular"><img src="midia/capturas/cel_pergunta.jpg" alt="Pergunta de alarme no celular"></div><div class="celular" style="margin-left:18px"><img src="midia/capturas/cel_conversa.jpg" alt="Conversa guiada no celular"></div></div>
+        <ul><li>Perguntas de alarme</li><li>Conversa guiada por IA e voz</li><li>Extração estruturada com evidências</li><li><b>Resumo clínico pré-consulta</b></li><li>Priorização e encaminhamento por regras</li></ul>
+      </div>
+      <div class="card etapa fragment sobe" data-fragment-index="1">
+        <h3><span class="n">2</span>Teleconsulta</h3>
+        <div class="visual"><div class="janela"><div class="barra"><i></i><i></i><i></i></div><img src="midia/capturas/eq_tele.jpg" alt="Tela de teleconsulta da equipe"></div></div>
+        <ul><li>Atendimento integrado pelo navegador</li><li>Transcrição local com concordância dos participantes</li><li>Rascunho de documentação SOAP</li><li><b>Revisão e aprovação profissional</b></li></ul>
+      </div>
+      <div class="card etapa fragment sobe" data-fragment-index="2">
+        <h3><span class="n">3</span>Pós-consulta</h3>
+        <div class="visual"><div class="celular"><img src="midia/capturas/cel_orientacao.jpg" alt="Orientações aprovadas no celular do paciente"></div><div class="celular" style="margin-left:18px"><img src="midia/capturas/cel_checkin.jpg" alt="Check-in e registro de pressão no celular"></div></div>
+        <ul><li><b>Plano de cuidado</b> e orientações aprovadas</li><li>Assistente de IA para dúvidas</li><li>Lembretes, aferições e sinais de alerta</li><li>Check-in; piorou, volta à fila</li><li><b>Resumo longitudinal</b> para a próxima consulta</li></ul>
+      </div>
+    </div>
+    <div class="transversal fragment sobe" data-fragment-index="3">
+      <b>{{i:layout-dashboard}} Gestão inteligente da UBS</b>
+      <span>Acompanhamento por exceção</span><i></i><span>Indicadores</span><i></i><span>Diagnóstico territorial assistido por IA</span>
+    </div>
+  </div>
+  <aside class="notes">
+SLIDE 05 / 12 · APRESENTADOR: Pedro · TEMPO: 35 s
+MENSAGEM CENTRAL: O AcolheAPS não termina quando a teleconsulta acaba. É um ciclo: pré-consulta com resumo clínico, teleconsulta e pós-consulta com plano de cuidado e resumo longitudinal, sempre voltando à equipe.
+CLIQUES: 1) pré-consulta · 2) teleconsulta · 3) pós-consulta · 4) gestão inteligente da UBS.
+FONTES:
+- Telas reais do protótipo (servidor local, dados sintéticos).
+- Resumo clínico pré-consulta (queixa, PA, alarmes, lacunas, evidência grifada), plano de cuidado, resumo longitudinal (app/longitudinal.py), acompanhamento por exceção (test_longitudinal.py) e diagnóstico territorial sobre dados agregados com aprovação do gestor (app/diagnostico_territorio.py): resumo executivo, seção 02 (PR #49), e ESTADO_MVP_2026-12-03.md.
+- Transcrição só com a concordância dos dois participantes; áudio descartado.
+  </aside>
+</section>
+
+<!-- ===================== 06 · IA ===================== -->
+<section id="ia">
+  <div class="sl">
+    <div class="kicker">{{i:shield-check}} IA com segurança por arquitetura</div>
+    <h2 class="titulo" style="font-size:60px">Cada etapa tem um dono. A decisão é humana.</h2>
+    <div class="relato"><span class="rot">Relato sintético</span>"Sou a Maria, 67 anos. O remédio da pressão acabou faz 4 dias, não consegui voltar no posto."</div>
+    <div class="pipe">
+      <div class="card passo destaque-ft fragment sobe" data-fragment-index="0">
+        <span class="selo-ft">fine-tuning da equipe</span>
+        <div class="ic-top">{{i:eye-off}}</div><h3>Mascaramento</h3><p class="quem">BERTimbau ajustado pela equipe + regex, antes do envio ao LLM externo</p>
+        <p class="ex">"Sou a <span class="mask">[NOME]</span>, 67 anos…"</p>
+      </div>
+      <div class="card passo ia fragment sobe" data-fragment-index="1">
+        <div class="ic-top">{{i:sparkles}}</div><h3>Extração</h3><p class="quem">Maritaca Sabiá S5 · campos com evidência</p>
+        <p class="ex">Motivo: <b>sem remédio</b><br>evidência: "acabou faz 4 dias"</p>
+      </div>
+      <div class="card passo fragment sobe" data-fragment-index="2">
+        <div class="ic-top">{{i:scan-search}}</div><h3>Verificação</h3><p class="quem">a evidência precisa existir no relato</p>
+        <p class="ex">Trecho encontrado <b>✓</b><br>sem trecho, o campo cai</p>
+      </div>
+      <div class="card passo fragment sobe" data-fragment-index="3">
+        <div class="ic-top">{{i:list-checks}}</div><h3>Regras</h3><p class="quem">determinísticas, revisadas pela Medicina</p>
+        <p class="ex">Divididas em <b>Imediato</b>, <b>Prioritário</b>, <b>No dia</b> e <b>Programado</b></p>
+      </div>
+      <div class="card passo humano fragment sobe" data-fragment-index="4">
+        <div class="ic-top">{{i:user-check}}</div><h3>Revisão</h3><p class="quem">profissional confere e decide</p>
+        <p class="ex">Só o profissional <b>baixa</b> uma prioridade</p>
+      </div>
+    </div>
+    <div class="trilhas">
+      <div class="trilha alarme fragment sobe" data-fragment-index="5">{{i:siren}}<span><b>Alarme confirmado no formulário</b> → <b>"Ligue 192 agora"</b>, <b>sem LLM</b> no caminho</span></div>
+      <div class="trilha consulta fragment sobe" data-fragment-index="6">{{i:audio-lines}}<span><b>Na consulta:</b> faster-whisper local → rascunhos SOAP e orientações verificados → <b>aprovação médica</b></span></div>
+    </div>
+    <p class="apos fragment sobe" data-fragment-index="7">{{i:sparkles}} <span><b>Pós-consulta e gestão:</b> assistente sobre orientações aprovadas, resumo longitudinal e diagnóstico territorial sobre dados agregados, com aprovação do gestor.</span></p>
+    <div class="lema-ia fragment" data-fragment-index="8"><span>A IA organiza.</span><span>As regras priorizam.</span><span>O profissional decide.</span></div>
+  </div>
+  <aside class="notes">
+SLIDE 06 / 12 · APRESENTADOR: Pedro · TEMPO: 45 s
+MENSAGEM CENTRAL: A IA organiza, as regras priorizam, o profissional decide. Segurança vem da arquitetura, não da confiança no modelo. O mascaramento usa um BERTimbau que a própria equipe especializou por fine-tuning. A IA também atua no pós-consulta e na gestão.
+CLIQUES: 1–5) etapas do pipeline · 6) alarme sem LLM · 7) na consulta · 8) pós-consulta e gestão · 9) frase.
+FONTES:
+- Pipeline: ESTADO_MVP_2026-12-03.md, seções 1, 5 e 6.
+- Fine-tuning: base/docs/DECLARACAO_COMPONENTES.md ("NER de dados pessoais: fine-tune do BERTimbau (neuralmind)"; treino em ml/ner_pii/train_ner.py, dados sintéticos AnonyMED-BR). Resultado: F1 95,1% e 98,5% dos nomes (RESULTADOS_NOITE.md).
+- Mensagem de emergência: base/configs/triagem_has.yaml, texto exato "Seus sintomas podem ser graves. Ligue AGORA para o SAMU 192 ou vá à UPA mais próxima." A tela do paciente abre com o título "Ligue 192 agora" (paciente.js), sem depender da IA.
+- Pós-consulta e gestão: /api/paciente/duvida (resposta só com o texto aprovado), app/longitudinal.py, app/diagnostico_territorio.py (só agregados, aprovação do gestor).
+- Relato da Maria é sintético e ilustrativo.
+NÃO DIZER: que elimina alucinações. Dizer: reduz a dependência do modelo e torna o erro visível para quem revisa.
+  </aside>
+</section>
+
+<!-- ===================== 07 · DEMONSTRAÇÃO ===================== -->
+<section id="demo">
+  <div class="sl" id="demo-sl">
+    <div class="demo-cab"><div class="kicker">{{i:play}} A jornada</div><h2 class="titulo" style="font-size:60px">Demonstração de início ao fim.</h2></div>
+    <a class="yt-link" href="https://www.youtube.com/watch?v=xdOg59z_jMg" target="_blank" rel="noopener">{{i:circle-play}} Assistir no YouTube</a>
+    <a class="yt-cobre" href="https://www.youtube.com/watch?v=xdOg59z_jMg" target="_blank" rel="noopener" aria-label="Assistir a demonstração no YouTube"></a>
+    <div class="demo-video"><video id="video-demo" preload="auto" playsinline src="midia/video/demo_acolheaps.mp4"></video><div class="play-dica">{{i:play}} Um clique para iniciar a demonstração</div></div>
+    <div class="planob">
+      <div class="kicker">{{i:play}} Demonstração <span class="pill">um paciente, do início ao fim</span></div>
+      <h2 class="titulo" style="font-size:62px">Do alarme ao "Piorei", em seis momentos.</h2>
+      <div class="carrossel">
+        <div class="mg fragment fade-in-then-out" data-fragment-index="0"><div class="mg-txt"><span class="mg-n">1<small>/6</small></span><h3>192 sem IA</h3><p>Sinal de alarme no formulário: "Ligue 192 agora" aparece antes de enviar, sem esperar a IA.</p></div><div class="mg-media"><div class="celular" style="width:330px"><img src="midia/capturas/cel_192.jpg" alt=""></div></div></div>
+        <div class="mg fragment fade-in-then-out" data-fragment-index="1"><div class="mg-txt"><span class="mg-n">2<small>/6</small></span><h3>Evidência grifada</h3><p>A equipe vê a PA 130x80, a prioridade "Programado" e de onde a IA tirou cada dado.</p></div><div class="mg-media"><div class="janela" style="width:1060px"><div class="barra"><i></i><i></i><i></i></div><img src="midia/capturas/eq_caso.jpg" alt=""></div></div></div>
+        <div class="mg fragment fade-in-then-out" data-fragment-index="2"><div class="mg-txt"><span class="mg-n">3<small>/6</small></span><h3>Sala só se elegível</h3><p>A teleconsulta só abre quando a regra permite. Com alarme, a sala não abre.</p></div><div class="mg-media"><div class="janela" style="width:1060px"><div class="barra"><i></i><i></i><i></i></div><img src="midia/capturas/eq_tele.jpg" alt=""></div></div></div>
+        <div class="mg fragment fade-in-then-out" data-fragment-index="3"><div class="mg-txt"><span class="mg-n">4<small>/6</small></span><h3>IA só após aprovação</h3><p>Trecho inaudível e número que não está na fala viram pendências e travam o botão Aprovar.</p></div><div class="mg-media"><div class="janela" style="width:1060px"><div class="barra"><i></i><i></i><i></i></div><img src="midia/capturas/eq_pendencias.jpg" alt=""></div></div></div>
+        <div class="mg fragment fade-in-then-out" data-fragment-index="4"><div class="mg-txt"><span class="mg-n">5<small>/6</small></span><h3>O paciente recebe</h3><p>A orientação aprovada chega no link, para ler ou ouvir, com dúvidas respondidas só pelo texto do médico.</p></div><div class="mg-media"><div class="celular" style="width:330px"><img src="midia/capturas/cel_orientacao.jpg" alt=""></div></div></div>
+        <div class="mg fragment" data-fragment-index="5"><div class="mg-txt"><span class="mg-n">6<small>/6</small></span><h3>"Piorei" volta à fila</h3><p>Três dias depois, o check-in "Piorei" devolve o caso à fila como prioritário.</p></div><div class="mg-media"><div class="celular" style="width:330px"><img src="midia/capturas/cel_checkin.jpg" alt=""></div></div></div>
+      </div>
+      <div class="so-pdf planob-pdf"><div class="pg-item"><div class="celular mini-c"><img src="midia/capturas/cel_192.jpg" alt=""></div><p><b>1</b> 192 sem IA</p></div><div class="pg-item"><div class="janela mini-j"><img src="midia/capturas/eq_caso.jpg" alt=""></div><p><b>2</b> Evidência grifada</p></div><div class="pg-item"><div class="janela mini-j"><img src="midia/capturas/eq_tele.jpg" alt=""></div><p><b>3</b> Sala só se elegível</p></div><div class="pg-item"><div class="janela mini-j"><img src="midia/capturas/eq_pendencias.jpg" alt=""></div><p><b>4</b> Orientações geradas por IA somente após aprovação profissional</p></div><div class="pg-item"><div class="celular mini-c"><img src="midia/capturas/cel_orientacao.jpg" alt=""></div><p><b>5</b> O paciente recebe</p></div><div class="pg-item"><div class="celular mini-c"><img src="midia/capturas/cel_checkin.jpg" alt=""></div><p><b>6</b> "Piorei" volta à fila</p></div></div>
+    </div>
+  </div>
+  <aside class="notes">
+SLIDE 07 / 12 · VÍDEO NO YOUTUBE: https://www.youtube.com/watch?v=xdOg59z_jMg (link no canto do slide; no PDF, clicar no vídeo abre o YouTube)
+SLIDE 07 / 12 · APRESENTADOR: vídeo, sem fala por cima · TEMPO: 118 s
+MENSAGEM CENTRAL: um paciente do início ao fim, com a IA no meio e a decisão sempre humana.
+COMO USAR: o vídeo está em midia/video/demo_acolheaps.mp4 e roda sem internet. UM CLIQUE (seta, espaço ou passador) dá play; o clique seguinte vai para o slide 08. Se o arquivo faltar, o slide mostra sozinho o plano B: seis capturas reveladas por clique (cerca de 20 s de fala cada). As mesmas capturas estão no apoio K.
+FONTES: vídeo de demonstração da equipe (dados sintéticos). Capturas: servidor local, branch feat/identidade-visual.
+</aside>
+</section>
+
+<!-- ===================== 08 · RESULTADOS ===================== -->
+<section id="resultados">
+  <div class="sl">
+    <div class="kicker">{{i:chart-column}} Resultados em bancada · medido</div>
+    <h2 class="titulo" style="font-size:60px">Mais concordância. Zero emergências perdidas no teste.</h2>
+    <div class="res">
+      <div class="card barras" style="position:relative">
+        <h3>Prioridade e grupo de encaminhamento</h3>
+        <p class="desc">Holdout 2 · 40 casos sintéticos · gabarito revisado pela Medicina</p>
+        <div class="ganho fragment" data-fragment-index="1"><div class="n">+35 p.p.</div><p>sobre o formulário</p></div>
+        <div class="hb fragment" data-fragment-index="0"><span class="nome">Só formulário</span><div class="trilho"><div class="barra" style="--w:62.5%"></div><span class="valor" style="--w:62.5%">25/40 · 62,5%</span></div></div>
+        <div class="hb fragment" data-fragment-index="0"><span class="nome">Palavras-chave</span><div class="trilho"><div class="barra" style="--w:62.5%"></div><span class="valor" style="--w:62.5%">25/40 · 62,5%</span></div></div>
+        <div class="hb fragment" data-fragment-index="1"><span class="nome nosso">AcolheAPS + Maritaca</span><div class="trilho"><div class="barra nosso" style="--w:97.5%"></div><span class="valor" style="--w:97.5%; left:auto; right:16px; color:#04211F">39/40 · 97,5%</span></div></div>
+        <div class="eixo"><div></div><div><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div></div>
+        <table class="tabela-erros fragment" data-fragment-index="2">
+          <tr><th>No mesmo conjunto</th><th>Emergências perdidas</th><th>Subtriagens</th></tr>
+          <tr><td>Só formulário</td><td>7</td><td>14</td></tr>
+          <tr><td>Palavras-chave</td><td>6</td><td>11</td></tr>
+          <tr class="nosso"><td>AcolheAPS + Maritaca</td><td class="zero">0</td><td class="zero">0</td></tr>
+        </table>
+      </div>
+      <div>
+        <div class="kpis">
+          <div class="card kpi fragment sobe" data-fragment-index="3"><div class="n destaque">98,5%</div><p>recall de nomes no mascaramento (NER)</p><p class="fonte">BERTimbau com fine-tuning · regex sozinho: 0%</p></div>
+          <div class="card kpi fragment sobe" data-fragment-index="3"><div class="n destaque">94,7%</div><p>recall dos itens esperados nas orientações</p><p class="fonte">8 consultas sintéticas · Gemini</p></div>
+          <div class="card kpi fragment sobe" data-fragment-index="4"><div class="n">8/8</div><p>prioridade certa com conversa guiada (só formulário: 3/8)</p><p class="fonte">exploratório · 8 personas sintéticas · Maritaca</p></div>
+          <div class="card kpi fragment sobe" data-fragment-index="4"><div class="n">4 de 20</div><p>pacientes sinalizados por exceção, com as 4 exceções detectadas</p><p class="fonte">coorte sintética · teste automatizado</p></div>
+        </div>
+        <div class="card kpi destino fragment sobe" data-fragment-index="2"><div class="n">85%</div><p>de concordância no <b>destino específico</b> (34/40), no mesmo holdout</p></div>
+      </div>
+    </div>
+    <div class="aviso-sint">Testes com dados sintéticos. Protótipo não validado clinicamente.</div>
+  </div>
+  <aside class="notes">
+SLIDE 08 / 12 · APRESENTADOR: Pedro (números) e Godoy (gabarito e limites) · TEMPO: 60 s
+MENSAGEM CENTRAL: Ler o relato com IA e decidir com regras subiu a concordância de prioridade e grupo de encaminhamento de 25/40 para 39/40 e zerou emergências perdidas e subtriagens no holdout 2. No destino específico, a concordância foi de 85%. Tudo em bancada, com dados sintéticos.
+CLIQUES: 1) linhas de base · 2) AcolheAPS e "+35 p.p." · 3) tabela de erros e destino específico · 4) NER e orientações · 5) conversa guiada e exceções.
+FONTES:
+- 25/40, 25/40 e 39/40; 7/14, 6/11 e 0/0: casos_holdout2_gemini.triagem_maritaca.json (concordancia_prioridade_e_local_agrupada = 97,5%; subtriagem 0; imediatos perdidos 0) e RESULTADOS_NOITE.md. A única divergência de prioridade foi uma supertriagem.
+- 85% (34/40): concordancia_local_estrita no mesmo JSON.
+- 98,5%: recall de nomes (RESULTADOS_NOITE.md, tabela NER; F1 95,1%).
+- 94,7%: RESULTADOS_NOITE.md 4.3 (8 consultas, gemini-3.1-flash-lite). Não foi medido com a Maritaca.
+- 8/8 × 3/8: conversa guiada com a Maritaca, 8 personas sintéticas (avaliação exploratória).
+- 4 de 20: base/tests/test_longitudinal.py (16 estáveis + 4 exceções). Teste automatizado.
+- A evidência externa de telemonitoramento (−3,69 mmHg) foi para o slide 3.
+ATENÇÃO: o JSON bruto ainda traz o aviso "gabarito proposto, precisa de revisão"; o resumo executivo e RESULTADOS_NOITE.md registram o gabarito revisado pelo Godoy. Godoy confirma antes da banca.
+NÃO AFIRMAR: eficácia clínica, redução de pressão arterial ou economia de tempo como resultado do produto.
+  </aside>
+</section>
+
+<!-- ===================== 09 · SEGURANÇA ===================== -->
+<section id="seguranca">
+  <div class="sl">
+    <div class="kicker">{{i:lock}} Segurança</div>
+    <h2 class="titulo" style="font-size:62px">Quatro camadas de proteção.</h2>
+    <div class="seg">
+      <div class="anel">
+        <div class="centro"><div>{{i:shield-check}}<span>Paciente<br>e profissional</span></div></div>
+        <div class="card camada c1 fragment sobe" data-fragment-index="0"><h3>{{i:stethoscope}} Clínica</h3><ul><li>192 por alarme, sem IA</li><li>Prioridade por regras</li><li>Só o humano baixa prioridade</li></ul></div>
+        <div class="card camada c2 fragment sobe" data-fragment-index="1"><h3>{{i:eye-off}} Dados</h3><ul><li>Nome mascarado antes do LLM externo</li><li><b>Falha fechada:</b> se o mascaramento obrigatório falhar, o texto não é enviado ao LLM externo</li><li>Áudio não é guardado</li><li>Cada UBS vê só os seus casos</li></ul></div>
+        <div class="card camada c3 fragment sobe" data-fragment-index="2"><h3>{{i:file-check}} Documentação</h3><ul><li>Transcrição só com a concordância dos dois participantes</li><li>Evidências, números e medicamentos conferidos com a fala</li><li>[PENDENTE] trava a aprovação</li><li>Orientações geradas por IA só após aprovação profissional</li></ul></div>
+        <div class="card camada c4 fragment sobe" data-fragment-index="3"><h3>{{i:landmark}} Governança</h3><ul><li>Auditoria com hash encadeado</li><li>RIPD preliminar</li><li>IA fora do ar: revisão manual</li><li>Login demonstrativo; autenticação institucional no piloto</li></ul></div>
+      </div>
+      <div class="seg-caps">
+        <div class="janela fragment sobe" data-fragment-index="4"><img src="midia/capturas/eq_bloqueado.jpg" alt="Item de orientação bloqueado: o número não aparece na fala citada"></div>
+        <div class="linha fragment sobe" data-fragment-index="4">
+          <div class="celular" style="width:190px; padding:9px; border-radius:30px"><img src="midia/capturas/cel_192.jpg" alt="Tela de emergência: Ligue 192 agora" style="border-radius:22px"></div>
+          <div style="flex:1; display:flex; flex-direction:column; gap:14px">
+            <div class="janela"><img src="midia/capturas/eq_auditoria.jpg" alt="Cadeia de auditoria íntegra (hash verificado)"></div>
+            <p class="cap-legenda">Capturas reais: item bloqueado por número que não está na fala, 192 sem IA e auditoria verificada.</p>
+            <p class="nota-lgpd">As orientações fixas de emergência não esperam aprovação. Sem certificação: a conformidade com a LGPD será avaliada no piloto, com o encarregado do município.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+SLIDE 09 / 12 · APRESENTADOR: Pedro · TEMPO: 35 s
+MENSAGEM CENTRAL: Segurança em quatro camadas: clínica, dados, documentação e governança. O alarme leva ao 192 na hora, sem esperar médico nem IA; as orientações geradas pela IA só chegam ao paciente depois de aprovadas. Se o mascaramento obrigatório falhar, o texto não é enviado ao LLM externo. O login atual é demonstrativo; a autenticação institucional entra no piloto.
+CLIQUES: 1–4) camadas · 5) capturas reais.
+FONTES:
+- Resumo executivo, seção 05 (PR #49): falha fechada ("sem NER, o texto não vai ao provedor externo"), consentimento, auditoria com cadeia de hash, isolamento por UBS, RIPD preliminar, autenticação demonstrativa com a institucional no piloto, orientações fixas de emergência sem depender de aprovação.
+- Falha fechada no código: PII_EXIGIR_NER=1 → LLMIndisponivel (base/app/resumo_consulta.py e pipeline de mascaramento).
+- ESTADO_MVP_2026-12-03.md (seções 5 e 6); RESULTADOS_NOITE.md (descarte do áudio, [PENDENTE], verificação de números); RIPD_simplificado.md; PLANO_INCIDENTE_LGPD.md.
+- Componentes preexistentes e o que foi feito no evento: apoio J e base/docs/DECLARACAO_COMPONENTES.md.
+NÃO AFIRMAR: certificação ou conformidade integral com a LGPD.
+  </aside>
+</section>
+
+<!-- ===================== 10 · VIABILIDADE ===================== -->
+<section id="viabilidade">
+  <div class="sl">
+    <div class="kicker">{{i:coins}} Viabilidade e escala</div>
+    <h2 class="titulo" style="font-size:62px">Centavos por atendimento. Feito para crescer.</h2>
+    <div class="via">
+      <div class="card fragment sobe" data-fragment-index="0">
+        <h3>{{i:receipt}} Custo de IA</h3>
+        <div class="custo"><span class="tag medido">medido</span><div class="n destaque">R$ 0,017</div><p>por acolhimento</p></div>
+        <div class="custo"><span class="tag medido">medido</span><div class="n destaque">R$ 0,013</div><p>por teleconsulta</p></div>
+        <div class="custo" style="margin-bottom:8px"><span class="tag projecao">projeção</span><div class="n ambar">R$ 31,36</div><p>por UBS/mês, <b style="color:var(--ink)">só IA</b> (1.600 acolhimentos + 320 teleconsultas). Não é o custo operacional completo.</p></div>
+        <p class="fonte">Referência de VM: US$ 47,39/mês (4 vCPU, 8 GB)</p>
+      </div>
+      <div class="card fragment sobe" data-fragment-index="1">
+        <h3>{{i:gauge}} Implantação</h3>
+        <div class="custo"><span class="tag medido">medido</span><div class="n">120</div><p>pacientes simultâneos <b style="color:var(--ink)">sem erros</b></p></div>
+        <p class="fonte" style="font-size:19px">Teste local, com IA simulada e sem vídeo.</p>
+        <div class="infra">
+          <span>Docker</span><span>Multi-UBS</span><span>Provedores de IA intercambiáveis</span><span>Exportação SOAP e FHIR</span><span class="fut">Integração oficial e-SUS · futuro</span>
+        </div>
+      </div>
+      <div class="card fragment sobe" data-fragment-index="2">
+        <h3>{{i:layers}} Plataforma modular</h3>
+        <div class="camadas-prod">
+          <div class="cam base">{{i:server}} Base reutilizável</div>
+          <p class="fonte" style="margin:-4px 0 0 4px">acolhimento, IA, teleconsulta, pós-consulta, auditoria</p>
+          <div class="cam clin">{{i:sliders-horizontal}} Camada clínica configurável</div>
+          <p class="fonte" style="margin:-4px 0 0 4px">perguntas, regras e textos por linha de cuidado</p>
+          <div class="linhas-cuidado">
+            <div class="atual">Hipertensão · hoje</div><div class="fut">Diabetes · futuro</div>
+            <div class="fut">Pré-natal · futuro</div><div class="fut">Outras · futuro</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="operacao fragment sobe" data-fragment-index="3">
+      <b>{{i:wrench}} Operação e manutenção</b>
+      <span><em>Município</em> opera com painel e teto de gasto</span>
+      <span><em>Suporte técnico</em> mantém com testes automatizados</span>
+      <span><em>Novas linhas</em> exigem adaptação e validação clínica</span>
+    </div>
+  </div>
+  <aside class="notes">
+SLIDE 10 / 12 · APRESENTADOR: Pedro · TEMPO: 40 s
+MENSAGEM CENTRAL: A IA custa centavos por atendimento; os R$ 31,36 são só a IA, não o custo operacional completo. A instalação roda em Docker, com várias UBS numa instância e provedores intercambiáveis. Hipertensão é a primeira linha de uma base reutilizável.
+CLIQUES: 1) custos · 2) implantação · 3) plataforma modular · 4) operação e manutenção.
+FONTES:
+- R$ 0,017 e R$ 0,013 [medido]: trabalho/entregas/medicoes/custo_2026-12-04.json; IMPLANTACAO_PILOTO_CUSTOS.md, seção 2.
+- R$ 31,36 [projeção]: 1.600 × 0,017 + 320 × 0,013. Só IA; servidor, equipe, suporte e manutenção ficam fora.
+- US$ 47,39/mês: DEPLOY_ONLINE.md (VM de referência).
+- 120 simultâneos e 0 erros: ESCALABILIDADE.md, "Pacientes simultâneos com IA lenta" (réplica local, Maritaca simulada, sem vídeo). Não é capacidade de teleconsultas simultâneas em produção.
+- Docker, multi-UBS, FHIR R4, provedores: base/Dockerfile, base/infra/online, app/fhir.py; resumo executivo, seção 06.
+- Operação e manutenção: resumo executivo, seção 06 ("operação municipal com painel e teto de gasto; suporte técnico e manutenção com testes automatizados"); IMPLANTACAO_PILOTO_CUSTOS.md, "Manutenção e retenção".
+- Detalhes de custos, infraestrutura e implantação: apoios E, G e I.
+  </aside>
+</section>
+
+<!-- ===================== 11 · CONCLUSÃO ===================== -->
+<section id="fechamento">
+  <div class="sl">
+    <div class="kicker">{{i:flag}} Conclusão</div>
+    <h2 class="titulo" style="font-size:54px">Mais acesso para o paciente. <span style="color:var(--turq)">Mais tempo para quem cuida.</span></h2>
+    <div class="fim-duo">
+      <div class="card fim-col ja fragment sobe" data-fragment-index="0">
+        <h3>{{i:circle-check}} O que já temos</h3>
+        <ul>
+          <li>Jornada integrada e funcional, do acolhimento ao pós&#8209;consulta</li>
+          <li>Inteligência artificial avaliada experimentalmente</li>
+          <li>Segurança por arquitetura</li>
+          <li>Baixo custo de IA por atendimento</li>
+        </ul>
+      </div>
+      <div class="card fim-col falta fragment sobe" data-fragment-index="1">
+        <h3>{{i:footprints}} Nosso próximo passo</h3>
+        <ul>
+          <li>Validação clínica e adequação institucional</li>
+          <li>Operação em sombra e piloto na APS</li>
+          <li>Expansão progressiva para outras UBS e linhas de cuidado</li>
+        </ul>
+      </div>
+    </div>
+    <div class="metricas-piloto fragment sobe" data-fragment-index="2">
+      <span class="rot">Métricas de sucesso do piloto</span>
+      <span><b>Acesso:</b> tempo até o primeiro contato</span>
+      <span><b>Produtividade:</b> minutos de trabalho profissional por atendimento</span>
+      <span><b>Segurança:</b> subtriagens e eventos adversos</span>
+      <span><b>Continuidade:</b> acompanhamento, aferições e indicador C5</span>
+    </div>
+    <div class="assinatura fragment" data-fragment-index="3">
+      <img class="logo-marca" src="midia/marca/logo-horizontal-dark.svg" alt="AcolheAPS">
+      <div class="final"><span>A IA organiza.</span><span>O profissional decide.</span><span>O cuidado continua.</span></div>
+    </div>
+  </div>
+  <aside class="notes">
+SLIDE 11 / 12 · APRESENTADOR: Pedro e Godoy (Godoy fecha com a frase final) · TEMPO: 22 s
+MENSAGEM CENTRAL: Mais acesso para o paciente, mais tempo para quem cuida. Não é só uma ideia: a jornada funciona de ponta a ponta, a IA foi avaliada em bancada, a segurança está na arquitetura e o custo de IA é baixo. O próximo passo é responsável: validação clínica, operação em sombra, piloto e expansão. A IA organiza. O profissional decide. O cuidado continua.
+CLIQUES: 1) o que já temos · 2) nosso próximo passo · 3) métricas do piloto · 4) marca e frase final.
+NÃO AFIRMAR: que mais acesso ou mais tempo já foram medidos. São os objetivos do piloto, medidos pelas métricas da faixa.
+FONTES:
+- Jornada, IA avaliada, segurança e custo: slides 5, 6, 8, 9 e 10 (holdout 2, NER, orientações; custo medido por acolhimento e teleconsulta).
+- Roteiro e métricas: resumo executivo, seção 07 (PR #49): validação clínica → operação em sombra → piloto em 3 UBS → expansão; tempo de trabalho por atendimento, tempo até o primeiro contato, subtriagens e eventos, continuidade (PA registrada) e indicador C5. IMPLANTACAO_PILOTO_CUSTOS.md, seções 3 e 4.
+  </aside>
+</section>
+
+<!-- ===================== 12 · EXPERIMENTE ===================== -->
+<section id="experimente">
+  <div class="sl">
+    <div class="exp-esq">
+      <img class="exp-logo" src="midia/marca/logo-horizontal-dark.svg" alt="AcolheAPS">
+      <h2 class="titulo exp-tit">Não é apenas uma ideia. <span>Experimente.</span></h2>
+      <p class="exp-cel">{{i:smartphone}} <span>Aponte a câmera do celular. Abre no navegador, <b>sem instalar nada</b>.</span></p>
+      <a class="exp-url" href="https://35.247.246.81.sslip.io" target="_blank" rel="noopener">35.247.246.81.sslip.io</a>
+      <p class="exp-aviso">{{i:triangle-alert}} Protótipo não validado clinicamente. Use apenas dados sintéticos.</p>
+    </div>
+    <div class="exp-qrs">
+      <a class="exp-qr-card" href="https://35.247.246.81.sslip.io/static/acolhe/paciente.html" target="_blank" rel="noopener">
+        <div class="exp-qr"><svg class="qr-svg" role="img" aria-label="QR Code: tela do paciente" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h41v41H0z"/><path stroke="#000000" d="M4 4.5h7m1 0h1m1 0h1m1 0h1m1 0h1m2 0h2m2 0h1m1 0h1m2 0h7M4 5.5h1m5 0h1m2 0h2m2 0h3m3 0h1m1 0h1m4 0h1m5 0h1M4 6.5h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h1m3 0h1m3 0h1m3 0h1m1 0h3m1 0h1M4 7.5h1m1 0h3m1 0h1m4 0h1m2 0h5m1 0h1m1 0h1m3 0h1m1 0h3m1 0h1M4 8.5h1m1 0h3m1 0h1m2 0h2m2 0h7m1 0h3m2 0h1m1 0h3m1 0h1M4 9.5h1m5 0h1m1 0h1m1 0h5m1 0h4m3 0h1m2 0h1m5 0h1M4 10.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M13 11.5h5m3 0h1m2 0h2M4 12.5h1m1 0h1m3 0h2m1 0h2m4 0h1m1 0h1m2 0h1m1 0h2m3 0h1m2 0h1m1 0h1M4 13.5h2m1 0h1m1 0h1m1 0h1m4 0h1m3 0h5m1 0h1m3 0h4m1 0h1M5 14.5h2m1 0h7m1 0h7m1 0h1m2 0h1m5 0h2M5 15.5h1m2 0h1m2 0h1m2 0h1m3 0h4m3 0h1m1 0h2m1 0h4M6 16.5h2m1 0h2m4 0h1m1 0h2m1 0h2m3 0h1m2 0h1m3 0h1m2 0h1M6 17.5h1m2 0h1m1 0h1m1 0h2m1 0h1m1 0h1m1 0h3m1 0h6m1 0h2m2 0h2M6 18.5h1m3 0h2m1 0h1m2 0h1m3 0h6m2 0h1m1 0h2m1 0h1m2 0h1M5 19.5h5m3 0h3m1 0h5m1 0h1m3 0h5m1 0h2M4 20.5h1m2 0h2m1 0h6m2 0h1m2 0h1m2 0h2m2 0h1m2 0h5M6 21.5h2m1 0h1m2 0h3m3 0h1m1 0h3m1 0h1m2 0h1m1 0h2m1 0h2m2 0h1M4 22.5h1m2 0h4m2 0h1m1 0h2m1 0h1m1 0h1m1 0h3m1 0h4m1 0h4M6 23.5h2m5 0h1m3 0h3m1 0h1m3 0h1m2 0h1m4 0h1m2 0h1M6 24.5h2m1 0h4m2 0h1m3 0h1m1 0h1m2 0h2m5 0h2m2 0h2M6 25.5h1m2 0h1m1 0h2m2 0h1m2 0h1m3 0h1m1 0h2m2 0h2m1 0h3m2 0h1M4 26.5h3m2 0h3m2 0h4m1 0h1m2 0h1m1 0h1m2 0h5m1 0h1m2 0h1M9 27.5h1m3 0h2m2 0h1m3 0h1m5 0h1m2 0h1m2 0h1m1 0h1M4 28.5h2m1 0h1m1 0h3m2 0h2m2 0h2m4 0h3m1 0h5m1 0h1m1 0h1M12 29.5h2m1 0h2m1 0h1m1 0h2m2 0h2m2 0h1m3 0h1M4 30.5h7m1 0h1m1 0h2m4 0h4m2 0h1m1 0h1m1 0h1m1 0h3M4 31.5h1m5 0h1m2 0h2m1 0h3m1 0h1m3 0h2m2 0h1m3 0h2M4 32.5h1m1 0h3m1 0h1m2 0h1m3 0h2m1 0h3m1 0h2m1 0h6m2 0h1M4 33.5h1m1 0h3m1 0h1m3 0h3m3 0h1m2 0h4m2 0h1m2 0h3M4 34.5h1m1 0h3m1 0h1m1 0h1m1 0h1m3 0h1m1 0h3m1 0h1m1 0h1m1 0h6m1 0h2M4 35.5h1m5 0h1m2 0h2m1 0h2m1 0h2m3 0h1m1 0h1m4 0h4M4 36.5h7m1 0h2m2 0h3m2 0h1m2 0h2m3 0h6m1 0h1"/></svg>
+</div>
+        <h3>{{i:user-round}} Tela do paciente</h3><p>acolhimento pelo celular</p>
+      </a>
+      <a class="exp-qr-card" href="https://35.247.246.81.sslip.io/static/acolhe/equipe.html" target="_blank" rel="noopener">
+        <div class="exp-qr"><svg class="qr-svg" role="img" aria-label="QR Code: tela da equipe" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h41v41H0z"/><path stroke="#000000" d="M4 4.5h7m3 0h1m1 0h2m2 0h7m3 0h7M4 5.5h1m5 0h1m4 0h1m1 0h2m2 0h3m4 0h1m1 0h1m5 0h1M4 6.5h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h1m2 0h5m2 0h1m2 0h1m1 0h3m1 0h1M4 7.5h1m1 0h3m1 0h1m1 0h2m2 0h1m1 0h1m1 0h1m3 0h1m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1M4 8.5h1m1 0h3m1 0h1m1 0h2m5 0h1m4 0h2m1 0h1m2 0h1m1 0h3m1 0h1M4 9.5h1m5 0h1m1 0h4m1 0h5m1 0h1m1 0h1m1 0h2m1 0h1m5 0h1M4 10.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M12 11.5h3m1 0h2m1 0h1m1 0h2m4 0h2M4 12.5h1m1 0h5m4 0h6m2 0h1m3 0h1m2 0h5M6 13.5h1m2 0h1m2 0h1m2 0h2m2 0h3m1 0h2m1 0h1m1 0h1m1 0h1m1 0h4M4 14.5h3m1 0h1m1 0h3m1 0h1m4 0h1m2 0h2m5 0h2m1 0h1m1 0h3M4 15.5h1m3 0h2m1 0h1m6 0h1m1 0h1m1 0h1m1 0h1m2 0h1m2 0h1m1 0h3M6 16.5h2m2 0h2m1 0h1m2 0h1m5 0h1m2 0h6m2 0h1m2 0h1M4 17.5h1m1 0h1m2 0h1m4 0h2m1 0h8m1 0h1m2 0h1m2 0h1m1 0h3M4 18.5h1m1 0h3m1 0h5m1 0h1m1 0h1m3 0h2m1 0h5m1 0h2m2 0h1M4 19.5h1m6 0h1m1 0h1m2 0h2m2 0h3m2 0h1m1 0h1m1 0h2m2 0h1M8 20.5h1m1 0h4m2 0h1m3 0h1m4 0h7m2 0h1m1 0h1M4 21.5h1m1 0h4m1 0h2m1 0h1m1 0h1m2 0h3m2 0h2m1 0h8m1 0h1M6 22.5h3m1 0h3m2 0h1m1 0h1m3 0h1m6 0h1m1 0h2m2 0h3M4 23.5h4m1 0h1m2 0h2m7 0h2m8 0h1m1 0h2m1 0h1M4 24.5h1m2 0h1m1 0h4m3 0h2m1 0h2m2 0h2m1 0h2m1 0h3m1 0h1M4 25.5h5m2 0h6m2 0h1m2 0h1m1 0h1m4 0h1m2 0h3m1 0h1M4 26.5h1m4 0h3m1 0h2m1 0h2m1 0h5m2 0h1m1 0h1m2 0h2m2 0h1M4 27.5h1m1 0h2m3 0h1m1 0h1m1 0h2m1 0h2m1 0h2m1 0h2m1 0h2m1 0h2m1 0h3M4 28.5h1m1 0h2m2 0h6m1 0h1m1 0h3m1 0h1m1 0h1m1 0h9M12 29.5h1m1 0h1m3 0h3m1 0h1m1 0h2m2 0h1m3 0h1m1 0h1M4 30.5h7m3 0h5m3 0h1m1 0h2m1 0h2m1 0h1m1 0h1m1 0h3M4 31.5h1m5 0h1m1 0h1m1 0h1m3 0h3m3 0h1m3 0h1m3 0h3M4 32.5h1m1 0h3m1 0h1m1 0h2m2 0h2m4 0h5m1 0h6m2 0h1M4 33.5h1m1 0h3m1 0h1m1 0h2m2 0h2m1 0h2m3 0h1m3 0h2m1 0h3M4 34.5h1m1 0h3m1 0h1m1 0h2m4 0h1m3 0h1m4 0h2m2 0h1M4 35.5h1m5 0h1m2 0h2m2 0h1m2 0h1m1 0h2m1 0h2m1 0h1m3 0h2M4 36.5h7m1 0h5m3 0h1m2 0h1m1 0h3m3 0h1m2 0h2"/></svg>
+</div>
+        <h3>{{i:stethoscope}} Tela do médico</h3><p>fila, revisão e teleconsulta</p>
+        <div class="exp-pin">PIN da banca: <b id="pin-banca" contenteditable="true" spellcheck="false" title="Clique para trocar o PIN da banca">qualquer PIN</b></div>
+      </a>
+    </div>
+    <div class="final exp-final"><span>A IA organiza.</span><span>O profissional decide.</span><span>O cuidado continua.</span></div>
+  </div>
+  <aside class="notes">
+SLIDE 12 / 12 · APRESENTADOR: Pedro · TEMPO: 5 s
+MENSAGEM CENTRAL: Não é apenas uma ideia. Experimentem: um QR abre a tela do paciente e o outro a tela do médico, no celular, sem instalar nada. Fica projetado durante a arguição.
+PIN DA BANCA: a equipe preenche o campo "PIN da banca" (no PPTX, clique e digite; no HTML, troque ______ em id="pin-banca" no index.html).
+ATALHOS: tecla E volta a este slide de qualquer ponto; no índice dos apoios há o link "Voltar ao encerramento".
+CUIDADOS: mostrar só o PIN criado para a banca, nunca o PIN administrativo nem tokens. Trocar ou revogar esse PIN depois da arguição. Dados sintéticos apenas. O ambiente mantém os limites de uso e o teto de gasto da IA.
+QR: gerado com a biblioteca qrcode (npm, v1.5.4), SVG preto no branco, correção de erro M, margem de 4 módulos. Leitura conferida por decodificação automática da imagem do slide.
+  </aside>
+</section>
+
+<!-- ===================== APOIO ===================== -->
+<section>
+<section id="apoio" class="apoio">
+  <div class="sl">
+    <div class="kicker">{{i:book-open}} Slides de apoio · arguição</div>
+    <h2 class="titulo">Índice</h2>
+    <a class="voltar-encerramento" href="#/experimente">{{i:qr-code}} Voltar ao encerramento (tecla E)</a>
+    <div class="indice">
+      <a href="#/apoio-a"><b>A</b>Arquitetura</a>
+      <a href="#/apoio-b"><b>B</b>Experimentos · triagem</a>
+      <a href="#/apoio-c"><b>C</b>Experimentos · NER</a>
+      <a href="#/apoio-d"><b>D</b>Experimentos · transcrição e documentação</a>
+      <a href="#/apoio-e"><b>E</b>Custos</a>
+      <a href="#/apoio-f"><b>F</b>Segurança e regulamentação</a>
+      <a href="#/apoio-g"><b>G</b>Infraestrutura e escala</a>
+      <a href="#/apoio-h"><b>H</b>Concorrentes</a>
+      <a href="#/apoio-i"><b>I</b>Implantação e piloto</a>
+      <a href="#/apoio-j"><b>J</b>Componentes e transparência</a>
+      <a href="#/apoio-k"><b>K</b>Demonstração em capturas (plano B)</a>
+      <a href="#/apoio-l"><b>L</b>Produtividade médica</a>
+    </div>
+  </div>
+  <aside class="notes">APOIO · ÍNDICE. Fora da contagem de 7min45s. Navegue com as setas para baixo ou clique na letra. Em cada slide, "Índice" volta aqui. Tecla Esc mostra a visão geral.</aside>
+</section>
+
+
+<section id="apoio-a" class="apoio"><div class="sl">
+  <a class="voltar-indice" href="#/apoio">{{i:arrow-left}} Índice</a>
+  <div class="kicker">A · Arquitetura</div><h2 class="titulo">Simples de operar</h2>
+  <div class="dois">
+    <ul class="lista-apoio">
+      <li><b>FastAPI</b> + front estático no navegador (sem app)</li>
+      <li><b>NER BERTimbau</b> especializado pela equipe (fine-tuning, não treinado do zero) · <b>faster-whisper</b> local</li>
+      <li><b>LLM Maritaca</b> (Sabiá S5), trocável por Gemini ou modelo local (Qwen 7B)</li>
+      <li>Regras de triagem determinísticas em arquivo de configuração</li>
+      <li>Persistência em <b>SQLite</b></li>
+    </ul>
+    <ul class="lista-apoio">
+      <li>Teleconsulta <b>WebRTC</b> pelo link do paciente; Jitsi como alternativa</li>
+      <li><b>Docker</b> e docker-compose; no ar numa VM com HTTPS</li>
+      <li>Multi-UBS no mesmo sistema, com sessão isolada por unidade</li>
+      <li>Saída SOAP para colar no PEC e recurso <b>FHIR</b>; integração e-SUS é futura</li>
+    </ul>
+  </div>
+</div><aside class="notes">APOIO A · Fontes: base/ (app/main.py, app/fhir.py, Dockerfile, docker-compose.yml); DEPLOY_ONLINE.md; IMPLANTACAO_PILOTO_CUSTOS.md seções 5 e 6.</aside></section>
+
+<section id="apoio-b" class="apoio"><div class="sl">
+  <a class="voltar-indice" href="#/apoio">{{i:arrow-left}} Índice</a>
+  <div class="kicker">B · Experimentos · triagem <span class="tag medido">medido</span></div><h2 class="titulo">Dois conjuntos de 40 casos sintéticos</h2>
+  <table class="tab-apoio" style="margin-top:40px">
+    <tr><th>Conjunto</th><th>Sistema</th><th class="r">Prioridade + destino agrupado</th><th class="r">Destino estrito</th><th class="r">Subtriagem</th><th class="r">Supertriagem</th><th class="r">Emergências perdidas</th></tr>
+    <tr class="nosso"><td>Holdout 2</td><td>AcolheAPS + Maritaca S5</td><td class="r">97,5%</td><td class="r">85,0%</td><td class="r">0</td><td class="r">1</td><td class="r">0</td></tr>
+    <tr><td>Holdout 2</td><td>AcolheAPS + Gemini 3.5 Flash-Lite</td><td class="r">95,0%</td><td class="r">—</td><td class="r">0</td><td class="r">2</td><td class="r">0</td></tr>
+    <tr><td>Holdout 2</td><td>AcolheAPS + Qwen 2.5 7B local</td><td class="r">87,5%</td><td class="r">—</td><td class="r">0</td><td class="r">5</td><td class="r">0</td></tr>
+    <tr><td>Holdout 2</td><td>Palavras-chave + negação</td><td class="r">62,5%</td><td class="r">—</td><td class="r">11</td><td class="r">4</td><td class="r">6</td></tr>
+    <tr><td>Holdout 2</td><td>Só formulário</td><td class="r">62,5%</td><td class="r">—</td><td class="r">14</td><td class="r">1</td><td class="r">7</td></tr>
+    <tr class="nosso"><td>Holdout 1</td><td>AcolheAPS + Maritaca S5</td><td class="r">92,5%</td><td class="r">80,0%</td><td class="r">0</td><td class="r">3</td><td class="r">0</td></tr>
+    <tr><td>Holdout 1</td><td>AcolheAPS + Gemini 3.5 Flash-Lite</td><td class="r">90,0%</td><td class="r">—</td><td class="r">0</td><td class="r">4</td><td class="r">0</td></tr>
+    <tr><td>Holdout 1</td><td>Palavras-chave + negação</td><td class="r">65,0%</td><td class="r">—</td><td class="r">7</td><td class="r">7</td><td class="r">4</td></tr>
+    <tr><td>Holdout 1</td><td>Só formulário</td><td class="r">65,0%</td><td class="r">—</td><td class="r">12</td><td class="r">2</td><td class="r">8</td></tr>
+  </table>
+  <p class="fonte" style="margin-top:22px; font-size:20px"><b style="color:var(--ink)">Holdout 2 é a evidência experimental principal;</b> o Holdout 1 motivou ajustes durante o desenvolvimento. Erros da Maritaca no Holdout 2: 3 alarmes contraditos no relato (o 192 é mantido por decisão clínica) e 1 dúvida sobre dor no peito com visão alterada. Casos e gabarito sintéticos; gabarito revisado pela Medicina.</p>
+</div><aside class="notes">APOIO B · Fontes: trabalho/RESULTADOS_NOITE.md (seção Maritaca S5 nos dois holdouts; Qwen 7B no holdout 2: 87,5%, 0 subtriagens, 0 emergências perdidas, 5 supertriagens); trabalho/casos_holdout*_gemini.triagem_maritaca.json. Plano B local: Qwen 7B (~34 s por caso). Portão de troca de modelo: base/eval/portao.py.</aside></section>
+
+<section id="apoio-c" class="apoio"><div class="sl">
+  <a class="voltar-indice" href="#/apoio">{{i:arrow-left}} Índice</a>
+  <div class="kicker">C · Experimentos · NER <span class="tag medido">medido</span></div><h2 class="titulo">O nome sai antes de chegar ao LLM externo</h2>
+  <table class="tab-apoio" style="margin-top:40px">
+    <tr><th>Modelo</th><th class="r">F1</th><th class="r">Precisão</th><th class="r">Recall</th><th class="r">Recall de nomes</th><th class="r">Treino (RTX 4050)</th></tr>
+    <tr><td>Regex atual (só contato e ID)</td><td class="r">—</td><td class="r">98,8%</td><td class="r">56%</td><td class="r">0%</td><td class="r">—</td></tr>
+    <tr class="nosso"><td>BERTimbau base (em uso)</td><td class="r">95,1%</td><td class="r">94,2%</td><td class="r">96,1%</td><td class="r">98,5%</td><td class="r">~10 min</td></tr>
+    <tr><td>BioBERTpt-clin</td><td class="r">94,8%</td><td class="r">93,6%</td><td class="r">96,1%</td><td class="r">98,4%</td><td class="r">~10 min</td></tr>
+    <tr><td>XLM-R base</td><td class="r">95,7%</td><td class="r">94,7%</td><td class="r">96,6%</td><td class="r">98,4%</td><td class="r">31 min</td></tr>
+  </table>
+  <ul class="lista-apoio" style="margin-top:30px">
+    <li>NER + regex juntos: o regex pega contato e documento; o modelo pega nomes.</li>
+    <li>Falha fechada: se o mascaramento obrigatório falhar, o texto não é enviado ao LLM externo (vai para revisão manual).</li>
+    <li>Recall alto de nomes não significa anonimização completa dos documentos: o mascaramento reduz o risco e a revisão humana continua.</li>
+  </ul>
+</div><aside class="notes">APOIO C · Fonte: trabalho/RESULTADOS_NOITE.md, tabela NER. Conjunto sintético. Falha fechada: ESCALABILIDADE.md ("NER real com falha fechada") e painel ("casos com IA fora do ar foram para revisão manual").</aside></section>
+
+<section id="apoio-d" class="apoio"><div class="sl">
+  <a class="voltar-indice" href="#/apoio">{{i:arrow-left}} Índice</a>
+  <div class="kicker">D · Experimentos · transcrição e documentação</div><h2 class="titulo">Da fala ao texto aprovado</h2>
+  <div class="dois">
+    <ul class="lista-apoio">
+      <li><b>faster-whisper local</b>: o áudio não sai do servidor e é descartado após a transcrição</li>
+      <li>Transcrição <b>só com a concordância</b> do médico e do paciente</li>
+      <li>Rascunho de SOAP e de orientações, cada item com <b>trecho de origem</b></li>
+      <li>Número que não aparece na fala citada: item <b>bloqueado</b></li>
+      <li><b>[PENDENTE]</b> trava a aprovação; texto idêntico ao gerado exige confirmação reforçada</li>
+    </ul>
+    <div>
+      <div class="janela"><img src="midia/capturas/eq_pendencias.jpg" alt="Pendências para revisão"></div>
+      <p class="cap-legenda">Captura real: pendências que impedem a aprovação</p>
+      <p style="margin-top:24px; font-size:25px; color:var(--muted-2)"><b style="color:var(--turq); font:800 44px Jakarta">94,7%</b> recall dos itens esperados, com Gemini, em 8 consultas sintéticas de teste · 0 fala do paciente virou orientação · 0 número inventado aprovado</p>
+    </div>
+  </div>
+</div><aside class="notes">APOIO D · Fontes: RESULTADOS_NOITE.md 4.2 e 4.3; tela de teleconsulta ("O áudio não é guardado"). Viés de transcrição: estudo externo (Koenecke et al., 2024) mostrou 1,7% de texto inventado em afasia com a API Whisper; desempenho por sotaque no português do SUS ainda não medido.</aside></section>
+
+<section id="apoio-e" class="apoio"><div class="sl">
+  <a class="voltar-indice" href="#/apoio">{{i:arrow-left}} Índice</a>
+  <div class="kicker">E · Custos</div><h2 class="titulo">Medido × projetado</h2>
+  <table class="tab-apoio" style="margin-top:40px">
+    <tr><th>Item</th><th>Tipo</th><th class="r">Valor</th><th>Base</th></tr>
+    <tr class="nosso"><td>IA por acolhimento</td><td>medido</td><td class="r">R$ 0,017</td><td>8 personas sintéticas, Maritaca S5</td></tr>
+    <tr class="nosso"><td>IA por teleconsulta (2 rascunhos)</td><td>medido</td><td class="r">R$ 0,013</td><td>14 falas, transcrição local</td></tr>
+    <tr><td>IA por UBS/mês</td><td>projeção</td><td class="r">R$ 31,36</td><td>1.600 acolhimentos + 320 teleconsultas</td></tr>
+    <tr><td>IA por hipertenso acompanhado</td><td>projeção</td><td class="r">~R$ 0,24/ano</td><td>R$ 0,017 + 0,2 × R$ 0,013 por mês</td></tr>
+    <tr><td>VM de referência (4 vCPU, 8 GB, 50 GB)</td><td>cotação</td><td class="r">US$ 47,39/mês</td><td>OCI São Paulo, 04/12/2026</td></tr>
+    <tr><td>Por UBS com VM rateada (20 UBS)</td><td>projeção</td><td class="r">R$ 44,39/mês</td><td>R$ 31,36 + R$ 13,03 (US$ 1 = R$ 5,50 hipotético)</td></tr>
+  </table>
+  <p class="fonte" style="margin-top:20px; font-size:20px">Não medidos: tempo da equipe, energia, backup, uso do tira-dúvidas. Economia em internações depende de avaliação em campo.</p>
+</div><aside class="notes">APOIO E · Fontes: IMPLANTACAO_PILOTO_CUSTOS.md seção 2 e tabela de rateio; medicoes/custo_2026-12-04.json; DEPLOY_ONLINE.md.</aside></section>
+
+<section id="apoio-f" class="apoio"><div class="sl">
+  <a class="voltar-indice" href="#/apoio">{{i:arrow-left}} Índice</a>
+  <div class="kicker">F · Segurança e regulamentação</div><h2 class="titulo">O que está pronto e o que falta</h2>
+  <div class="dois">
+    <ul class="lista-apoio">
+      <li><b>No MVP:</b> alarme sem IA, mascaramento, auditoria com hash, descarte de áudio e transcrição, controle de acesso por perfil e UBS</li>
+      <li><b>Documentos:</b> RIPD simplificado, plano de incidente LGPD</li>
+      <li><b>Telemedicina:</b> Lei 14.510/2022; CFM 2.314/2022 (presencial a cada 180 dias): o MVP avisa quando passa do prazo ou a data é desconhecida</li>
+    </ul>
+    <ul class="lista-apoio">
+      <li><b>Falta (fase 0 do piloto):</b> validação clínica das regras, RIPD formal com o encarregado, base legal, contrato de operador e DPA com o provedor de IA ou modelo local</li>
+      <li><b>Anvisa:</b> enquadramento pela RDC 657/2022 a fazer</li>
+      <li>Sem certificação; sem afirmação de conformidade total com a LGPD</li>
+    </ul>
+  </div>
+</div><aside class="notes">APOIO F · Fontes: PESQUISA_PITCH.md (marco federal, CFM); IMPLANTACAO_PILOTO_CUSTOS.md seção 3; RIPD_simplificado.md; PLANO_INCIDENTE_LGPD.md.</aside></section>
+
+<section id="apoio-g" class="apoio"><div class="sl">
+  <a class="voltar-indice" href="#/apoio">{{i:arrow-left}} Índice</a>
+  <div class="kicker">G · Infraestrutura e escala <span class="tag medido">medido em réplica local</span></div><h2 class="titulo">Pacientes simultâneos com IA lenta</h2>
+  <table class="tab-apoio" style="margin-top:40px">
+    <tr><th>Pacientes ao mesmo tempo</th><th class="r">Threads</th><th class="r">Fila p95</th><th class="r">Painel p95</th><th class="r">Conversa p95</th><th class="r">Erros</th></tr>
+    <tr><td>30</td><td class="r">40</td><td class="r">51 ms</td><td class="r">172 ms</td><td class="r">6,6 s</td><td class="r">0</td></tr>
+    <tr><td>60</td><td class="r">200</td><td class="r">152 ms</td><td class="r">202 ms</td><td class="r">7,2 s</td><td class="r">0</td></tr>
+    <tr class="nosso"><td>120</td><td class="r">200</td><td class="r">740 ms</td><td class="r">2,4 s</td><td class="r">10,9 s</td><td class="r">0</td></tr>
+  </table>
+  <ul class="lista-apoio" style="margin-top:28px">
+    <li>1 worker, NER real, IA simulada com 5 s por resposta, 3 pessoas da equipe lendo fila e painel a cada 0,5 s</li>
+    <li>Multi-UBS: 1.000 casos em 2 UBS, cada sessão vê só a sua unidade; auditoria íntegra</li>
+    <li>Não medido: pilha completa na VM, transcrições simultâneas, tráfego TURN</li>
+  </ul>
+</div><aside class="notes">APOIO G · Fonte: trabalho/entregas/ESCALABILIDADE.md (ensaios de 04/12). Não é teste de carga na VM pública.</aside></section>
+
+<section id="apoio-h" class="apoio"><div class="sl">
+  <a class="voltar-indice" href="#/apoio">{{i:arrow-left}} Índice</a>
+  <div class="kicker">H · Concorrentes</div><h2 class="titulo">Há iniciativas boas. O diferencial é a combinação.</h2>
+  <div class="dois">
+    <ul class="lista-apoio">
+      <li><b>Alô Saúde Floripa</b>: triagem e orientação remotas por enfermagem</li>
+      <li><b>PEC e-SUS APS e Meu SUS Digital</b>: agendamento quando a gestão habilita</li>
+      <li><b>Vitória da Conquista</b>: monitorização residencial de PA com retorno à equipe</li>
+    </ul>
+    <ul class="lista-apoio">
+      <li>Num mesmo caso: acolhimento assistido, alarme independente da IA, prioridade por regras, evidência grifada</li>
+      <li>Teleconsulta só se elegível; orientações aprovadas pelo médico</li>
+      <li>Check-in com retorno à fila em caso de piora</li>
+      <li>Registro no PEC ainda manual</li>
+    </ul>
+  </div>
+</div><aside class="notes">APOIO H · Fonte: trabalho/pesquisa_pitch/06_concorrencia_e_contexto.md e PESQUISA_PITCH.md seção 6. Não dizer que não há concorrentes.</aside></section>
+
+<section id="apoio-i" class="apoio"><div class="sl">
+  <a class="voltar-indice" href="#/apoio">{{i:arrow-left}} Índice</a>
+  <div class="kicker">I · Implantação e piloto</div><h2 class="titulo">Fases e critérios</h2>
+  <table class="tab-apoio" style="margin-top:36px">
+    <tr><th>Fase</th><th>Duração</th><th>Onde</th><th>Critério para seguir</th></tr>
+    <tr><td>0 · Preparação</td><td>4–6 semanas</td><td>Secretaria + 1 UBS</td><td>Regras assinadas por médico responsável; RIPD aprovado</td></tr>
+    <tr class="nosso"><td>1 · Sombra</td><td>8 semanas</td><td>1 UBS, 2 equipes</td><td>Nenhuma emergência que o app deixaria passar</td></tr>
+    <tr><td>2 · Uso assistido</td><td>12 semanas</td><td>3 UBS</td><td>Indicadores estáveis ou melhores; nada enviado sem aprovação</td></tr>
+    <tr><td>3 · Expansão</td><td>—</td><td>Mais UBS</td><td>Decisão da Secretaria com dados das fases 1 e 2</td></tr>
+  </table>
+  <p style="margin-top:26px; font-size:24px; color:var(--muted-2)"><b style="color:var(--ink)">Indicadores:</b> subtriagem auditada · tempo até o 1º contato · resolução por teleconsulta · consulta e PA no semestre (C5) · adesão ao check-in · minutos da equipe · rascunhos editados · facilidade de uso.</p>
+  <p class="fonte" style="margin-top:14px; font-size:20px">Regra de parada: uma emergência perdida ou uma orientação errada enviada suspende o uso até análise do médico responsável.</p>
+</div><aside class="notes">APOIO I · Fonte: IMPLANTACAO_PILOTO_CUSTOS.md seções 3 e 4.</aside></section>
+
+<section id="apoio-j" class="apoio"><div class="sl">
+  <a class="voltar-indice" href="#/apoio">{{i:arrow-left}} Índice</a>
+  <div class="kicker">J · Componentes e transparência</div><h2 class="titulo">O que já existia e o que fizemos no evento</h2>
+  <div class="dupla-apoio">
+    <div class="card"><h3>Antes do evento (02/12, 20h)</h3><p class="sub">Esqueleto genérico, sem relação com o desafio</p>
+      <ul><li>Chamada ao LLM com saída JSON validada e replay</li><li>Extração com evidência obrigatória</li><li>Busca BM25 com citação</li><li>Motor de regras em YAML</li><li>Mascaramento por regex (CPF, CNS, telefone…)</li><li>Auditoria com cadeia de hash</li></ul></div>
+    <div class="card nosso"><h3>Durante o evento</h3><p class="sub">Tudo o que é específico do AcolheAPS</p>
+      <ul><li>Fluxo do paciente, voz e conversa guiada</li><li>Triagem da hipertensão e regras revisadas pela Medicina</li><li>Teleconsulta, transcrição, SOAP e orientações verificadas</li><li>Pós-consulta, longitudinal e diagnóstico territorial</li><li>NER treinado (BERTimbau), avaliações e testes</li><li>Multi-UBS, Docker e pilha online</li></ul></div>
+  </div>
+  <p class="terceiros"><b>Modelos e serviços de terceiros:</b> Maritaca Sabiá S5 (principal) · Gemini (comparação) · Qwen2.5 via Ollama (plano B local) · BERTimbau (base do NER) · faster-whisper / Whisper (transcrição local) · FastAPI · Jitsi (alternativa de vídeo) · Docker, Caddy e coturn.</p>
+</div><aside class="notes">APOIO J · Transparência tecnológica pedida pelo ebook (p. 7) e pelo edital (item 12). Fonte completa: base/docs/DECLARACAO_COMPONENTES.md (origin/dev, commit 12432d9). MedGemma 2 foi avaliado e não adotado (28% de cobertura). Casos sintéticos: gabarito proposto por modelo, regras revisadas pelo Godoy.</aside></section>
+
+<section id="apoio-k" class="apoio"><div class="sl">
+  <a class="voltar-indice" href="#/apoio">{{i:arrow-left}} Índice</a>
+  <div class="kicker">K · Demonstração em capturas (plano B)</div><h2 class="titulo">Do alarme ao "Piorei", em seis momentos</h2>
+  <div class="planob-pdf grade-apoio"><div class="pg-item"><div class="celular mini-c"><img src="midia/capturas/cel_192.jpg" alt=""></div><p><b>1</b> 192 sem IA</p></div><div class="pg-item"><div class="janela mini-j"><img src="midia/capturas/eq_caso.jpg" alt=""></div><p><b>2</b> Evidência grifada</p></div><div class="pg-item"><div class="janela mini-j"><img src="midia/capturas/eq_tele.jpg" alt=""></div><p><b>3</b> Sala só se elegível</p></div><div class="pg-item"><div class="janela mini-j"><img src="midia/capturas/eq_pendencias.jpg" alt=""></div><p><b>4</b> Orientações geradas por IA somente após aprovação profissional</p></div><div class="pg-item"><div class="celular mini-c"><img src="midia/capturas/cel_orientacao.jpg" alt=""></div><p><b>5</b> O paciente recebe</p></div><div class="pg-item"><div class="celular mini-c"><img src="midia/capturas/cel_checkin.jpg" alt=""></div><p><b>6</b> "Piorei" volta à fila</p></div></div>
+</div><aside class="notes">APOIO K · Plano B da demonstração, se o vídeo falhar. Capturas reais do protótipo (servidor local, branch feat/identidade-visual, dados sintéticos). Narrar cerca de 20 s por momento.</aside></section>
+
+<section id="apoio-l" class="apoio"><div class="sl">
+  <a class="voltar-indice" href="#/apoio">{{i:arrow-left}} Índice</a>
+  <div class="kicker">L · Produtividade médica <span class="tag externo">evidência externa</span></div><h2 class="titulo">Devolver tempo a quem cuida</h2>
+  <div class="tres-apoio">
+    <div class="card">
+      <h3>O que a literatura mostra</h3>
+      <p><b class="big amb">49,2%</b> do tempo de trabalho ambulatorial vai para prontuário eletrônico e atividades de escritório; 27% é contato clínico direto.</p>
+      <p class="fonte">Sinsky et al., Annals of Internal Medicine, 2016 · 57 médicos nos EUA</p>
+      <p><b class="big amb">−9,5%</b> no tempo de documentação com uma ferramenta de IA, em ensaio randomizado com 238 médicos; a outra ferramenta não teve redução significativa.</p>
+      <p class="fonte">Lukac et al., NEJM AI, 2025 · PMID 41497288</p>
+    </div>
+    <div class="card">
+      <h3>Onde o AcolheAPS atua</h3>
+      <ul class="lista-apoio">
+        <li>Resumo clínico pré-consulta, com evidência</li>
+        <li>Transcrição local e rascunho SOAP</li>
+        <li>Rascunho de orientações verificado contra a fala</li>
+        <li>Acompanhamento por exceção</li>
+        <li>Resumo longitudinal para a próxima consulta</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Como vamos medir <span class="tag projecao">piloto</span></h3>
+      <ul class="lista-apoio">
+        <li>Minutos de trabalho por atendimento, <b>manual × assistido</b></li>
+        <li>Mesma equipe, casos comparáveis, na operação em sombra</li>
+        <li>Tempo de documentação e tempo até o primeiro contato</li>
+        <li>Nenhum ganho de tempo foi medido no AcolheAPS até agora</li>
+      </ul>
+    </div>
+  </div>
+</div><aside class="notes">APOIO L · Evidência externa, não resultado do AcolheAPS. Sinsky 2016 (PubMed 27595430); Lukac 2025 (PMID 41497288: Nabla −9,5%, IC95% −17,2% a −1,8%; DAX −1,7%, sem significância). Medição proposta: resumo executivo, seção 07 (tempo de trabalho do profissional por atendimento).</aside></section>
+
+
+
+
+</section>

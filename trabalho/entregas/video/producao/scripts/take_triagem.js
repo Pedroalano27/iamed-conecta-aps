@@ -1,0 +1,46 @@
+// Take C03b: a fila da UBS (caso real do Otávio + população sintética) e a revisão da triagem pelo médico.
+// Prioridade, motivo e lacunas vêm das regras determinísticas aplicadas no registro real.
+const { abrirTake, navegador } = require('./cap_lib');
+const BASE = process.env.BASE || 'http://127.0.0.1:8852';
+const ID = '4247efa3';
+(async () => {
+  const b = await navegador();
+  const T = await abrirTake(b, 'C03b_triagem', 'desktop');
+  const { page } = T;
+  await page.goto(BASE + '/static/acolhe/fila.html');
+  await page.locator('#login-ubs').selectOption('UBS Demo Centro');
+  await page.locator('#login-perfil').selectOption('medico');
+  await page.locator('#login-pin').fill('2026');
+  await page.locator('#login-entrar').click();
+  await page.locator(`[data-queue-link="${ID}"]`).waitFor();
+  await page.waitForTimeout(1000);
+  await T.gravar();
+  T.marca('fila');
+  await T.esperar(1500);
+  await T.mover(page.locator(`[data-queue-link="${ID}"]`));
+  await T.esperar(1200);
+  await T.clicar(page.locator(`[data-queue-link="${ID}"]`), 'abre_caso');
+  await page.getByRole('heading', { name: 'Revisão do caso' }).waitFor();
+  await page.waitForTimeout(800);
+  T.marca('caso');
+  await T.esperar(1500);
+  const ev = page.getByText('Evidência da prioridade').first();
+  await T.clicar(ev, 'evidencia');
+  await T.esperar(3000);
+  const lac = page.getByText('O que ainda perguntar').first();
+  await lac.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  T.marca('lacunas');
+  await T.mover(lac);
+  await T.esperar(2500);
+  const area = page.locator('a, button').filter({ hasText: /teleconsulta e orienta/i }).first();
+  await area.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  T.marca('acao');
+  await T.esperar(1000);
+  await T.clicar(area, 'encaminha');
+  await page.waitForURL(/teleconsulta/);
+  await page.waitForTimeout(1500);
+  T.marca('teleconsulta');
+  await T.esperar(2000);
+  await T.fechar();
+  await b.close();
+})();

@@ -91,3 +91,27 @@ beda93d Codex (pesquisa) · rodada 11: melhorias
  trabalho/agentes/rodadas/RESUMO_pesquisa.txt  | 2 ++
  trabalho/agentes/rodadas/pesquisa_16_saida.md | 0
  2 files changed, 2 insertions(+)
+warning: in the working copy of 'trabalho/entregas/PESQUISA_PITCH.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/pesquisa_pitch/01_tamanho_do_problema.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/pesquisa_pitch/03_acesso_na_aps.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/pesquisa_pitch/06_concorrencia_e_contexto.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/pesquisa_pitch/07_relatos.md', LF will be replaced by CRLF the next time Git touches it
+d2d1676 Codex (pesquisa) · rodada 17: acesso na APS → 53,91% de cobertura em Goiânia, 86,9% das
+ trabalho/agentes/LOG_PESQUISA.md                   |  7 +++++
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt       |  1 +
+ trabalho/agentes/rodadas/pesquisa_17_saida.md      |  7 +++++
+ trabalho/entregas/PESQUISA_PITCH.md                | 34 +++++++++++++++-------
+ trabalho/pesquisa_pitch/01_tamanho_do_problema.md  |  2 +-
+ trabalho/pesquisa_pitch/03_acesso_na_aps.md        | 15 ++++++++++
+ .../pesquisa_pitch/06_concorrencia_e_contexto.md   | 15 ++++++++++
+ trabalho/pesquisa_pitch/07_relatos.md              |  7 +++++
+ 8 files changed, 77 insertions(+), 11 deletions(-)
+warning: in the working copy of 'trabalho/entregas/PESQUISA_PITCH.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'trabalho/pesquisa_pitch/04_telessaude_e_digital.md', LF will be replaced by CRLF the next time Git touches it
+6766e74 Codex (pesquisa) · rodada 18: viabilidade e escala → 14 vereditos com fontes e recortes
+ trabalho/agentes/LOG_PESQUISA.md                   | 7 +++++++
+ trabalho/agentes/rodadas/RESUMO_pesquisa.txt       | 2 ++
+ trabalho/agentes/rodadas/pesquisa_18_saida.md      | 3 +++
+ trabalho/entregas/PESQUISA_PITCH.md                | 6 +++---
+ trabalho/pesquisa_pitch/04_telessaude_e_digital.md | 4 +++-
+ 5 files changed, 18 insertions(+), 4 deletions(-)

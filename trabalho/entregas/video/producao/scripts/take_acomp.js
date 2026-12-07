@@ -1,0 +1,31 @@
+// Take C08a: acompanhamento por exceção (filtro "Precisa de atenção") com o Otávio após o "Piorei".
+const { abrirTake, navegador } = require('./cap_lib');
+const BASE = process.env.BASE || 'http://127.0.0.1:8852';
+(async () => {
+  const b = await navegador();
+  const T = await abrirTake(b, 'C08a_acompanhamento', 'desktop');
+  const { page } = T;
+  await page.goto(BASE + '/static/acolhe/fila.html');
+  await page.locator('#login-ubs').selectOption('UBS Demo Centro');
+  await page.locator('#login-perfil').selectOption('medico');
+  await page.locator('#login-pin').fill('2026');
+  await page.locator('#login-entrar').click();
+  await page.waitForTimeout(1500);
+  await page.goto(BASE + '/static/acolhe/acompanhamento.html');
+  await page.locator('#acompanhamento-lista').waitFor();
+  await page.waitForTimeout(1500);
+  await T.gravar();
+  T.marca('todos');
+  await T.esperar(1500);
+  await T.mover(page.locator('#acompanhar-filtro'));
+  await page.locator('#acompanhar-filtro').selectOption('atencao');
+  T.marca('filtro');
+  await T.esperar(1500);
+  const card = page.locator('#acompanhamento-lista > *', { hasText: 'Otavio' }).first();
+  await card.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  T.marca('otavio');
+  await T.mover(card.locator('text=Check-in: piorou').first());
+  await T.esperar(3500);
+  await T.fechar();
+  await b.close();
+})();

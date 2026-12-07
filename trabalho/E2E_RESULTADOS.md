@@ -175,3 +175,17 @@ A suíte listou sete cenários. A sessão Windows retornou `EPERM` também na ch
 | 05/12 ~02:58 | TestClient em memória, IA falsa, primeira tentativa | `b0bdc0b` + alterações locais | 0/9 checagens concluídas | O servidor recusou a origem pública sintética HTTP fora de loopback ao gerar o link | 2,61 s | R$ 0 |
 | 05/12 02:59 | TestClient em memória, IA falsa, repetição com origem loopback | `b0bdc0b` + alterações locais | 9/9 checagens OK | Dois links distintos, orientação só após publicar, `no-store` e auditoria sem tokens com uma visualização | 1,14 s | R$ 0 |
 | 05/12 02:58 | contínuo :8838 | b0bdc0b | 25 ok, 0 falhas, 4 pulados | 91 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 03:15 | contínuo :8838 | 20bccaa | 25 ok, 0 falhas, 4 pulados | 100 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 03:31 | contínuo :8838 | 20bccaa | 25 ok, 0 falhas, 4 pulados | 93 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 03:48 | contínuo :8838 | 20bccaa | 25 ok, 0 falhas, 4 pulados | 86 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 04:04 | contínuo :8838 | 20bccaa | 25 ok, 0 falhas, 4 pulados | 205 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 04:23 | contínuo :8838 | 20bccaa | 25 ok, 0 falhas, 4 pulados | 139 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 04:40 | contínuo :8838 | 20bccaa | 24 ok, 1 falhas, 4 pulados | 202 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 04:59 | contínuo :8838 | 20bccaa | 25 ok, 0 falhas, 4 pulados | 89 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 05:15 | contínuo :8838 | 20bccaa | 25 ok, 0 falhas, 4 pulados | 89 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 05:32 | contínuo :8838 | 20bccaa | 25 ok, 0 falhas, 4 pulados | 73 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 05:48 | contínuo :8838 | 20bccaa | 25 ok, 0 falhas, 4 pulados | 80 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 06:04 | contínuo :8838 | 20bccaa | 25 ok, 0 falhas, 4 pulados | 80 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 06:20 | contínuo :8838 | 20bccaa | 25 ok, 0 falhas, 4 pulados | 77 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 06:37 | contínuo :8838 | 20bccaa | 25 ok, 0 falhas, 4 pulados | 89 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |
+| 05/12 06:53 | contínuo :8838 | 20bccaa | 25 ok, 0 falhas, 4 pulados | 75 s | R$ 0 | ver E2E_ULTIMA_EXECUCAO.md |

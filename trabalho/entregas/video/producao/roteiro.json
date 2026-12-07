@@ -1,0 +1,69 @@
+{
+ "voz": "pt-BR-ThalitaMultilingualNeural",
+ "duracao_total": 118.0,
+ "cenas": [
+  {
+   "id": "C01",
+   "ini": 0.0,
+   "fim": 14.0,
+   "titulo": "Acolhimento pelo celular",
+   "narracao": "O Otávio precisa renovar a receita da pressão. Pelo celular, ele fala ou digita com a sua unidade de saúde. A IA conduz a conversa e pergunta o que falta para o atendimento."
+  },
+  {
+   "id": "C02",
+   "ini": 14.0,
+   "fim": 25.0,
+   "titulo": "Proteção de dados e extração",
+   "narracao": "Um filtro busca dados pessoais antes da IA; no relato do Otávio, não havia nenhum. A IA extrai os fatos clínicos, e ele confere cada um."
+  },
+  {
+   "id": "C03",
+   "ini": 25.0,
+   "fim": 36.0,
+   "titulo": "Segurança e triagem",
+   "narracao": "Em outro caso, com dor no peito, o app orienta ligar 192 na hora. Para o Otávio, regras sugerem a prioridade com evidências, e a equipe decide."
+  },
+  {
+   "id": "C04",
+   "ini": 36.0,
+   "fim": 49.0,
+   "titulo": "Teleconsulta real",
+   "narracao": "Na teleconsulta, paciente e médico se conectam pela própria plataforma. Com a autorização dos dois, a conversa é transcrita localmente para apoiar a documentação."
+  },
+  {
+   "id": "C05",
+   "ini": 49.0,
+   "fim": 69.0,
+   "titulo": "Documentação com evidências",
+   "narracao": "Ao encerrar, a IA transforma a transcrição em resumo clínico e orientações. O médico confere as evidências na fala original, resolve a pendência e aprova, sem começar do zero. O resumo sai em SOAP, para apoiar o registro no prontuário."
+  },
+  {
+   "id": "C06",
+   "ini": 69.0,
+   "fim": 84.0,
+   "titulo": "Plano de cuidado e assistente",
+   "narracao": "As orientações aprovadas viram o plano de cuidado do Otávio, com tarefas e lembretes no celular. Se surgir uma dúvida, a IA explica o que o médico orientou, sem alterar a conduta."
+  },
+  {
+   "id": "C07",
+   "ini": 84.0,
+   "fim": 98.0,
+   "titulo": "Monitoramento e reavaliação",
+   "narracao": "Nos dias seguintes, em simulação, o Otávio registra a pressão e avisa que piorou. As regras devolvem o caso à fila, e a IA organiza o histórico para a reavaliação."
+  },
+  {
+   "id": "C08",
+   "ini": 98.0,
+   "fim": 115.0,
+   "titulo": "Acompanhamento e gestão territorial",
+   "narracao": "A equipe vê só os casos que precisam de atenção. Na gestão, a IA analisa dados agregados do território e propõe ações, que o gestor revisa e aprova."
+  },
+  {
+   "id": "C09",
+   "ini": 115.0,
+   "fim": 118.0,
+   "titulo": "Encerramento",
+   "narracao": "A IA organiza. O profissional decide. O cuidado continua."
+  }
+ ]
+}
