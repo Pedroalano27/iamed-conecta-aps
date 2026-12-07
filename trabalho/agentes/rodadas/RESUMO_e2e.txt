@@ -67,3 +67,68 @@
 2026-12-04 22:31:13 rodada 34 terminou (saída 0) · pytest: 392 passed in 46.87s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
 2026-12-04 22:31:16 rodada 34 commitada
 2026-12-04 22:40:29 rodada 35 terminou (saída 0) · pytest: 392 passed in 41.04s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 22:40:32 rodada 35 commitada
+2026-12-04 22:49:50 rodada 36 terminou (saída 0) · pytest: 399 passed in 54.43s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 22:49:54 rodada 36 commitada
+2026-12-04 22:56:58 rodada 37 terminou (saída 0) · pytest: 399 passed in 49.02s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 22:57:02 rodada 37 commitada
+2026-12-04 23:03:49 rodada 38 terminou (saída 0) · pytest: 399 passed in 49.10s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 23:03:53 rodada 38 commitada
+2026-12-04 23:09:45 rodada 39 terminou (saída 0) · pytest: 399 passed in 48.36s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 23:09:49 rodada 39 commitada
+2026-12-04 23:17:48 rodada 40 terminou (saída 0) · pytest: 399 passed in 48.16s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 23:17:51 rodada 40 commitada
+2026-12-04 23:25:25 rodada 41 terminou (saída 0) · pytest: 399 passed in 51.40s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 23:25:28 rodada 41 commitada
+2026-12-04 23:32:13 rodada 42 terminou (saída 0) · pytest: 399 passed in 40.31s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 23:32:16 rodada 42 commitada
+2026-12-04 23:40:16 rodada 43 terminou (saída 0) · pytest: 399 passed in 53.39s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 23:40:20 rodada 43 commitada
+2026-12-04 23:46:50 rodada 44 terminou (saída 0) · pytest: 399 passed in 50.82s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 23:46:54 rodada 44 commitada
+2026-12-04 23:49:48 rodada 45 terminou (saída 1) · pytest: 399 passed in 50.15s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-04 23:49:51 rodada 45 commitada
+2026-12-05 00:01:07 rodada 46 terminou (saída 1) · pytest: 399 passed in 54.15s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 00:01:11 rodada 46 commitada
+2026-12-05 00:12:18 rodada 47 terminou (saída 1) · pytest: 399 passed in 43.40s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 00:12:22 rodada 47 commitada
+2026-12-05 00:23:42 rodada 48 terminou (saída 1) · pytest: 399 passed in 56.36s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 00:23:45 rodada 48 commitada
+2026-12-05 00:35:03 rodada 49 terminou (saída 1) · pytest: 399 passed in 54.53s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 00:35:06 rodada 49 commitada
+2026-12-05 00:46:31 rodada 50 terminou (saída 1) · pytest: 399 passed in 59.53s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 00:46:34 rodada 50 commitada
+2026-12-05 00:57:45 rodada 51 terminou (saída 1) · pytest: 399 passed in 44.52s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 00:57:49 rodada 51 commitada
+2026-12-05 01:09:13 rodada 52 terminou (saída 1) · pytest: 399 passed in 58.94s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 01:09:16 rodada 52 commitada
+2026-12-05 01:24:31 rodada 53 terminou (saída 0) · pytest: 399 passed in 42.44s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 01:24:35 rodada 53 commitada
+2026-12-05 01:31:23 rodada 54 terminou (saída 0) · pytest: 399 passed in 52.30s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 01:31:27 rodada 54 commitada
+2026-12-05 01:37:07 rodada 55 terminou (saída 0) · pytest: 399 passed in 57.14s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 01:37:11 rodada 55 commitada
+2026-12-05 01:42:57 rodada 56 terminou (saída 0) · pytest: 399 passed in 50.61s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 01:43:00 rodada 56 commitada
+2026-12-05 01:50:15 rodada 57 terminou (saída 0) · pytest: 399 passed in 43.06s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 01:50:18 rodada 57 commitada
+2026-12-05 01:57:39 rodada 58 terminou (saída 0) · pytest: 399 passed in 50.12s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 01:57:42 rodada 58 commitada
+2026-12-05 02:04:29 rodada 59 terminou (saída 0) · pytest: 399 passed in 52.99s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 02:04:32 rodada 59 commitada
+2026-12-05 02:11:46 rodada 60 terminou (saída 0) · pytest: 399 passed in 71.54s (0:01:11) | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 02:11:51 rodada 60 commitada
+2026-12-05 02:18:12 rodada 61 terminou (saída 0) · pytest: 399 passed in 62.71s (0:01:02) | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 02:18:16 rodada 61 commitada
+2026-12-05 02:25:21 rodada 62 terminou (saída 0) · pytest: 399 passed in 63.38s (0:01:03) | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 02:25:25 rodada 62 commitada
+2026-12-05 02:32:51 rodada 63 terminou (saída 0) · pytest: 399 passed in 68.54s (0:01:08) | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 02:32:56 rodada 63 commitada
+2026-12-05 02:41:12 rodada 64 terminou (saída 0) · pytest: 399 passed in 53.35s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 02:41:15 rodada 64 commitada
+2026-12-05 02:47:56 rodada 65 terminou (saída 0) · pytest: 399 passed in 57.91s | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 02:48:00 rodada 65 commitada
+2026-12-05 02:54:20 rodada 66 terminou (saída 0) · pytest: 399 passed in 66.55s (0:01:06) | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 02:54:24 rodada 66 commitada
+2026-12-05 03:02:28 rodada 67 terminou (saída 0) · pytest: 399 passed in 63.04s (0:01:03) | contratos: OK | fluxos: 14 grupos de testes aprovados. DOM mínimo: conferência visual e áudio real continuam manuais. 
+2026-12-05 03:02:32 rodada 67 commitada

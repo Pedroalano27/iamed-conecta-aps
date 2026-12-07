@@ -1,0 +1,17 @@
+{
+  "name": "acolheaps-pitch",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pitch oficial do AcolheAPS (offline, Reveal.js)",
+  "scripts": {
+    "apresentar": "node servir.mjs",
+    "exportar": "node exportar.mjs"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/plus-jakarta-sans": "^5.3.0",
+    "lucide-static": "^1.87.0",
+    "pptxgenjs": "^4.0.1",
+    "reveal.js": "^5.2.1"
+  }
+}

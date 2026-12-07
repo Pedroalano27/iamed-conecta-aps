@@ -1,0 +1,85 @@
+// Takes da equipe (desktop) depois do "Piorei" do Otávio, na cópia isolada com população sintética.
+// C07e: fila -> caso -> gráfico de PA e plano (regras determinísticas).
+// C08: acompanhamento por exceção -> painel -> diagnóstico do território gerado pela IA real e aprovado.
+const fs = require('fs'), path = require('path');
+const { abrirTake, navegador, RAW } = require('./cap_lib');
+const BASE = process.env.BASE || 'http://127.0.0.1:8852';
+const ID = '4247efa3';
+const QUAL = process.env.QUAL || 'C07e';
+(async () => {
+  const b = await navegador();
+  const T = await abrirTake(b, QUAL === 'C07e' ? 'C07e_equipe' : 'C08_gestao', 'desktop');
+  const { page } = T;
+  const respostas = [];
+  page.on('response', async r => { const u = new URL(r.url()).pathname; if (u.includes('/diagnostico/')) { try { respostas.push({ u, j: await r.json() }); } catch (e) {} } });
+  await page.goto(BASE + '/static/acolhe/fila.html');
+  await page.locator('#login-ubs').selectOption('UBS Demo Centro');
+  await page.locator('#login-perfil').selectOption('medico');
+  await page.locator('#login-pin').fill('2026');
+  await page.locator('#login-entrar').click();
+  await page.waitForTimeout(1500);
+  if (QUAL === 'C07e') {
+    await page.goto(BASE + '/static/acolhe/fila.html');
+    await page.locator(`a[href*="${ID}"]`).first().waitFor();
+    await page.waitForTimeout(1200);
+    await T.gravar();
+    T.marca('fila');
+    await T.mover(page.locator(`a[href*="${ID}"]`).first());
+    await T.esperar(2500);
+    await T.clicar(page.locator(`a[href*="${ID}"]`).first(), 'abre_caso');
+    await page.locator('#caso-longitudinal-conteudo').waitFor();
+    await page.waitForTimeout(1500);
+    T.marca('caso');
+    await T.esperar(1800);
+    await page.locator('#caso-longitudinal').evaluate(el => el.scrollIntoView({ block: 'start' }));
+    await page.evaluate(() => window.scrollBy(0, -20));
+    T.marca('longitudinal');
+    await T.esperar(4000);
+    await page.evaluate(() => window.scrollBy(0, 500));
+    T.marca('plano');
+    await T.esperar(3500);
+  } else {
+    await page.goto(BASE + '/static/acolhe/acompanhamento.html');
+    await page.locator('#acompanhamento-lista').waitFor();
+    await page.waitForTimeout(1500);
+    await T.gravar();
+    T.marca('acompanhamento');
+    await T.mover(page.locator('#acompanhamento-lista').first());
+    await T.esperar(3000);
+    await T.clicar(page.locator('a', { hasText: 'Painel' }).first(), 'painel');
+    await page.locator('#painel-acesso').waitFor();
+    await page.waitForTimeout(1200);
+    T.marca('indicadores');
+    await T.esperar(2000);
+    await page.locator('#painel-continuidade-titulo').evaluate(el => el.scrollIntoView({ block: 'start' }));
+    T.marca('continuidade');
+    await T.esperar(2500);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await T.clicar(page.locator('#diag-aba-territorio'), 'aba_territorio');
+    await T.esperar(1500);
+    T.marca('territorio');
+    await page.locator('#diag-pa-meta-wrap').evaluate(el => el.scrollIntoView({ block: 'start' }));
+    await T.esperar(2500);
+    await page.locator('#diag-ia-bloco').evaluate(el => el.scrollIntoView({ block: 'start' }));
+    await T.esperar(800);
+    await T.clicar(page.locator('#diag-gerar'), 'gerar');
+    for (let i = 0; i < 480 && !respostas.some(r => r.u.endsWith('/gerar')); i++) await T.esperar(250);
+    T.marca('gerado');
+    await T.esperar(800);
+    await page.locator('#diag-verificacao').evaluate(el => el.scrollIntoView({ block: 'start' }));
+    await T.esperar(3500);
+    await page.locator('#diag-acoes-lista').evaluate(el => el.scrollIntoView({ block: 'start' }));
+    T.marca('acoes');
+    await T.esperar(3500);
+    await page.locator('#diag-aprovacao-box').evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await T.clicar(page.locator('#diag-declaracao'), 'declaracao');
+    await T.esperar(700);
+    await T.clicar(page.locator('#diag-aprovar'), 'aprovar');
+    for (let i = 0; i < 80 && !respostas.some(r => r.u.endsWith('/aprovar')); i++) await T.esperar(250);
+    T.marca('aprovado');
+    await T.esperar(3000);
+  }
+  await T.fechar();
+  fs.writeFileSync(path.join(RAW, T.nome + '_api.json'), JSON.stringify(respostas, null, 1));
+  await b.close();
+})();

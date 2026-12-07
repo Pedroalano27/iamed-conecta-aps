@@ -1,0 +1,115 @@
+1
+00:00:00,300 --> 00:00:03,593
+O Otávio precisa renovar a receita da pressão.
+
+2
+00:00:03,593 --> 00:00:07,887
+Pelo celular, ele fala ou digita com a sua unidade de saúde.
+
+3
+00:00:07,887 --> 00:00:12,540
+A IA conduz a conversa e pergunta o que falta para o atendimento.
+
+4
+00:00:14,300 --> 00:00:17,557
+Um filtro busca dados pessoais antes da IA;
+
+5
+00:00:17,557 --> 00:00:20,435
+no relato do Otávio, não havia nenhum.
+
+6
+00:00:20,435 --> 00:00:24,450
+A IA extrai os fatos clínicos, e ele confere cada um.
+
+7
+00:00:25,300 --> 00:00:29,772
+Em outro caso, com dor no peito, o app orienta ligar 192 na hora.
+
+8
+00:00:29,772 --> 00:00:35,070
+Para o Otávio, regras sugerem a prioridade com evidências, e a equipe decide.
+
+9
+00:00:36,300 --> 00:00:40,742
+Na teleconsulta, paciente e médico se conectam pela própria plataforma.
+
+10
+00:00:40,742 --> 00:00:42,431
+Com a autorização dos dois,
+
+11
+00:00:42,431 --> 00:00:46,310
+a conversa é transcrita localmente para apoiar a documentação.
+
+12
+00:00:49,300 --> 00:00:54,641
+Ao encerrar, a IA transforma a transcrição em resumo clínico e orientações.
+
+13
+00:00:54,641 --> 00:01:00,195
+O médico confere as evidências na fala original, resolve a pendência e aprova,
+
+14
+00:01:00,195 --> 00:01:01,619
+sem começar do zero.
+
+15
+00:01:01,619 --> 00:01:05,820
+O resumo sai em SOAP, para apoiar o registro no prontuário.
+
+16
+00:01:09,300 --> 00:01:13,374
+As orientações aprovadas viram o plano de cuidado do Otávio,
+
+17
+00:01:13,374 --> 00:01:15,750
+com tarefas e lembretes no celular.
+
+18
+00:01:15,750 --> 00:01:19,756
+Se surgir uma dúvida, a IA explica o que o médico orientou,
+
+19
+00:01:19,756 --> 00:01:21,250
+sem alterar a conduta.
+
+20
+00:01:24,300 --> 00:01:26,701
+Nos dias seguintes, em simulação,
+
+21
+00:01:26,701 --> 00:01:30,120
+o Otávio registra a pressão e avisa que piorou.
+
+22
+00:01:30,120 --> 00:01:32,521
+As regras devolvem o caso à fila,
+
+23
+00:01:32,521 --> 00:01:35,940
+e a IA organiza o histórico para a reavaliação.
+
+24
+00:01:38,300 --> 00:01:41,933
+A equipe vê só os casos que precisam de atenção.
+
+25
+00:01:41,933 --> 00:01:47,155
+Na gestão, a IA analisa dados agregados do território e propõe ações,
+
+26
+00:01:47,155 --> 00:01:49,350
+que o gestor revisa e aprova.
+
+27
+00:01:52,400 --> 00:01:53,792
+A IA organiza.
+
+28
+00:01:53,792 --> 00:01:55,980
+O profissional decide.
+
+29
+00:01:55,980 --> 00:01:57,870
+O cuidado continua.

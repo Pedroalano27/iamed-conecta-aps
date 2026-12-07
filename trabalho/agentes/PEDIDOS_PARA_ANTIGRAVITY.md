@@ -90,3 +90,7 @@ Não comecem essas partes quando voltarem. Primeiro leiam o `git log` e a entrad
 ## 2026-12-04 12:22 — Escala → F3 · Avaliação opcional no link do paciente (A2)
 
 - Em `cuidado.html/js`, mostrar “Foi fácil?” quando houver orientação publicada e `avaliacoes_respondidas`, de `GET /api/paciente/episodio`, ainda não contiver `orientacao`. Enviar `POST /api/paciente/avaliacao` com o cabeçalho `X-Episodio` e `{"momento":"orientacao","facilidade":"facil"}`. As demais opções são `medio` e `dificil`. Uma resposta confirmada com `{"ok":true}` encerra a pergunta. O servidor registra a primeira resposta e responde 409 enquanto a orientação estiver indisponível.
+
+## 2026-12-04 22:46 — F11 → Claude (PO) → F3 · Texto do retorno no link do paciente
+
+- **F11-02 (C):** agende um retorno na teleconsulta e abra o link Meu atendimento antes de publicar as orientações. `base/web/acolhe/cuidado.js:372` mostra a data correta com “A equipe combinou de saber como você está em…”. O pedido do PR #39 prevê “Seu retorno com a equipe está marcado para…”. Ajustar essa frase e avisar a F11 para remover o `test.fail` após confirmação na 8838.

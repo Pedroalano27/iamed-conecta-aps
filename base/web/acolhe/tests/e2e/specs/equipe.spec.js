@@ -1,6 +1,6 @@
 const { expect, test } = require('@playwright/test');
 const { app, openQuestionnaire, postResponse, recordApiWrites } = require('../acolhimento');
-const { monitor } = require('../teleconsulta');
+const { loginStaff, monitor } = require('../teleconsulta');
 
 const center = 'UBS Demo Centro';
 const north = 'UBS Demo Norte';
@@ -32,14 +32,8 @@ function getResponse(page, path) {
     new URL(response.url()).pathname === path);
 }
 
-async function enterQueue(page, ubs) {
-  await page.goto(`${app}/fila.html`);
-  await page.locator('#login-ubs').selectOption(ubs);
-  await page.locator('#login-perfil').selectOption('enfermeiro');
-  await page.locator('#login-pin').fill(process.env.E2E_PIN);
-  const [response] = await Promise.all([getResponse(page, queuePath), page.locator('#login-entrar').click()]);
-  expect(response.ok()).toBe(true);
-  return response;
+function enterQueue(page, ubs) {
+  return loginStaff(page, 'enfermeiro', ubs);
 }
 
 test('5. A fila e a revisão respeitam a UBS da sessão', async ({ page }, info) => {
@@ -64,7 +58,7 @@ test('5. A fila e a revisão respeitam a UBS da sessão', async ({ page }, info)
   expect(log.errors).toEqual([]);
 });
 
-test('O link do paciente acessa apenas seu episódio e a fila exige sessão de equipe', async ({ request }) => {
+test('O link abre apenas o próprio episódio e os perfis restringem o acesso à fila e ao painel', async ({ request }) => {
   const first = await createQueueCase(request, center);
   const second = await createQueueCase(request, center, { alarm: 'dor_peito' });
   const patientHeaders = episode => ({ 'X-Episodio': episode.token_paciente });
@@ -72,6 +66,22 @@ test('O link do paciente acessa apenas seu episódio e a fila exige sessão de e
 
   expect((await request.get(queuePath)).status()).toBe(401);
   expect((await request.get(queuePath, { headers: patientHeaders(first) })).status()).toBe(401);
+
+  await test.step('Restringir os indicadores e os custos de IA aos perfis clínicos', async () => {
+    const login = await request.post('/api/login', {
+      data: { perfil: 'acs', ubs: center, pin: process.env.E2E_PIN },
+    });
+    await expect(login).toBeOK();
+    const { token } = await login.json();
+    const acsHeaders = { Authorization: `Bearer ${token}` };
+    await expect(await request.get(queuePath, { headers: acsHeaders })).toBeOK();
+    for (const path of ['/api/painel', '/api/painel/diagnostico']) {
+      expect((await request.get(path)).status()).toBe(401);
+      expect((await request.get(path, { headers: patientHeaders(first) })).status()).toBe(401);
+      expect((await request.get(path, { headers: acsHeaders })).status()).toBe(403);
+    }
+  });
+
   const checkIn = await request.post('/api/paciente/checkin', {
     headers: patientHeaders(first), data: { resposta: 'igual' },
   });
@@ -160,14 +170,9 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
   };
   const episode = await createQueueCase(page.request, north, { alarm: 'dor_peito', identification });
   const completedIntake = await createQueueCase(page.request, north);
-  const patientHeaders = { 'X-Episodio': completedIntake.token_paciente };
-  const rating = await page.request.post('/api/paciente/avaliacao', {
-    headers: patientHeaders, data: { momento: 'acolhimento', facilidade: 'facil' },
+  const rateIntake = (token, facilidade) => page.request.post('/api/paciente/avaliacao', {
+    headers: { 'X-Episodio': token }, data: { momento: 'acolhimento', facilidade },
   });
-  await expect(rating).toBeOK();
-  const ratedEpisode = await page.request.get('/api/paciente/episodio', { headers: patientHeaders });
-  await expect(ratedEpisode).toBeOK();
-  expect(await ratedEpisode.json()).toMatchObject({ avaliacoes_respondidas: ['acolhimento'] });
   const queue = await enterQueue(page, north);
   const northCases = await queue.json();
   expect(northCases).toEqual(expect.arrayContaining([
@@ -175,6 +180,50 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
       id: episode.id, prioridade: 'imediato', paciente: expect.objectContaining({ nome: identification.nome }),
     }),
   ]));
+
+  await test.step('Contar a primeira avaliação apenas na UBS e no momento correspondentes', async () => {
+    const staffHeaders = { Authorization: await queue.request().headerValue('authorization') };
+    const centerLogin = await page.request.post('/api/login', {
+      data: { perfil: 'enfermeiro', ubs: center, pin: process.env.E2E_PIN },
+    });
+    await expect(centerLogin).toBeOK();
+    const centerHeaders = { Authorization: `Bearer ${(await centerLogin.json()).token}` };
+    const patientHeaders = { 'X-Episodio': completedIntake.token_paciente };
+    const patientEpisode = '/api/paciente/episodio';
+    const readAggregate = async headers => {
+      const response = await page.request.get('/api/painel', { headers });
+      await expect(response).toBeOK();
+      return (await response.json()).adesao.facilidade_paciente;
+    };
+    const readRatingEvents = async () => {
+      const response = await page.request.get('/api/auditoria', { headers: staffHeaders });
+      await expect(response).toBeOK();
+      const { registros } = await response.json();
+      return registros.filter(({ evento }) => evento === 'avaliacao_paciente_recebida');
+    };
+    const [before, centerBefore, auditBefore] = await Promise.all([
+      readAggregate(staffHeaders), readAggregate(centerHeaders), readRatingEvents(),
+    ]);
+    const unratedEpisode = await page.request.get(patientEpisode, { headers: patientHeaders });
+    await expect(unratedEpisode).toBeOK();
+    expect(await unratedEpisode.json()).toMatchObject({ avaliacoes_respondidas: [] });
+
+    await expect(await rateIntake(completedIntake.token_paciente, 'facil')).toBeOK();
+    const first = await readAggregate(staffHeaders);
+    expect(first.acolhimento.respostas).toBe(before.acolhimento.respostas + 1);
+    expect(first.orientacao).toEqual(before.orientacao);
+    await expect(await rateIntake(completedIntake.token_paciente, 'dificil')).toBeOK();
+    expect(await readAggregate(staffHeaders)).toEqual(first);
+    expect(await readAggregate(centerHeaders)).toEqual(centerBefore);
+    const previousHashes = new Set(auditBefore.map(({ hash }) => hash));
+    const newEvents = (await readRatingEvents()).filter(({ hash }) => !previousHashes.has(hash));
+    expect(newEvents).toHaveLength(1);
+    expect(newEvents[0].dados).toEqual({ ubs: north });
+
+    const ratedEpisode = await page.request.get(patientEpisode, { headers: patientHeaders });
+    await expect(ratedEpisode).toBeOK();
+    expect(await ratedEpisode.json()).toMatchObject({ avaliacoes_respondidas: ['acolhimento'] });
+  });
 
   await page.goto(`${app}/painel.html`);
   const indicators = page.getByRole('tab', { name: 'Indicadores da UBS' });
@@ -219,6 +268,38 @@ test('O Diagnóstico do território abre pelo teclado e protege dados individuai
   await count.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('01-territorio-contagem-protegida.png') });
   await ratingTile.screenshot({ path: info.outputPath('02-avaliacao-acolhimento-protegida.png') });
+
+  await test.step('Mostrar a avaliação agregada a partir de cinco respostas', async () => {
+    const addRating = async facilidade => {
+      const { token_paciente } = await createQueueCase(page.request, north);
+      await expect(await rateIntake(token_paciente, facilidade)).toBeOK();
+    };
+    const refreshRatings = async () => {
+      const [refreshed] = await Promise.all([
+        getResponse(page, '/api/painel/diagnostico'), page.locator('#painel-atualizar').click(),
+      ]);
+      expect(refreshed.ok()).toBe(true);
+      const { agregados } = await refreshed.json();
+      await expect(panel).not.toHaveAttribute('aria-busy', 'true');
+      return agregados.acolheaps_ubs;
+    };
+
+    for (const answer of ['facil', 'medio', 'dificil']) await addRating(answer);
+    expect(await refreshRatings()).toMatchObject({
+      respostas_facilidade_acolhimento: '<5', facilidade_acolhimento_pct: '<5',
+    });
+    await expect(ratingTile.locator('strong')).toHaveText('<5');
+    await expect(ratingTile.getByText('respostas: <5', { exact: true })).toBeVisible();
+
+    await addRating('facil');
+    expect(await refreshRatings()).toMatchObject({
+      respostas_facilidade_acolhimento: 5, facilidade_acolhimento_pct: 60,
+    });
+    await expect(ratingTile.locator('strong')).toHaveText('60%');
+    await expect(ratingTile.getByText('respostas: 5', { exact: true })).toBeVisible();
+    await ratingTile.screenshot({ path: info.outputPath('03-avaliacao-acolhimento-agregada.png') });
+  });
+
   await territory.press('Home');
   await expect(indicators).toBeFocused();
   await expect(panel).toBeHidden();
@@ -229,7 +310,7 @@ test('O pedido de ligação chega à enfermagem sem passar pela conversa com IA'
   const log = monitor(page);
   const writes = recordApiWrites(page);
   const phone = '00900000000';
-  const [firstQuestion] = await openQuestionnaire(page, undefined, { phone });
+  const [firstQuestion, nextQuestion] = await openQuestionnaire(page, undefined, { phone });
   await expect(page.locator('#pergunta-titulo')).toHaveText(firstQuestion.texto);
   await page.locator('[data-resposta="nao"]').click();
   await page.getByRole('button', { name: 'Opções e ajuda' }).click();
@@ -237,16 +318,23 @@ test('O pedido de ligação chega à enfermagem sem passar pela conversa com IA'
   const dialog = page.getByRole('dialog', { name: 'Prefere que a equipe ligue para você?' });
   await callback.click();
   await expect(dialog).toBeVisible();
+  const cancel = dialog.getByRole('button', { name: 'Voltar', exact: true });
+  const confirm = dialog.getByRole('button', { name: 'Sim, quero que me liguem' });
+  await expect(cancel).toBeFocused();
   await page.screenshot({ path: info.outputPath('01-confirmar-pedido-de-ligacao.png') });
-  await dialog.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await cancel.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(callback).toBeFocused();
+  await expect(page.locator('#pergunta-titulo')).toHaveText(nextQuestion.texto);
   expect(writes).toEqual([]);
 
-  await callback.click();
+  await callback.press('Enter');
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(confirm).toBeFocused();
   const [saved] = await Promise.all([
     postResponse(page, '/api/acolhe/entrada'),
-    dialog.getByRole('button', { name: 'Sim, quero que me liguem' }).click(),
+    page.keyboard.press('Enter'),
   ]);
   expect(saved.ok()).toBe(true);
   const payload = saved.request().postDataJSON();

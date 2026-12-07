@@ -72,6 +72,56 @@ for (const [mode, reason] of Object.entries(failures)) {
     await expect(page.locator('#relato-mascarado')).toContainText(report);
     await expect(page.locator('#tarefas-acs')).toContainText('Ler o relato hoje');
     await capture(page, '07-relato-e-tarefa-da-enfermagem');
+
+    if (mode === 'teto') {
+      await test.step('O painel mantém os indicadores com o teto de IA atingido', async () => {
+        const [indicators] = await Promise.all([
+          page.waitForResponse(response => response.request().method() === 'GET' &&
+            new URL(response.url()).pathname === '/api/painel'),
+          page.goto(`${app}/painel.html`),
+        ]);
+        expect(indicators.ok()).toBe(true);
+        const { custo_ia } = await indicators.json();
+        expect(custo_ia).toMatchObject({
+          escopo: 'instancia', estado: 'disponivel', teto_reais: '0', teto_atingido: true,
+        });
+
+        const diagnosisPath = '/api/painel/diagnostico';
+        const [diagnosis] = await Promise.all([
+          page.waitForResponse(response => response.request().method() === 'GET' &&
+            new URL(response.url()).pathname === diagnosisPath),
+          page.getByRole('tab', { name: 'Diagnóstico do território' }).click(),
+        ]);
+        expect(diagnosis.ok()).toBe(true);
+        const numbersOnly = await diagnosis.json();
+        expect(numbersOnly).toMatchObject({
+          custo_ia: { teto_reais: custo_ia.teto_reais, teto_atingido: true },
+          ia_disponivel: false, modo_somente_numeros: true, rascunho: null, publicado: null,
+        });
+        const territory = page.getByRole('tabpanel', { name: 'Diagnóstico do território' });
+        await expect(territory.locator('#diag-teto-aviso')).toBeVisible();
+        await expect(territory.locator('#diag-teto-aviso')).toContainText(reason);
+        await expect(territory.locator('#diag-pa-meta-tabela').getByRole('row').nth(1)).toBeVisible();
+        await expect(territory.getByRole('button', { name: 'Gerar diagnóstico e ações' })).toHaveCount(0);
+        await expect(territory.locator('#diag-editor')).toBeHidden();
+        await territory.locator('#diag-teto-aviso').scrollIntoViewIfNeeded();
+        await capture(page, '08-painel-com-teto-de-ia-atingido');
+
+        const headers = { Authorization: await diagnosis.request().headerValue('authorization') };
+        const blocked = await page.request.post(`${diagnosisPath}/gerar`, { headers });
+        expect(blocked.status()).toBe(503);
+        expect(await blocked.json()).toMatchObject({ detail: expect.stringContaining(reason) });
+        const unchanged = await page.request.get(diagnosisPath, { headers });
+        await expect(unchanged).toBeOK();
+        expect(await unchanged.json()).toMatchObject({
+          ubs: numbersOnly.ubs,
+          agregados: { acolheaps_ubs: numbersOnly.agregados.acolheaps_ubs },
+          graficos: numbersOnly.graficos,
+          custo_ia: { mes: { chamadas: custo_ia.mes.chamadas } },
+          modo_somente_numeros: true, rascunho: null, publicado: null,
+        });
+      });
+    }
     expect(log.errors).toEqual([]);
   });
 }
